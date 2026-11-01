@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Cardinal</AssemblyName>
+    <RootNamespace>Cardinal.Windows</RootNamespace>
+    <!-- The Fluent theme is new in .NET 9, and marked as a preview. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cardinal.Core\Cardinal.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(ProjectDir)cardinald.exe" Condition="Exists('$(ProjectDir)cardinald.exe')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>cardinald.exe</Link>
+    </None>
+  </ItemGroup>
+</Project>

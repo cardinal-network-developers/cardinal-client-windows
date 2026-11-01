@@ -1,0 +1,425 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+
+namespace Cardinal.Core;
+
+public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call }
+
+public enum SetupStep { Start, Words, Check, Pairing }
+
+/// <summary>
+/// What is on show. It holds what the service last said and asks again when
+/// the service says something changed, so it cannot drift from the service. It
+/// holds no opinion of its own: the window draws this and nothing more.
+/// </summary>
+public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
+{
+    private Page shownPage = Page.Nobody;
+    private Page page = Page.Away;
+    private Person? current;
+    private string sync = "";
+    private string away = "Starting Cardinal";
+    private string note = "";
+    private string copies = "";
+    private string path = "";
+    private string invitation = "";
+    private string confirmRefuse = "";
+    private SetupStep step = SetupStep.Start;
+    private string pairingCode = "";
+    private int[] asked = [];
+    private string callName = "";
+    private string callLine = "";
+    private string callState = "";
+    private bool looking = true;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    /// <summary>A call has gone live, or stopped being.</summary>
+    public event Action<bool>? CallLive;
+
+    public ObservableCollection<Person> People { get; } = [];
+    public ObservableCollection<Message> Messages { get; } = [];
+    public ObservableCollection<FileEntry> Files { get; } = [];
+    public ObservableCollection<Device> Devices { get; } = [];
+    public ObservableCollection<string> RecoveryWords { get; } = [];
+
+    public Page Page { get => page; private set => Set(ref page, value); }
+    public Person? Current { get => current; private set => Set(ref current, value); }
+    public string Sync { get => sync; private set => Set(ref sync, value); }
+    public string Away { get => away; private set => Set(ref away, value); }
+    public string Note { get => note; private set => Set(ref note, value); }
+    public string Copies { get => copies; private set => Set(ref copies, value); }
+    public string Path { get => path; private set => Set(ref path, value); }
+    public string Invitation { get => invitation; private set => Set(ref invitation, value); }
+    public string RefuseAsks { get => confirmRefuse; private set => Set(ref confirmRefuse, value); }
+    public SetupStep Step { get => step; private set => Set(ref step, value); }
+    public string PairingCode { get => pairingCode; private set => Set(ref pairingCode, value); }
+    public string FirstAsked => asked.Length == 2 ? $"Word number {asked[0] + 1}" : "";
+    public string SecondAsked => asked.Length == 2 ? $"Word number {asked[1] + 1}" : "";
+    public string CallName { get => callName; private set => Set(ref callName, value); }
+    public string CallStanding { get => callLine; private set => Set(ref callLine, value); }
+    public string CallState { get => callState; private set => Set(ref callState, value); }
+    public bool Looking { get => looking; set => looking = value; }
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+
+    private static void Replace<T>(ObservableCollection<T> list, IReadOnlyList<T> items)
+    {
+        if (list.SequenceEqual(items))
+        {
+            return;
+        }
+        list.Clear();
+        foreach (var item in items)
+        {
+            list.Add(item);
+        }
+    }
+
+    /// <summary>Follows the service until cancelled.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        await foreach (var alive in service.NewsAsync(ct))
+        {
+            if (alive)
+            {
+                await RefreshAsync();
+            }
+            else
+            {
+                Sync = "";
+                Away = "Starting Cardinal";
+                Page = Page.Away;
+            }
+        }
+    }
+
+    public void Show(Page next, Person? person = null)
+    {
+        shownPage = next;
+        Current = person;
+        Messages.Clear();
+        RefuseAsks = "";
+        if (next == Page.Files)
+        {
+            Path = "";
+        }
+        Page = next;
+        _ = RefreshAsync();
+    }
+
+    private async Task<bool> Do(Func<Task> work)
+    {
+        try
+        {
+            await work();
+            return true;
+        }
+        catch (ServiceError e)
+        {
+            Note = e.Message;
+        }
+        catch (IOException)
+        {
+            Note = "Cardinal is not running";
+        }
+        await RefreshAsync();
+        return false;
+    }
+
+    public async Task RefreshAsync()
+    {
+        try
+        {
+            var hello = await service.AskAsync(Request.Make("hello"));
+            if (hello["api"]?.GetValue<int>() != ServiceLink.Api)
+            {
+                Away = "Cardinal on this computer is a different version.";
+                Page = Page.Away;
+                return;
+            }
+            var status = await service.AskAsync(Request.Make("status"));
+            if (status["identity"] == null)
+            {
+                Page = Page.Setup;
+                return;
+            }
+            Sync = Words.Sync(status);
+            if (Page is Page.Away or Page.Setup)
+            {
+                Page = shownPage;
+            }
+            await LoadCallAsync();
+            await LoadPeopleAsync();
+            switch (shownPage)
+            {
+                case Page.Chat when Current != null:
+                    await LoadChatAsync(Current.Id);
+                    break;
+                case Page.Files:
+                    await LoadFilesAsync();
+                    break;
+                case Page.Devices:
+                    var now = status["devices"]?.AsArray().Select(d => Device.From(d!)).ToList() ?? [];
+                    Replace(Devices, now);
+                    Copies = Words.Copies(status);
+                    break;
+            }
+        }
+        catch (IOException)
+        {
+            Away = "Starting Cardinal";
+            Page = Page.Away;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            Away = "Starting Cardinal";
+            Page = Page.Away;
+        }
+        catch (TimeoutException)
+        {
+            Away = "Starting Cardinal";
+            Page = Page.Away;
+        }
+        catch (ServiceError e)
+        {
+            Note = e.Message;
+        }
+    }
+
+    private async Task LoadCallAsync()
+    {
+        var call = (await service.AskAsync(Request.Make("call")))["call"];
+        var was = CallState;
+        if (call == null)
+        {
+            CallState = "";
+            if (Page == Page.Call)
+            {
+                Page = shownPage;
+            }
+            if (was == "live")
+            {
+                CallLive?.Invoke(false);
+            }
+            return;
+        }
+        var state = call["state"]!.GetValue<string>();
+        CallName = call["name"]!.GetValue<string>();
+        CallState = state;
+        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
+        Page = Page.Call;
+        if (state == "live" && was != "live")
+        {
+            CallLive?.Invoke(true);
+        }
+    }
+
+    private async Task LoadPeopleAsync()
+    {
+        var reply = await service.AskAsync(Request.Make("conversations"));
+        var now = reply["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
+        Replace(People, now);
+        if (Current != null)
+        {
+            var same = now.FirstOrDefault(p => p.Id == Current.Id);
+            if (same == null)
+            {
+                Show(Page.Nobody);
+            }
+            else
+            {
+                Current = same;
+            }
+        }
+    }
+
+    private async Task LoadChatAsync(string id)
+    {
+        var name = Current?.Name ?? "";
+        var reply = await service.AskAsync(Request.Make("messages", ("who", id)));
+        var now = DateTime.Now;
+        var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now)).ToList();
+        Replace(Messages, said);
+        if ((Current?.Unread ?? 0) > 0 && Looking)
+        {
+            await service.AskAsync(Request.Make("mark-read", ("who", id)));
+        }
+    }
+
+    private async Task LoadFilesAsync()
+    {
+        var reply = await service.AskAsync(Request.Make("files", ("path", Path)));
+        var now = DateTime.Now;
+        Replace(Files, reply["files"]!.AsArray().Select(f => FileEntry.From(f!, now)).ToList());
+    }
+
+    public void OpenFolder(FileEntry entry)
+    {
+        if (entry.Folder)
+        {
+            Path = Path.Length == 0 ? entry.Name : $"{Path}/{entry.Name}";
+            _ = RefreshAsync();
+        }
+    }
+
+    public void UpFolder()
+    {
+        var at = Path.LastIndexOf('/');
+        Path = at < 0 ? "" : Path[..at];
+        _ = RefreshAsync();
+    }
+
+    public async Task SendAsync(string text)
+    {
+        if (Current == null || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+        var who = Current.Id;
+        await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text.Trim()))));
+        await RefreshAsync();
+    }
+
+    public async Task RegardAsync(string setting)
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var who = Current.Id;
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", setting))));
+        await RefreshAsync();
+    }
+
+    public void AskToRefuse()
+    {
+        if (Current != null)
+        {
+            RefuseAsks = $"This ends everything with {Current.Name} and hides them. They are not told. "
+                + "What you already shared stays shared.";
+        }
+    }
+
+    public void CancelRefuse() => RefuseAsks = "";
+
+    public async Task RefuseAsync()
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var (who, name) = (Current.Id, Current.Name);
+        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", "refuse")))))
+        {
+            Show(Page.Nobody);
+            Note = $"{name} refused. They are not told.";
+        }
+    }
+
+    public async Task MakeInvitationAsync(bool hostsOnly, string address)
+    {
+        var request = Request.Make("invite", ("hosts_only", hostsOnly));
+        if (!string.IsNullOrWhiteSpace(address))
+        {
+            request["address"] = address.Trim();
+        }
+        await Do(async () =>
+        {
+            var reply = await service.AskAsync(request);
+            Invitation = reply["code"]!.GetValue<string>();
+        });
+    }
+
+    public async Task UseInvitationAsync(string code)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("accept", ("code", code.Trim())))))
+        {
+            Note = "Connected.";
+            Show(Page.Nobody);
+        }
+    }
+
+    public async Task AddDeviceAsync(string code)
+    {
+        await Do(async () =>
+        {
+            var reply = await service.AskAsync(Request.Make("pair-type", ("code", code.Trim()))); 
+            Note = $"{reply["name"]?.GetValue<string>()} is added.";
+        });
+        await RefreshAsync();
+    }
+
+    public async Task BeginSetupAsync()
+    {
+        await Do(async () =>
+        {
+            var begun = await service.AskAsync(Request.Make("setup-begin"));
+            asked = begun["ask"]!.AsArray().Select(a => a!.GetValue<int>()).ToArray();
+            var words = begun["words"]!.AsArray().Select((w, i) => $"{i + 1}. {w}").ToList();
+            Replace(RecoveryWords, words);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FirstAsked)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SecondAsked)));
+            Step = SetupStep.Words;
+        });
+    }
+
+    public void WordsWritten()
+    {
+        RecoveryWords.Clear();
+        Step = SetupStep.Check;
+    }
+
+    public async Task FinishSetupAsync(string name, string first, string second)
+    {
+        var answers = new JsonArray(first, second);
+        await Do(() => service.AskAsync(Request.Make("setup-finish", ("name", name), ("answers", answers))));
+        await RefreshAsync();
+    }
+
+    public async Task JoinDevicesAsync()
+    {
+        await Do(async () =>
+        {
+            var shown = await service.AskAsync(Request.Make("pair-show"));
+            PairingCode = shown["code"]!.GetValue<string>();
+            Step = SetupStep.Pairing;
+        });
+    }
+
+    public async Task CallAsync()
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        if (!Current.Trusted)
+        {
+            Note = Words.CallsOff(Current.Name);
+            return;
+        }
+        var who = Current.Id;
+        await Do(() => service.AskAsync(Request.Make("call-start", ("who", who))));
+        await RefreshAsync();
+    }
+
+    public async Task AnswerAsync()
+    {
+        await Do(() => service.AskAsync(Request.Make("call-answer")));
+        await RefreshAsync();
+    }
+
+    public async Task EndCallAsync()
+    {
+        await Do(() => service.AskAsync(Request.Make("call-end")));
+        await RefreshAsync();
+    }
+}

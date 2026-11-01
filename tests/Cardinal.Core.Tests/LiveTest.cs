@@ -1,0 +1,215 @@
+using System.Diagnostics;
+using System.Net.Sockets;
+using Cardinal.Core;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Cardinal.Core.Tests;
+
+/// <summary>
+/// This client's logic against real daemons, over the same interface a window
+/// uses. Each has its own home under a temporary directory. Skipped unless
+/// CARDINAL_BIN names a `cardinal` binary.
+/// </summary>
+public sealed class Daemon : IDisposable
+{
+    private static readonly string Bin = Environment.GetEnvironmentVariable("CARDINAL_BIN") ?? "";
+    private readonly Process process;
+    public readonly string Home;
+    public readonly int Port;
+    public readonly ServiceLink Link;
+    public readonly string Socket;
+
+    public static bool Available => File.Exists(Bin);
+
+    public Daemon(string root, string name)
+    {
+        Home = Path.Combine(root, name);
+        Directory.CreateDirectory(Path.Combine(Home, "files"));
+        var listener = new TcpSocket();
+        Port = listener.Port;
+        Socket = Path.Combine(Home, "s");
+        var start = Info("daemon", "--no-discovery", "--listen", $"127.0.0.1:{Port}", "--no-mount");
+        process = Process.Start(start)!;
+        for (var i = 0; i < 200 && !File.Exists(Socket); i++)
+        {
+            Thread.Sleep(25);
+        }
+        Link = ServiceLink.At(Socket);
+    }
+
+    private ProcessStartInfo Info(params string[] args)
+    {
+        var info = new ProcessStartInfo(Bin) { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in args)
+        {
+            info.ArgumentList.Add(a);
+        }
+        info.Environment["CARDINAL_HOME"] = Home;
+        info.Environment["CARDINAL_SOCKET"] = Socket;
+        info.Environment["HOME"] = Home;
+        return info;
+    }
+
+    public string Cli(params string[] args)
+    {
+        using var p = Process.Start(Info(args))!;
+        var said = p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        return said;
+    }
+
+    public void Dispose()
+    {
+        process.Kill();
+        process.WaitForExit();
+    }
+}
+
+/// <summary>A free port.</summary>
+public sealed class TcpSocket
+{
+    public int Port { get; }
+
+    public TcpSocket()
+    {
+        var l = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        l.Start();
+        Port = ((System.Net.IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+    }
+}
+
+public class LiveTest(ITestOutputHelper output)
+{
+    private static async Task Until(Func<Task<bool>> check, string what, int seconds = 20)
+    {
+        var end = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < end)
+        {
+            if (await check())
+            {
+                return;
+            }
+            await Task.Delay(100);
+        }
+        throw new TimeoutException(what);
+    }
+
+    /// <summary>Sets up a person the way the window does.</summary>
+    private static async Task SetUp(AppModel app, Daemon d, string name)
+    {
+        await app.RefreshAsync();
+        Assert.Equal(Page.Setup, app.Page);
+        await app.BeginSetupAsync();
+        Assert.Equal(SetupStep.Words, app.Step);
+        Assert.Equal(24, app.RecoveryWords.Count);
+        var words = app.RecoveryWords.Select(w => w.Split(' ')[1]).ToList();
+        var first = int.Parse(app.FirstAsked.Split(' ')[2]) - 1;
+        var second = int.Parse(app.SecondAsked.Split(' ')[2]) - 1;
+        app.WordsWritten();
+        Assert.Empty(app.RecoveryWords);
+        await app.FinishSetupAsync(name, "wrong", "words");
+        Assert.Equal(Page.Setup, app.Page);
+        await app.FinishSetupAsync(name, words[first], words[second]);
+        await Until(async () => { await app.RefreshAsync(); return app.Page != Page.Setup; }, "setup");
+        await Task.Yield();
+        _ = d;
+    }
+
+    [SkippableFact]
+    public async Task TwoPeopleMeetTalkAndCall()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        var ana = new AppModel(a.Link);
+        var sam = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        Assert.StartsWith("cardinal:", ana.Invitation);
+        await sam.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists sam");
+        await sam.RefreshAsync();
+        var toSam = ana.People[0];
+        var toAna = sam.People[0];
+
+        ana.Show(Page.Chat, toSam);
+        await ana.SendAsync("hello from Windows");
+        sam.Show(Page.Chat, toAna);
+        await Until(async () =>
+        {
+            await sam.RefreshAsync();
+            return sam.Messages.Count == 1;
+        }, "the message arrives");
+        Assert.Equal("hello from Windows", sam.Messages[0].Text);
+        await Until(async () =>
+        {
+            await ana.RefreshAsync();
+            return ana.Messages.Count == 1 && ana.Messages[0].State == "read";
+        }, "read travels back");
+        Assert.EndsWith("· Read", ana.Messages[0].Line);
+
+        await Until(async () =>
+        {
+            var c = await a.Link.AskAsync(Request.Make("contacts"));
+            return c["contacts"]![0]!["connected"]?.GetValue<bool>() == true;
+        }, "connected");
+        await ana.CallAsync();
+        await Until(async () => { await sam.RefreshAsync(); return sam.Page == Page.Call; }, "it rings");
+        Assert.Equal("Is calling you", sam.CallStanding);
+        await sam.AnswerAsync();
+        await Until(async () => { await ana.RefreshAsync(); return ana.CallState == "live"; }, "answered");
+
+        await using var lineA = await CallLine.OpenAsync(a.Link);
+        await using var lineS = await CallLine.OpenAsync(b.Link);
+        var heard = new List<short>();
+        var stop = new CancellationTokenSource();
+        var listening = Task.Run(async () =>
+        {
+            try
+            {
+                await lineS.ListenAsync(pcm => { lock (heard) { heard.AddRange(pcm); } }, stop.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
+        await Task.Delay(200);
+        var tone = new short[CallLine.FrameSamples];
+        for (var f = 0; f < 100; f++)
+        {
+            for (var i = 0; i < tone.Length; i++)
+            {
+                var t = (f * tone.Length + i) / (double)CallLine.Rate;
+                tone[i] = (short)(9000 * Math.Sin(2 * Math.PI * 440 * t));
+            }
+            await lineA.SendAsync(tone);
+            await Task.Delay(20);
+        }
+        await Task.Delay(300);
+        await stop.CancelAsync();
+        await listening;
+        output.WriteLine($"heard {lineS.Frames} frames, lost {lineS.Lost}");
+        Assert.True(lineS.Frames >= 90, $"heard {lineS.Frames}");
+        Assert.True(Strength(heard, 440) > 10 * Strength(heard, 880));
+
+        await ana.EndCallAsync();
+        await Until(async () => { await sam.RefreshAsync(); return sam.CallState == ""; }, "hung up");
+    }
+
+    private static double Strength(List<short> pcm, double hz)
+    {
+        var w = 2 * Math.PI * hz / CallLine.Rate;
+        var (re, im) = (0.0, 0.0);
+        for (var n = 0; n < pcm.Count; n++)
+        {
+            re += pcm[n] * Math.Cos(w * n);
+            im += pcm[n] * Math.Sin(w * n);
+        }
+        return Math.Sqrt(re * re + im * im) / Math.Max(1, pcm.Count);
+    }
+}
