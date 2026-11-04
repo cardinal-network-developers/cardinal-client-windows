@@ -27,20 +27,58 @@ public sealed record Person(string Name, string Id, bool Trusted, bool Introduct
 }
 
 /// <summary>One message, with the line under it worked out.</summary>
-public sealed record Message(string Id, bool Mine, string Text, long? Time, string? State, string Line)
+public sealed record Message(
+    string Id,
+    bool Mine,
+    string Text,
+    long? Time,
+    string? State,
+    string Line,
+    string? ReplyTo = null,
+    bool Edited = false,
+    IReadOnlyList<Reactions>? Reactions = null,
+    string? Quote = null)
 {
+    public IReadOnlyList<Reactions> Shown => Reactions ?? [];
+
+    public bool HasReactions => Shown.Count > 0;
+
     public static Message From(JsonNode m, string name, DateTime now)
     {
+        var id = m["id"]!.GetValue<string>();
         var time = m["time"]?.GetValue<long>();
         var state = m["state"]?.GetValue<string>();
+        var edited = m["edited"]?.GetValue<bool>() ?? false;
+        var reactions = m["reactions"]?.AsArray().Select(r => new Reactions(
+            r!["text"]!.GetValue<string>(),
+            r["count"]?.GetValue<int>() ?? 1,
+            r["mine"]?.GetValue<bool>() ?? false,
+            id)).ToList() ?? [];
         return new Message(
-            m["id"]!.GetValue<string>(),
+            id,
             m["mine"]?.GetValue<bool>() ?? false,
             m["text"]?.GetValue<string>() ?? "",
             time,
             state,
-            Words.MessageLine(time, state, name, now));
+            Words.MessageLine(time, state, name, now, edited),
+            m["reply_to"]?.GetValue<string>(),
+            edited,
+            reactions);
     }
+
+    /// <summary>The same message, drawn the same: reactions by what they say.</summary>
+    public bool Equals(Message? other) =>
+        other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
+        && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote
+        && Shown.SequenceEqual(other.Shown);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Text, Line, Quote);
+}
+
+/// <summary>One reaction to a message, with how many gave it.</summary>
+public sealed record Reactions(string Text, int Count, bool Mine, string MessageId)
+{
+    public string Label => Count > 1 ? $"{Text} {Count}" : Text;
 }
 
 public sealed record FileEntry(string Name, bool Folder, string Facts)
@@ -88,12 +126,31 @@ public static class Words
         _ => "Sent",
     };
 
-    public static string MessageLine(long? time, string? state, string name, DateTime now)
+    /// <summary>The reactions a window offers.</summary>
+    public static readonly string[] ReactionChoices = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+    /// <summary>What a reply says of the message it answers.</summary>
+    public static string ReplyingTo(Message? original, string name)
+    {
+        if (original == null)
+        {
+            return "Replying to a message that was deleted";
+        }
+        var who = original.Mine ? "you" : name;
+        var text = original.Text.Length > 60 ? original.Text[..60] + "…" : original.Text;
+        return $"Replying to {who}: {text}";
+    }
+
+    public static string MessageLine(long? time, string? state, string name, DateTime now, bool edited = false)
     {
         var parts = new List<string>();
         if (time != null)
         {
             parts.Add(When(time.Value, now));
+        }
+        if (edited)
+        {
+            parts.Add("Edited");
         }
         if (state != null)
         {

@@ -165,6 +165,26 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal("Samuel", listed["contacts"]![0]!["name"]!.GetValue<string>());
         await sam.RefreshAsync();
         Assert.Equal(toAna.Name, sam.People[0].Name);
+        // A reply, an edit, a reaction and taking a message back.
+        var hers = ana.Messages[0];
+        sam.StartReply(sam.Messages[0]);
+        await sam.SendAsync("hi back");
+        await Until(async () => { await ana.RefreshAsync(); return ana.Messages.Count == 2; }, "the reply");
+        Assert.Equal("Replying to you: hello from Windows", ana.Messages[1].Quote);
+        ana.StartEdit(hers);
+        Assert.Equal("Editing your message", ana.Doing);
+        await ana.SendAsync("hello, from Windows");
+        Assert.Equal("", ana.Doing);
+        await Until(async () => { await sam.RefreshAsync(); return sam.Messages[0].Text == "hello, from Windows"; }, "the edit");
+        Assert.Contains("Edited", sam.Messages[0].Line);
+        await sam.ReactAsync(sam.Messages[0].Id, "👍");
+        await Until(async () => { await ana.RefreshAsync(); return ana.Messages[0].HasReactions; }, "the reaction");
+        Assert.Equal("👍", ana.Messages[0].Shown[0].Label);
+        Assert.False(ana.Messages[0].Shown[0].Mine);
+        await ana.TakeBackAsync(hers.Id);
+        await Until(async () => { await sam.RefreshAsync(); return sam.Messages.Count == 1; }, "taken back");
+        Assert.Equal("Replying to a message that was deleted", sam.Messages[0].Quote);
+
         // A name changed elsewhere, on another of Ana's devices, fills it too.
         await a.Link.AskAsync(Request.Make("contact", ("who", toSam.Id), ("name", "Sam")));
         await ana.RefreshAsync();

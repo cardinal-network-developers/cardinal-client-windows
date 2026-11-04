@@ -33,6 +33,22 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </DataTemplate>
+        <!-- What can be done with a message. It takes the message from where it opens. -->
+        <ContextMenu x:Key="MessageMenu" x:Shared="False">
+            <MenuItem Header="👍" Click="OnReactMenu" />
+            <MenuItem Header="❤️" Click="OnReactMenu" />
+            <MenuItem Header="😂" Click="OnReactMenu" />
+            <MenuItem Header="😮" Click="OnReactMenu" />
+            <MenuItem Header="😢" Click="OnReactMenu" />
+            <MenuItem Header="🙏" Click="OnReactMenu" />
+            <Separator />
+            <MenuItem Header="Reply" Click="OnReplyMenu" />
+            <MenuItem Header="Copy" Click="OnCopyMenu" />
+            <MenuItem Header="Edit" Click="OnEditMenu"
+                      Visibility="{Binding Mine, Converter={StaticResource ShownIfAny}}" />
+            <MenuItem Header="Delete for both of you" Click="OnTakeBackMenu"
+                      Visibility="{Binding Mine, Converter={StaticResource ShownIfAny}}" />
+        </ContextMenu>
     </Window.Resources>
 
     <Grid>
@@ -107,6 +123,12 @@
                                     Click="OnSend" Margin="8,0,0,0" />
                             <TextBox x:Name="Draft" KeyDown="OnDraftKey" AutomationProperties.Name="Your message" />
                         </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="18,6,14,0"
+                                   Visibility="{Binding Doing, Converter={StaticResource ShownIfAny}}">
+                            <Button DockPanel.Dock="Right" Content="Stop" Click="OnStopDoing" />
+                            <TextBlock Text="{Binding Doing}" Style="{StaticResource Small}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                         <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Messages}" Margin="18"
                                           VerticalAlignment="Bottom">
@@ -114,11 +136,30 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,0,0,12"
                                                     HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                            <TextBlock Text="{Binding Quote}" Style="{StaticResource Small}" Margin="0,0,0,3"
+                                                       Visibility="{Binding Quote, Converter={StaticResource ShownIfAny}}"
+                                                       HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
                                             <Border CornerRadius="10" Padding="13,8" MaxWidth="460" Background="#1A808080"
                                                     HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
                                                 <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                                         BorderThickness="0" Background="Transparent" Padding="0" />
+                                                         BorderThickness="0" Background="Transparent" Padding="0"
+                                                         ContextMenu="{StaticResource MessageMenu}" />
                                             </Border>
+                                            <ItemsControl ItemsSource="{Binding Shown}" Margin="0,3,0,0"
+                                                          Visibility="{Binding HasReactions, Converter={StaticResource ShownIfAny}}"
+                                                          HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ToggleButton Content="{Binding Label}" IsChecked="{Binding Mine, Mode=OneWay}"
+                                                                      Click="OnReactionChip" Margin="0,0,4,0" Padding="6,1" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Margin="0,3,0,0"
                                                        HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
                                         </StackPanel>

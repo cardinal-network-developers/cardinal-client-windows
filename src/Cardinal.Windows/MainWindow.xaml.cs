@@ -95,6 +95,70 @@ public partial class MainWindow : Window
 
     private void OnSend(object sender, RoutedEventArgs e) => Send();
 
+    private static Message? MessageOf(object sender) => (sender as FrameworkElement)?.DataContext as Message;
+
+    private async void OnReactMenu(object sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } m && sender is MenuItem { Header: string text })
+        {
+            await model.ReactAsync(m.Id, text);
+        }
+    }
+
+    private void OnReplyMenu(object sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } m)
+        {
+            model.StartReply(m);
+            Draft.Focus();
+        }
+    }
+
+    private void OnCopyMenu(object sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } m)
+        {
+            Clipboard.SetText(m.Text);
+        }
+    }
+
+    private void OnEditMenu(object sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } m)
+        {
+            model.StartEdit(m);
+            Draft.Text = m.Text;
+            Draft.CaretIndex = Draft.Text.Length;
+            Draft.Focus();
+        }
+    }
+
+    private async void OnTakeBackMenu(object sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } m)
+        {
+            await model.TakeBackAsync(m.Id);
+        }
+    }
+
+    /// <summary>Taking one's own reaction back, or giving the same.</summary>
+    private async void OnReactionChip(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is Reactions r)
+        {
+            await model.ReactAsync(r.MessageId, r.Mine ? "" : r.Text);
+        }
+    }
+
+    private void OnStopDoing(object sender, RoutedEventArgs e)
+    {
+        if (model.Editing != null)
+        {
+            Draft.Clear();
+        }
+        model.StopDoing();
+    }
+
     private void OnDraftKey(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

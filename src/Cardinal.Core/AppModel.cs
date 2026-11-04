@@ -27,6 +27,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private string invitation = "";
     private string confirmRefuse = "";
     private string naming = "";
+    private Message? replying;
+    private Message? editing;
+    private string doing = "";
     private (string Id, string Name) named = ("", "");
     private SetupStep step = SetupStep.Start;
     private string pairingCode = "";
@@ -55,6 +58,10 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string Path { get => path; private set => Set(ref path, value); }
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
     public string RefuseAsks { get => confirmRefuse; private set => Set(ref confirmRefuse, value); }
+    /// <summary>What is being answered or changed, said above the field.</summary>
+    public string Doing { get => doing; private set => Set(ref doing, value); }
+    public Message? Editing => editing;
+
     /// <summary>What the person is typing to call the one they are looking at.</summary>
     public string Naming { get => naming; set => Set(ref naming, value); }
     public SetupStep Step { get => step; private set => Set(ref step, value); }
@@ -113,6 +120,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         FillNaming();
         Messages.Clear();
         RefuseAsks = "";
+        StopDoing();
         if (next == Page.Files)
         {
             Path = "";
@@ -254,6 +262,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         var reply = await service.AskAsync(Request.Make("messages", ("who", id)));
         var now = DateTime.Now;
         var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now)).ToList();
+        said = said.Select(m => m.ReplyTo == null
+            ? m
+            : m with { Quote = Words.ReplyingTo(said.FirstOrDefault(o => o.Id == m.ReplyTo), name) }).ToList();
         Replace(Messages, said);
         if ((Current?.Unread ?? 0) > 0 && Looking)
         {
@@ -291,7 +302,57 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
             return;
         }
         var who = Current.Id;
-        await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text.Trim()))));
+        var (to, changing) = (replying?.Id, editing?.Id);
+        StopDoing();
+        var request = changing != null
+            ? Request.Make("edit-message", ("who", who), ("id", changing), ("text", text.Trim()))
+            : Request.Make("say", ("who", who), ("text", text.Trim()), ("reply_to", to));
+        await Do(() => service.AskAsync(request));
+        await RefreshAsync();
+    }
+
+    public void StartReply(Message m)
+    {
+        editing = null;
+        replying = m;
+        var text = m.Text.Length > 60 ? m.Text[..60] : m.Text;
+        Doing = $"Replying to: {text}";
+    }
+
+    public void StartEdit(Message m)
+    {
+        replying = null;
+        editing = m;
+        Doing = "Editing your message";
+    }
+
+    public void StopDoing()
+    {
+        replying = null;
+        editing = null;
+        Doing = "";
+    }
+
+    /// <summary>Sets this person's reaction to a message, or takes it away with nothing.</summary>
+    public async Task ReactAsync(string message, string text)
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var who = Current.Id;
+        await Do(() => service.AskAsync(Request.Make("react", ("who", who), ("id", message), ("text", text))));
+        await RefreshAsync();
+    }
+
+    public async Task TakeBackAsync(string message)
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var who = Current.Id;
+        await Do(() => service.AskAsync(Request.Make("delete-message", ("who", who), ("id", message))));
         await RefreshAsync();
     }
 
