@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Cardinal.Core;
 using CorePage = Cardinal.Core.Page;
 
@@ -249,6 +250,16 @@ public partial class MainWindow : Window
         await model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text);
 
     private void OnCopy(object sender, RoutedEventArgs e) => Clipboard.SetText(model.Invitation);
+
+    private void OnShowQr(object sender, RoutedEventArgs e)
+    {
+        model.ToggleQr();
+        if (model.ShowingQr)
+        {
+            // It has no place on the page until the next layout.
+            Dispatcher.BeginInvoke(() => InvitationQr.BringIntoView(), DispatcherPriority.Loaded);
+        }
+    }
 
     private async void OnAccept(object sender, RoutedEventArgs e)
     {

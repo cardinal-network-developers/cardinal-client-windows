@@ -164,6 +164,11 @@ public static class Words
         _ => "Sent",
     };
 
+    public static string QrButton(bool showing) => showing ? "Hide QR code" : "Show QR code";
+
+    /// <summary>How long an invitation lasts, said under it.</summary>
+    public const string InvitationLasts = "It works once, and stops working after 30 days.";
+
     /// <summary>The reactions a window offers.</summary>
     public static readonly string[] ReactionChoices = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 

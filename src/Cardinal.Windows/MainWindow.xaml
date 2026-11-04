@@ -2,10 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Cardinal.Windows"
+        xmlns:core="clr-namespace:Cardinal.Core;assembly=Cardinal.Core"
         Title="Cardinal" Width="1120" Height="720" MinWidth="720" MinHeight="480">
     <Window.Resources>
         <local:ShownOn x:Key="ShownOn" />
         <local:ShownIfAny x:Key="ShownIfAny" />
+        <local:QrPicture x:Key="QrPicture" />
         <local:ShownIfNone x:Key="ShownIfNone" />
         <local:SideOf x:Key="SideOf" />
         <Style x:Key="Dim" TargetType="TextBlock">
@@ -292,8 +294,17 @@
                             <TextBox Text="{Binding Invitation, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" />
                             <TextBlock Text="Send it the way you would send a house key: whoever uses it becomes your contact."
                                        TextWrapping="Wrap" Margin="0,8" />
-                            <TextBlock Text="It stops working if this device restarts." Style="{StaticResource Small}" Margin="0,0,0,8" />
-                            <Button Content="Copy" Click="OnCopy" HorizontalAlignment="Left" />
+                            <TextBlock Text="{x:Static core:Words.InvitationLasts}" Style="{StaticResource Small}" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Copy" Click="OnCopy" />
+                                <Button Content="{Binding QrButton}" Click="OnShowQr" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <!-- Dark on light whatever the theme, as scanners expect. -->
+                            <Image x:Name="InvitationQr" Source="{Binding InvitationQr, Converter={StaticResource QrPicture}}"
+                                   Width="260" Height="260" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                   RenderOptions.EdgeMode="Aliased" SnapsToDevicePixels="True"
+                                   AutomationProperties.Name="The invitation as a QR code"
+                                   Visibility="{Binding ShowingQr, Converter={StaticResource ShownIfAny}}" />
                         </StackPanel>
                         <TextBlock Text="Use an invitation" Style="{StaticResource Heading}" Margin="0,22,0,4" />
                         <TextBlock Text="Paste what they sent you" Style="{StaticResource Dim}" Margin="0,0,0,8" />

@@ -25,6 +25,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private string copies = "";
     private string path = "";
     private string invitation = "";
+    private Qr? invitationQr;
+    private bool showingQr;
     private string confirmRefuse = "";
     private string naming = "";
     private readonly List<string> attaching = [];
@@ -59,6 +61,18 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
+    public Qr? InvitationQr { get => invitationQr; private set => Set(ref invitationQr, value); }
+    /// <summary>Whether the invitation is shown as a QR code too. It waits to be asked for.</summary>
+    public bool ShowingQr
+    {
+        get => showingQr;
+        private set
+        {
+            Set(ref showingQr, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(QrButton)));
+        }
+    }
+    public string QrButton => Words.QrButton(showingQr);
     public string RefuseAsks { get => confirmRefuse; private set => Set(ref confirmRefuse, value); }
     /// <summary>The files that go with the next message, said above the field.</summary>
     public string AttachedLine { get => attachedLine; private set => Set(ref attachedLine, value); }
@@ -464,8 +478,11 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         {
             var reply = await service.AskAsync(request);
             Invitation = reply["code"]!.GetValue<string>();
+            InvitationQr = Qr.Of(Invitation);
         });
     }
+
+    public void ToggleQr() => ShowingQr = !ShowingQr;
 
     public async Task UseInvitationAsync(string code)
     {

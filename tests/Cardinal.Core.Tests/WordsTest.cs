@@ -28,6 +28,13 @@ public class WordsTest
     }
 
     [Fact]
+    public void AQrCodeWaitsToBeAskedFor()
+    {
+        Assert.Equal("Show QR code", Words.QrButton(false));
+        Assert.Equal("Hide QR code", Words.QrButton(true));
+    }
+
+    [Fact]
     public void Sizes()
     {
         Assert.Equal("12 bytes", Words.Size(12));

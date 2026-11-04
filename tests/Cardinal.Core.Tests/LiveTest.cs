@@ -131,7 +131,11 @@ public class LiveTest(ITestOutputHelper output)
 
         await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
         Assert.StartsWith("cardinal:", ana.Invitation);
-        await sam.UseInvitationAsync(ana.Invitation);
+        Assert.False(ana.ShowingQr);
+        ana.ToggleQr();
+        Assert.Equal("Hide QR code", ana.QrButton);
+        // Sam reads the invitation off Ana's screen.
+        await sam.UseInvitationAsync(QrTest.Read(ana.InvitationQr!));
         await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists sam");
         await sam.RefreshAsync();
         var toSam = ana.People[0];
