@@ -67,4 +67,14 @@ public class WordsTest
         Assert.Null(out7[0]);
         Assert.Equal(5, out7.Count);
     }
+
+    [Fact]
+    public void APersonSaysHowTheyAreReached()
+    {
+        var off = new Person("Ben", "1", true, true, 0, "");
+        Assert.Equal("Not connected right now", off.Connection);
+        Assert.Equal("Connected directly", (off with { Connected = true }).Connection);
+        Assert.Equal("Connected through an always-on device", (off with { Connected = true, Relayed = true }).Connection);
+        Assert.Equal("Trusted · Not connected right now", off.Header);
+    }
 }

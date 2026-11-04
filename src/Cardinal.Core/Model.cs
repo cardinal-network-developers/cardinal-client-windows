@@ -4,10 +4,28 @@ using System.Text.Json.Nodes;
 namespace Cardinal.Core;
 
 /// <summary>One person this person talks to.</summary>
-public sealed record Person(string Name, string Id, bool Trusted, bool Introductions, int Unread, string Preview)
+public sealed record Person(
+    string Name,
+    string Id,
+    bool Trusted,
+    bool Introductions,
+    int Unread,
+    string Preview,
+    bool Connected = false,
+    bool Relayed = false)
 {
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
     public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
+
+    /// <summary>How this device is in touch with them right now.</summary>
+    public string Connection => (Connected, Relayed) switch
+    {
+        (false, _) => "Not connected right now",
+        (true, true) => "Connected through an always-on device",
+        (true, false) => "Connected directly",
+    };
+
+    public string Header => $"{Standing} · {Connection}";
     public bool HasUnread => Unread > 0;
 
     public static Person From(JsonNode c)
@@ -22,7 +40,9 @@ public sealed record Person(string Name, string Id, bool Trusted, bool Introduct
             c["trusted"]?.GetValue<bool>() ?? false,
             c["introductions"]?.GetValue<bool>() ?? true,
             c["unread"]?.GetValue<int>() ?? 0,
-            preview);
+            preview,
+            c["connected"]?.GetValue<bool>() ?? false,
+            c["relayed"]?.GetValue<bool>() ?? false);
     }
 }
 

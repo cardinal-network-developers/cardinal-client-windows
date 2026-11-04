@@ -115,7 +115,7 @@
                             <Button DockPanel.Dock="Right" Content="Call" Click="OnCall" />
                             <StackPanel>
                                 <TextBlock Text="{Binding Current.Name}" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Current.Standing}" Style="{StaticResource Small}" />
+                                <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
