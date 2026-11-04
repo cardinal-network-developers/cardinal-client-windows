@@ -222,9 +222,11 @@
                                    Style="{StaticResource Dim}" Margin="0,0,0,18" />
                         <TextBlock Text="Invite someone" Style="{StaticResource Heading}" Margin="0,0,0,8" />
                         <CheckBox x:Name="HostsOnly" Content="Reach them through always-on devices only" Margin="0,0,0,8" />
-                        <TextBlock Text="Where they can reach this device, if they are not on this network"
+                        <TextBlock Text="Where they can reach this device"
                                    Style="{StaticResource Dim}" Margin="0,0,0,4" />
-                        <TextBox x:Name="Address" Margin="0,0,0,8" AutomationProperties.Name="Where they can reach this device" />
+                        <TextBox x:Name="Address" Margin="0,0,0,4" AutomationProperties.Name="Where they can reach this device" />
+                        <TextBlock Text="Left empty, your always-on device answers, or this one on this network if you have none."
+                                   Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,0,0,8" />
                         <Button Content="Make an invitation" Style="{StaticResource Accent}" Click="OnInvite" HorizontalAlignment="Left" />
                         <StackPanel Margin="0,10,0,0" Visibility="{Binding Invitation, Converter={StaticResource ShownIfAny}}">
                             <TextBox Text="{Binding Invitation, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" />
