@@ -19,7 +19,10 @@ so it could not have been built, let alone checked, from Linux.
 
 ## Testing
 
-    CARDINAL_BIN=../node/target/debug/cardinal dotnet test tests/Cardinal.Core.Tests
+    CARDINAL_BIN=$PWD/../node/target/debug/cardinal dotnet test tests/Cardinal.Core.Tests
+
+The path must be absolute: the tests run from their own build directory, and
+skip the live test if they cannot find the daemon.
 
 This runs on Linux, and covers setup, an invitation, a conversation, read
 markers and a call with real Opus sound. The window itself has never been run:

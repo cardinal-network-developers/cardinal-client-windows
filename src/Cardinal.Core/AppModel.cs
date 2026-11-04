@@ -26,6 +26,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private string path = "";
     private string invitation = "";
     private string confirmRefuse = "";
+    private string naming = "";
+    private (string Id, string Name) named = ("", "");
     private SetupStep step = SetupStep.Start;
     private string pairingCode = "";
     private int[] asked = [];
@@ -53,6 +55,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string Path { get => path; private set => Set(ref path, value); }
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
     public string RefuseAsks { get => confirmRefuse; private set => Set(ref confirmRefuse, value); }
+    /// <summary>What the person is typing to call the one they are looking at.</summary>
+    public string Naming { get => naming; set => Set(ref naming, value); }
     public SetupStep Step { get => step; private set => Set(ref step, value); }
     public string PairingCode { get => pairingCode; private set => Set(ref pairingCode, value); }
     public string FirstAsked => asked.Length == 2 ? $"Word number {asked[0] + 1}" : "";
@@ -106,6 +110,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     {
         shownPage = next;
         Current = person;
+        FillNaming();
         Messages.Clear();
         RefuseAsks = "";
         if (next == Page.Files)
@@ -238,6 +243,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
             else
             {
                 Current = same;
+                FillNaming();
             }
         }
     }
@@ -287,6 +293,31 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         var who = Current.Id;
         await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text.Trim()))));
         await RefreshAsync();
+    }
+
+    public async Task RenameAsync()
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var (who, name) = (Current.Id, Naming);
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("name", name))));
+        await RefreshAsync();
+    }
+
+    /// <summary>A new name fills the field, unless the person is changing it.</summary>
+    private void FillNaming()
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        if (named.Id != Current.Id || Naming == named.Name)
+        {
+            Naming = Current.Name;
+        }
+        named = (Current.Id, Current.Name);
     }
 
     public async Task RegardAsync(string setting)

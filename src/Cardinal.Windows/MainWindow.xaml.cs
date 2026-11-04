@@ -119,6 +119,17 @@ public partial class MainWindow : Window
         Mute.Content = Mute.IsChecked == true ? "Unmute" : "Mute";
     }
 
+    private async void OnRename(object sender, RoutedEventArgs e) => await model.RenameAsync();
+
+    private async void OnNamingKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await model.RenameAsync();
+        }
+    }
+
     private async void OnDirect(object sender, RoutedEventArgs e) => await model.RegardAsync("trust");
 
     private async void OnHostsOnly(object sender, RoutedEventArgs e) => await model.RegardAsync("hosts-only");

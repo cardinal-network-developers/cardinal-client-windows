@@ -132,6 +132,12 @@
                         <StackPanel Margin="18,14">
                             <TextBlock Text="{Binding Current.Name, StringFormat=About {0}}" FontSize="18"
                                        FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <TextBlock Text="What you call them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                            <DockPanel Margin="0,0,0,14">
+                                <Button DockPanel.Dock="Right" Content="Rename" Click="OnRename" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding Naming, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNamingKey"
+                                         AutomationProperties.Name="What you call them" />
+                            </DockPanel>
                             <TextBlock Text="How your devices reach them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
                             <RadioButton x:Name="Direct" GroupName="Reach" Click="OnDirect" Margin="0,0,0,8"
                                          IsChecked="{Binding Current.Trusted, Mode=OneWay}">

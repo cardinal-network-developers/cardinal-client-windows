@@ -153,6 +153,23 @@ public class LiveTest(ITestOutputHelper output)
         }, "read travels back");
         Assert.EndsWith("· Read", ana.Messages[0].Line);
 
+        // What Ana calls Sam fills the field, typing is not undone by news, and
+        // Sam is told nothing.
+        Assert.Equal(toSam.Name, ana.Naming);
+        ana.Naming = "Samuel";
+        await ana.RefreshAsync();
+        Assert.Equal("Samuel", ana.Naming);
+        await ana.RenameAsync();
+        Assert.Equal("Samuel", ana.Current!.Name);
+        var listed = await a.Link.AskAsync(Request.Make("contacts"));
+        Assert.Equal("Samuel", listed["contacts"]![0]!["name"]!.GetValue<string>());
+        await sam.RefreshAsync();
+        Assert.Equal(toAna.Name, sam.People[0].Name);
+        // A name changed elsewhere, on another of Ana's devices, fills it too.
+        await a.Link.AskAsync(Request.Make("contact", ("who", toSam.Id), ("name", "Sam")));
+        await ana.RefreshAsync();
+        Assert.Equal("Sam", ana.Naming);
+
         await Until(async () =>
         {
             var c = await a.Link.AskAsync(Request.Make("contacts"));
