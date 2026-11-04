@@ -27,6 +27,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private string invitation = "";
     private string confirmRefuse = "";
     private string naming = "";
+    private readonly List<string> attaching = [];
+    private string attachedLine = "";
     private Message? replying;
     private Message? editing;
     private string doing = "";
@@ -58,6 +60,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string Path { get => path; private set => Set(ref path, value); }
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
     public string RefuseAsks { get => confirmRefuse; private set => Set(ref confirmRefuse, value); }
+    /// <summary>The files that go with the next message, said above the field.</summary>
+    public string AttachedLine { get => attachedLine; private set => Set(ref attachedLine, value); }
+
     /// <summary>What is being answered or changed, said above the field.</summary>
     public string Doing { get => doing; private set => Set(ref doing, value); }
     public Message? Editing => editing;
@@ -121,6 +126,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         Messages.Clear();
         RefuseAsks = "";
         StopDoing();
+        SendNoFiles();
         if (next == Page.Files)
         {
             Path = "";
@@ -297,18 +303,48 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
 
     public async Task SendAsync(string text)
     {
-        if (Current == null || string.IsNullOrWhiteSpace(text))
+        if (Current == null || (string.IsNullOrWhiteSpace(text) && attaching.Count == 0))
         {
             return;
         }
         var who = Current.Id;
         var (to, changing) = (replying?.Id, editing?.Id);
+        var files = new JsonArray(attaching.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
         StopDoing();
+        SendNoFiles();
         var request = changing != null
             ? Request.Make("edit-message", ("who", who), ("id", changing), ("text", text.Trim()))
-            : Request.Make("say", ("who", who), ("text", text.Trim()), ("reply_to", to));
+            : Request.Make("say", ("who", who), ("text", text.Trim()), ("reply_to", to), ("attach", files));
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
+    }
+
+    /// <summary>A file to go with the next message.</summary>
+    public void AddFile(string path)
+    {
+        attaching.Add(path);
+        AttachedLine = "Sending with your message: " + string.Join(", ", attaching.Select(System.IO.Path.GetFileName));
+    }
+
+    public void SendNoFiles()
+    {
+        attaching.Clear();
+        AttachedLine = "";
+    }
+
+    /// <summary>Saves a file that came with a message at `to`.</summary>
+    public async Task SaveFileAsync(Attached file, string to)
+    {
+        if (Current == null)
+        {
+            return;
+        }
+        var who = Current.Id;
+        var request = Request.Make("save-attachment", ("who", who), ("id", file.MessageId), ("index", file.Index), ("to", to));
+        if (await Do(() => service.AskAsync(request)))
+        {
+            Note = $"Saved {System.IO.Path.GetFileName(to)}";
+        }
     }
 
     public void StartReply(Message m)

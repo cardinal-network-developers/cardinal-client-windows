@@ -119,9 +119,17 @@
                             </StackPanel>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
+                            <Button DockPanel.Dock="Left" Content="📎" Click="OnAttach" Margin="0,0,8,0" Padding="8,2"
+                                    ToolTip="Attach a file" AutomationProperties.Name="Attach a file" />
                             <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource Accent}"
                                     Click="OnSend" Margin="8,0,0,0" />
                             <TextBox x:Name="Draft" KeyDown="OnDraftKey" AutomationProperties.Name="Your message" />
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="18,6,14,0"
+                                   Visibility="{Binding AttachedLine, Converter={StaticResource ShownIfAny}}">
+                            <Button DockPanel.Dock="Right" Content="Send no files" Click="OnSendNoFiles" />
+                            <TextBlock Text="{Binding AttachedLine}" Style="{StaticResource Small}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="18,6,14,0"
                                    Visibility="{Binding Doing, Converter={StaticResource ShownIfAny}}">
@@ -145,6 +153,17 @@
                                                          BorderThickness="0" Background="Transparent" Padding="0"
                                                          ContextMenu="{StaticResource MessageMenu}" />
                                             </Border>
+                                            <ItemsControl ItemsSource="{Binding Files}" Margin="0,3,0,0"
+                                                          HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                            <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                            <Button Content="Save" Click="OnSaveFile" Padding="8,1" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <ItemsControl ItemsSource="{Binding Shown}" Margin="0,3,0,0"
                                                           Visibility="{Binding HasReactions, Converter={StaticResource ShownIfAny}}"
                                                           HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">

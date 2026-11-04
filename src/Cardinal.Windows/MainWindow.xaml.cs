@@ -150,6 +150,31 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnAttach(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Attach a file" };
+        if (dialog.ShowDialog(this) == true)
+        {
+            model.AddFile(dialog.FileName);
+            Draft.Focus();
+        }
+    }
+
+    private void OnSendNoFiles(object sender, RoutedEventArgs e) => model.SendNoFiles();
+
+    private async void OnSaveFile(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not Attached file)
+        {
+            return;
+        }
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = file.Name };
+        if (dialog.ShowDialog(this) == true)
+        {
+            await model.SaveFileAsync(file, dialog.FileName);
+        }
+    }
+
     private void OnStopDoing(object sender, RoutedEventArgs e)
     {
         if (model.Editing != null)

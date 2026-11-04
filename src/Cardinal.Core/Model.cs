@@ -57,9 +57,14 @@ public sealed record Message(
     string? ReplyTo = null,
     bool Edited = false,
     IReadOnlyList<Reactions>? Reactions = null,
-    string? Quote = null)
+    string? Quote = null,
+    IReadOnlyList<Attached>? Attachments = null)
 {
     public IReadOnlyList<Reactions> Shown => Reactions ?? [];
+
+    public IReadOnlyList<Attached> Files => Attachments ?? [];
+
+    public bool HasText => Text.Length > 0 || Files.Count == 0;
 
     public bool HasReactions => Shown.Count > 0;
 
@@ -74,6 +79,11 @@ public sealed record Message(
             r["count"]?.GetValue<int>() ?? 1,
             r["mine"]?.GetValue<bool>() ?? false,
             id)).ToList() ?? [];
+        var files = m["attachments"]?.AsArray().Select((a, i) => new Attached(
+            a!["name"]!.GetValue<string>(),
+            a["size"]?.GetValue<long>(),
+            i,
+            id)).ToList() ?? [];
         return new Message(
             id,
             m["mine"]?.GetValue<bool>() ?? false,
@@ -83,16 +93,24 @@ public sealed record Message(
             Words.MessageLine(time, state, name, now, edited),
             m["reply_to"]?.GetValue<string>(),
             edited,
-            reactions);
+            reactions,
+            null,
+            files);
     }
 
     /// <summary>The same message, drawn the same: reactions by what they say.</summary>
     public bool Equals(Message? other) =>
         other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
         && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote
-        && Shown.SequenceEqual(other.Shown);
+        && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files);
 
     public override int GetHashCode() => HashCode.Combine(Id, Text, Line, Quote);
+}
+
+/// <summary>A file that came with a message.</summary>
+public sealed record Attached(string Name, long? Size, int Index, string MessageId)
+{
+    public string Line => Size is { } n ? $"{Name} · {Words.Size(n)}" : Name;
 }
 
 /// <summary>One reaction to a message, with how many gave it.</summary>

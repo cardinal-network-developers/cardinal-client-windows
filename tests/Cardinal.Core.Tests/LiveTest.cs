@@ -185,6 +185,20 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => { await sam.RefreshAsync(); return sam.Messages.Count == 1; }, "taken back");
         Assert.Equal("Replying to a message that was deleted", sam.Messages[0].Quote);
 
+        // A file with a message, saved whole on the other side.
+        var plans = System.IO.Path.Combine(root, "plans.pdf");
+        await File.WriteAllBytesAsync(plans, Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7)).ToArray());
+        ana.AddFile(plans);
+        Assert.Equal("Sending with your message: plans.pdf", ana.AttachedLine);
+        await ana.SendAsync("the plans");
+        Assert.Equal("", ana.AttachedLine);
+        await Until(async () => { await sam.RefreshAsync(); return sam.Messages.Any(m => m.Files.Count == 1); }, "the file");
+        var file = sam.Messages.First(m => m.Files.Count == 1).Files[0];
+        Assert.Equal("plans.pdf · 300.0 kB", file.Line);
+        var got = System.IO.Path.Combine(root, "got.pdf");
+        await sam.SaveFileAsync(file, got);
+        Assert.Equal(await File.ReadAllBytesAsync(plans), await File.ReadAllBytesAsync(got));
+
         // A name changed elsewhere, on another of Ana's devices, fills it too.
         await a.Link.AskAsync(Request.Make("contact", ("who", toSam.Id), ("name", "Sam")));
         await ana.RefreshAsync();
