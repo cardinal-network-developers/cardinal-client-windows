@@ -176,7 +176,7 @@ public class WordsTest
         var now = DateTime.Now;
         var theirs = Message.From(JsonNode.Parse("""{"id": "1", "mine": false, "from": "Ana", "text": "hello", "attachments": [{"name": "a.txt", "size": 3}]}""")!, "Garden", now, group: true);
         Assert.Equal("Ana", theirs.Writer);
-        Assert.False(theirs.Files.Single().Savable);
+        Assert.True(theirs.Files.Single().Savable);
         var mine = Message.From(JsonNode.Parse("""{"id": "2", "mine": true, "from": "You", "text": "hi", "state": "read", "read_by": 2}""")!, "Garden", now, group: true);
         Assert.Null(mine.Writer);
         Assert.Equal("Read", mine.Line);

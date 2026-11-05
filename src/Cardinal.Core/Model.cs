@@ -209,8 +209,7 @@ public sealed record Message(
             a["size"]?.GetValue<long>(),
             i,
             id,
-            a["type"]?.GetValue<string>() ?? "",
-            Savable: !group)).ToList() ?? [];
+            a["type"]?.GetValue<string>() ?? "")).ToList() ?? [];
         return new Message(
             id,
             mine,

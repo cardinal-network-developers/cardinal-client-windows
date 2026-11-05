@@ -329,8 +329,10 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
         // The service counts the devices this one links with; this person is on it too.
-        var linked = call["linked"]?.GetValue<int>();
-        CallCount = state == "live" && linked is { } n ? Words.OnTheCall(n + 1) : "";
+        // How many the service can tell are on it; an older one says only
+        // how many this device is linked with.
+        var people = call["people"]?.GetValue<int>() ?? call["linked"]?.GetValue<int>() + 1;
+        CallCount = state == "live" && people is { } n ? Words.OnTheCall(n) : "";
         Page = Page.Call;
         if (state == "live" && was != "live")
         {
@@ -381,9 +383,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         said = said.Select(m => m.ReplyTo == null
             ? m
             : m with { Quote = Words.ReplyingTo(said.FirstOrDefault(o => o.Id == m.ReplyTo), name) }).ToList();
-        // Only a person's pictures can be fetched: the service saves no file of a group's yet.
-        said = said.Select(m => !group && m.Files.Any(f => f.IsPicture)
-            ? m with { Attachments = m.Files.Select(f => f.IsPicture ? f with { Picture = PictureOf(id, f) } : f).ToList() }
+        said = said.Select(m => m.Files.Any(f => f.IsPicture)
+            ? m with { Attachments = m.Files.Select(f => f.IsPicture ? f with { Picture = PictureOf(talk, f) } : f).ToList() }
             : m).ToList();
         Replace(Messages, said);
         if (talk is Group g)
@@ -434,10 +435,10 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     /// A picture that came with a message, as a file here once fetched; until
     /// then nothing, and the conversation is drawn again when it comes.
     /// </summary>
-    private string? PictureOf(string who, Attached a)
+    private string? PictureOf(Talk talk, Attached a)
     {
         var dir = Kept("pictures");
-        var here = System.IO.Path.Combine(dir, $"{who}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
+        var here = System.IO.Path.Combine(dir, $"{talk.Id}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
         if (File.Exists(here))
         {
             return here;
@@ -445,7 +446,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         if (fetching.Add(here))
         {
             Directory.CreateDirectory(dir);
-            var request = Request.Make("save-attachment", ("who", who), ("id", a.MessageId), ("index", a.Index), ("to", here));
+            var request = Request.Make("save-attachment", Whose(talk), ("id", a.MessageId), ("index", a.Index), ("to", here));
             _ = FetchPictureAsync(request, here);
         }
         return null;
