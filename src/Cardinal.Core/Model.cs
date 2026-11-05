@@ -166,6 +166,11 @@ public static class Words
 
     public static string QrButton(bool showing) => showing ? "Hide QR code" : "Show QR code";
 
+    /// <summary>What the call page says when this computer's sound goes wrong.</summary>
+    public const string NoMicrophone = "Cardinal cannot use this computer's microphone, so they cannot hear you.";
+    public const string NoSpeakers = "Cardinal cannot use this computer's speakers, so you cannot hear them.";
+    public const string QuietMicrophone = "No sound is coming from your microphone. Check that it is on and not muted.";
+
     /// <summary>How long an invitation lasts, said under it.</summary>
     public const string InvitationLasts = "It works once, and stops working after 30 days.";
 

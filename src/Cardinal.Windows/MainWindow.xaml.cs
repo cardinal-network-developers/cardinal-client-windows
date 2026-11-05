@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
     private readonly AppModel model;
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
+    private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
     {
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
         model = new AppModel(service);
         DataContext = model;
         model.CallLive += OnCallLive;
+        listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? "";
         ((INotifyCollectionChanged)model.Messages).CollectionChanged += (_, _) => Scroller.ScrollToBottom();
         Activated += (_, _) =>
         {
@@ -49,9 +52,19 @@ public partial class MainWindow : Window
     {
         if (live)
         {
-            sound = await Sound.StartAsync(service);
+            try
+            {
+                sound = await Sound.StartAsync(service);
+                listening.Start();
+            }
+            catch (IOException)
+            {
+                // The service went; the window says so on its own.
+            }
             return;
         }
+        listening.Stop();
+        CallTrouble.Text = "";
         Mute.IsChecked = false;
         if (sound != null)
         {

@@ -24,6 +24,10 @@ public class WordsTest
         {
             Assert.DoesNotContain(word, hostsOnly.Standing, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(word, Words.CallsOff("Ben"), StringComparison.OrdinalIgnoreCase);
+            foreach (var said in new[] { Words.NoMicrophone, Words.NoSpeakers, Words.QuietMicrophone })
+            {
+                Assert.DoesNotContain(word, said, StringComparison.OrdinalIgnoreCase);
+            }
         }
     }
 

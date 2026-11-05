@@ -328,6 +328,9 @@
                                       Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
                         <Button Content="End call" MinWidth="120" Click="OnEndCall" />
                     </StackPanel>
+                    <!-- Its room is kept, so that nothing moves under the pointer when it speaks. -->
+                    <TextBlock x:Name="CallTrouble" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
+                               MinHeight="40" Margin="0,14,0,0" HorizontalAlignment="Center" />
                 </StackPanel>
 
                 <!-- A note -->
