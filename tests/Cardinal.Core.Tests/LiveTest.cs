@@ -385,6 +385,29 @@ public class LiveTest(ITestOutputHelper output)
     }
 
     [SkippableFact]
+    public async Task TheWindowSaysWhetherTheMachineIsPluggedIn()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var d = new Daemon(root, "Ana");
+        var plugged = false;
+        var app = new AppModel(d.Link) { PluggedIn = () => plugged };
+        await app.TellConditionsAsync();
+        var said = await d.Link.AskAsync(Request.Make("conditions"));
+        Assert.False(said["plugged_in"]!.GetValue<bool>());
+        Assert.False(said["helps"]!.GetValue<bool>());
+        plugged = true;
+        await app.TellConditionsAsync();
+        said = await d.Link.AskAsync(Request.Make("conditions"));
+        Assert.True(said["helps"]!.GetValue<bool>());
+        // A window that cannot tell says nothing.
+        app.PluggedIn = () => null;
+        await app.TellConditionsAsync();
+        said = await d.Link.AskAsync(Request.Make("conditions"));
+        Assert.True(said["plugged_in"]!.GetValue<bool>());
+    }
+
+    [SkippableFact]
     public async Task AGroupIsMadeOfferedJoinedTalkedInAndCalled()
     {
         Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");

@@ -188,11 +188,46 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Whether this machine runs on mains power, as the window can tell, or
+    /// null if it cannot.
+    /// </summary>
+    public Func<bool?>? PluggedIn { get; set; }
+
+    /// <summary>
+    /// Tells the service whether this machine is plugged in, which it cannot
+    /// read for itself here: plugged in, it helps others, carrying calls and
+    /// relaying. Said when the service starts and whenever the power changes.
+    /// </summary>
+    public async Task TellConditionsAsync()
+    {
+        if (PluggedIn?.Invoke() is not bool plugged)
+        {
+            return;
+        }
+        try
+        {
+            await service.AskAsync(Request.Make("conditions", ("plugged_in", plugged), ("metered", false)));
+        }
+        catch (ServiceError)
+        {
+        }
+        catch (IOException)
+        {
+        }
+    }
+
     /// <summary>Follows the service until cancelled.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
+        var wasAlive = false;
         await foreach (var alive in service.NewsAsync(ct))
         {
+            if (alive && !wasAlive)
+            {
+                await TellConditionsAsync();
+            }
+            wasAlive = alive;
             if (alive)
             {
                 await RefreshAsync();

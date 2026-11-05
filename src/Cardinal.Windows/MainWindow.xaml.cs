@@ -37,7 +37,18 @@ public partial class MainWindow : Window
             _ = model.RefreshAsync();
         };
         Deactivated += (_, _) => model.Looking = false;
-        Closed += (_, _) => closing.Cancel();
+        model.PluggedIn = () => SystemParameters.PowerLineStatus switch
+        {
+            PowerLineStatus.Online => true,
+            PowerLineStatus.Offline => false,
+            _ => null,
+        };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
+        Closed += (_, _) =>
+        {
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower;
+            closing.Cancel();
+        };
         Loaded += async (_, _) =>
         {
             try
@@ -48,6 +59,15 @@ public partial class MainWindow : Window
             {
             }
         };
+    }
+
+    /// <summary>Plugged in or unplugged: the service is told.</summary>
+    private void OnPower(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.StatusChange)
+        {
+            Dispatcher.BeginInvoke(async () => await model.TellConditionsAsync());
+        }
     }
 
     private async void OnCallLive(bool live)
