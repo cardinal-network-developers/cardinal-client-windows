@@ -117,6 +117,93 @@ public class LiveTest(ITestOutputHelper output)
         _ = d;
     }
 
+    /// <summary>
+    /// After a call that starts a refresh and returns: a window does all on
+    /// one thread, but here the refresh it started would run beside the next.
+    /// </summary>
+    private static async Task Settled(AppModel app)
+    {
+        await Task.Delay(300);
+        await app.RefreshAsync();
+    }
+
+    [SkippableFact]
+    public async Task FilesGoBetweenTwoPeople()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        var ana = new AppModel(a.Link);
+        var sam = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await sam.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); await sam.RefreshAsync(); return ana.People.Count == 1 && sam.People.Count == 1; }, "they meet");
+
+        // Sam adds a file to the folder he shares with Ana.
+        var plan = Path.Combine(root, "plan.txt");
+        File.WriteAllText(plan, "the plan\n");
+        sam.Show(Page.Files);
+        await Settled(sam);
+        Assert.Equal("Files", sam.FilesTitle);
+        Assert.True(sam.Files.Single().Category);
+        await sam.OpenAsync(sam.Files.Single());
+        Assert.True(sam.Place.Category);
+        await sam.OpenAsync(sam.Files.Single());
+        Assert.True(sam.Place.Shared);
+        Assert.StartsWith("Shared with", sam.FilesNote);
+        await sam.AddFilesAsync([plan]);
+        Assert.Contains(sam.Files, f => f.Name == "plan.txt");
+
+        // Ana opens it, and keeps a copy.
+        ana.Show(Page.Files);
+        await Settled(ana);
+        await ana.OpenAsync(ana.Files.Single());
+        await ana.OpenAsync(ana.Files.Single());
+        await Until(async () => { await ana.RefreshAsync(); return ana.Files.Any(f => f.Name == "plan.txt"); }, "the plan at Ana's");
+        string? opened = null;
+        ana.Opening += f => opened = f;
+        await ana.OpenAsync(ana.Files.Single(f => f.Name == "plan.txt"));
+        Assert.Equal("the plan\n", File.ReadAllText(opened!));
+        await ana.SaveToMineAsync(ana.Files.Single(f => f.Name == "plan.txt"));
+        Assert.Equal("Saved to your files", ana.Note);
+
+        // At the top of her files: share it with a word, rename, delete, a folder.
+        ana.UpFolder();
+        await Settled(ana);
+        ana.UpFolder();
+        await Settled(ana);
+        var mine = ana.Files.Single(f => f.Name == "plan.txt");
+        var who = (await ana.SharableAsync()).Single();
+        await ana.ShareAsync(mine, who.Id, who.Name, "here it is");
+        var samsAna = sam.People.Single().Id;
+        await Until(async () =>
+        {
+            var said = await b.Link.AskAsync(Request.Make("messages", ("who", samsAna)));
+            return said["messages"]!.AsArray().Any(m => m!["text"]!.GetValue<string>() == "here it is"
+                && m["attachments"]!.AsArray().Single()!["name"]!.GetValue<string>() == "plan.txt");
+        }, "the message at Sam's");
+        await ana.RenameAsync(mine, "plan-2.txt");
+        Assert.Contains(ana.Files, f => f.Name == "plan-2.txt");
+        await ana.DeleteAsync(ana.Files.Single(f => f.Name == "plan-2.txt"));
+        Assert.DoesNotContain(ana.Files, f => f.Name.StartsWith("plan", StringComparison.Ordinal));
+        await ana.NewFolderAsync("trip");
+        Assert.Contains(ana.Files, f => f.Name == "trip" && f.Folder);
+
+        // A picture that comes with a message is shown.
+        var picture = Path.Combine(root, "photo.png");
+        File.WriteAllBytes(picture, Enumerable.Range(0, 30_000).Select(n => (byte)(n * 7 % 251)).ToArray());
+        sam.Show(Page.Chat, sam.People.Single());
+        sam.AddFile(picture);
+        await sam.SendAsync("a picture");
+        ana.Show(Page.Chat, ana.People.Single());
+        await Until(async () => { await ana.RefreshAsync(); return ana.Messages.Any(m => m.Files.Any(f => f.Picture != null)); }, "the picture here");
+        var shown = ana.Messages.SelectMany(m => m.Files).Single(f => f.IsPicture);
+        Assert.Equal(File.ReadAllBytes(picture), File.ReadAllBytes(shown.Picture!));
+    }
+
     [SkippableFact]
     public async Task TwoPeopleMeetTalkAndCall()
     {

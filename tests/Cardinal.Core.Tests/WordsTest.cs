@@ -32,6 +32,15 @@ public class WordsTest
     }
 
     [Fact]
+    public void AFolderSaysWhatItIs()
+    {
+        Assert.Equal(("Files", "Your Cardinal folder, the same on every device you own"), new Place("mine").Heading(""));
+        Assert.Equal(("People", "A folder for each person you know, shared with them"), new Place("category").Heading("People"));
+        Assert.Equal(("Ana", "Shared with Ana: you both see what is here"), new Place("shared", "1", "Ana").Heading("People/Ana"));
+        Assert.Equal(("trip", "Work/trip"), new Place("mine").Heading("Work/trip"));
+    }
+
+    [Fact]
     public void AQrCodeWaitsToBeAskedFor()
     {
         Assert.Equal("Show QR code", Words.QrButton(false));

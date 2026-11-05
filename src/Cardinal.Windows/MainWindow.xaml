@@ -159,9 +159,17 @@
                                                           HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                            <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                            <Button Content="Save" Click="OnSaveFile" Padding="8,1" />
+                                                        <StackPanel Margin="0,2,0,0">
+                                                            <!-- A picture shows, once it is here; a click opens it. -->
+                                                            <Image Source="{Binding Picture}" MaxWidth="260" MaxHeight="220"
+                                                                   HorizontalAlignment="Left" Stretch="Uniform" Cursor="Hand"
+                                                                   MouseLeftButtonUp="OnPicture" Margin="0,0,0,4"
+                                                                   AutomationProperties.Name="{Binding Name}"
+                                                                   Visibility="{Binding Picture, Converter={StaticResource ShownIfAny}}" />
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                <Button Content="Save" Click="OnSaveFile" Padding="8,1" />
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -228,21 +236,35 @@
                 <!-- Files -->
                 <DockPanel Margin="24,18" Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Files}">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-                        <Button DockPanel.Dock="Right" Content="Up one folder" Click="OnUp"
-                                Visibility="{Binding Path, Converter={StaticResource ShownIfAny}}" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Up one folder" Click="OnUp" Margin="0,0,8,0"
+                                    Visibility="{Binding Path, Converter={StaticResource ShownIfAny}}" />
+                            <!-- A folder of people holds nothing else. -->
+                            <Button Content="Add files" Click="OnAddFiles" Margin="0,0,8,0"
+                                    Visibility="{Binding Place.Category, Converter={StaticResource ShownIfNone}}" />
+                            <Button Content="New folder" Click="OnNewFolder"
+                                    Visibility="{Binding Place.Category, Converter={StaticResource ShownIfNone}}" />
+                        </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="Files" Style="{StaticResource Title}" />
-                            <TextBlock Text="Your Cardinal folder, the same on every device you own" Style="{StaticResource Dim}" />
-                            <TextBlock Text="{Binding Path}" Style="{StaticResource Dim}" />
+                            <TextBlock Text="{Binding FilesTitle}" Style="{StaticResource Title}" />
+                            <TextBlock Text="{Binding FilesNote}" Style="{StaticResource Dim}" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
-                    <ListBox ItemsSource="{Binding Files}" MouseDoubleClick="OnFile" BorderThickness="0">
+                    <ListBox ItemsSource="{Binding Files}" MouseDoubleClick="OnFile" KeyDown="OnFileKey" BorderThickness="0"
+                             HorizontalContentAlignment="Stretch">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="0,4">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Facts}" Style="{StaticResource Small}" />
-                                </StackPanel>
+                                <DockPanel Margin="0,4">
+                                    <Button DockPanel.Dock="Right" Content="⋯" Click="OnFileMenu" Padding="10,2"
+                                            AutomationProperties.Name="{Binding Name, StringFormat=What to do with {0}}"
+                                            Visibility="{Binding Handled, Converter={StaticResource ShownIfAny}}" />
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontSize="18" Margin="0,0,10,0"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Facts}" Style="{StaticResource Small}" />
+                                    </StackPanel>
+                                </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

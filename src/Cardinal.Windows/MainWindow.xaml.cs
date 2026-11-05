@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         model = new AppModel(service);
         DataContext = model;
         model.CallLive += OnCallLive;
+        model.Opening += OnOpening;
         listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? "";
         ((INotifyCollectionChanged)model.Messages).CollectionChanged += (_, _) => Scroller.ScrollToBottom();
         Activated += (_, _) =>
@@ -243,11 +244,117 @@ public partial class MainWindow : Window
 
     private async void OnRefuse(object sender, RoutedEventArgs e) => await model.RefuseAsync();
 
-    private void OnFile(object sender, MouseButtonEventArgs e)
+    private async void OnFile(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBox { SelectedItem: FileEntry f })
         {
-            model.OpenFolder(f);
+            await model.OpenAsync(f);
+        }
+    }
+
+    private async void OnFileKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is ListBox { SelectedItem: FileEntry f })
+        {
+            await model.OpenAsync(f);
+        }
+    }
+
+    /// <summary>Opens a file in the application Windows opens such files with.</summary>
+    private void OnOpening(string file)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, $"Nothing on this computer opens {System.IO.Path.GetFileName(file)}.", "Cardinal");
+        }
+    }
+
+    private void OnPicture(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Attached { Picture: { } file } })
+        {
+            model.OpenHere(file);
+        }
+    }
+
+    /// <summary>What can be done with a file or folder.</summary>
+    private void OnFileMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: FileEntry f } button)
+        {
+            return;
+        }
+        var menu = new ContextMenu { PlacementTarget = button };
+        void Add(string words, Action act)
+        {
+            var item = new MenuItem { Header = words };
+            item.Click += (_, _) => act();
+            menu.Items.Add(item);
+        }
+        if (!f.Folder)
+        {
+            Add("Open", async () => await model.OpenAsync(f));
+            Add("Save as…", async () =>
+            {
+                var dialog = new Microsoft.Win32.SaveFileDialog { FileName = f.Name };
+                if (dialog.ShowDialog(this) == true)
+                {
+                    await model.SaveAsAsync(f, dialog.FileName);
+                }
+            });
+        }
+        if (model.Place.Shared)
+        {
+            Add("Save to my files", async () => await model.SaveToMineAsync(f));
+        }
+        Add("Share with…", async () =>
+        {
+            var people = await model.SharableAsync();
+            var share = new ShareWindow(f.Name, people) { Owner = this };
+            if (share.ShowDialog() == true && share.Chosen is { } who)
+            {
+                await model.ShareAsync(f, who.Id, who.Name, share.Message);
+            }
+        });
+        Add("Rename", async () =>
+        {
+            var name = NameWindow.Ask(this, "Rename", f.Name, "Rename");
+            if (name != null)
+            {
+                await model.RenameAsync(f, name);
+            }
+        });
+        Add("Delete", async () =>
+        {
+            var detail = model.Place.Shared ? $"It goes for {model.Place.Name} too." : "It goes from all your devices.";
+            var sure = MessageBox.Show(this, detail, $"Delete {f.Name}?", MessageBoxButton.OKCancel, MessageBoxImage.None, MessageBoxResult.Cancel);
+            if (sure == MessageBoxResult.OK)
+            {
+                await model.DeleteAsync(f);
+            }
+        });
+        menu.IsOpen = true;
+    }
+
+    private async void OnAddFiles(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true };
+        if (dialog.ShowDialog(this) == true)
+        {
+            await model.AddFilesAsync(dialog.FileNames);
+        }
+    }
+
+    private async void OnNewFolder(object sender, RoutedEventArgs e)
+    {
+        var name = NameWindow.Ask(this, "New folder", "", "Make");
+        if (name != null)
+        {
+            await model.NewFolderAsync(name);
         }
     }
 

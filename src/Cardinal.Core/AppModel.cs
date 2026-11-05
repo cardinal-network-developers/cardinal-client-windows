@@ -44,6 +44,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private bool looking = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    /// <summary>A file is here to open in the application that opens such files.</summary>
+    public event Action<string>? Opening;
     /// <summary>A call has gone live, or stopped being.</summary>
     public event Action<bool>? CallLive;
 
@@ -60,6 +62,32 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string Note { get => note; private set => Set(ref note, value); }
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
+
+    private Place place = new();
+
+    /// <summary>What the folder shown is, as the service says.</summary>
+    public Place Place
+    {
+        get => place;
+        private set
+        {
+            Set(ref place, value);
+            var (title, note) = value.Heading(Path);
+            FilesTitle = title;
+            FilesNote = note;
+        }
+    }
+
+    private string filesTitle = "Files";
+    private string filesNote = "";
+    public string FilesTitle { get => filesTitle; private set => Set(ref filesTitle, value); }
+    public string FilesNote { get => filesNote; private set => Set(ref filesNote, value); }
+
+    /// <summary>Where this window keeps what it fetched to open or to show.</summary>
+    private static string Kept(string what) =>
+        System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Cardinal", what);
+
+    private readonly HashSet<string> fetching = [];
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
     public Qr? InvitationQr { get => invitationQr; private set => Set(ref invitationQr, value); }
     /// <summary>Whether the invitation is shown as a QR code too. It waits to be asked for.</summary>
@@ -285,6 +313,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         said = said.Select(m => m.ReplyTo == null
             ? m
             : m with { Quote = Words.ReplyingTo(said.FirstOrDefault(o => o.Id == m.ReplyTo), name) }).ToList();
+        said = said.Select(m => m.Files.Any(f => f.IsPicture)
+            ? m with { Attachments = m.Files.Select(f => f.IsPicture ? f with { Picture = PictureOf(id, f) } : f).ToList() }
+            : m).ToList();
         Replace(Messages, said);
         if ((Current?.Unread ?? 0) > 0 && Looking)
         {
@@ -297,15 +328,143 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         var reply = await service.AskAsync(Request.Make("files", ("path", Path)));
         var now = DateTime.Now;
         Replace(Files, reply["files"]!.AsArray().Select(f => FileEntry.From(f!, now)).ToList());
+        Place = Place.From(reply["place"]);
     }
 
-    public void OpenFolder(FileEntry entry)
+    /// <summary>
+    /// A picture that came with a message, as a file here once fetched; until
+    /// then nothing, and the conversation is drawn again when it comes.
+    /// </summary>
+    private string? PictureOf(string who, Attached a)
+    {
+        var dir = Kept("pictures");
+        var here = System.IO.Path.Combine(dir, $"{who}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
+        if (File.Exists(here))
+        {
+            return here;
+        }
+        if (fetching.Add(here))
+        {
+            Directory.CreateDirectory(dir);
+            var request = Request.Make("save-attachment", ("who", who), ("id", a.MessageId), ("index", a.Index), ("to", here));
+            _ = FetchPictureAsync(request, here);
+        }
+        return null;
+    }
+
+    /// <summary>Fetches a picture, then draws the conversation again, on the thread that asked.</summary>
+    private async Task FetchPictureAsync(JsonObject request, string here)
+    {
+        try
+        {
+            await service.AskAsync(request);
+        }
+        catch (Exception e) when (e is ServiceError or IOException)
+        {
+        }
+        fetching.Remove(here);
+        await RefreshAsync();
+    }
+
+    /// <summary>Goes into a folder, or opens a file in the application that opens it.</summary>
+    public async Task OpenAsync(FileEntry entry)
     {
         if (entry.Folder)
         {
-            Path = Path.Length == 0 ? entry.Name : $"{Path}/{entry.Name}";
-            _ = RefreshAsync();
+            Path = Words.Joined(Path, entry.Name);
+            await RefreshAsync();
+            return;
         }
+        var dir = System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString());
+        Directory.CreateDirectory(dir);
+        var here = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(entry.Name));
+        if (await Do(() => service.AskAsync(Request.Make("save", ("path", Words.Joined(Path, entry.Name)), ("to", here)))))
+        {
+            Opening?.Invoke(here);
+        }
+    }
+
+    /// <summary>Opens a file already here, such as a picture in a conversation.</summary>
+    public void OpenHere(string file) => Opening?.Invoke(file);
+
+    public void OpenFolder(FileEntry entry) => _ = OpenAsync(entry);
+
+    /// <summary>Saves a copy at `to` on this computer.</summary>
+    public async Task SaveAsAsync(FileEntry entry, string to)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("save", ("path", Words.Joined(Path, entry.Name)), ("to", to)))))
+        {
+            Note = $"Saved {System.IO.Path.GetFileName(to)}";
+        }
+    }
+
+    public async Task SaveToMineAsync(FileEntry entry)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("copy", ("from", Words.Joined(Path, entry.Name)), ("to", "")))))
+        {
+            Note = "Saved to your files";
+        }
+    }
+
+    /// <summary>Who a file can be shared with: name, id and category.</summary>
+    public async Task<List<(string Name, string Id, string Category)>> SharableAsync()
+    {
+        var reply = await service.AskAsync(Request.Make("contacts"));
+        return reply["contacts"]!.AsArray()
+            .Where(c => !(c!["refused"]?.GetValue<bool>() ?? false))
+            .Select(c => (c!["name"]!.GetValue<string>(), c["identity"]!.GetValue<string>(), c["category"]?.GetValue<string>() ?? "People"))
+            .OrderBy(c => c.Item3).ThenBy(c => c.Item1, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Puts a file in the folder shared with someone, with a message if one is written.</summary>
+    public async Task ShareAsync(FileEntry entry, string who, string name, string text)
+    {
+        var paths = new JsonArray(JsonValue.Create(Words.Joined(Path, entry.Name)));
+        if (await Do(() => service.AskAsync(Request.Make("share", ("who", who), ("paths", paths), ("text", text.Trim())))))
+        {
+            Note = $"Shared with {name}";
+        }
+        await RefreshAsync();
+    }
+
+    public async Task RenameAsync(FileEntry entry, string to)
+    {
+        if (!string.IsNullOrWhiteSpace(to) && to.Trim() != entry.Name)
+        {
+            await Do(() => service.AskAsync(Request.Make("move", ("from", Words.Joined(Path, entry.Name)), ("to", Words.Joined(Path, to.Trim())))));
+        }
+        await RefreshAsync();
+    }
+
+    public async Task DeleteAsync(FileEntry entry)
+    {
+        await Do(() => service.AskAsync(Request.Make("remove", ("path", Words.Joined(Path, entry.Name)))));
+        await RefreshAsync();
+    }
+
+    public async Task NewFolderAsync(string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            await Do(() => service.AskAsync(Request.Make("mkdir", ("path", Words.Joined(Path, name.Trim())))));
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Copies files from this computer into the folder shown.</summary>
+    public async Task AddFilesAsync(IReadOnlyList<string> from)
+    {
+        var added = 0;
+        foreach (var f in from)
+        {
+            if (await Do(() => service.AskAsync(Request.Make("put", ("from", f), ("to", Path)))))
+            {
+                added++;
+            }
+        }
+        Note = added == 1 ? $"Added {System.IO.Path.GetFileName(from[0])}" : $"Added {added} files";
+        await RefreshAsync();
     }
 
     public void UpFolder()

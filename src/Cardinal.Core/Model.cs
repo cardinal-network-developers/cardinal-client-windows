@@ -83,7 +83,8 @@ public sealed record Message(
             a!["name"]!.GetValue<string>(),
             a["size"]?.GetValue<long>(),
             i,
-            id)).ToList() ?? [];
+            id,
+            a["type"]?.GetValue<string>() ?? "")).ToList() ?? [];
         return new Message(
             id,
             m["mine"]?.GetValue<bool>() ?? false,
@@ -108,9 +109,12 @@ public sealed record Message(
 }
 
 /// <summary>A file that came with a message.</summary>
-public sealed record Attached(string Name, long? Size, int Index, string MessageId)
+public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null)
 {
     public string Line => Size is { } n ? $"{Name} · {Words.Size(n)}" : Name;
+
+    /// <summary>A picture, which a conversation shows.</summary>
+    public bool IsPicture => Kind.StartsWith("image/", StringComparison.Ordinal);
 }
 
 /// <summary>One reaction to a message, with how many gave it.</summary>
@@ -119,8 +123,14 @@ public sealed record Reactions(string Text, int Count, bool Mine, string Message
     public string Label => Count > 1 ? $"{Text} {Count}" : Text;
 }
 
-public sealed record FileEntry(string Name, bool Folder, string Facts)
+public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null)
 {
+    /// <summary>What it is, at a glance.</summary>
+    public string Icon => Category ? "👥" : Who != null ? "👤" : Folder ? "📁" : "📄";
+
+    /// <summary>Something a file can be done with: not a folder of people, nor someone's.</summary>
+    public bool Handled => !Category && Who == null;
+
     public static FileEntry From(JsonNode f, DateTime now)
     {
         var folder = f["folder"]?.GetValue<bool>() ?? false;
@@ -133,7 +143,38 @@ public sealed record FileEntry(string Name, bool Folder, string Facts)
         {
             facts.Add(Words.When(f["time"]!.GetValue<long>(), now));
         }
-        return new FileEntry(f["name"]!.GetValue<string>(), folder, string.Join(" · ", facts));
+        return new FileEntry(
+            f["name"]!.GetValue<string>(),
+            folder,
+            string.Join(" · ", facts),
+            f["category"]?.GetValue<bool>() ?? false,
+            f["who"]?.GetValue<string>());
+    }
+}
+
+/// <summary>What a folder of the Cardinal folder is, as the service says.</summary>
+public sealed record Place(string Kind = "", string? Who = null, string? Name = null)
+{
+    public bool Shared => Kind == "shared";
+
+    public bool Category => Kind == "category";
+
+    public static Place From(JsonNode? p) => new(
+        p?["kind"]?.GetValue<string>() ?? "",
+        p?["who"]?.GetValue<string>(),
+        p?["name"]?.GetValue<string>());
+
+    /// <summary>The page's title, and the line under it.</summary>
+    public (string Title, string Note) Heading(string path)
+    {
+        var last = path.Split('/').LastOrDefault(p => p.Length > 0);
+        return (Kind, last) switch
+        {
+            (_, null) => ("Files", "Your Cardinal folder, the same on every device you own"),
+            ("category", _) => (last, "A folder for each person you know, shared with them"),
+            ("shared", _) => (last, $"Shared with {Name ?? last}: you both see what is here"),
+            _ => (last, path),
+        };
     }
 }
 
@@ -165,6 +206,9 @@ public static class Words
     };
 
     public static string QrButton(bool showing) => showing ? "Hide QR code" : "Show QR code";
+
+    /// <summary>A path in a folder.</summary>
+    public static string Joined(string folder, string name) => folder.Length == 0 ? name : $"{folder}/{name}";
 
     /// <summary>What the call page says when this computer's sound goes wrong.</summary>
     public const string NoMicrophone = "Cardinal cannot use this computer's microphone, so they cannot hear you.";
