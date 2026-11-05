@@ -24,7 +24,13 @@ public class WordsTest
         {
             Assert.DoesNotContain(word, hostsOnly.Standing, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(word, Words.CallsOff("Ben"), StringComparison.OrdinalIgnoreCase);
-            foreach (var said in new[] { Words.NoMicrophone, Words.NoSpeakers, Words.QuietMicrophone })
+            var group = new[]
+            {
+                Words.People(3), Words.OnTheCall(3), Words.CallButton(true), Words.EndButton(true), Words.NoThanks,
+                Words.Offered("Ana", "Garden"), Words.WouldLikeYouToMeet("Ana", "Ben"),
+                Words.IntroducedWhoSaidYes("Ana", "Ben"),
+            };
+            foreach (var said in new[] { Words.NoMicrophone, Words.NoSpeakers, Words.QuietMicrophone }.Concat(group))
             {
                 Assert.DoesNotContain(word, said, StringComparison.OrdinalIgnoreCase);
             }
@@ -96,5 +102,88 @@ public class WordsTest
         Assert.Equal("Connected directly", (off with { Connected = true }).Connection);
         Assert.Equal("Connected through an always-on device", (off with { Connected = true, Relayed = true }).Connection);
         Assert.Equal("Trusted · Not connected right now", off.Header);
+    }
+
+    [Fact]
+    public void AGroupSaysHowManyAreInIt()
+    {
+        var g = Group.From(JsonNode.Parse("""
+            {"group": "ab", "name": "Garden", "members": 3, "admin": false, "introductions": true, "unread": 2,
+             "last": {"mine": false, "from": "Ana", "text": "hello", "time": 5}}
+            """)!);
+        Assert.Equal("3 people", g.Header);
+        Assert.Equal("3 people", g.InIt);
+        Assert.Equal("", new Person("Ben", "1", true, true, 0, "").InIt);
+        Assert.Equal("Ana: hello", g.Preview);
+        Assert.Equal("group", g.Key);
+        Assert.Equal("1 person", Words.People(1));
+        var mine = Group.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": {"mine": true, "text": "hi"}}""")!);
+        Assert.Equal("You: hi", mine.Preview);
+        var none = Group.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": null}""")!);
+        Assert.Equal("No messages yet", none.Preview);
+    }
+
+    [Fact]
+    public void PeopleAndGroupsAreListedMostRecentFirst()
+    {
+        var people = new Talk[] { new Person("Ana", "1", true, true, 0, "", Time: 30), new Person("Ben", "2", true, true, 0, "") };
+        var groups = new Talk[] { new Group("Garden", "g", 3, false, true, 0, "", 40), new Group("Choir", "h", 3, false, true, 0, "", 20) };
+        Assert.Equal(["Garden", "Ana", "Choir", "Ben"], Talk.Merged(people, groups, 100).Select(t => t.Name));
+        // A clock ahead counts as now, as the service counts it: the earlier of two at now stays first.
+        var ahead = new Talk[] { new Group("Garden", "g", 3, false, true, 0, "", 900) };
+        Assert.Equal(["Ana", "Garden", "Ben"], Talk.Merged(people, ahead, 30).Select(t => t.Name));
+    }
+
+    [Fact]
+    public void WhatWaitsForAnAnswerSaysWhat()
+    {
+        var offer = Asking.Offer(JsonNode.Parse("""{"group": "ab", "name": "Garden", "from": "Carol", "members": 3}""")!);
+        Assert.Equal("Carol added you to Garden.", offer.Text);
+        Assert.Equal("Join", offer.Yes);
+        Assert.Equal("No thanks", Words.NoThanks);
+        var meet = Asking.Introduction(JsonNode.Parse("""{"id": "1", "from": "Carol", "name": "Ana", "note": "you both garden", "group": null, "kind": "meet"}""")!);
+        Assert.Equal("Carol would like you to meet Ana.", meet.Text);
+        Assert.Equal("Meet", meet.Yes);
+        Assert.Equal("you both garden", meet.Note);
+        var met = Asking.Introduction(JsonNode.Parse("""{"id": "2", "from": "Carol", "name": "Ben", "note": null, "group": null, "kind": "introduced"}""")!);
+        Assert.Equal("Carol introduced you to Ben, who said yes.", met.Text);
+        Assert.Equal("Connect", met.Yes);
+    }
+
+    [Fact]
+    public void HowTwoPeopleMet()
+    {
+        Assert.Equal("You used their invitation", Words.Met(JsonNode.Parse("""{"how": "their invitation", "via": "QR code"}""")));
+        Assert.Equal("They used your invitation", Words.Met(JsonNode.Parse("""{"how": "your invitation"}""")));
+        Assert.Equal("Carol introduced you", Words.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": null}""")));
+        Assert.Equal("Carol introduced you in Garden", Words.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": "Garden"}""")));
+        Assert.Equal("", Words.Met(null));
+    }
+
+    [Fact]
+    public void AGroupCallSaysHowManyAreOnIt()
+    {
+        Assert.Equal("Call everyone", Words.CallButton(true));
+        Assert.Equal("Call", Words.CallButton(false));
+        Assert.Equal("Leave call", Words.EndButton(true));
+        Assert.Equal("End call", Words.EndButton(false));
+        Assert.Equal("3 on the call", Words.OnTheCall(3));
+    }
+
+    [Fact]
+    public void AMessageInAGroupSaysWhoWroteIt()
+    {
+        var now = DateTime.Now;
+        var theirs = Message.From(JsonNode.Parse("""{"id": "1", "mine": false, "from": "Ana", "text": "hello", "attachments": [{"name": "a.txt", "size": 3}]}""")!, "Garden", now, group: true);
+        Assert.Equal("Ana", theirs.Writer);
+        Assert.False(theirs.Files.Single().Savable);
+        var mine = Message.From(JsonNode.Parse("""{"id": "2", "mine": true, "from": "You", "text": "hi", "state": "read", "read_by": 2}""")!, "Garden", now, group: true);
+        Assert.Null(mine.Writer);
+        Assert.Equal("Read", mine.Line);
+        Assert.Equal("Replying to Ana: hello", Words.ReplyingTo(theirs, "Garden"));
+        // Between two people nobody is named: the conversation is with them.
+        var two = Message.From(JsonNode.Parse("""{"id": "3", "mine": false, "text": "hey"}""")!, "Ben", now);
+        Assert.Null(two.Writer);
+        Assert.Equal("Replying to Ben: hey", Words.ReplyingTo(two, "Ben"));
     }
 }

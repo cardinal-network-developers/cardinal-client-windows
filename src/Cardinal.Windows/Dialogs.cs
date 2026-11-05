@@ -40,9 +40,9 @@ public sealed class NameWindow : Window
 }
 
 /// <summary>
-/// Picks someone to share a file with, and a message if one is wanted: a file
-/// shared without one is in the folder shared with them, and not in the
-/// conversation.
+/// Picks someone, and a message if one is wanted: to share a file with, where
+/// a file shared without one is in the folder shared with them and not in the
+/// conversation; or to introduce someone to.
 /// </summary>
 public sealed class ShareWindow : Window
 {
@@ -54,17 +54,17 @@ public sealed class ShareWindow : Window
     public (string Name, string Id)? Chosen { get; private set; }
     public string Message => message.Text;
 
-    public ShareWindow(string what, List<(string Name, string Id, string Category)> all)
+    public ShareWindow(string title, string button, List<(string Name, string Id, string Category)> all)
     {
         this.all = all;
-        Title = $"Share {what}";
+        Title = title;
         Width = 380;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         System.Windows.Automation.AutomationProperties.SetName(search, "Search people");
         System.Windows.Automation.AutomationProperties.SetName(message, "A message, if you like");
-        var share = new Button { Content = "Share", IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
+        var share = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
         share.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
         search.TextChanged += (_, _) => Fill();
@@ -98,5 +98,76 @@ public sealed class ShareWindow : Window
             var shown = several ? $"{p.Name}  ·  {p.Category}" : p.Name;
             people.Items.Add(new ListBoxItem { Content = shown, Tag = (p.Name, p.Id) });
         }
+    }
+}
+
+/// <summary>
+/// Chooses several people: who is in a new group, with its name, or who to
+/// add to one.
+/// </summary>
+public sealed class ChooseWindow : Window
+{
+    private readonly TextBox name = new();
+    private readonly TextBox search = new();
+    private readonly StackPanel people = new();
+    private readonly List<(CheckBox Box, string Name, string Id)> boxes = [];
+
+    public string GroupName => name.Text.Trim();
+    public List<string> Chosen => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Id).ToList();
+
+    /// <param name="named">Whether it asks for a name: a new group's.</param>
+    public ChooseWindow(string title, string button, bool named, List<(string Name, string Id, string Category)> all)
+    {
+        Title = title;
+        Width = 380;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        System.Windows.Automation.AutomationProperties.SetName(name, "Name");
+        System.Windows.Automation.AutomationProperties.SetName(search, "Search people");
+        var ok = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = !named };
+        ok.Click += (_, _) => DialogResult = true;
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        // A group needs a name; people can be added to it later.
+        name.TextChanged += (_, _) => ok.IsEnabled = GroupName.Length > 0;
+        foreach (var p in all)
+        {
+            var box = new CheckBox { Content = p.Name, Margin = new Thickness(0, 3, 0, 3) };
+            boxes.Add((box, p.Name, p.Id));
+            people.Children.Add(box);
+        }
+        search.TextChanged += (_, _) =>
+        {
+            foreach (var b in boxes)
+            {
+                var shown = b.Name.Contains(search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase);
+                b.Box.Visibility = shown || b.Box.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            }
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+        var col = new StackPanel { Margin = new Thickness(16) };
+        if (named)
+        {
+            col.Children.Add(new TextBlock { Text = "Name", Margin = new Thickness(0, 0, 0, 4) });
+            col.Children.Add(name);
+            col.Children.Add(new TextBlock { Text = "Who is in it", Margin = new Thickness(0, 12, 0, 4) });
+        }
+        else
+        {
+            col.Children.Add(new TextBlock { Text = "Search people", Margin = new Thickness(0, 0, 0, 4) });
+        }
+        col.Children.Add(search);
+        col.Children.Add(new ScrollViewer
+        {
+            Content = people,
+            Height = 220,
+            Margin = new Thickness(0, 6, 0, 0),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        });
+        col.Children.Add(buttons);
+        Content = col;
+        Loaded += (_, _) => Keyboard.Focus(named ? name : search);
     }
 }

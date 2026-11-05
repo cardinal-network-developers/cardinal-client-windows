@@ -25,7 +25,9 @@ The path must be absolute: the tests run from their own build directory, and
 skip the live test if they cannot find the daemon.
 
 This runs on Linux, and covers setup, an invitation, a conversation, read
-markers and a call with real Opus sound. The window itself has never been run:
-it compiles here, and needs a Windows machine for the rest.
+markers and a call with real Opus sound; and with three people, a group made,
+joined and talked in, an introduction, and a group call in which every voice
+reaches everyone apart. The window itself has never been run: it compiles
+here, and needs a Windows machine for the rest.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.

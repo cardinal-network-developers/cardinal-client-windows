@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Cardinal.Core;
 using NAudio;
@@ -7,7 +8,10 @@ using NAudio.Wave;
 
 namespace Cardinal.Windows;
 
-/// <summary>A call's microphone and speakers.</summary>
+/// <summary>
+/// A call's microphone and speakers. In a group call the speakers play the
+/// voices mixed; in a call between two people, the one voice as it comes.
+/// </summary>
 public sealed class Sound : IAsyncDisposable
 {
     private static readonly WaveFormat Format = new(CallLine.Rate, 16, 1);
@@ -23,6 +27,7 @@ public sealed class Sound : IAsyncDisposable
     private int loudest;
     private bool quiet;
     private readonly BufferedWaveProvider heard;
+    private readonly Mixer? mixer;
     private readonly Channel<short[]> frames = Channel.CreateBounded<short[]>(
         new BoundedChannelOptions(8) { FullMode = BoundedChannelFullMode.DropOldest });
     private readonly List<short> gathered = [];
@@ -31,7 +36,7 @@ public sealed class Sound : IAsyncDisposable
 
     public bool Muted { get; set; }
 
-    private Sound(CallLine line)
+    private Sound(CallLine line, bool group)
     {
         this.line = line;
         heard = new BufferedWaveProvider(Format)
@@ -39,12 +44,13 @@ public sealed class Sound : IAsyncDisposable
             BufferDuration = TimeSpan.FromSeconds(1),
             DiscardOnBufferOverflow = true,
         };
+        mixer = group ? new Mixer() : null;
         // Either can fail without the other: a call with no speakers can
         // still be heard.
         try
         {
             speakers = new WaveOutEvent { DesiredLatency = 100 };
-            speakers.Init(heard);
+            speakers.Init(mixer != null ? new Mixed(mixer) : heard);
             speakers.Play();
         }
         catch (Exception e) when (e is MmException or InvalidOperationException)
@@ -67,9 +73,9 @@ public sealed class Sound : IAsyncDisposable
         listening = Task.Run(ListenAsync);
     }
 
-    public static async Task<Sound> StartAsync(ServiceLink service)
+    public static async Task<Sound> StartAsync(ServiceLink service, bool group)
     {
-        return new Sound(await CallLine.OpenAsync(service));
+        return new Sound(await CallLine.OpenAsync(service, group), group);
     }
 
     /// <summary>What the person should know about this computer's sound, if anything.</summary>
@@ -133,8 +139,13 @@ public sealed class Sound : IAsyncDisposable
         try
         {
             await line.ListenAsync(
-                pcm =>
+                (voice, pcm) =>
                 {
+                    if (mixer != null)
+                    {
+                        mixer.Add(voice, pcm);
+                        return;
+                    }
                     var bytes = new byte[pcm.Length * 2];
                     Buffer.BlockCopy(pcm, 0, bytes, 0, bytes.Length);
                     heard.AddSamples(bytes, 0, bytes.Length);
@@ -155,5 +166,18 @@ public sealed class Sound : IAsyncDisposable
         speakers?.Dispose();
         await Task.WhenAll(sending, listening);
         await line.DisposeAsync();
+    }
+}
+
+/// <summary>The mixed voices of a group call, as the speakers take sound.</summary>
+internal sealed class Mixed(Mixer mixer) : IWaveProvider
+{
+    public WaveFormat WaveFormat { get; } = new(CallLine.Rate, 16, 1);
+
+    public int Read(byte[] buffer, int offset, int count)
+    {
+        var whole = count & ~1;
+        mixer.Read(MemoryMarshal.Cast<byte, short>(buffer.AsSpan(offset, whole)));
+        return whole;
     }
 }

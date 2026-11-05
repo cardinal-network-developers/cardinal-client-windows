@@ -3,6 +3,34 @@ using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
 
+/// <summary>
+/// Someone or a group to talk to: what the list on the left holds, the most
+/// recent first.
+/// </summary>
+public abstract record Talk(string Name, string Id, int Unread, string Preview, long? Time)
+{
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
+    public bool HasUnread => Unread > 0;
+    public bool IsGroup => this is Group;
+
+    /// <summary>What a request names it by: `who` for a person, `group` for a group.</summary>
+    public abstract string Key { get; }
+
+    /// <summary>The line under its name, at the top of the conversation.</summary>
+    public abstract string Header { get; }
+
+    /// <summary>How many are in it, beside its name in the list: nothing for a person.</summary>
+    public virtual string InIt => "";
+
+    /// <summary>
+    /// People and groups as one list, most recent first, each list keeping the
+    /// service's order. A time ahead of now counts as now, as the service
+    /// counts it, so that a fast clock pins nobody to the top.
+    /// </summary>
+    public static List<Talk> Merged(IEnumerable<Talk> people, IEnumerable<Talk> groups, long now) =>
+        people.Concat(groups).OrderByDescending(t => t.Time is { } at ? Math.Min(at, now) : long.MinValue).ToList();
+}
+
 /// <summary>One person this person talks to.</summary>
 public sealed record Person(
     string Name,
@@ -12,9 +40,9 @@ public sealed record Person(
     int Unread,
     string Preview,
     bool Connected = false,
-    bool Relayed = false)
+    bool Relayed = false,
+    long? Time = null) : Talk(Name, Id, Unread, Preview, Time)
 {
-    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
     public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
 
     /// <summary>How this device is in touch with them right now.</summary>
@@ -25,8 +53,8 @@ public sealed record Person(
         (true, false) => "Connected directly",
     };
 
-    public string Header => $"{Standing} · {Connection}";
-    public bool HasUnread => Unread > 0;
+    public override string Key => "who";
+    public override string Header => $"{Standing} · {Connection}";
 
     public static Person From(JsonNode c)
     {
@@ -42,7 +70,98 @@ public sealed record Person(
             c["unread"]?.GetValue<int>() ?? 0,
             preview,
             c["connected"]?.GetValue<bool>() ?? false,
-            c["relayed"]?.GetValue<bool>() ?? false);
+            c["relayed"]?.GetValue<bool>() ?? false,
+            last?["time"]?.GetValue<long>());
+    }
+}
+
+/// <summary>A group this person is in.</summary>
+public sealed record Group(
+    string Name,
+    string Id,
+    int Members,
+    bool Admin,
+    bool Introductions,
+    int Unread,
+    string Preview,
+    long? Time = null) : Talk(Name, Id, Unread, Preview, Time)
+{
+    public override string Key => "group";
+    public override string Header => Words.People(Members);
+    public override string InIt => Words.People(Members);
+
+    public static Group From(JsonNode g)
+    {
+        var last = g["last"];
+        var who = last?["mine"]?.GetValue<bool>() == true ? "You" : last?["from"]?.GetValue<string>();
+        var preview = last == null ? "No messages yet" : $"{who}: {last["text"]?.GetValue<string>()}";
+        return new Group(
+            g["name"]!.GetValue<string>(),
+            g["group"]!.GetValue<string>(),
+            g["members"]?.GetValue<int>() ?? 0,
+            g["admin"]?.GetValue<bool>() ?? false,
+            g["introductions"]?.GetValue<bool>() ?? false,
+            g["unread"]?.GetValue<int>() ?? 0,
+            preview,
+            last?["time"]?.GetValue<long>());
+    }
+}
+
+/// <summary>
+/// One member of a group, by what this person calls them, with what can be
+/// done about them here.
+/// </summary>
+public sealed record Member(
+    string Name,
+    string? Shown,
+    string Id,
+    bool You,
+    bool Contact,
+    string Role,
+    bool Introduce,
+    bool Removable = false,
+    bool Meetable = false)
+{
+    /// <summary>
+    /// How the service finds them in the group: a contact by what this person
+    /// calls them, anyone else by the name the group shows.
+    /// </summary>
+    public string Called => Contact ? Name : Shown ?? Name;
+
+    public static Member From(JsonNode m) => new(
+        m["name"]!.GetValue<string>(),
+        m["shown"]?.GetValue<string>(),
+        m["id"]?.GetValue<string>() ?? "",
+        m["you"]?.GetValue<bool>() ?? false,
+        m["contact"]?.GetValue<bool>() ?? false,
+        m["role"]?.GetValue<string>() ?? "member",
+        m["introduce"]?.GetValue<bool>() ?? false);
+}
+
+/// <summary>
+/// Something waiting for the person to say yes or no to, shown above
+/// everything until answered: a group someone added them to, or an
+/// introduction.
+/// </summary>
+public sealed record Asking(string Kind, string Id, string Text, string? Note, string Yes)
+{
+    public bool IsOffer => Kind == "offer";
+
+    public static Asking Offer(JsonNode o) => new(
+        "offer",
+        o["group"]!.GetValue<string>(),
+        Words.Offered(o["from"]?.GetValue<string>() ?? "", o["name"]?.GetValue<string>() ?? ""),
+        null,
+        "Join");
+
+    public static Asking Introduction(JsonNode i)
+    {
+        var (from, name) = (i["from"]?.GetValue<string>() ?? "", i["name"]?.GetValue<string>() ?? "");
+        var note = i["note"]?.GetValue<string>();
+        var id = i["id"]!.GetValue<string>();
+        return i["kind"]?.GetValue<string>() == "introduced"
+            ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note, "Connect")
+            : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note, "Meet");
     }
 }
 
@@ -58,7 +177,8 @@ public sealed record Message(
     bool Edited = false,
     IReadOnlyList<Reactions>? Reactions = null,
     string? Quote = null,
-    IReadOnlyList<Attached>? Attachments = null)
+    IReadOnlyList<Attached>? Attachments = null,
+    string? Writer = null)
 {
     public IReadOnlyList<Reactions> Shown => Reactions ?? [];
 
@@ -68,9 +188,14 @@ public sealed record Message(
 
     public bool HasReactions => Shown.Count > 0;
 
-    public static Message From(JsonNode m, string name, DateTime now)
+    /// <summary>
+    /// A message in a group, by the name of who wrote it; in a group the
+    /// service says, and of the person's own nothing is said.
+    /// </summary>
+    public static Message From(JsonNode m, string name, DateTime now, bool group = false)
     {
         var id = m["id"]!.GetValue<string>();
+        var mine = m["mine"]?.GetValue<bool>() ?? false;
         var time = m["time"]?.GetValue<long>();
         var state = m["state"]?.GetValue<string>();
         var edited = m["edited"]?.GetValue<bool>() ?? false;
@@ -84,10 +209,11 @@ public sealed record Message(
             a["size"]?.GetValue<long>(),
             i,
             id,
-            a["type"]?.GetValue<string>() ?? "")).ToList() ?? [];
+            a["type"]?.GetValue<string>() ?? "",
+            Savable: !group)).ToList() ?? [];
         return new Message(
             id,
-            m["mine"]?.GetValue<bool>() ?? false,
+            mine,
             m["text"]?.GetValue<string>() ?? "",
             time,
             state,
@@ -96,20 +222,24 @@ public sealed record Message(
             edited,
             reactions,
             null,
-            files);
+            files,
+            mine ? null : m["from"]?.GetValue<string>());
     }
 
     /// <summary>The same message, drawn the same: reactions by what they say.</summary>
     public bool Equals(Message? other) =>
         other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
-        && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote
+        && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote && Writer == other.Writer
         && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files);
 
     public override int GetHashCode() => HashCode.Combine(Id, Text, Line, Quote);
 }
 
-/// <summary>A file that came with a message.</summary>
-public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null)
+/// <summary>
+/// A file that came with a message. One in a group cannot be saved yet: the
+/// service saves only those of a conversation with one person.
+/// </summary>
+public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null, bool Savable = true)
 {
     public string Line => Size is { } n ? $"{Name} · {Words.Size(n)}" : Name;
 
@@ -228,7 +358,7 @@ public static class Words
         {
             return "Replying to a message that was deleted";
         }
-        var who = original.Mine ? "you" : name;
+        var who = original.Mine ? "you" : original.Writer ?? name;
         var text = original.Text.Length > 60 ? original.Text[..60] + "…" : original.Text;
         return $"Replying to {who}: {text}";
     }
@@ -316,4 +446,41 @@ public static class Words
 
     public static string CallsOff(string name) =>
         $"You reach {name} through always-on devices only, so calls are off. You can change that in About {name}.";
+
+    /// <summary>How many are in a group.</summary>
+    public static string People(int n) => n == 1 ? "1 person" : $"{n} people";
+
+    /// <summary>How many are on a group call: this person, and those their device links with.</summary>
+    public static string OnTheCall(int n) => $"{n} on the call";
+
+    public static string CallButton(bool group) => group ? "Call everyone" : "Call";
+
+    /// <summary>In a group, ending a call is leaving it: the others go on.</summary>
+    public static string EndButton(bool group) => group ? "Leave call" : "End call";
+
+    public const string NoThanks = "No thanks";
+
+    public static string Offered(string from, string group) => $"{from} added you to {group}.";
+
+    public static string WouldLikeYouToMeet(string from, string name) => $"{from} would like you to meet {name}.";
+
+    public static string IntroducedWhoSaidYes(string from, string name) => $"{from} introduced you to {name}, who said yes.";
+
+    /// <summary>
+    /// How two people met, as the service remembers it, or nothing where there
+    /// are no words for it.
+    /// </summary>
+    public static string Met(JsonNode? met)
+    {
+        var by = met?["by"]?.GetValue<string>();
+        var group = met?["group"]?.GetValue<string>();
+        return met?["how"]?.GetValue<string>() switch
+        {
+            "their invitation" => "You used their invitation",
+            "your invitation" => "They used your invitation",
+            "introduced" when by != null && group != null => $"{by} introduced you in {group}",
+            "introduced" when by != null => $"{by} introduced you",
+            _ => "",
+        };
+    }
 }

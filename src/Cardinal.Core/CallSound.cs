@@ -7,9 +7,18 @@ using Concentus.Structs;
 namespace Cardinal.Core;
 
 /// <summary>Puts frames back in order, and says which are lost.</summary>
-public sealed class Jitter
+/// <param name="spurts">
+/// A voice in a group call sends nothing while its person is silent: a gap
+/// longer than a loss is a silence, and it goes on from the frame after it
+/// rather than playing what it skipped as lost. And it may come back numbered
+/// from anywhere, if their window started its sound again: a frame far from
+/// the one awaited begins afresh there.
+/// </param>
+public sealed class Jitter(bool spurts = false)
 {
     private const int WaitForLost = 3;
+    /// <summary>A second of frames: further than any reordering goes.</summary>
+    private const uint Far = 50;
     private readonly SortedDictionary<uint, byte[]> held = new();
     private uint? next;
 
@@ -17,6 +26,11 @@ public sealed class Jitter
     public List<byte[]?> Push(uint seq, byte[] frame)
     {
         var play = new List<byte[]?>();
+        if (spurts && next is { } awaited && Math.Min(seq - awaited, awaited - seq) > Far)
+        {
+            held.Clear();
+            next = null;
+        }
         var at = next ?? seq;
         if (seq < at)
         {
@@ -32,6 +46,12 @@ public sealed class Jitter
             }
             else if (held.Count > WaitForLost)
             {
+                var first = held.Keys.First();
+                if (spurts && first - at > WaitForLost)
+                {
+                    at = first;
+                    continue;
+                }
                 play.Add(null);
                 at += 1;
             }
@@ -45,10 +65,213 @@ public sealed class Jitter
     }
 }
 
+/// <summary>One voice of a call: its own decoder, and its own order.</summary>
+public sealed class Voice(bool spurts)
+{
+    private readonly IOpusDecoder decoder = OpusCodecFactory.CreateDecoder(CallLine.Rate, 1);
+    private readonly Jitter jitter = new(spurts);
+
+    public int Frames { get; private set; }
+    public int Lost { get; private set; }
+
+    /// <summary>Takes a frame as it came, and gives the sound now due, 20 ms at a time.</summary>
+    public List<short[]> Take(uint seq, byte[] packet)
+    {
+        var due = new List<short[]>();
+        foreach (var f in jitter.Push(seq, packet))
+        {
+            var pcm = new short[CallLine.FrameSamples];
+            var got = decoder.Decode(f ?? ReadOnlySpan<byte>.Empty, pcm, CallLine.FrameSamples);
+            if (f == null)
+            {
+                Lost += 1;
+            }
+            Frames += 1;
+            due.Add(pcm[..got]);
+        }
+        return due;
+    }
+}
+
+/// <summary>
+/// Whether the person is speaking. A group call sends nothing while they are
+/// silent, so that a large group stays light (clients.md). The ends of words
+/// are soft, so frames go on for a while after the last loud one; and so are
+/// their starts, so the few frames before it go too.
+/// </summary>
+public sealed class Speaking
+{
+    /// <summary>
+    /// The loudness of a frame, as the root of its mean square, past which it
+    /// is speech: well above a quiet room, well below a voice.
+    /// </summary>
+    public const double Threshold = 200;
+    /// <summary>How many frames go on after the last loud one: 300 ms.</summary>
+    public const int Hangover = 15;
+    /// <summary>How many frames before the first loud one go with it: 40 ms.</summary>
+    public const int Before = 2;
+    private readonly Queue<short[]> held = new();
+    private int left;
+
+    /// <summary>The frames to send now, given the next 20 ms from the microphone.</summary>
+    public List<short[]> Take(short[] frame)
+    {
+        if (Loud(frame))
+        {
+            left = Hangover;
+            var go = held.ToList();
+            held.Clear();
+            go.Add(frame);
+            return go;
+        }
+        if (left > 0)
+        {
+            left -= 1;
+            return [frame];
+        }
+        held.Enqueue(frame);
+        if (held.Count > Before)
+        {
+            held.Dequeue();
+        }
+        return [];
+    }
+
+    public static bool Loud(short[] frame)
+    {
+        if (frame.Length == 0)
+        {
+            return false;
+        }
+        var sum = 0.0;
+        foreach (var s in frame)
+        {
+            sum += (double)s * s;
+        }
+        return Math.Sqrt(sum / frame.Length) > Threshold;
+    }
+}
+
+/// <summary>
+/// The voices of a group call made one sound for the speakers. Each voice is
+/// held apart until it is played, and what is due of each is added together,
+/// kept within what a sample holds.
+/// </summary>
+public sealed class Mixer
+{
+    /// <summary>
+    /// How much of a voice is held before it plays, when it starts or comes
+    /// back: frames come unevenly, and the speakers take more than one at a time.
+    /// </summary>
+    public const int Ready = 4 * CallLine.FrameSamples;
+    /// <summary>The most of a voice held: past this its oldest goes, so it is not heard ever later.</summary>
+    public const int MostHeld = 15 * CallLine.FrameSamples;
+
+    private sealed class Held
+    {
+        public readonly Queue<short[]> Frames = new();
+        public int Offset;
+        public int Count;
+        public bool Playing;
+        /// <summary>Something came since the speakers last took sound.</summary>
+        public bool Added;
+    }
+
+    private readonly Dictionary<string, Held> voices = [];
+    private readonly object guard = new();
+
+    /// <summary>The voices heard so far.</summary>
+    public int Voices
+    {
+        get
+        {
+            lock (guard)
+            {
+                return voices.Count;
+            }
+        }
+    }
+
+    /// <summary>Takes sound heard from one voice.</summary>
+    public void Add(string voice, short[] pcm)
+    {
+        if (pcm.Length == 0)
+        {
+            return;
+        }
+        lock (guard)
+        {
+            if (!voices.TryGetValue(voice, out var v))
+            {
+                v = new Held();
+                voices[voice] = v;
+            }
+            v.Frames.Enqueue(pcm);
+            v.Count += pcm.Length;
+            v.Added = true;
+            while (v.Count > MostHeld)
+            {
+                var old = v.Frames.Dequeue();
+                v.Count -= old.Length - v.Offset;
+                v.Offset = 0;
+            }
+        }
+    }
+
+    /// <summary>Fills <paramref name="into"/> with what is due of every voice, and silence where none is.</summary>
+    public void Read(Span<short> into)
+    {
+        var sum = new int[into.Length];
+        lock (guard)
+        {
+            foreach (var v in voices.Values)
+            {
+                // A voice that ran dry waits until enough is here to play
+                // evenly, or until nothing more comes: the end of what it said.
+                if (!v.Playing && v.Count < Ready && (v.Count == 0 || v.Added))
+                {
+                    v.Added = false;
+                    continue;
+                }
+                v.Playing = true;
+                v.Added = false;
+                var at = 0;
+                while (at < sum.Length && v.Frames.TryPeek(out var head))
+                {
+                    var n = Math.Min(head.Length - v.Offset, sum.Length - at);
+                    for (var i = 0; i < n; i++)
+                    {
+                        sum[at + i] += head[v.Offset + i];
+                    }
+                    at += n;
+                    v.Offset += n;
+                    v.Count -= n;
+                    if (v.Offset == head.Length)
+                    {
+                        v.Frames.Dequeue();
+                        v.Offset = 0;
+                    }
+                }
+                if (v.Count == 0)
+                {
+                    v.Playing = false;
+                }
+            }
+        }
+        for (var i = 0; i < into.Length; i++)
+        {
+            into[i] = (short)Math.Clamp(sum[i], short.MinValue, short.MaxValue);
+        }
+    }
+}
+
 /// <summary>
 /// A call's sound on the wire, the same as every client: a four-byte sequence
 /// number and an Opus packet of 20 ms at 48 kHz, mono. Sound devices are left
 /// to the platform, which hands in and takes out samples.
+///
+/// In a group call each frame heard says whose voice it is, and each voice is
+/// decoded apart; and nothing is sent while the person is silent.
 /// </summary>
 public sealed class CallLine : IAsyncDisposable
 {
@@ -56,31 +279,52 @@ public sealed class CallLine : IAsyncDisposable
     public const int FrameSamples = 960;
 
     private readonly Stream stream;
+    private readonly bool group;
     private readonly IOpusEncoder encoder;
-    private readonly IOpusDecoder decoder;
-    private readonly Jitter jitter = new();
+    private readonly Dictionary<string, Voice> voices = [];
+    private readonly Speaking speaking = new();
     private uint seq;
 
-    private CallLine(Stream stream)
+    private CallLine(Stream stream, bool group)
     {
         this.stream = stream;
+        this.group = group;
         encoder = OpusCodecFactory.CreateEncoder(Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
         encoder.Bitrate = 32000;
-        decoder = OpusCodecFactory.CreateDecoder(Rate, 1);
     }
 
-    public int Frames { get; private set; }
-    public int Lost { get; private set; }
+    public int Frames => voices.Values.Sum(v => v.Frames);
+    public int Lost => voices.Values.Sum(v => v.Lost);
 
-    public static async Task<CallLine> OpenAsync(ServiceLink service, CancellationToken ct = default)
+    /// <summary>The voices heard so far: one in a call between two people.</summary>
+    public int Voices => voices.Count;
+
+    public static async Task<CallLine> OpenAsync(ServiceLink service, bool group = false, CancellationToken ct = default)
     {
         var stream = await service.OpenRawAsync(ct);
         await ServiceLink.WriteLineAsync(stream, "{\"cmd\":\"call-media\"}", ct);
-        return new CallLine(stream);
+        return new CallLine(stream, group);
     }
 
-    /// <summary>Sends 20 ms of sound.</summary>
+    /// <summary>Sends 20 ms of sound; in a group call, only while the person is speaking.</summary>
     public async Task SendAsync(short[] samples, CancellationToken ct = default)
+    {
+        if (!group)
+        {
+            await SendFrameAsync(samples, ct);
+            return;
+        }
+        foreach (var frame in speaking.Take(samples))
+        {
+            await SendFrameAsync(frame, ct);
+        }
+    }
+
+    /// <summary>
+    /// Numbered only as frames go, so that a voice back from silence follows
+    /// on from where it stopped, and nothing seems lost.
+    /// </summary>
+    private async Task SendFrameAsync(short[] samples, CancellationToken ct)
     {
         var packet = new byte[400];
         var n = encoder.Encode(samples, FrameSamples, packet, packet.Length);
@@ -96,12 +340,21 @@ public sealed class CallLine : IAsyncDisposable
     }
 
     /// <summary>Hands each 20 ms of sound heard to <paramref name="play"/>, until the call goes.</summary>
-    public async Task ListenAsync(Action<short[]> play, CancellationToken ct = default)
+    public Task ListenAsync(Action<short[]> play, CancellationToken ct = default) =>
+        ListenAsync((_, pcm) => play(pcm), ct);
+
+    /// <summary>
+    /// Hands each 20 ms of sound heard to <paramref name="heard"/> with whose
+    /// voice it is, until the call goes: in a call between two people there is
+    /// one voice, and it is "".
+    /// </summary>
+    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
         while (await reader.ReadLineAsync(ct) is { } line)
         {
-            var hex = JsonNode.Parse(line)?["audio"]?.GetValue<string>();
+            var said = JsonNode.Parse(line);
+            var hex = said?["audio"]?.GetValue<string>();
             if (hex == null)
             {
                 continue;
@@ -111,17 +364,17 @@ public sealed class CallLine : IAsyncDisposable
             {
                 continue;
             }
-            var at = ((uint)frame[0] << 24) | ((uint)frame[1] << 16) | ((uint)frame[2] << 8) | frame[3];
-            foreach (var f in jitter.Push(at, frame[4..]))
+            var from = said?["from"]?.GetValue<string>() ?? "";
+            if (!voices.TryGetValue(from, out var voice))
             {
-                var pcm = new short[FrameSamples];
-                var got = decoder.Decode(f ?? ReadOnlySpan<byte>.Empty, pcm, FrameSamples);
-                if (f == null)
-                {
-                    Lost += 1;
-                }
-                Frames += 1;
-                play(pcm[..got]);
+                // Only a voice in a group comes and goes; one alone is as it always was.
+                voice = new Voice(spurts: from.Length > 0);
+                voices[from] = voice;
+            }
+            var at = ((uint)frame[0] << 24) | ((uint)frame[1] << 16) | ((uint)frame[2] << 8) | frame[3];
+            foreach (var pcm in voice.Take(at, frame[4..]))
+            {
+                heard(from, pcm);
             }
         }
     }

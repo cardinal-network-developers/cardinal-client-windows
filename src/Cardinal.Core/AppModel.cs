@@ -18,7 +18,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
 {
     private Page shownPage = Page.Nobody;
     private Page page = Page.Away;
-    private Person? current;
+    private Talk? current;
     private string sync = "";
     private string away = "Starting Cardinal";
     private string note = "";
@@ -41,6 +41,11 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private string callName = "";
     private string callLine = "";
     private string callState = "";
+    private string callCount = "";
+    private bool callInGroup;
+    private string met = "";
+    /// <summary>Members of a group this person asked to meet, by group and the name it shows.</summary>
+    private readonly HashSet<(string Group, string Shown)> askedToMeet = [];
     private bool looking = true;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -49,14 +54,40 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     /// <summary>A call has gone live, or stopped being.</summary>
     public event Action<bool>? CallLive;
 
+    /// <summary>The people this person talks to, most recent first.</summary>
     public ObservableCollection<Person> People { get; } = [];
+    /// <summary>The groups this person is in, most recent first.</summary>
+    public ObservableCollection<Group> Groups { get; } = [];
+    /// <summary>People and groups together, as the list on the left shows them.</summary>
+    public ObservableCollection<Talk> Talks { get; } = [];
+    /// <summary>Groups offered and introductions, shown above everything until answered.</summary>
+    public ObservableCollection<Asking> Waiting { get; } = [];
+    /// <summary>Who is in the group shown.</summary>
+    public ObservableCollection<Member> Members { get; } = [];
     public ObservableCollection<Message> Messages { get; } = [];
     public ObservableCollection<FileEntry> Files { get; } = [];
     public ObservableCollection<Device> Devices { get; } = [];
     public ObservableCollection<string> RecoveryWords { get; } = [];
 
     public Page Page { get => page; private set => Set(ref page, value); }
-    public Person? Current { get => current; private set => Set(ref current, value); }
+
+    /// <summary>The person or group whose conversation is shown.</summary>
+    public Talk? Current
+    {
+        get => current;
+        private set
+        {
+            Set(ref current, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CallButton)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SideButton)));
+        }
+    }
+
+    /// <summary>How the person shown met this person, in About them.</summary>
+    public string Met { get => met; private set => Set(ref met, value); }
+    public string CallButton => Words.CallButton(Current is Group);
+    /// <summary>What opens the side of a conversation: About a person, the Members of a group.</summary>
+    public string SideButton => Current is Group ? "Members" : "About";
     public string Sync { get => sync; private set => Set(ref sync, value); }
     public string Away { get => away; private set => Set(ref away, value); }
     public string Note { get => note; private set => Set(ref note, value); }
@@ -118,6 +149,21 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string CallName { get => callName; private set => Set(ref callName, value); }
     public string CallStanding { get => callLine; private set => Set(ref callLine, value); }
     public string CallState { get => callState; private set => Set(ref callState, value); }
+    /// <summary>How many are on a group call, while it is live.</summary>
+    public string CallCount { get => callCount; private set => Set(ref callCount, value); }
+
+    /// <summary>Whether the call is a group's, whose voices come apart and are mixed.</summary>
+    public bool CallInGroup
+    {
+        get => callInGroup;
+        private set
+        {
+            Set(ref callInGroup, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EndButton)));
+        }
+    }
+
+    public string EndButton => Words.EndButton(CallInGroup);
     public bool Looking { get => looking; set => looking = value; }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -160,12 +206,14 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
     }
 
-    public void Show(Page next, Person? person = null)
+    public void Show(Page next, Talk? talk = null)
     {
         shownPage = next;
-        Current = person;
+        Current = talk;
         FillNaming();
         Messages.Clear();
+        Members.Clear();
+        Met = "";
         RefuseAsks = "";
         StopDoing();
         SendNoFiles();
@@ -219,11 +267,11 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
                 Page = shownPage;
             }
             await LoadCallAsync();
-            await LoadPeopleAsync();
+            await LoadTalksAsync();
             switch (shownPage)
             {
                 case Page.Chat when Current != null:
-                    await LoadChatAsync(Current.Id);
+                    await LoadChatAsync(Current);
                     break;
                 case Page.Files:
                     await LoadFilesAsync();
@@ -263,6 +311,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         if (call == null)
         {
             CallState = "";
+            CallCount = "";
             if (Page == Page.Call)
             {
                 Page = shownPage;
@@ -275,8 +324,13 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
         var state = call["state"]!.GetValue<string>();
         CallName = call["name"]!.GetValue<string>();
+        // Said before the call goes live, so that its sound starts as a group's.
+        CallInGroup = call["group"] != null;
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
+        // The service counts the devices this one links with; this person is on it too.
+        var linked = call["linked"]?.GetValue<int>();
+        CallCount = state == "live" && linked is { } n ? Words.OnTheCall(n + 1) : "";
         Page = Page.Call;
         if (state == "live" && was != "live")
         {
@@ -284,14 +338,27 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
     }
 
-    private async Task LoadPeopleAsync()
+    /// <summary>
+    /// People and groups, and what waits for an answer: groups offered first,
+    /// then introductions, each as the service lists them.
+    /// </summary>
+    private async Task LoadTalksAsync()
     {
         var reply = await service.AskAsync(Request.Make("conversations"));
-        var now = reply["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
-        Replace(People, now);
+        var people = reply["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
+        var listed = await service.AskAsync(Request.Make("groups"));
+        var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
+        var offers = listed["offers"]?.AsArray().Select(o => Asking.Offer(o!)) ?? [];
+        var waiting = (await service.AskAsync(Request.Make("introductions")))["introductions"]?.AsArray();
+        var introductions = waiting?.Select(i => Asking.Introduction(i!)) ?? [];
+        var now = Talk.Merged(people, groups, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+        Replace(People, people);
+        Replace(Groups, groups);
+        Replace(Talks, now);
+        Replace(Waiting, offers.Concat(introductions).ToList());
         if (Current != null)
         {
-            var same = now.FirstOrDefault(p => p.Id == Current.Id);
+            var same = now.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
             if (same == null)
             {
                 Show(Page.Nobody);
@@ -304,23 +371,55 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
     }
 
-    private async Task LoadChatAsync(string id)
+    private async Task LoadChatAsync(Talk talk)
     {
-        var name = Current?.Name ?? "";
-        var reply = await service.AskAsync(Request.Make("messages", ("who", id)));
+        var (key, id, name) = (talk.Key, talk.Id, talk.Name);
+        var group = talk is Group;
+        var reply = await service.AskAsync(Request.Make("messages", (key, id)));
         var now = DateTime.Now;
-        var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now)).ToList();
+        var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
             ? m
             : m with { Quote = Words.ReplyingTo(said.FirstOrDefault(o => o.Id == m.ReplyTo), name) }).ToList();
-        said = said.Select(m => m.Files.Any(f => f.IsPicture)
+        // Only a person's pictures can be fetched: the service saves no file of a group's yet.
+        said = said.Select(m => !group && m.Files.Any(f => f.IsPicture)
             ? m with { Attachments = m.Files.Select(f => f.IsPicture ? f with { Picture = PictureOf(id, f) } : f).ToList() }
             : m).ToList();
         Replace(Messages, said);
-        if ((Current?.Unread ?? 0) > 0 && Looking)
+        if (talk is Group g)
         {
-            await service.AskAsync(Request.Make("mark-read", ("who", id)));
+            await LoadMembersAsync(g);
         }
+        else
+        {
+            await LoadMetAsync(id);
+        }
+        if (talk.Unread > 0 && Looking)
+        {
+            await service.AskAsync(Request.Make("mark-read", (key, id)));
+        }
+    }
+
+    private async Task LoadMembersAsync(Group g)
+    {
+        var reply = await service.AskAsync(Request.Make("group-members", ("group", g.Id)));
+        var members = reply["members"]!.AsArray().Select(m => Member.From(m!)).Select(m => m with
+        {
+            Removable = g.Admin && !m.You,
+            // Asking to meet goes through an admin, if the group introduces
+            // its members and this one is to be introduced.
+            Meetable = g.Introductions && m.Introduce && !m.Contact && !m.You && m.Shown != null
+                && !askedToMeet.Contains((g.Id, m.Shown)),
+        }).ToList();
+        Replace(Members, members);
+    }
+
+    /// <summary>How this person met the one shown, as the service remembers it.</summary>
+    private async Task LoadMetAsync(string id)
+    {
+        var reply = await service.AskAsync(Request.Make("contacts"));
+        var them = reply["contacts"]!.AsArray().FirstOrDefault(c => c?["identity"]?.GetValue<string>() == id);
+        Met = Words.Met(them?["met"]);
     }
 
     private async Task LoadFilesAsync()
@@ -474,20 +573,23 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         _ = RefreshAsync();
     }
 
+    /// <summary>How a request names the conversation: `who` for a person, `group` for a group.</summary>
+    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, talk.Id);
+
     public async Task SendAsync(string text)
     {
         if (Current == null || (string.IsNullOrWhiteSpace(text) && attaching.Count == 0))
         {
             return;
         }
-        var who = Current.Id;
+        var whose = Whose(Current);
         var (to, changing) = (replying?.Id, editing?.Id);
         var files = new JsonArray(attaching.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
         StopDoing();
         SendNoFiles();
         var request = changing != null
-            ? Request.Make("edit-message", ("who", who), ("id", changing), ("text", text.Trim()))
-            : Request.Make("say", ("who", who), ("text", text.Trim()), ("reply_to", to), ("attach", files));
+            ? Request.Make("edit-message", whose, ("id", changing), ("text", text.Trim()))
+            : Request.Make("say", whose, ("text", text.Trim()), ("reply_to", to), ("attach", files));
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -512,8 +614,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         {
             return;
         }
-        var who = Current.Id;
-        var request = Request.Make("save-attachment", ("who", who), ("id", file.MessageId), ("index", file.Index), ("to", to));
+        var request = Request.Make("save-attachment", Whose(Current), ("id", file.MessageId), ("index", file.Index), ("to", to));
         if (await Do(() => service.AskAsync(request)))
         {
             Note = $"Saved {System.IO.Path.GetFileName(to)}";
@@ -549,8 +650,8 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         {
             return;
         }
-        var who = Current.Id;
-        await Do(() => service.AskAsync(Request.Make("react", ("who", who), ("id", message), ("text", text))));
+        var whose = Whose(Current);
+        await Do(() => service.AskAsync(Request.Make("react", whose, ("id", message), ("text", text))));
         await RefreshAsync();
     }
 
@@ -560,18 +661,18 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         {
             return;
         }
-        var who = Current.Id;
-        await Do(() => service.AskAsync(Request.Make("delete-message", ("who", who), ("id", message))));
+        var whose = Whose(Current);
+        await Do(() => service.AskAsync(Request.Make("delete-message", whose, ("id", message))));
         await RefreshAsync();
     }
 
     public async Task RenameAsync()
     {
-        if (Current == null)
+        if (Current is not Person p)
         {
             return;
         }
-        var (who, name) = (Current.Id, Naming);
+        var (who, name) = (p.Id, Naming);
         await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("name", name))));
         await RefreshAsync();
     }
@@ -579,7 +680,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     /// <summary>A new name fills the field, unless the person is changing it.</summary>
     private void FillNaming()
     {
-        if (Current == null)
+        if (Current is not Person)
         {
             return;
         }
@@ -592,18 +693,18 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
 
     public async Task RegardAsync(string setting)
     {
-        if (Current == null)
+        if (Current is not Person p)
         {
             return;
         }
-        var who = Current.Id;
+        var who = p.Id;
         await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", setting))));
         await RefreshAsync();
     }
 
     public void AskToRefuse()
     {
-        if (Current != null)
+        if (Current is Person)
         {
             RefuseAsks = $"This ends everything with {Current.Name} and hides them. They are not told. "
                 + "What you already shared stays shared.";
@@ -614,7 +715,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
 
     public async Task RefuseAsync()
     {
-        if (Current == null)
+        if (Current is not Person)
         {
             return;
         }
@@ -624,6 +725,134 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
             Show(Page.Nobody);
             Note = $"{name} refused. They are not told.";
         }
+    }
+
+    /// <summary>Makes a group of this person and the contacts with these ids, each offered it, and shows it.</summary>
+    public async Task NewGroupAsync(string name, IReadOnlyList<string> people)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+        string? made = null;
+        await Do(async () =>
+        {
+            var reply = await service.AskAsync(Request.Make("group-create", ("name", name.Trim()), ("people", ids)));
+            made = reply["group"]?.GetValue<string>();
+        });
+        await ShowGroupAsync(made);
+    }
+
+    /// <summary>Shows a group once the service lists it, as it does as soon as this person is in it.</summary>
+    private async Task ShowGroupAsync(string? id)
+    {
+        await RefreshAsync();
+        if (Groups.FirstOrDefault(g => g.Id == id) is { } group)
+        {
+            Show(Page.Chat, group);
+        }
+    }
+
+    /// <summary>Contacts who are not in the group shown, to add to it.</summary>
+    public async Task<List<(string Name, string Id, string Category)>> AddableAsync()
+    {
+        var everyone = await SharableAsync();
+        var inIt = Members.Select(m => m.Id).ToHashSet();
+        return everyone.Where(p => !inIt.Contains(p.Id)).ToList();
+    }
+
+    /// <summary>Adds contacts to the group shown. Only an admin can; the service says so to anyone else.</summary>
+    public async Task AddPeopleAsync(IReadOnlyList<string> people)
+    {
+        if (Current is not Group g || people.Count == 0)
+        {
+            return;
+        }
+        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+        await Do(() => service.AskAsync(Request.Make("group-add", ("group", g.Id), ("people", ids))));
+        await RefreshAsync();
+    }
+
+    public async Task RemoveAsync(Member m)
+    {
+        if (Current is not Group g)
+        {
+            return;
+        }
+        await Do(() => service.AskAsync(Request.Make("group-remove", ("group", g.Id), ("who", m.Called))));
+        await RefreshAsync();
+    }
+
+    public async Task LeaveGroupAsync()
+    {
+        if (Current is not Group g)
+        {
+            return;
+        }
+        if (await Do(() => service.AskAsync(Request.Make("group-leave", ("group", g.Id)))))
+        {
+            Show(Page.Nobody);
+        }
+    }
+
+    /// <summary>
+    /// Asks an admin of the group shown to introduce this person to a member
+    /// they do not know. The service says nothing of an ask under way, so it
+    /// is not offered again while this window is open.
+    /// </summary>
+    public async Task AskToMeetAsync(Member m)
+    {
+        if (Current is not Group g || m.Shown == null)
+        {
+            return;
+        }
+        if (await Do(() => service.AskAsync(Request.Make("group-connect", ("group", g.Id), ("who", m.Shown)))))
+        {
+            askedToMeet.Add((g.Id, m.Shown));
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Contacts the person shown can be introduced to: everyone else.</summary>
+    public async Task<List<(string Name, string Id, string Category)>> IntroducibleAsync()
+    {
+        var everyone = await SharableAsync();
+        return everyone.Where(p => p.Id != Current?.Id).ToList();
+    }
+
+    /// <summary>Introduces the person shown to another contact, who is asked first.</summary>
+    public async Task IntroduceAsync(string to, string note)
+    {
+        if (Current is not Person p)
+        {
+            return;
+        }
+        var request = Request.Make("introduce", ("who", p.Id), ("to", to));
+        if (!string.IsNullOrWhiteSpace(note))
+        {
+            request["note"] = note.Trim();
+        }
+        await Do(() => service.AskAsync(request));
+        await RefreshAsync();
+    }
+
+    /// <summary>Says yes or no to a group offered, or to an introduction.</summary>
+    public async Task RespondAsync(Asking asked, bool yes)
+    {
+        var (cmd, key) = (asked.IsOffer, yes) switch
+        {
+            (true, true) => ("group-join", "group"),
+            (true, false) => ("group-decline", "group"),
+            (false, true) => ("introduction-accept", "id"),
+            (false, false) => ("introduction-decline", "id"),
+        };
+        if (await Do(() => service.AskAsync(Request.Make(cmd, (key, asked.Id)))) && asked.IsOffer && yes)
+        {
+            await ShowGroupAsync(asked.Id);
+            return;
+        }
+        await RefreshAsync();
     }
 
     public async Task MakeInvitationAsync(bool hostsOnly, string address)
@@ -643,9 +872,10 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
 
     public void ToggleQr() => ShowingQr = !ShowingQr;
 
-    public async Task UseInvitationAsync(string code)
+    /// <summary>Uses an invitation; <paramref name="via"/> says how it came, which the service remembers.</summary>
+    public async Task UseInvitationAsync(string code, string via = "pasted")
     {
-        if (await Do(() => service.AskAsync(Request.Make("accept", ("code", code.Trim())))))
+        if (await Do(() => service.AskAsync(Request.Make("accept", ("code", code.Trim()), ("via", via)))))
         {
             Note = "Connected.";
             Show(Page.Nobody);
@@ -699,19 +929,20 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         });
     }
 
+    /// <summary>Calls the person shown, or everyone in the group shown.</summary>
     public async Task CallAsync()
     {
         if (Current == null)
         {
             return;
         }
-        if (!Current.Trusted)
+        if (Current is Person { Trusted: false } p)
         {
-            Note = Words.CallsOff(Current.Name);
+            Note = Words.CallsOff(p.Name);
             return;
         }
-        var who = Current.Id;
-        await Do(() => service.AskAsync(Request.Make("call-start", ("who", who))));
+        var whose = Whose(Current);
+        await Do(() => service.AskAsync(Request.Make("call-start", whose)));
         await RefreshAsync();
     }
 

@@ -63,10 +63,32 @@
 
             <DockPanel Grid.Column="0" Background="#0A808080">
                 <StackPanel DockPanel.Dock="Top" Margin="14,12">
-                    <TextBlock Text="Search people" Style="{StaticResource Small}" Margin="0,0,0,4" />
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Content="New group" Click="OnNewGroup" Padding="8,1" />
+                        <TextBlock Text="Search people" Style="{StaticResource Small}" VerticalAlignment="Bottom" />
+                    </DockPanel>
                     <TextBox x:Name="Search" TextChanged="OnSearch"
                              AutomationProperties.Name="Search people" />
                 </StackPanel>
+                <!-- A group offered and an introduction wait above everything until answered. -->
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Waiting}" Margin="10,0,10,4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,6" Background="#1A808080">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" Margin="0,3,0,0"
+                                               Visibility="{Binding Note, Converter={StaticResource ShownIfAny}}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Content="{Binding Yes}" Style="{StaticResource Accent}" Click="OnYes"
+                                                MinWidth="80" Margin="0,0,8,0" />
+                                        <Button Content="{x:Static core:Words.NoThanks}" Click="OnNo" MinWidth="80" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <StackPanel DockPanel.Dock="Bottom" Margin="8">
                     <ListBox x:Name="Places" SelectionChanged="OnPlace" BorderThickness="0" Background="Transparent">
                         <ListBoxItem Tag="Files" Content="Files" />
@@ -75,7 +97,7 @@
                     </ListBox>
                     <TextBlock Text="{Binding Sync}" Style="{StaticResource Small}" Margin="10,8" />
                 </StackPanel>
-                <ListBox x:Name="PeopleList" ItemsSource="{Binding People}" SelectionChanged="OnPerson"
+                <ListBox x:Name="PeopleList" ItemsSource="{Binding Talks}" SelectionChanged="OnPerson"
                          BorderThickness="0" Background="Transparent"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
@@ -91,7 +113,13 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <DockPanel>
+                                        <!-- A group says how many are in it. -->
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding InIt}" FontSize="12" Opacity="0.7"
+                                                   Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding InIt, Converter={StaticResource ShownIfAny}}" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
                                     <TextBlock Text="{Binding Preview}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </DockPanel>
@@ -113,8 +141,8 @@
                     </Grid.ColumnDefinitions>
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="18,10">
-                            <ToggleButton x:Name="About" DockPanel.Dock="Right" Content="About" Margin="6,0,0,0" />
-                            <Button DockPanel.Dock="Right" Content="Call" Click="OnCall" />
+                            <ToggleButton x:Name="About" DockPanel.Dock="Right" Content="{Binding SideButton}" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Content="{Binding CallButton}" Click="OnCall" />
                             <StackPanel>
                                 <TextBlock Text="{Binding Current.Name}" FontSize="18" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" />
@@ -146,6 +174,9 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,0,0,12"
                                                     HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                            <!-- In a group, who wrote it. -->
+                                            <TextBlock Text="{Binding Writer}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3"
+                                                       Visibility="{Binding Writer, Converter={StaticResource ShownIfAny}}" />
                                             <TextBlock Text="{Binding Quote}" Style="{StaticResource Small}" Margin="0,0,0,3"
                                                        Visibility="{Binding Quote, Converter={StaticResource ShownIfAny}}"
                                                        HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
@@ -168,7 +199,8 @@
                                                                    Visibility="{Binding Picture, Converter={StaticResource ShownIfAny}}" />
                                                             <StackPanel Orientation="Horizontal">
                                                                 <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                                <Button Content="Save" Click="OnSaveFile" Padding="8,1" />
+                                                                <Button Content="Save" Click="OnSaveFile" Padding="8,1"
+                                                                        Visibility="{Binding Savable, Converter={StaticResource ShownIfAny}}" />
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </DataTemplate>
@@ -199,37 +231,70 @@
                     </DockPanel>
                     <ScrollViewer Grid.Column="1" Width="320" VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding IsChecked, ElementName=About, Converter={StaticResource ShownIfAny}}">
-                        <StackPanel Margin="18,14">
-                            <TextBlock Text="{Binding Current.Name, StringFormat=About {0}}" FontSize="18"
-                                       FontWeight="SemiBold" Margin="0,0,0,14" />
-                            <TextBlock Text="What you call them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
-                            <DockPanel Margin="0,0,0,14">
-                                <Button DockPanel.Dock="Right" Content="Rename" Click="OnRename" Margin="8,0,0,0" />
-                                <TextBox Text="{Binding Naming, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNamingKey"
-                                         AutomationProperties.Name="What you call them" />
-                            </DockPanel>
-                            <TextBlock Text="How your devices reach them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
-                            <RadioButton x:Name="Direct" GroupName="Reach" Click="OnDirect" Margin="0,0,0,8"
-                                         IsChecked="{Binding Current.Trusted, Mode=OneWay}">
-                                <TextBlock Text="Directly, if they trust you too" TextWrapping="Wrap" />
-                            </RadioButton>
-                            <RadioButton GroupName="Reach" Click="OnHostsOnly" Margin="0,0,0,8">
-                                <TextBlock Text="Through always-on devices only. They do not learn where your devices are."
-                                           TextWrapping="Wrap" />
-                            </RadioButton>
-                            <TextBlock Text="{Binding Current.Name, StringFormat=These choices stay on your own devices. {0} is told nothing.}"
-                                       Style="{StaticResource Small}" Margin="0,8" />
-                            <Button Content="{Binding Current.Name, StringFormat=Refuse {0}}" Click="OnAskRefuse"
-                                    HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                    Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfNone}}" />
-                            <StackPanel Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfAny}}" Margin="0,8,0,0">
-                                <TextBlock Text="{Binding RefuseAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                <UniformGrid Columns="2">
-                                    <Button Content="Refuse" Click="OnRefuse" Margin="0,0,4,0" />
-                                    <Button Content="Cancel" Click="OnCancelRefuse" Margin="4,0,0,0" />
-                                </UniformGrid>
+                        <Grid>
+                            <!-- About a person -->
+                            <StackPanel Margin="18,14"
+                                        Visibility="{Binding Current.IsGroup, Converter={StaticResource ShownIfNone}}">
+                                <TextBlock Text="{Binding Current.Name, StringFormat=About {0}}" FontSize="18"
+                                           FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding Met}" Style="{StaticResource Small}" Margin="0,0,0,14"
+                                           Visibility="{Binding Met, Converter={StaticResource ShownIfAny}}" />
+                                <Border Height="10" Visibility="{Binding Met, Converter={StaticResource ShownIfNone}}" />
+                                <TextBlock Text="What you call them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                <DockPanel Margin="0,0,0,14">
+                                    <Button DockPanel.Dock="Right" Content="Rename" Click="OnRename" Margin="8,0,0,0" />
+                                    <TextBox Text="{Binding Naming, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNamingKey"
+                                             AutomationProperties.Name="What you call them" />
+                                </DockPanel>
+                                <TextBlock Text="How your devices reach them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                <RadioButton x:Name="Direct" GroupName="Reach" Click="OnDirect" Margin="0,0,0,8"
+                                             IsChecked="{Binding Current.Trusted, Mode=OneWay}">
+                                    <TextBlock Text="Directly, if they trust you too" TextWrapping="Wrap" />
+                                </RadioButton>
+                                <RadioButton GroupName="Reach" Click="OnHostsOnly" Margin="0,0,0,8">
+                                    <TextBlock Text="Through always-on devices only. They do not learn where your devices are."
+                                               TextWrapping="Wrap" />
+                                </RadioButton>
+                                <TextBlock Text="{Binding Current.Name, StringFormat=These choices stay on your own devices. {0} is told nothing.}"
+                                           Style="{StaticResource Small}" Margin="0,8" />
+                                <Button Content="Introduce to…" Click="OnIntroduce" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                                <Button Content="{Binding Current.Name, StringFormat=Refuse {0}}" Click="OnAskRefuse"
+                                        HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                        Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfNone}}" />
+                                <StackPanel Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfAny}}" Margin="0,8,0,0">
+                                    <TextBlock Text="{Binding RefuseAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <UniformGrid Columns="2">
+                                        <Button Content="Refuse" Click="OnRefuse" Margin="0,0,4,0" />
+                                        <Button Content="Cancel" Click="OnCancelRefuse" Margin="4,0,0,0" />
+                                    </UniformGrid>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                            <!-- The members of a group -->
+                            <StackPanel Margin="18,14"
+                                        Visibility="{Binding Current.IsGroup, Converter={StaticResource ShownIfAny}}">
+                                <TextBlock Text="Members" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" Margin="0,0,0,12" />
+                                <ItemsControl ItemsSource="{Binding Members}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,10">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <WrapPanel Margin="0,4,0,0">
+                                                    <Button Content="Ask to meet" Click="OnAskToMeet" Padding="8,1" Margin="0,0,6,0"
+                                                            Visibility="{Binding Meetable, Converter={StaticResource ShownIfAny}}" />
+                                                    <Button Content="Remove from group" Click="OnRemoveMember" Padding="8,1"
+                                                            Visibility="{Binding Removable, Converter={StaticResource ShownIfAny}}" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <!-- Only an admin changes who is in it. -->
+                                <Button Content="Add people" Click="OnAddPeople" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                        Visibility="{Binding Current.Admin, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                <Button Content="Leave group" Click="OnLeaveGroup" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
 
@@ -342,13 +407,16 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Call}">
                     <TextBlock Text="{Binding CallName}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding CallStanding}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,18" />
+                    <TextBlock Text="{Binding CallStanding}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding CallCount}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,2,0,0"
+                               Visibility="{Binding CallCount, Converter={StaticResource ShownIfAny}}" />
+                    <Border Height="18" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Content="Answer" Style="{StaticResource Accent}" MinWidth="120" Click="OnAnswer" Margin="0,0,12,0"
                                 Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
                         <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
                                       Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                        <Button Content="End call" MinWidth="120" Click="OnEndCall" />
+                        <Button Content="{Binding EndButton}" MinWidth="120" Click="OnEndCall" />
                     </StackPanel>
                     <!-- Its room is kept, so that nothing moves under the pointer when it speaks. -->
                     <TextBlock x:Name="CallTrouble" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"

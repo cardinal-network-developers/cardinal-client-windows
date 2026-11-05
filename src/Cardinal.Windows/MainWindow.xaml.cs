@@ -10,8 +10,9 @@ using CorePage = Cardinal.Core.Page;
 namespace Cardinal.Windows;
 
 /// <summary>
-/// Layout A: people on the left, a conversation beside them. This file only
-/// passes what the person did to the model, which is tested without a window.
+/// Layout A: people and groups on the left, a conversation beside them. This
+/// file only passes what the person did to the model, which is tested without
+/// a window.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -55,7 +56,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                sound = await Sound.StartAsync(service);
+                sound = await Sound.StartAsync(service, model.CallInGroup);
                 listening.Start();
             }
             catch (IOException)
@@ -78,18 +79,104 @@ public partial class MainWindow : Window
     {
         var words = Search.Text.Trim();
         PeopleList.Items.Filter = o =>
-            o is Person p && p.Name.Contains(words, StringComparison.CurrentCultureIgnoreCase);
+            o is Talk t && t.Name.Contains(words, StringComparison.CurrentCultureIgnoreCase);
     }
 
+    /// <summary>A person or a group picked from the list.</summary>
     private void OnPerson(object sender, SelectionChangedEventArgs e)
     {
-        if (PeopleList.SelectedItem is Person p && model.Current?.Id != p.Id)
+        if (PeopleList.SelectedItem is Talk t && (model.Current?.Key != t.Key || model.Current?.Id != t.Id))
         {
             Places.UnselectAll();
             About.IsChecked = false;
-            model.Show(CorePage.Chat, p);
+            model.Show(CorePage.Chat, t);
             Draft.Focus();
         }
+    }
+
+    private async void OnNewGroup(object sender, RoutedEventArgs e)
+    {
+        var people = await model.SharableAsync();
+        var choose = new ChooseWindow("New group", "Make group", true, people) { Owner = this };
+        if (choose.ShowDialog() == true)
+        {
+            PeopleList.UnselectAll();
+            Places.UnselectAll();
+            About.IsChecked = false;
+            await model.NewGroupAsync(choose.GroupName, choose.Chosen);
+        }
+    }
+
+    private static Asking? AskingOf(object sender) => (sender as FrameworkElement)?.DataContext as Asking;
+
+    private async void OnYes(object sender, RoutedEventArgs e)
+    {
+        if (AskingOf(sender) is { } a)
+        {
+            if (a.IsOffer)
+            {
+                PeopleList.UnselectAll();
+                Places.UnselectAll();
+                About.IsChecked = false;
+            }
+            await model.RespondAsync(a, true);
+        }
+    }
+
+    private async void OnNo(object sender, RoutedEventArgs e)
+    {
+        if (AskingOf(sender) is { } a)
+        {
+            await model.RespondAsync(a, false);
+        }
+    }
+
+    private async void OnIntroduce(object sender, RoutedEventArgs e)
+    {
+        if (model.Current is not Person)
+        {
+            return;
+        }
+        var people = await model.IntroducibleAsync();
+        var pick = new ShareWindow("Introduce to…", "Introduce", people) { Owner = this };
+        if (pick.ShowDialog() == true && pick.Chosen is { } to)
+        {
+            await model.IntroduceAsync(to.Id, pick.Message);
+        }
+    }
+
+    private static Member? MemberOf(object sender) => (sender as FrameworkElement)?.DataContext as Member;
+
+    private async void OnAskToMeet(object sender, RoutedEventArgs e)
+    {
+        if (MemberOf(sender) is { } m)
+        {
+            await model.AskToMeetAsync(m);
+        }
+    }
+
+    private async void OnRemoveMember(object sender, RoutedEventArgs e)
+    {
+        if (MemberOf(sender) is { } m)
+        {
+            await model.RemoveAsync(m);
+        }
+    }
+
+    private async void OnAddPeople(object sender, RoutedEventArgs e)
+    {
+        var people = await model.AddableAsync();
+        var choose = new ChooseWindow("Add people", "Add people", false, people) { Owner = this };
+        if (choose.ShowDialog() == true)
+        {
+            await model.AddPeopleAsync(choose.Chosen);
+        }
+    }
+
+    private async void OnLeaveGroup(object sender, RoutedEventArgs e)
+    {
+        About.IsChecked = false;
+        await model.LeaveGroupAsync();
     }
 
     private void OnPlace(object sender, SelectionChangedEventArgs e)
@@ -314,7 +401,7 @@ public partial class MainWindow : Window
         Add("Share with…", async () =>
         {
             var people = await model.SharableAsync();
-            var share = new ShareWindow(f.Name, people) { Owner = this };
+            var share = new ShareWindow($"Share {f.Name}", "Share", people) { Owner = this };
             if (share.ShowDialog() == true && share.Chosen is { } who)
             {
                 await model.ShareAsync(f, who.Id, who.Name, share.Message);
