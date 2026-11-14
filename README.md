@@ -6,9 +6,10 @@ other client (`apps.md#the-local-interface`), over a named pipe, and starts
 `cardinald.exe` if it is not running. There is no `cardinal` command on such a
 machine, so before starting it the window asks the program what data it would
 start on (`cardinald --store`). Where another version wrote it, nothing is
-started or changed: the window says so in words, and offers to start again,
-which says what will be removed, asks first, and clears it (`cardinald
---clear`).
+started or changed, and the window says so in words. Of an earlier version's
+data it offers to start again, which says what will be removed, asks first,
+and clears it (`cardinald --clear`); of a later version's, or one it cannot
+tell, it offers nothing to clear.
 
 - `src/Cardinal.Core`: everything that is not drawing. It runs on any machine.
 - `src/Cardinal.Windows`: the window, the microphone and the speakers.

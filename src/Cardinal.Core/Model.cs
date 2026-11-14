@@ -99,6 +99,12 @@ public sealed record Group(
     /// <summary>What the group's people are told of this person's always-on device.</summary>
     public Reach Reach => Told ?? Reach.Nothing;
 
+    /// <summary>
+    /// Whether there is an always-on device to share with the group, and so
+    /// a choice to offer in About it.
+    /// </summary>
+    public bool CanShare => Reach.What.Count > 0;
+
     public static Group From(JsonNode g)
     {
         var last = g["last"];
@@ -249,11 +255,15 @@ public sealed record Asking(
             reach.Ask ? Words.NotConnected(reach.Who, reach.What) : "");
     }
 
-    /// <summary>Someone new in a group who can see the address, of whom the person is to be told.</summary>
+    /// <summary>
+    /// Those in a group who can see the address and about whom the person has
+    /// not been asked: someone added since, or someone there whom they have
+    /// refused. Each is said, and one answer covers them.
+    /// </summary>
     public static Asking Added(Group g) => new(
         "added",
         g.Id,
-        Words.JoinedAndCanSee(g.Reach.Added, g.Name),
+        string.Join("\n", g.Reach.Added.Select(name => Words.IsInAndCanSee(name, g.Name))),
         null,
         [
             Answer.First(Words.KeepSharing, "group-reach", ("group", g.Id), ("share", true)),
@@ -297,6 +307,13 @@ public sealed record Store(
 {
     /// <summary>Another version wrote it, and this one will not start on it.</summary>
     public bool Refused => Kind == "other";
+
+    /// <summary>
+    /// An earlier version wrote it: the one case where starting again is
+    /// offered. A later version's is used by updating, and what cannot be
+    /// told is left alone.
+    /// </summary>
+    public bool Earlier => Refused && WrittenBy == "earlier";
 
     public static Store From(JsonNode s)
     {
@@ -621,10 +638,15 @@ public static class Words
     public const string JoinSharing = "Join and share it";
     public const string JoinNotSharing = "Join without sharing it";
 
-    /// <summary>What a person is told of someone new in a group who can see the address.</summary>
-    public static string JoinedAndCanSee(IEnumerable<string> names, string group) =>
-        $"{string.Join(", ", names)} joined {group}. You have not connected with them, and they can see "
-        + "your always-on device's address.";
+    /// <summary>
+    /// What a person is told of someone in a group who can see the address,
+    /// and about whom they have not been asked.
+    /// </summary>
+    public static string IsInAndCanSee(string name, string group) =>
+        $"{name} is in {group}, and you are not connected with them. They can see your always-on device's address.";
+
+    /// <summary>What is said beneath a group's members of those who have left it.</summary>
+    public static string LeftTheGroup(IEnumerable<string> names) => $"Left the group: {string.Join(", ", names)}";
 
     public const string KeepSharing = "Keep sharing it";
     public const string StopSharing = "Stop sharing it";
@@ -632,20 +654,35 @@ public static class Words
     /// <summary>The same choice later, in About the group.</summary>
     public const string ShareHere = "Share my always-on device with this group";
 
-    /// <summary>What is said of data another version of Cardinal wrote.</summary>
+    /// <summary>What is said of data an earlier version of Cardinal wrote.</summary>
     public const string OldData =
         "Cardinal's data on this device was written by an earlier version, and this version cannot read it. "
         + "Nothing was changed. Keep using the earlier version, or copy out the files you want with it and "
         + "then start again here.";
 
+    /// <summary>And of data a later version wrote.</summary>
+    public const string LaterData =
+        "Cardinal's data on this device was written by a later version, and this version cannot read it. "
+        + "Nothing was changed. Update Cardinal on this device to use it.";
+
+    /// <summary>And where it cannot be told which.</summary>
+    public const string OtherData =
+        "Cardinal's data on this device was written by another version, and this version cannot read it. "
+        + "Nothing was changed.";
+
     public const string StartAgain = "Start again on this device";
 
     /// <summary>
-    /// What is said of data this version will not start on: the words every
-    /// window uses for an earlier version's, and for any other, for which
-    /// there are none, the service's own.
+    /// What is said of data this version will not start on, by which version
+    /// wrote it. The service's own sentence is never shown: it names
+    /// commands this machine does not have.
     /// </summary>
-    public static string Refused(Store store) => store.WrittenBy == "earlier" ? OldData : store.Refusal;
+    public static string Refused(Store store) => store.WrittenBy switch
+    {
+        "earlier" => OldData,
+        "later" => LaterData,
+        _ => OtherData,
+    };
 
     /// <summary>
     /// What starting again removes, said before it is done, from what the
@@ -666,6 +703,11 @@ public static class Words
         if (store.Bytes > 0)
         {
             gone.Add($"the files Cardinal keeps here ({Size(store.Bytes)})");
+        }
+        // The last of several is joined with "and".
+        if (gone.Count > 1)
+        {
+            gone[^1] = "and " + gone[^1];
         }
         var what = gone.Count > 0 ? ": " + string.Join(", ", gone) : "";
         var says = $"Start again on this device? This removes Cardinal's data from this device{what}. "

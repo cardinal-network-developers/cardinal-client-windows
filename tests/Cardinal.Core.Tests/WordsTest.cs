@@ -191,8 +191,20 @@ public class WordsTest
         var told = Asking.Added(choir);
         Assert.Equal("added", told.Kind);
         Assert.Equal(
-            "Cy joined Choir. You have not connected with them, and they can see your always-on device's address.",
+            "Cy is in Choir, and you are not connected with them. They can see your always-on device's address.",
             told.Text);
+        // Each one is said, and one answer covers them.
+        var two = Asking.Added(choir with { Told = choir.Reach with { Added = ["Cy", "Dee"] } });
+        Assert.Equal(
+            "Cy is in Choir, and you are not connected with them. They can see your always-on device's address.\n"
+            + "Dee is in Choir, and you are not connected with them. They can see your always-on device's address.",
+            two.Text);
+        Assert.Equal(2, two.Answers.Count);
+        // The choice in About the group is there only with an always-on device to share.
+        Assert.True(choir.CanShare);
+        Assert.False((choir with { Told = choir.Reach with { What = [] } }).CanShare);
+        Assert.False(Group.From(JsonNode.Parse("""{"group": "cd34", "name": "Choir", "members": 3}""")!).CanShare);
+        Assert.Equal("Left the group: Ben, Cy", Words.LeftTheGroup(["Ben", "Cy"]));
         Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(a => a.Words));
         Assert.True(JsonNode.Parse(told.Answers[0].Request)!["share"]!.GetValue<bool>());
         Assert.False(JsonNode.Parse(told.Answers[1].Request)!["share"]!.GetValue<bool>());
@@ -207,7 +219,8 @@ public class WordsTest
         var said = new[]
         {
             asks.Question, asks.Public, told.Text, Words.JoinSharing, Words.JoinNotSharing, Words.KeepSharing,
-            Words.StopSharing, Words.ShareHere, Words.OldData, Words.StartAgain, Words.StartAgainYes,
+            Words.StopSharing, Words.ShareHere, Words.OldData, Words.LaterData, Words.OtherData, Words.StartAgain,
+            Words.StartAgainYes, Words.LeftTheGroup(["Ben"]),
             Words.StartAgainAsks(new Store("other", "earlier", "", true, 3, 2_400_000, 2)),
         };
         foreach (var word in new[] { "host", "key", "session", "token", "identity", "space", "object" })
@@ -231,19 +244,36 @@ public class WordsTest
             + "then start again here.",
             Words.Refused(earlier));
         Assert.Equal("Start again on this device", Words.StartAgain);
+        Assert.True(earlier.Earlier);
         Assert.Equal(
             "Start again on this device? This removes Cardinal's data from this device: who you are on it, "
-            + "the people you know and your conversations, the files Cardinal keeps here (2.4 MB). "
+            + "the people you know and your conversations, and the files Cardinal keeps here (2.4 MB). "
             + "It cannot be undone.",
             Words.StartAgainAsks(earlier));
         Assert.EndsWith(" 2 files kept only on this device stay.", Words.StartAgainAsks(earlier with { Local = 2 }));
         Assert.EndsWith(" 1 file kept only on this device stays.", Words.StartAgainAsks(earlier with { Local = 1 }));
+        // What is not there is not said.
+        Assert.Equal(
+            "Start again on this device? This removes Cardinal's data from this device: who you are on it, "
+            + "and the people you know and your conversations. It cannot be undone.",
+            Words.StartAgainAsks(earlier with { Bytes = 0 }));
         Assert.Equal(
             "Start again on this device? This removes Cardinal's data from this device. It cannot be undone.",
             Words.StartAgainAsks(new Store("other", "earlier")));
-        // There are no words here for a later version's data: the service's own are shown.
+        // A later version's data, and data it cannot tell the version of, have their own
+        // words, and starting again is not offered. The service's sentence is never shown.
         var later = earlier with { WrittenBy = "later", Refusal = "The Cardinal data in /x was written by a later version." };
-        Assert.Equal(later.Refusal, Words.Refused(later));
+        Assert.Equal(
+            "Cardinal's data on this device was written by a later version, and this version cannot read it. "
+            + "Nothing was changed. Update Cardinal on this device to use it.",
+            Words.Refused(later));
+        Assert.Equal(
+            "Cardinal's data on this device was written by another version, and this version cannot read it. "
+            + "Nothing was changed.",
+            Words.Refused(later with { WrittenBy = "another" }));
+        Assert.False(later.Earlier);
+        Assert.False((later with { WrittenBy = "another" }).Earlier);
+        Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "written_by": "earlier"}""")!).Earlier);
         Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "holds": {"identity": true}}""")!).Refused);
         Assert.False(Store.From(JsonNode.Parse("""{"store": "empty", "holds": {}}""")!).Refused);
     }

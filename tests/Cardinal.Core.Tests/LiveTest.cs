@@ -618,17 +618,21 @@ public class LiveTest(ITestOutputHelper output)
         await Settled(ben);
         Assert.Equal("Carol introduced you in Garden", ben.Met);
 
-        // Ben leaves the group. The service goes on listing him, as having
-        // left, and the others no longer see him among its members.
+        // Ben leaves the group, and the others see two in it. The service
+        // goes on listing him, as having left: he is not among its members,
+        // and is named beneath them.
         ben.Show(Page.Chat, ben.Groups.Single());
         await Settled(ben);
         await ben.LeaveGroupAsync();
         Assert.Equal(Page.Nobody, ben.Page);
         await Settled(ben);
         Assert.Empty(ben.Groups);
+        await Until(async () => { await carol.RefreshAsync(); return carol.Groups.Single().Members == 2; }, "carol sees ben gone");
+        Assert.Equal("2 people", carol.Groups.Single().Header);
         carol.Show(Page.Chat, carol.Groups.Single());
-        await Until(async () => { await carol.RefreshAsync(); return carol.Members.Count == 2; }, "carol sees ben gone");
+        await Settled(carol);
         Assert.Equal(["Ana", "You"], carol.Members.Select(m => m.Name).Order());
+        Assert.Equal("Left the group: Ben", carol.LeftTheGroup);
         var listed = await c.Link.AskAsync(Request.Make("group-members", ("group", carol.Groups.Single().Id)));
         Assert.True(listed["members"]!.AsArray().Single(m => m!["name"]!.GetValue<string>() == "Ben")!["left"]!.GetValue<bool>());
     }
@@ -706,17 +710,19 @@ public class LiveTest(ITestOutputHelper output)
         Assert.False(ben.Groups.Single(g => g.Name == "Garden").Reach.Shared);
         Assert.Empty(ben.Waiting);
 
-        // The same choice later, in About the group, both ways.
+        // The same choice later, in About the group, both ways. It is there
+        // because he has an always-on device to share.
         ben.Show(Page.Chat, ben.Groups.Single(g => g.Name == "Garden"));
         await Settled(ben);
+        Assert.True(Assert.IsType<Group>(ben.Current).CanShare);
         await ben.ShareHereAsync(true);
         Assert.True(Assert.IsType<Group>(ben.Current).Reach.Shared);
         await ben.ShareHereAsync(false);
         Assert.False(Assert.IsType<Group>(ben.Current).Reach.Shared);
         Assert.True(ben.Groups.Single(g => g.Name == "Choir").Reach.Shared);
-        // Ana has no always-on device: her yes is the service's to keep, and nothing is shared.
-        await ana.ShareHereAsync(true);
-        Assert.False(Assert.IsType<Group>(ana.Current).Reach.Shared);
+        // Ana has no always-on device, so she is offered no such choice.
+        Assert.All(ana.Groups, g => Assert.False(g.CanShare));
+        Assert.False(Assert.IsType<Group>(ana.Current).CanShare);
     }
 
     [SkippableFact]
@@ -758,7 +764,7 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of ana");
         var told = ben.Waiting.Single();
         Assert.Equal(
-            "Ana joined Choir. You have not connected with them, and they can see your always-on device's address.",
+            "Ana is in Choir, and you are not connected with them. They can see your always-on device's address.",
             told.Text);
         Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(x => x.Words));
         Assert.Equal([at], ben.Groups.Single().Reach.What);
@@ -779,7 +785,7 @@ public class LiveTest(ITestOutputHelper output)
         await carol.AddPeopleAsync([toDan.Id]);
         await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of dan");
         told = ben.Waiting.Single();
-        Assert.StartsWith("Dan joined Choir.", told.Text);
+        Assert.StartsWith("Dan is in Choir, and you are not connected with them.", told.Text);
         await ben.AnswerAsync(told, told.Answers.Single(x => x.Words == "Stop sharing it"));
         Assert.Empty(ben.Waiting);
         Assert.False(ben.Groups.Single().Reach.Shared);
@@ -830,6 +836,28 @@ public class LiveTest(ITestOutputHelper output)
             await Until(async () => { await first.RefreshAsync(); return first.Page == Page.Nobody; }, "setup");
             program.Stop();
 
+            // Data a later version wrote, and data whose version cannot be
+            // told: each is said in its own words, nothing is started, and
+            // starting again is not offered, nor done if asked for anyway.
+            foreach (var (marker, says) in new[] { ("7\n", Words.LaterData), ("two\n", Words.OtherData) })
+            {
+                File.WriteAllText(Path.Combine(home, "format"), marker);
+                var untouched = Everything(home);
+                var other = new AppModel(ServiceLink.At(socket), program);
+                await other.AwayAsync();
+                Assert.Equal(Page.Refused, other.Page);
+                Assert.Equal(says, other.RefusedSays);
+                Assert.False(other.CanStartAgain);
+                other.AskToStartAgain();
+                Assert.Equal("", other.StartAgainAsks);
+                await other.StartAgainAsync();
+                Assert.Equal(Page.Refused, other.Page);
+                Assert.False(await other.AnswersAsync());
+                Assert.Equal(untouched, Everything(home));
+                // The program itself clears such data if told to, so it is the window that must not ask.
+                Assert.Contains(untouched, f => f.Item1.EndsWith("identity.log", StringComparison.Ordinal));
+            }
+
             // What an earlier version left: everything, and no word of its format.
             File.Delete(Path.Combine(home, "format"));
             var before = Everything(home);
@@ -840,6 +868,7 @@ public class LiveTest(ITestOutputHelper output)
             await app.AwayAsync();
             Assert.Equal(Page.Refused, app.Page);
             Assert.Equal(Words.OldData, app.RefusedSays);
+            Assert.True(app.CanStartAgain);
             Assert.Equal("", app.StartAgainAsks);
             await Task.Delay(1500);
             Assert.False(await app.AnswersAsync());
@@ -854,9 +883,9 @@ public class LiveTest(ITestOutputHelper output)
             Assert.Equal(before, Everything(home));
             app.AskToStartAgain();
             Assert.StartsWith(
-                "Start again on this device? This removes Cardinal's data from this device: who you are on it, "
-                + "the people you know and your conversations",
+                "Start again on this device? This removes Cardinal's data from this device: who you are on it, ",
                 app.StartAgainAsks);
+            Assert.Contains("the people you know and your conversations", app.StartAgainAsks);
             Assert.EndsWith("It cannot be undone.", app.StartAgainAsks);
             Assert.Equal(before, Everything(home));
             app.CancelStartAgain();

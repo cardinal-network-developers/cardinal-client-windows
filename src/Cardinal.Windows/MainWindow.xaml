@@ -320,11 +320,16 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <!-- Beneath them, who has left. -->
+                                <TextBlock Text="{Binding LeftTheGroup}" Style="{StaticResource Small}" Margin="0,0,0,10"
+                                           Visibility="{Binding LeftTheGroup, Converter={StaticResource ShownIfAny}}" />
                                 <!-- Only an admin changes who is in it. -->
                                 <Button Content="Add people" Click="OnAddPeople" HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                         Visibility="{Binding Current.Admin, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
-                                <!-- The same choice as when joining, later. The service says what is shared. -->
+                                <!-- The same choice as when joining, later, shown only where there is an
+                                     always-on device to share. The service says what is shared. -->
                                 <CheckBox Click="OnShareHere" Margin="0,14,0,6"
+                                          Visibility="{Binding Current.CanShare, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}"
                                           IsChecked="{Binding Current.Reach.Shared, Mode=OneWay, FallbackValue=False}">
                                     <TextBlock Text="{x:Static core:Words.ShareHere}" TextWrapping="Wrap" />
                                 </CheckBox>
@@ -475,16 +480,19 @@
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" Margin="24"
                     Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Refused}">
             <TextBlock Text="{Binding RefusedSays}" TextWrapping="Wrap" />
-            <Button Content="{x:Static core:Words.StartAgain}" Click="OnAskStartAgain" HorizontalAlignment="Left"
-                    Margin="0,14,0,0"
-                    Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfNone}}" />
-            <!-- It says what will be removed, and asks first. -->
-            <StackPanel Margin="0,14,0,0" Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfAny}}">
-                <TextBlock Text="{Binding StartAgainAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                <UniformGrid Columns="2">
-                    <Button Content="{x:Static core:Words.StartAgainYes}" Click="OnStartAgain" Margin="0,0,4,0" />
-                    <Button Content="Cancel" Click="OnCancelStartAgain" Margin="4,0,0,0" />
-                </UniformGrid>
+            <!-- Starting again is offered only of an earlier version's data. -->
+            <StackPanel Visibility="{Binding CanStartAgain, Converter={StaticResource ShownIfAny}}">
+                <Button Content="{x:Static core:Words.StartAgain}" Click="OnAskStartAgain" HorizontalAlignment="Left"
+                        Margin="0,14,0,0"
+                        Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfNone}}" />
+                <!-- It says what will be removed, and asks first. -->
+                <StackPanel Margin="0,14,0,0" Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfAny}}">
+                    <TextBlock Text="{Binding StartAgainAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <UniformGrid Columns="2">
+                        <Button Content="{x:Static core:Words.StartAgainYes}" Click="OnStartAgain" Margin="0,0,4,0" />
+                        <Button Content="Cancel" Click="OnCancelStartAgain" Margin="4,0,0,0" />
+                    </UniformGrid>
+                </StackPanel>
             </StackPanel>
             <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
         </StackPanel>

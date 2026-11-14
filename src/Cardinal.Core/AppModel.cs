@@ -48,6 +48,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private readonly HashSet<(string Group, string Shown)> askedToMeet = [];
     private bool looking = true;
     private Store? refused;
+    private string leftTheGroup = "";
     private string refusedSays = "";
     private string startAgainAsks = "";
     private DateTime askedProgram = DateTime.MinValue;
@@ -103,6 +104,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>What starting again would remove, while the person is asked whether to.</summary>
     public string StartAgainAsks { get => startAgainAsks; private set => Set(ref startAgainAsks, value); }
+
+    /// <summary>
+    /// Whether starting again is offered: where this window starts the
+    /// service itself, and only of data an earlier version wrote.
+    /// </summary>
+    public bool CanStartAgain => program != null && refused is { Earlier: true };
+
+    /// <summary>Who has left the group shown, said beneath its members, or nothing.</summary>
+    public string LeftTheGroup { get => leftTheGroup; private set => Set(ref leftTheGroup, value); }
     public string Note { get => note; private set => Set(ref note, value); }
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
@@ -290,6 +300,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                 refused = store;
                 RefusedSays = Words.Refused(store);
                 StartAgainAsks = "";
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanStartAgain)));
                 Page = Page.Refused;
                 return;
             }
@@ -311,9 +322,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Asks before starting again, saying what will be removed.</summary>
     public void AskToStartAgain()
     {
-        if (refused != null)
+        if (CanStartAgain)
         {
-            StartAgainAsks = Words.StartAgainAsks(refused);
+            StartAgainAsks = Words.StartAgainAsks(refused!);
         }
     }
 
@@ -325,7 +336,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// </summary>
     public async Task StartAgainAsync()
     {
-        if (program == null || refused == null || StartAgainAsks.Length == 0)
+        // Only data an earlier version wrote is ever cleared from here, and
+        // only once the person has been told what goes and has said yes.
+        if (program == null || !CanStartAgain || StartAgainAsks.Length == 0)
         {
             return;
         }
@@ -336,6 +349,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         refused = null;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanStartAgain)));
         RefusedSays = "";
         Note = "";
         Step = SetupStep.Start;
@@ -351,6 +365,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         FillNaming();
         Messages.Clear();
         Members.Clear();
+        LeftTheGroup = "";
         Met = "";
         RefuseAsks = "";
         StopDoing();
@@ -543,8 +558,11 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     {
         var reply = await service.AskAsync(Request.Make("group-members", ("group", g.Id)));
         // The service goes on listing someone who has left, and says so of
-        // them. They are not in it, so they are not shown among its members.
-        var members = reply["members"]!.AsArray().Select(m => Member.From(m!)).Where(m => !m.Left).Select(m => m with
+        // them. They are not among its members, and are named beneath them.
+        var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
+        var left = everyone.Where(m => m.Left).Select(m => m.Name).ToList();
+        LeftTheGroup = left.Count > 0 ? Words.LeftTheGroup(left) : "";
+        var members = everyone.Where(m => !m.Left).Select(m => m with
         {
             Removable = g.Admin && !m.You,
             // Asking to meet goes through an admin, if the group introduces
