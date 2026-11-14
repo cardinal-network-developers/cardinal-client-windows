@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
 
-public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call }
+public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call, Refused }
 
 public enum SetupStep { Start, Words, Check, Pairing }
 
@@ -14,7 +14,7 @@ public enum SetupStep { Start, Words, Check, Pairing }
 /// the service says something changed, so it cannot drift from the service. It
 /// holds no opinion of its own: the window draws this and nothing more.
 /// </summary>
-public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
+public sealed class AppModel(ServiceLink service, ServiceProgram? program = null) : INotifyPropertyChanged
 {
     private Page shownPage = Page.Nobody;
     private Page page = Page.Away;
@@ -47,6 +47,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     /// <summary>Members of a group this person asked to meet, by group and the name it shows.</summary>
     private readonly HashSet<(string Group, string Shown)> askedToMeet = [];
     private bool looking = true;
+    private Store? refused;
+    private string refusedSays = "";
+    private string startAgainAsks = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
     /// <summary>A file is here to open in the application that opens such files.</summary>
@@ -90,6 +93,12 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     public string SideButton => Current is Group ? "Members" : "About";
     public string Sync { get => sync; private set => Set(ref sync, value); }
     public string Away { get => away; private set => Set(ref away, value); }
+
+    /// <summary>What is said of data another version wrote, while the service will not start on it.</summary>
+    public string RefusedSays { get => refusedSays; private set => Set(ref refusedSays, value); }
+
+    /// <summary>What starting again would remove, while the person is asked whether to.</summary>
+    public string StartAgainAsks { get => startAgainAsks; private set => Set(ref startAgainAsks, value); }
     public string Note { get => note; private set => Set(ref note, value); }
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
@@ -234,11 +243,98 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
             }
             else
             {
-                Sync = "";
-                Away = "Starting Cardinal";
-                Page = Page.Away;
+                await AwayAsync();
             }
         }
+    }
+
+    /// <summary>Whether a service answers already, started by an earlier window.</summary>
+    public async Task<bool> AnswersAsync()
+    {
+        try
+        {
+            await service.AskAsync(Request.Make("hello"));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or TimeoutException or ServiceError)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Nothing answers. Where this window starts the service itself, the
+    /// service's program is asked first what data it would start on: if
+    /// another version wrote it, the person is told so in words and nothing
+    /// is started or changed; otherwise the service is started.
+    /// </summary>
+    public async Task AwayAsync()
+    {
+        Sync = "";
+        if (Page == Page.Refused)
+        {
+            return;
+        }
+        if (program is { Exists: true })
+        {
+            var store = await program.StoreAsync();
+            if (store.Refused)
+            {
+                refused = store;
+                RefusedSays = Words.Refused(store);
+                StartAgainAsks = "";
+                Page = Page.Refused;
+                return;
+            }
+            program.Start();
+        }
+        Gone();
+    }
+
+    /// <summary>The service is not there yet, or went.</summary>
+    private void Gone()
+    {
+        if (Page != Page.Refused)
+        {
+            Away = "Starting Cardinal";
+            Page = Page.Away;
+        }
+    }
+
+    /// <summary>Asks before starting again, saying what will be removed.</summary>
+    public void AskToStartAgain()
+    {
+        if (refused != null)
+        {
+            StartAgainAsks = Words.StartAgainAsks(refused);
+        }
+    }
+
+    public void CancelStartAgain() => StartAgainAsks = "";
+
+    /// <summary>
+    /// Removes Cardinal's data from this device, on the person's word, and
+    /// starts the service on nothing: it opens on setup.
+    /// </summary>
+    public async Task StartAgainAsync()
+    {
+        if (program == null || refused == null || StartAgainAsks.Length == 0)
+        {
+            return;
+        }
+        StartAgainAsks = "";
+        if (await program.ClearAsync() is { } why)
+        {
+            Note = why;
+            return;
+        }
+        refused = null;
+        RefusedSays = "";
+        Note = "";
+        Step = SetupStep.Start;
+        Away = "Starting Cardinal";
+        Page = Page.Away;
+        program.Start();
     }
 
     public void Show(Page next, Talk? talk = null)
@@ -297,7 +393,7 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
                 return;
             }
             Sync = Words.Sync(status);
-            if (Page is Page.Away or Page.Setup)
+            if (Page is Page.Away or Page.Setup or Page.Refused)
             {
                 Page = shownPage;
             }
@@ -320,18 +416,15 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         }
         catch (IOException)
         {
-            Away = "Starting Cardinal";
-            Page = Page.Away;
+            Gone();
         }
         catch (System.Net.Sockets.SocketException)
         {
-            Away = "Starting Cardinal";
-            Page = Page.Away;
+            Gone();
         }
         catch (TimeoutException)
         {
-            Away = "Starting Cardinal";
-            Page = Page.Away;
+            Gone();
         }
         catch (ServiceError e)
         {
@@ -386,13 +479,16 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         var listed = await service.AskAsync(Request.Make("groups"));
         var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
         var offers = listed["offers"]?.AsArray().Select(o => Asking.Offer(o!)) ?? [];
+        // Someone new in a group who can see where the always-on device is:
+        // the person is told, until they have answered.
+        var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
         var waiting = (await service.AskAsync(Request.Make("introductions")))["introductions"]?.AsArray();
         var introductions = waiting?.Select(i => Asking.Introduction(i!)) ?? [];
         var now = Talk.Merged(people, groups, DateTimeOffset.Now.ToUnixTimeMilliseconds());
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
-        Replace(Waiting, offers.Concat(introductions).ToList());
+        Replace(Waiting, offers.Concat(added).Concat(introductions).ToList());
         if (Current != null)
         {
             var same = now.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
@@ -439,7 +535,9 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
     private async Task LoadMembersAsync(Group g)
     {
         var reply = await service.AskAsync(Request.Make("group-members", ("group", g.Id)));
-        var members = reply["members"]!.AsArray().Select(m => Member.From(m!)).Select(m => m with
+        // The service goes on listing someone who has left, and says so of
+        // them. They are not in it, so they are not shown among its members.
+        var members = reply["members"]!.AsArray().Select(m => Member.From(m!)).Where(m => !m.Left).Select(m => m with
         {
             Removable = g.Admin && !m.You,
             // Asking to meet goes through an admin, if the group introduces
@@ -820,6 +918,22 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// Shares where this person's always-on device is with the group shown,
+    /// or stops. The service keeps the answer and says what is shared, which
+    /// is then drawn again whether or not it changed.
+    /// </summary>
+    public async Task ShareHereAsync(bool share)
+    {
+        if (Current is not Group g)
+        {
+            return;
+        }
+        await Do(() => service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", share))));
+        await RefreshAsync();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
+    }
+
     public async Task LeaveGroupAsync()
     {
         if (Current is not Group g)
@@ -873,23 +987,23 @@ public sealed class AppModel(ServiceLink service) : INotifyPropertyChanged
         await RefreshAsync();
     }
 
-    /// <summary>Says yes or no to a group offered, or to an introduction.</summary>
-    public async Task RespondAsync(Asking asked, bool yes)
+    /// <summary>
+    /// Gives one of its answers to something that waits. A group joined is
+    /// then shown.
+    /// </summary>
+    public async Task AnswerAsync(Asking asked, Answer answer)
     {
-        var (cmd, key) = (asked.IsOffer, yes) switch
-        {
-            (true, true) => ("group-join", "group"),
-            (true, false) => ("group-decline", "group"),
-            (false, true) => ("introduction-accept", "id"),
-            (false, false) => ("introduction-decline", "id"),
-        };
-        if (await Do(() => service.AskAsync(Request.Make(cmd, (key, asked.Id)))) && asked.IsOffer && yes)
+        var request = JsonNode.Parse(answer.Request)!.AsObject();
+        if (await Do(() => service.AskAsync(request)) && answer.Cmd == "group-join")
         {
             await ShowGroupAsync(asked.Id);
             return;
         }
         await RefreshAsync();
     }
+
+    /// <summary>Gives the first answer to something that waits, or the last, which says no.</summary>
+    public Task RespondAsync(Asking asked, bool yes) => AnswerAsync(asked, yes ? asked.Answers[0] : asked.Answers[^1]);
 
     public async Task MakeInvitationAsync(bool hostsOnly, string address)
     {

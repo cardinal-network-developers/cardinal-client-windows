@@ -70,20 +70,48 @@
                     <TextBox x:Name="Search" TextChanged="OnSearch"
                              AutomationProperties.Name="Search people" />
                 </StackPanel>
-                <!-- A group offered and an introduction wait above everything until answered. -->
+                <!-- A group offered, someone new who can see the always-on device's address, and an
+                     introduction wait above everything until answered. -->
                 <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Waiting}" Margin="10,0,10,4">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,6" Background="#1A808080">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Public}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding Public, Converter={StaticResource ShownIfAny}}" />
+                                    <!-- Asked only where the service says to ask. -->
+                                    <TextBlock Text="{Binding Question}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding Question, Converter={StaticResource ShownIfAny}}" />
                                     <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" Margin="0,3,0,0"
                                                Visibility="{Binding Note, Converter={StaticResource ShownIfAny}}" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Button Content="{Binding Yes}" Style="{StaticResource Accent}" Click="OnYes"
-                                                MinWidth="80" Margin="0,0,8,0" />
-                                        <Button Content="{x:Static core:Words.NoThanks}" Click="OnNo" MinWidth="80" />
-                                    </StackPanel>
+                                    <!-- Each answer the service takes, the one suggested first. -->
+                                    <ItemsControl ItemsSource="{Binding Answers}" Margin="0,8,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Words}" Click="OnAnswerWaiting" MinWidth="80"
+                                                        Margin="0,0,8,6"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Suggested}" Value="True">
+                                                                    <Setter Property="Background"
+                                                                            Value="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
+                                                                    <Setter Property="Foreground" Value="White" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -146,6 +174,9 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Current.Name}" FontSize="18" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" />
+                                <!-- A group anyone can read says so. -->
+                                <TextBlock Text="{Binding Current.PublicLine}" Style="{StaticResource Small}"
+                                           Visibility="{Binding Current.PublicLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
@@ -292,6 +323,11 @@
                                 <!-- Only an admin changes who is in it. -->
                                 <Button Content="Add people" Click="OnAddPeople" HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                         Visibility="{Binding Current.Admin, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                <!-- The same choice as when joining, later. The service says what is shared. -->
+                                <CheckBox Click="OnShareHere" Margin="0,14,0,6"
+                                          IsChecked="{Binding Current.Reach.Shared, Mode=OneWay, FallbackValue=False}">
+                                    <TextBlock Text="{x:Static core:Words.ShareHere}" TextWrapping="Wrap" />
+                                </CheckBox>
                                 <Button Content="Leave group" Click="OnLeaveGroup" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
                             </StackPanel>
                         </Grid>
@@ -434,6 +470,24 @@
 
         <TextBlock Text="{Binding Away}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                    Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Away}" />
+
+        <!-- Data another version of Cardinal wrote: nothing is started on it, or changed. -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" Margin="24"
+                    Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Refused}">
+            <TextBlock Text="{Binding RefusedSays}" TextWrapping="Wrap" />
+            <Button Content="{x:Static core:Words.StartAgain}" Click="OnAskStartAgain" HorizontalAlignment="Left"
+                    Margin="0,14,0,0"
+                    Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfNone}}" />
+            <!-- It says what will be removed, and asks first. -->
+            <StackPanel Margin="0,14,0,0" Visibility="{Binding StartAgainAsks, Converter={StaticResource ShownIfAny}}">
+                <TextBlock Text="{Binding StartAgainAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <UniformGrid Columns="2">
+                    <Button Content="{x:Static core:Words.StartAgainYes}" Click="OnStartAgain" Margin="0,0,4,0" />
+                    <Button Content="Cancel" Click="OnCancelStartAgain" Margin="4,0,0,0" />
+                </UniformGrid>
+            </StackPanel>
+            <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
+        </StackPanel>
 
         <!-- First-time setup -->
         <ScrollViewer Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Setup}">

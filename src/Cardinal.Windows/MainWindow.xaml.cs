@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        model = new AppModel(service);
+        model = new AppModel(service, App.Program);
         DataContext = model;
         model.CallLive += OnCallLive;
         model.Opening += OnOpening;
@@ -53,6 +53,12 @@ public partial class MainWindow : Window
         {
             try
             {
+                // Started here unless it already runs, and never on data
+                // another version wrote: then the window says so instead.
+                if (!await model.AnswersAsync())
+                {
+                    await model.AwayAsync();
+                }
                 await model.RunAsync(closing.Token);
             }
             catch (OperationCanceledException)
@@ -127,29 +133,36 @@ public partial class MainWindow : Window
         }
     }
 
-    private static Asking? AskingOf(object sender) => (sender as FrameworkElement)?.DataContext as Asking;
-
-    private async void OnYes(object sender, RoutedEventArgs e)
+    /// <summary>One of the answers to something that waits above the list.</summary>
+    private async void OnAnswerWaiting(object sender, RoutedEventArgs e)
     {
-        if (AskingOf(sender) is { } a)
+        if (sender is not FrameworkElement { DataContext: Answer answer, Tag: Asking asked })
         {
-            if (a.IsOffer)
-            {
-                PeopleList.UnselectAll();
-                Places.UnselectAll();
-                About.IsChecked = false;
-            }
-            await model.RespondAsync(a, true);
+            return;
+        }
+        if (answer.Cmd == "group-join")
+        {
+            PeopleList.UnselectAll();
+            Places.UnselectAll();
+            About.IsChecked = false;
+        }
+        await model.AnswerAsync(asked, answer);
+    }
+
+    /// <summary>Whether the group shown has where this person's always-on device is.</summary>
+    private async void OnShareHere(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox box)
+        {
+            await model.ShareHereAsync(box.IsChecked == true);
         }
     }
 
-    private async void OnNo(object sender, RoutedEventArgs e)
-    {
-        if (AskingOf(sender) is { } a)
-        {
-            await model.RespondAsync(a, false);
-        }
-    }
+    private void OnAskStartAgain(object sender, RoutedEventArgs e) => model.AskToStartAgain();
+
+    private void OnCancelStartAgain(object sender, RoutedEventArgs e) => model.CancelStartAgain();
+
+    private async void OnStartAgain(object sender, RoutedEventArgs e) => await model.StartAgainAsync();
 
     private async void OnIntroduce(object sender, RoutedEventArgs e)
     {

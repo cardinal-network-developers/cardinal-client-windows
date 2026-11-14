@@ -22,6 +22,9 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
     /// <summary>How many are in it, beside its name in the list: nothing for a person.</summary>
     public virtual string InIt => "";
 
+    /// <summary>What a group anyone can read says of itself: nothing for any other.</summary>
+    public virtual string PublicLine => "";
+
     /// <summary>
     /// People and groups as one list, most recent first, each list keeping the
     /// service's order. A time ahead of now counts as now, as the service
@@ -84,11 +87,17 @@ public sealed record Group(
     bool Introductions,
     int Unread,
     string Preview,
-    long? Time = null) : Talk(Name, Id, Unread, Preview, Time)
+    long? Time = null,
+    bool Public = false,
+    Reach? Told = null) : Talk(Name, Id, Unread, Preview, Time)
 {
     public override string Key => "group";
     public override string Header => Words.People(Members);
     public override string InIt => Words.People(Members);
+    public override string PublicLine => Public ? Words.PublicGroup(Name) : "";
+
+    /// <summary>What the group's people are told of this person's always-on device.</summary>
+    public Reach Reach => Told ?? Reach.Nothing;
 
     public static Group From(JsonNode g)
     {
@@ -103,8 +112,47 @@ public sealed record Group(
             g["introductions"]?.GetValue<bool>() ?? false,
             g["unread"]?.GetValue<int>() ?? 0,
             preview,
-            last?["time"]?.GetValue<long>());
+            last?["time"]?.GetValue<long>(),
+            g["public"]?.GetValue<bool>() ?? false,
+            Reach.From(g["reach"]));
     }
+}
+
+/// <summary>
+/// What the people in a group are told of where this person's always-on
+/// device is, as the service says it (hosts.md, telling others where to reach
+/// you). The service says when to ask, who would see what, and of whom the
+/// person is to be told; the window only asks, and sends the answer.
+/// </summary>
+public sealed record Reach(
+    bool Shared,
+    bool Ask,
+    IReadOnlyList<string> Who,
+    IReadOnlyList<string> What,
+    IReadOnlyList<string> Added)
+{
+    public static readonly Reach Nothing = new(false, false, [], [], []);
+
+    public static Reach From(JsonNode? r)
+    {
+        static IReadOnlyList<string> Names(JsonNode? list) =>
+            list?.AsArray().Select(n => n!.GetValue<string>()).ToList() ?? [];
+        return r == null
+            ? Nothing
+            : new Reach(
+                r["shared"]?.GetValue<bool>() ?? false,
+                r["ask"]?.GetValue<bool>() ?? false,
+                Names(r["who"]),
+                Names(r["what"]),
+                Names(r["added"]));
+    }
+
+    /// <summary>The same if it says the same: the lists by what is in them.</summary>
+    public bool Equals(Reach? other) =>
+        other is not null && Shared == other.Shared && Ask == other.Ask && Who.SequenceEqual(other.Who)
+        && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added);
+
+    public override int GetHashCode() => HashCode.Combine(Shared, Ask, Who.Count, What.Count, Added.Count);
 }
 
 /// <summary>
@@ -120,7 +168,8 @@ public sealed record Member(
     string Role,
     bool Introduce,
     bool Removable = false,
-    bool Meetable = false)
+    bool Meetable = false,
+    bool Left = false)
 {
     /// <summary>
     /// How the service finds them in the group: a contact by what this person
@@ -135,33 +184,131 @@ public sealed record Member(
         m["you"]?.GetValue<bool>() ?? false,
         m["contact"]?.GetValue<bool>() ?? false,
         m["role"]?.GetValue<string>() ?? "member",
-        m["introduce"]?.GetValue<bool>() ?? false);
+        m["introduce"]?.GetValue<bool>() ?? false,
+        Left: m["left"]?.GetValue<bool>() ?? false);
+}
+
+/// <summary>One answer to something that waits: its words, and the request that says it to the service.</summary>
+public sealed record Answer(string Words, string Request, bool Suggested = false)
+{
+    public static Answer Of(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
+        new(words, Cardinal.Core.Request.Make(cmd, fields).ToJsonString());
+
+    /// <summary>The answer suggested: the first of them.</summary>
+    public static Answer First(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
+        Of(words, cmd, fields) with { Suggested = true };
+
+    /// <summary>What the request asks for.</summary>
+    public string Cmd => JsonNode.Parse(Request)?["cmd"]?.GetValue<string>() ?? "";
 }
 
 /// <summary>
-/// Something waiting for the person to say yes or no to, shown above
-/// everything until answered: a group someone added them to, or an
-/// introduction.
+/// Something waiting for the person's answer, shown above everything until
+/// they give it: a group someone added them to, someone new in a group who
+/// can see where their always-on device is, or an introduction. The first
+/// answer is the one suggested, and the last says no.
 /// </summary>
-public sealed record Asking(string Kind, string Id, string Text, string? Note, string Yes)
+public sealed record Asking(
+    string Kind,
+    string Id,
+    string Text,
+    string? Note,
+    IReadOnlyList<Answer> Answers,
+    string Public = "",
+    string Question = "")
 {
     public bool IsOffer => Kind == "offer";
 
-    public static Asking Offer(JsonNode o) => new(
-        "offer",
-        o["group"]!.GetValue<string>(),
-        Words.Offered(o["from"]?.GetValue<string>() ?? "", o["name"]?.GetValue<string>() ?? ""),
+    public string Yes => Answers[0].Words;
+
+    /// <summary>
+    /// A group offered. Where the service says the person must be asked
+    /// first, joining takes their answer: with it or without it.
+    /// </summary>
+    public static Asking Offer(JsonNode o)
+    {
+        var id = o["group"]!.GetValue<string>();
+        var name = o["name"]?.GetValue<string>() ?? "";
+        var reach = Reach.From(o["reach"]);
+        var no = Answer.Of(Words.NoThanks, "group-decline", ("group", id));
+        Answer[] answers = reach.Ask
+            ?
+            [
+                Answer.First(Words.JoinSharing, "group-join", ("group", id), ("reach", true)),
+                Answer.Of(Words.JoinNotSharing, "group-join", ("group", id), ("reach", false)),
+                no,
+            ]
+            : [Answer.First("Join", "group-join", ("group", id)), no];
+        return new Asking(
+            "offer",
+            id,
+            Words.Offered(o["from"]?.GetValue<string>() ?? "", name),
+            null,
+            answers,
+            o["public"]?.GetValue<bool>() == true ? Words.PublicGroup(name) : "",
+            reach.Ask ? Words.NotConnected(reach.Who, reach.What) : "");
+    }
+
+    /// <summary>Someone new in a group who can see the address, of whom the person is to be told.</summary>
+    public static Asking Added(Group g) => new(
+        "added",
+        g.Id,
+        Words.JoinedAndCanSee(g.Reach.Added, g.Name),
         null,
-        "Join");
+        [
+            Answer.First(Words.KeepSharing, "group-reach", ("group", g.Id), ("share", true)),
+            Answer.Of(Words.StopSharing, "group-reach", ("group", g.Id), ("share", false)),
+        ]);
 
     public static Asking Introduction(JsonNode i)
     {
         var (from, name) = (i["from"]?.GetValue<string>() ?? "", i["name"]?.GetValue<string>() ?? "");
         var note = i["note"]?.GetValue<string>();
         var id = i["id"]!.GetValue<string>();
+        var no = Answer.Of(Words.NoThanks, "introduction-decline", ("id", id));
         return i["kind"]?.GetValue<string>() == "introduced"
-            ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note, "Connect")
-            : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note, "Meet");
+            ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note,
+                [Answer.First("Connect", "introduction-accept", ("id", id)), no])
+            : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note,
+                [Answer.First("Meet", "introduction-accept", ("id", id)), no]);
+    }
+
+    /// <summary>The same if it asks the same: the answers by what they say.</summary>
+    public bool Equals(Asking? other) =>
+        other is not null && Kind == other.Kind && Id == other.Id && Text == other.Text && Note == other.Note
+        && Public == other.Public && Question == other.Question && Answers.SequenceEqual(other.Answers);
+
+    public override int GetHashCode() => HashCode.Combine(Kind, Id, Text, Question);
+}
+
+/// <summary>
+/// What the service's program says of the data it would start on, asked
+/// before it is started where the window starts it: whether another version
+/// wrote it, and what is there, counted and not read.
+/// </summary>
+public sealed record Store(
+    string Kind,
+    string WrittenBy = "",
+    string Refusal = "",
+    bool Identity = false,
+    long Spaces = 0,
+    long Bytes = 0,
+    long Local = 0)
+{
+    /// <summary>Another version wrote it, and this one will not start on it.</summary>
+    public bool Refused => Kind == "other";
+
+    public static Store From(JsonNode s)
+    {
+        var holds = s["holds"];
+        return new Store(
+            s["store"]?.GetValue<string>() ?? "",
+            s["written_by"]?.GetValue<string>() ?? "",
+            s["refusal"]?.GetValue<string>() ?? "",
+            holds?["identity"]?.GetValue<bool>() ?? false,
+            holds?["spaces"]?.GetValue<long>() ?? 0,
+            (holds?["bytes"]?.GetValue<long>() ?? 0) + (holds?["unsaved_bytes"]?.GetValue<long>() ?? 0),
+            holds?["local"]?.GetValue<long>() ?? 0);
     }
 }
 
@@ -458,6 +605,80 @@ public static class Words
     public static string EndButton(bool group) => group ? "Leave call" : "End call";
 
     public const string NoThanks = "No thanks";
+
+    /// <summary>What a group anyone can read says of itself.</summary>
+    public static string PublicGroup(string group) =>
+        $"Anyone can read what is written in {group}, not only the people in it.";
+
+    /// <summary>
+    /// What a person with an always-on device is asked before joining a group
+    /// with people in it they have not connected with.
+    /// </summary>
+    public static string NotConnected(IEnumerable<string> names, IEnumerable<string> addresses) =>
+        $"You have not connected with {string.Join(", ", names)}. If you share your always-on device with "
+        + $"this group, they can see its address, {string.Join(", ", addresses)}.";
+
+    public const string JoinSharing = "Join and share it";
+    public const string JoinNotSharing = "Join without sharing it";
+
+    /// <summary>What a person is told of someone new in a group who can see the address.</summary>
+    public static string JoinedAndCanSee(IEnumerable<string> names, string group) =>
+        $"{string.Join(", ", names)} joined {group}. You have not connected with them, and they can see "
+        + "your always-on device's address.";
+
+    public const string KeepSharing = "Keep sharing it";
+    public const string StopSharing = "Stop sharing it";
+
+    /// <summary>The same choice later, in About the group.</summary>
+    public const string ShareHere = "Share my always-on device with this group";
+
+    /// <summary>What is said of data another version of Cardinal wrote.</summary>
+    public const string OldData =
+        "Cardinal's data on this device was written by an earlier version, and this version cannot read it. "
+        + "Nothing was changed. Keep using the earlier version, or copy out the files you want with it and "
+        + "then start again here.";
+
+    public const string StartAgain = "Start again on this device";
+
+    /// <summary>
+    /// What is said of data this version will not start on: the words every
+    /// window uses for an earlier version's, and for any other, for which
+    /// there are none, the service's own.
+    /// </summary>
+    public static string Refused(Store store) => store.WrittenBy == "earlier" ? OldData : store.Refusal;
+
+    /// <summary>
+    /// What starting again removes, said before it is done, from what the
+    /// service's program counted there. Files kept on this device only are
+    /// the person's own and exist nowhere else, so they stay.
+    /// </summary>
+    public static string StartAgainAsks(Store store)
+    {
+        var gone = new List<string>();
+        if (store.Identity)
+        {
+            gone.Add("who you are on it");
+        }
+        if (store.Spaces > 0)
+        {
+            gone.Add("the people you know and your conversations");
+        }
+        if (store.Bytes > 0)
+        {
+            gone.Add($"the files Cardinal keeps here ({Size(store.Bytes)})");
+        }
+        var what = gone.Count > 0 ? ": " + string.Join(", ", gone) : "";
+        var says = $"Start again on this device? This removes Cardinal's data from this device{what}. "
+            + "It cannot be undone.";
+        return store.Local switch
+        {
+            0 => says,
+            1 => says + " 1 file kept only on this device stays.",
+            var n => says + $" {n} files kept only on this device stay.",
+        };
+    }
+
+    public const string StartAgainYes = "Start again";
 
     public static string Offered(string from, string group) => $"{from} added you to {group}.";
 

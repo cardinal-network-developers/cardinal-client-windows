@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Text.Json.Nodes;
 using Cardinal.Core;
 using Xunit;
 using Xunit.Abstractions;
@@ -21,6 +22,12 @@ public sealed class Daemon : IDisposable
     public readonly string Socket;
 
     public static bool Available => File.Exists(Bin);
+
+    /// <summary>
+    /// The service alone, as a window that starts it has it: `cardinald`,
+    /// built beside `cardinal`.
+    /// </summary>
+    public static string Alone => Path.Combine(Path.GetDirectoryName(Bin) ?? "", "cardinald");
 
     public Daemon(string root, string name)
     {
@@ -485,9 +492,16 @@ public class LiveTest(ITestOutputHelper output)
         Assert.DoesNotContain(ben.Members, m => m.Removable);
         await Settled(carol);
         Assert.True(carol.Members.Where(m => !m.You).All(m => m.Removable));
-        // Only an admin takes anyone out, and the service says why.
+        // Nobody is taken out of a group yet, and the service says why in
+        // words, which are shown: to Ben, that only its owner can, and to
+        // Carol, who owns it, that this version cannot.
         await ben.RemoveAsync(ben.Members.Single(m => m.Name == "Ana"));
-        Assert.Contains("admin", ben.Note);
+        Assert.Contains("only the owner of Garden", ben.Note);
+        await carol.RemoveAsync(carol.Members.Single(m => m.Name == "Ben"));
+        Assert.Contains("Ben cannot be taken out of Garden yet", carol.Note);
+        await Settled(carol);
+        Assert.Equal(3, carol.Members.Count);
+        Assert.Equal(3, carol.Groups.Single().Members);
 
         // Carol calls everyone; both ring with the group's name, and answer.
         await carol.CallAsync();
@@ -604,14 +618,271 @@ public class LiveTest(ITestOutputHelper output)
         await Settled(ben);
         Assert.Equal("Carol introduced you in Garden", ben.Met);
 
-        // Ben leaves the group, and the others see two in it.
+        // Ben leaves the group. The service goes on listing him, as having
+        // left, and the others no longer see him among its members.
         ben.Show(Page.Chat, ben.Groups.Single());
         await Settled(ben);
         await ben.LeaveGroupAsync();
         Assert.Equal(Page.Nobody, ben.Page);
         await Settled(ben);
         Assert.Empty(ben.Groups);
-        await Until(async () => { await carol.RefreshAsync(); return carol.Groups.Single().Members == 2; }, "carol sees ben gone");
+        carol.Show(Page.Chat, carol.Groups.Single());
+        await Until(async () => { await carol.RefreshAsync(); return carol.Members.Count == 2; }, "carol sees ben gone");
+        Assert.Equal(["Ana", "You"], carol.Members.Select(m => m.Name).Order());
+        var listed = await c.Link.AskAsync(Request.Make("group-members", ("group", carol.Groups.Single().Id)));
+        Assert.True(listed["members"]!.AsArray().Single(m => m!["name"]!.GetValue<string>() == "Ben")!["left"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// Makes this device its person's always-on device, as `cardinal host`
+    /// does: no window sets one up yet. Returns its address.
+    /// </summary>
+    private static async Task<string> AlwaysOnAsync(Daemon d)
+    {
+        var at = $"127.0.0.1:{d.Port}";
+        await d.Link.AskAsync(Request.Make("host", ("addresses", new JsonArray(at))));
+        return at;
+    }
+
+    [SkippableFact]
+    public async Task AGroupWithSomeoneNotConnectedWithAsksBeforeSharingAndJoinsEitherWay()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var c = new Daemon(root, "Carol");
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Ben");
+        var (carol, ana, ben) = await ThreeAsync(c, a, b);
+        var (toAna, toBen) = (carol.People.Single(p => p.Name == "Ana"), carol.People.Single(p => p.Name == "Ben"));
+        var at = await AlwaysOnAsync(b);
+
+        // Carol adds both to a group. Ana has no always-on device, so there
+        // is nothing to ask her. Ben has one, and has not connected with Ana.
+        await carol.NewGroupAsync("Garden", [toAna.Id, toBen.Id]);
+        await Until(async () => { await ana.RefreshAsync(); return ana.Waiting.Any(w => w.IsOffer); }, "ana is offered it");
+        var plain = ana.Waiting.Single();
+        Assert.Equal("", plain.Question);
+        Assert.Equal("", plain.Public);
+        Assert.Equal(["Join", "No thanks"], plain.Answers.Select(x => x.Words));
+        await ana.RespondAsync(plain, true);
+        Assert.IsType<Group>(ana.Current);
+        Assert.False(ana.Groups.Single().Reach.Shared);
+
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.IsOffer); }, "ben is offered it");
+        var asks = ben.Waiting.Single();
+        Assert.Equal("Carol added you to Garden.", asks.Text);
+        Assert.Equal(
+            $"You have not connected with Ana. If you share your always-on device with this group, they can see its address, {at}.",
+            asks.Question);
+        Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(x => x.Words));
+        // What a window that did not ask would send joins nothing, and writes nothing.
+        await Assert.ThrowsAsync<ServiceError>(() => b.Link.AskAsync(Request.Make("group-join", ("group", asks.Id))));
+        await ben.RefreshAsync();
+        Assert.Empty(ben.Groups);
+        Assert.Single(ben.Waiting);
+
+        // Without sharing it: he is in, and the group is not shown the address.
+        await ben.AnswerAsync(asks, asks.Answers.Single(x => x.Words == "Join without sharing it"));
+        Assert.Empty(ben.Waiting);
+        var garden = Assert.IsType<Group>(ben.Current);
+        Assert.Equal("Garden", garden.Name);
+        Assert.False(garden.Reach.Shared);
+        Assert.False(garden.Reach.Ask);
+        await ben.SendAsync("hello garden");
+        await Until(async () => { await ana.RefreshAsync(); return ana.Messages.Any(m => m.Text == "hello garden"); }, "ben's message reaches ana");
+        await Settled(ben);
+        Assert.False(ben.Groups.Single().Reach.Shared);
+
+        // And sharing it: a second group asks afresh, and is shown it.
+        await carol.NewGroupAsync("Choir", [toAna.Id, toBen.Id]);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.IsOffer); }, "ben is offered the other");
+        var again = ben.Waiting.Single();
+        Assert.NotEqual("", again.Question);
+        await ben.AnswerAsync(again, again.Answers.Single(x => x.Words == "Join and share it"));
+        var choir = Assert.IsType<Group>(ben.Current);
+        Assert.Equal("Choir", choir.Name);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Groups.Single(g => g.Name == "Choir").Reach.Shared; }, "the address is shared");
+        Assert.Equal([at], ben.Groups.Single(g => g.Name == "Choir").Reach.What);
+        Assert.False(ben.Groups.Single(g => g.Name == "Garden").Reach.Shared);
+        Assert.Empty(ben.Waiting);
+
+        // The same choice later, in About the group, both ways.
+        ben.Show(Page.Chat, ben.Groups.Single(g => g.Name == "Garden"));
+        await Settled(ben);
+        await ben.ShareHereAsync(true);
+        Assert.True(Assert.IsType<Group>(ben.Current).Reach.Shared);
+        await ben.ShareHereAsync(false);
+        Assert.False(Assert.IsType<Group>(ben.Current).Reach.Shared);
+        Assert.True(ben.Groups.Single(g => g.Name == "Choir").Reach.Shared);
+        // Ana has no always-on device: her yes is the service's to keep, and nothing is shared.
+        await ana.ShareHereAsync(true);
+        Assert.False(Assert.IsType<Group>(ana.Current).Reach.Shared);
+    }
+
+    [SkippableFact]
+    public async Task SomeoneNewInAGroupIsToldOfAndSharingIsKeptOrStopped()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var c = new Daemon(root, "Carol");
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Ben");
+        using var d = new Daemon(root, "Dan");
+        var (carol, ana, ben) = await ThreeAsync(c, a, b);
+        var dan = new AppModel(d.Link);
+        await SetUp(dan, d, "Dan");
+        await carol.MakeInvitationAsync(false, $"127.0.0.1:{c.Port}");
+        await dan.UseInvitationAsync(carol.Invitation);
+        await Until(async () => { await carol.RefreshAsync(); return carol.People.Count == 3; }, "carol knows dan");
+        var newest = carol.People.Single(p => p.Name != "Ana" && p.Name != "Ben");
+        await c.Link.AskAsync(Request.Make("contact", ("who", newest.Id), ("name", "Dan")));
+        await carol.RefreshAsync();
+        var (toAna, toBen, toDan) = (carol.People.Single(p => p.Name == "Ana"), carol.People.Single(p => p.Name == "Ben"),
+            carol.People.Single(p => p.Name == "Dan"));
+        var at = await AlwaysOnAsync(b);
+
+        // Carol and Ben alone: everyone there is someone Ben has connected
+        // with, so nothing is asked, and the group is shown his always-on device.
+        await carol.NewGroupAsync("Choir", [toBen.Id]);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.IsOffer); }, "ben is offered it");
+        Assert.Equal("", ben.Waiting.Single().Question);
+        await ben.RespondAsync(ben.Waiting.Single(), true);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Groups.Single().Reach.Shared; }, "shared among those he knows");
+        Assert.Empty(ben.Waiting);
+
+        // Carol adds Ana, whom Ben has not connected with, and who can now
+        // see the address. He is told, above everything, until he answers.
+        carol.Show(Page.Chat, carol.Groups.Single());
+        await Settled(carol);
+        await carol.AddPeopleAsync([toAna.Id]);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of ana");
+        var told = ben.Waiting.Single();
+        Assert.Equal(
+            "Ana joined Choir. You have not connected with them, and they can see your always-on device's address.",
+            told.Text);
+        Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(x => x.Words));
+        Assert.Equal([at], ben.Groups.Single().Reach.What);
+        // Nothing answers for him.
+        await Task.Delay(2000);
+        await ben.RefreshAsync();
+        Assert.Single(ben.Waiting);
+        Assert.True(ben.Groups.Single().Reach.Shared);
+        // He keeps sharing it: told once, and not again.
+        await ben.AnswerAsync(told, told.Answers.Single(x => x.Words == "Keep sharing it"));
+        Assert.Empty(ben.Waiting);
+        Assert.True(ben.Groups.Single().Reach.Shared);
+        await Task.Delay(2000);
+        await ben.RefreshAsync();
+        Assert.Empty(ben.Waiting);
+
+        // Carol adds Dan. This time Ben stops sharing it, and the group is shown nothing.
+        await carol.AddPeopleAsync([toDan.Id]);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of dan");
+        told = ben.Waiting.Single();
+        Assert.StartsWith("Dan joined Choir.", told.Text);
+        await ben.AnswerAsync(told, told.Answers.Single(x => x.Words == "Stop sharing it"));
+        Assert.Empty(ben.Waiting);
+        Assert.False(ben.Groups.Single().Reach.Shared);
+        await Task.Delay(2000);
+        await ben.RefreshAsync();
+        Assert.False(ben.Groups.Single().Reach.Shared);
+        Assert.Empty(ben.Waiting);
+        _ = ana;
+    }
+
+    /// <summary>Every file under a folder: its path, its length, and when it was last written.</summary>
+    private static List<(string, long, DateTime)> Everything(string home) =>
+        Directory.EnumerateFiles(home, "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) != "s")
+            .Select(f => (f, new FileInfo(f).Length, File.GetLastWriteTimeUtc(f)))
+            .OrderBy(f => f.Item1, StringComparer.Ordinal)
+            .ToList();
+
+    [SkippableFact]
+    public async Task DataFromAnotherVersionIsRefusedInWordsAndStartingAgainAsksFirst()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        Skip.IfNot(File.Exists(Daemon.Alone), "there is no cardinald beside CARDINAL_BIN");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        var home = Path.Combine(root, "Ana");
+        Directory.CreateDirectory(home);
+        // Nothing of this is shown as a folder: the test has no use for one.
+        File.WriteAllText(Path.Combine(home, "config.toml"), "[daemon]\nmount = \"\"\n");
+        var socket = Path.Combine(home, "s");
+        // The window starts the service itself, as on Windows: the program, and where its data is.
+        var program = new ServiceProgram(
+            Daemon.Alone,
+            ["--no-discovery", "--listen", $"127.0.0.1:{new TcpSocket().Port}"],
+            new Dictionary<string, string> { ["CARDINAL_HOME"] = home, ["CARDINAL_SOCKET"] = socket, ["HOME"] = home });
+        try
+        {
+            // On nothing, it starts the service, which opens on setup.
+            var first = new AppModel(ServiceLink.At(socket), program);
+            Assert.False(await first.AnswersAsync());
+            await first.AwayAsync();
+            Assert.Equal(Page.Away, first.Page);
+            await Until(async () => { await first.RefreshAsync(); return first.Page == Page.Setup; }, "the service starts");
+            await first.BeginSetupAsync();
+            var words = first.RecoveryWords.Select(w => w.Split(' ')[1]).ToList();
+            var (one, two) = (int.Parse(first.FirstAsked.Split(' ')[2]) - 1, int.Parse(first.SecondAsked.Split(' ')[2]) - 1);
+            first.WordsWritten();
+            await first.FinishSetupAsync("Ana", words[one], words[two]);
+            await Until(async () => { await first.RefreshAsync(); return first.Page == Page.Nobody; }, "setup");
+            program.Stop();
+
+            // What an earlier version left: everything, and no word of its format.
+            File.Delete(Path.Combine(home, "format"));
+            var before = Everything(home);
+            Assert.Contains(before, f => f.Item1.EndsWith("identity.log", StringComparison.Ordinal));
+
+            // The window says so in words, and starts nothing on it.
+            var app = new AppModel(ServiceLink.At(socket), program);
+            await app.AwayAsync();
+            Assert.Equal(Page.Refused, app.Page);
+            Assert.Equal(Words.OldData, app.RefusedSays);
+            Assert.Equal("", app.StartAgainAsks);
+            await Task.Delay(1500);
+            Assert.False(await app.AnswersAsync());
+            // Looking again, as a window does when it is turned to, changes nothing of that.
+            await app.RefreshAsync();
+            await app.AwayAsync();
+            Assert.Equal(Page.Refused, app.Page);
+            Assert.Equal(before, Everything(home));
+
+            // Start again says what will be removed, and asks first.
+            await app.StartAgainAsync();
+            Assert.Equal(before, Everything(home));
+            app.AskToStartAgain();
+            Assert.StartsWith(
+                "Start again on this device? This removes Cardinal's data from this device: who you are on it, "
+                + "the people you know and your conversations",
+                app.StartAgainAsks);
+            Assert.EndsWith("It cannot be undone.", app.StartAgainAsks);
+            Assert.Equal(before, Everything(home));
+            app.CancelStartAgain();
+            Assert.Equal("", app.StartAgainAsks);
+            await app.StartAgainAsync();
+            Assert.Equal(Page.Refused, app.Page);
+            Assert.Equal(before, Everything(home));
+
+            // On the person's word it is removed, and the service starts on nothing: setup.
+            app.AskToStartAgain();
+            await app.StartAgainAsync();
+            Assert.Equal("", app.RefusedSays);
+            await Until(async () => { await app.RefreshAsync(); return app.Page == Page.Setup; }, "it starts again");
+            var status = await ServiceLink.At(socket).AskAsync(Request.Make("status"));
+            Assert.Null(status["identity"]);
+            // Nothing of the old data is left, and the settings are.
+            Assert.DoesNotContain(Everything(home), f => before.Any(b => b.Item1 == f.Item1 && b.Item3 == f.Item3)
+                && Path.GetFileName(f.Item1) != "config.toml");
+            var spaces = Path.Combine(home, "spaces");
+            Assert.True(!Directory.Exists(spaces) || !Directory.EnumerateFileSystemEntries(spaces).Any());
+            Assert.True(File.Exists(Path.Combine(home, "config.toml")));
+        }
+        finally
+        {
+            program.Stop();
+        }
     }
 
     [SkippableFact]

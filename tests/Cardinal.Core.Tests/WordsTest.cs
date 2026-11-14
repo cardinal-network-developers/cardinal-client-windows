@@ -151,6 +151,104 @@ public class WordsTest
     }
 
     [Fact]
+    public void AGroupAsksBeforeItIsShownWhereTheAlwaysOnDeviceIs()
+    {
+        var asks = Asking.Offer(JsonNode.Parse("""
+            {"group": "ab12", "name": "Club", "from": "Ana", "members": 3, "public": true,
+             "reach": {"shared": false, "ask": true, "who": ["Bo", "Dee"], "what": ["203.0.113.9:7171"], "added": []}}
+            """)!);
+        Assert.Equal("Ana added you to Club.", asks.Text);
+        Assert.Equal("Anyone can read what is written in Club, not only the people in it.", asks.Public);
+        Assert.Equal(
+            "You have not connected with Bo, Dee. If you share your always-on device with this group, "
+            + "they can see its address, 203.0.113.9:7171.",
+            asks.Question);
+        Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(a => a.Words));
+        Assert.Equal(["group-join", "group-join", "group-decline"], asks.Answers.Select(a => a.Cmd));
+        Assert.True(JsonNode.Parse(asks.Answers[0].Request)!["reach"]!.GetValue<bool>());
+        Assert.False(JsonNode.Parse(asks.Answers[1].Request)!["reach"]!.GetValue<bool>());
+        Assert.True(asks.Answers[0].Suggested);
+
+        // Where the service does not say to ask, nothing is asked, and joining says nothing of it.
+        var plain = Asking.Offer(JsonNode.Parse("""
+            {"group": "ab12", "name": "Club", "from": "Ana", "public": false,
+             "reach": {"shared": false, "ask": false, "who": ["Bo"], "what": [], "added": []}}
+            """)!);
+        Assert.Equal("", plain.Question);
+        Assert.Equal("", plain.Public);
+        Assert.Equal(["Join", "No thanks"], plain.Answers.Select(a => a.Words));
+        Assert.Null(JsonNode.Parse(plain.Answers[0].Request)!["reach"]);
+        // An older service says nothing of any of it.
+        var old = Asking.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);
+        Assert.Equal(plain, old);
+
+        var choir = Group.From(JsonNode.Parse("""
+            {"group": "cd34", "name": "Choir", "members": 3, "public": true,
+             "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
+            """)!);
+        Assert.True(choir.Reach.Shared);
+        Assert.Equal("Anyone can read what is written in Choir, not only the people in it.", choir.PublicLine);
+        var told = Asking.Added(choir);
+        Assert.Equal("added", told.Kind);
+        Assert.Equal(
+            "Cy joined Choir. You have not connected with them, and they can see your always-on device's address.",
+            told.Text);
+        Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(a => a.Words));
+        Assert.True(JsonNode.Parse(told.Answers[0].Request)!["share"]!.GetValue<bool>());
+        Assert.False(JsonNode.Parse(told.Answers[1].Request)!["share"]!.GetValue<bool>());
+        Assert.Equal("Share my always-on device with this group", Words.ShareHere);
+        // What the service said again is the same, so that nothing is drawn again for it.
+        Assert.Equal(choir, Group.From(JsonNode.Parse("""
+            {"group": "cd34", "name": "Choir", "members": 3, "public": true,
+             "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
+            """)!));
+        Assert.Equal("", new Person("Ben", "1", true, true, 0, "").PublicLine);
+
+        var said = new[]
+        {
+            asks.Question, asks.Public, told.Text, Words.JoinSharing, Words.JoinNotSharing, Words.KeepSharing,
+            Words.StopSharing, Words.ShareHere, Words.OldData, Words.StartAgain, Words.StartAgainYes,
+            Words.StartAgainAsks(new Store("other", "earlier", "", true, 3, 2_400_000, 2)),
+        };
+        foreach (var word in new[] { "host", "key", "session", "token", "identity", "space", "object" })
+        {
+            Assert.All(said, s => Assert.DoesNotContain(word, s, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public void DataFromAnotherVersionIsRefusedInWords()
+    {
+        var earlier = Store.From(JsonNode.Parse("""
+            {"store": "other", "written_by": "earlier", "refusal": "The Cardinal data in /x was written by an earlier version of Cardinal, and this version cannot read it.",
+             "holds": {"identity": true, "spaces": 3, "objects": 12, "bytes": 2400000, "unsaved": 1, "unsaved_bytes": 0,
+                       "local": 0, "local_bytes": 0, "other": true}}
+            """)!);
+        Assert.True(earlier.Refused);
+        Assert.Equal(
+            "Cardinal's data on this device was written by an earlier version, and this version cannot read it. "
+            + "Nothing was changed. Keep using the earlier version, or copy out the files you want with it and "
+            + "then start again here.",
+            Words.Refused(earlier));
+        Assert.Equal("Start again on this device", Words.StartAgain);
+        Assert.Equal(
+            "Start again on this device? This removes Cardinal's data from this device: who you are on it, "
+            + "the people you know and your conversations, the files Cardinal keeps here (2.4 MB). "
+            + "It cannot be undone.",
+            Words.StartAgainAsks(earlier));
+        Assert.EndsWith(" 2 files kept only on this device stay.", Words.StartAgainAsks(earlier with { Local = 2 }));
+        Assert.EndsWith(" 1 file kept only on this device stays.", Words.StartAgainAsks(earlier with { Local = 1 }));
+        Assert.Equal(
+            "Start again on this device? This removes Cardinal's data from this device. It cannot be undone.",
+            Words.StartAgainAsks(new Store("other", "earlier")));
+        // There are no words here for a later version's data: the service's own are shown.
+        var later = earlier with { WrittenBy = "later", Refusal = "The Cardinal data in /x was written by a later version." };
+        Assert.Equal(later.Refusal, Words.Refused(later));
+        Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "holds": {"identity": true}}""")!).Refused);
+        Assert.False(Store.From(JsonNode.Parse("""{"store": "empty", "holds": {}}""")!).Refused);
+    }
+
+    [Fact]
     public void HowTwoPeopleMet()
     {
         Assert.Equal("You used their invitation", Words.Met(JsonNode.Parse("""{"how": "their invitation", "via": "QR code"}""")));
