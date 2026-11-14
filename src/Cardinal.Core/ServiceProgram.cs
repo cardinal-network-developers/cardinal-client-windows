@@ -20,6 +20,9 @@ public sealed class ServiceProgram(
 
     public bool Exists => File.Exists(path);
 
+    /// <summary>Whether the service this window started still runs.</summary>
+    public bool Running => running is { HasExited: false };
+
     private ProcessStartInfo Info(IEnumerable<string> args)
     {
         var info = new ProcessStartInfo(path) { CreateNoWindow = true, UseShellExecute = false };
@@ -79,7 +82,7 @@ public sealed class ServiceProgram(
     /// <summary>Starts the service, unless this window started it and it still runs.</summary>
     public void Start()
     {
-        if (running is { HasExited: false } || !Exists)
+        if (Running || !Exists)
         {
             return;
         }
@@ -99,10 +102,10 @@ public sealed class ServiceProgram(
     /// </summary>
     public void Stop()
     {
-        if (running is { HasExited: false })
+        if (running is { HasExited: false } started)
         {
-            running.Kill();
-            running.WaitForExit();
+            started.Kill();
+            started.WaitForExit();
         }
         running = null;
     }

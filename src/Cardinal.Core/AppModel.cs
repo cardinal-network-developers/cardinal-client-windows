@@ -50,6 +50,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private Store? refused;
     private string refusedSays = "";
     private string startAgainAsks = "";
+    private DateTime askedProgram = DateTime.MinValue;
+
+    /// <summary>How long before a service that did not stay up is asked about and started again.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(10);
 
     public event PropertyChangedEventHandler? PropertyChanged;
     /// <summary>A file is here to open in the application that opens such files.</summary>
@@ -266,7 +270,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// Nothing answers. Where this window starts the service itself, the
     /// service's program is asked first what data it would start on: if
     /// another version wrote it, the person is told so in words and nothing
-    /// is started or changed; otherwise the service is started.
+    /// is started or changed; otherwise the service is started. While the
+    /// service this window started still runs it is only waited for, and
+    /// one that did not stay up is not started again at once.
     /// </summary>
     public async Task AwayAsync()
     {
@@ -275,8 +281,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (program is { Exists: true })
+        if (program is { Exists: true, Running: false } && DateTime.UtcNow - askedProgram > AskAgainAfter)
         {
+            askedProgram = DateTime.UtcNow;
             var store = await program.StoreAsync();
             if (store.Refused)
             {
