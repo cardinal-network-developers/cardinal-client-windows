@@ -260,6 +260,30 @@ public class WordsTest
         Assert.Empty(NewDevice.Listed(JsonNode.Parse("{}")!));
         Assert.Equal("Share nuc with your groups?", new NewDevice("nuc", "k1", []).Asks);
 
+        // Deletions and choices between two versions are undone, and said apart.
+        Assert.Equal(
+            "1 change in your Cardinal folder could not be saved. It is still on this device. 2 deletions or "
+            + "choices between two versions could not be saved, and are undone: those files are as they were.",
+            Words.NotSaved(JsonNode.Parse("""{"not_saved": 3, "not_saved_undone": 2}""")!));
+        Assert.Equal(
+            "1 deletion or choice between two versions could not be saved, and is undone: that file is as it was.",
+            Words.NotSaved(JsonNode.Parse("""{"not_saved": 1, "not_saved_undone": 1}""")!));
+        // What each device that does not count as a copy is doing, under how many count.
+        var copies = JsonNode.Parse("""
+            {"copies": {"count": 1, "holders": [
+              {"name": "laptop", "state": "passed"}, {"name": "nuc", "state": "copying"},
+              {"name": "phone", "state": "missing"}, {"name": "old", "state": "failed"},
+              {"name": "away", "state": "stale"}, {"name": "new", "state": "unchecked"}]}}
+            """)!;
+        Assert.Equal(
+            ["nuc: still copying", "phone: missing pieces", "old: did not answer its last checks"],
+            Words.Holders(copies));
+        Assert.Equal(
+            "Your files older than an hour are on one device\nnuc: still copying\nphone: missing pieces\n"
+            + "old: did not answer its last checks",
+            Words.Copies(copies));
+        Assert.Equal("No copies of your files have been checked yet", Words.Copies(JsonNode.Parse("{}")!));
+
         // Changes that could not be saved.
         Assert.Equal("", Words.NotSaved(JsonNode.Parse("{}")!));
         Assert.Equal("", Words.NotSaved(JsonNode.Parse("""{"not_saved": 0}""")!));

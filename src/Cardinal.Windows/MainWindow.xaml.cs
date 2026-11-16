@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
     private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer devicesAgain = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public MainWindow()
     {
@@ -32,6 +33,16 @@ public partial class MainWindow : Window
         };
         DataContext = model;
         model.CallLive += OnCallLive;
+        // The service sends no news when a check of a copy comes back, so
+        // Your devices is asked again while it is shown.
+        devicesAgain.Tick += async (_, _) =>
+        {
+            if (model.Page == Cardinal.Core.Page.Devices)
+            {
+                await model.RefreshAsync();
+            }
+        };
+        devicesAgain.Start();
         model.Opening += OnOpening;
         listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? "";
         ((INotifyCollectionChanged)model.Messages).CollectionChanged += (_, _) => Scroller.ScrollToBottom();

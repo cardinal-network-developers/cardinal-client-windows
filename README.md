@@ -13,7 +13,10 @@ tell, or data whose marker cannot be read at all, it offers nothing to clear.
 Where clearing is refused because a service holds the data, the window says
 Cardinal is already running. A second service that stops for the same reason
 says so only on its own error output, which the window does not read: it goes
-on saying Starting Cardinal.
+on saying Starting Cardinal. So does one that cannot lock its data; clearing
+says why in the service's words. Your devices is asked again every few
+seconds while shown, since the service sends no news when a check of a copy
+comes back.
 
 The service says nothing when an always-on device is new, and shares it with
 no group by itself. So the window notes the always-on devices it has seen, in

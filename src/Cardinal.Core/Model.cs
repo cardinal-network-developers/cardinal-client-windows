@@ -684,21 +684,63 @@ public static class Words
     }
 
     /// <summary>What is said of changes in the folder that could not be saved, or nothing where every change was.</summary>
-    public static string NotSaved(JsonNode status) => (status["not_saved"]?.GetValue<long>() ?? 0) switch
+    public static string NotSaved(JsonNode status)
     {
-        0 => "",
-        1 => "1 change in your Cardinal folder could not be saved. It is still on this device.",
-        var n => $"{n} changes in your Cardinal folder could not be saved. They are still on this device.",
-    };
+        // Of them, deletions and choices between two versions are undone,
+        // not kept, and are said apart.
+        var all = status["not_saved"]?.GetValue<long>() ?? 0;
+        var undone = Math.Min(status["not_saved_undone"]?.GetValue<long>() ?? 0, all);
+        var kept = (all - undone) switch
+        {
+            0 => "",
+            1 => "1 change in your Cardinal folder could not be saved. It is still on this device.",
+            var n => $"{n} changes in your Cardinal folder could not be saved. They are still on this device.",
+        };
+        var gone = undone switch
+        {
+            0 => "",
+            1 => "1 deletion or choice between two versions could not be saved, and is undone: that file is as it was.",
+            var n => $"{n} deletions or choices between two versions could not be saved, and are undone: "
+                + "those files are as they were.",
+        };
+        return string.Join(" ", new[] { kept, gone }.Where(s => s.Length > 0));
+    }
 
     public static string Copies(JsonNode status)
     {
-        return (status["copies"]?["count"]?.GetValue<long>() ?? 0) switch
+        var count = (status["copies"]?["count"]?.GetValue<long>() ?? 0) switch
         {
             0 => "No copies of your files have been checked yet",
             1 => "Your files older than an hour are on one device",
             var n => $"Your files older than an hour are on {n} devices",
         };
+        return string.Join("\n", new[] { count }.Concat(Holders(status)));
+    }
+
+    /// <summary>
+    /// What is said of each device meant to keep a copy of everything that
+    /// does not count as one now: one that has never passed a check is still
+    /// copying, one that passed and now does not is missing pieces, and one
+    /// that did not answer its last checks is said so.
+    /// </summary>
+    public static IEnumerable<string> Holders(JsonNode status)
+    {
+        var holders = status["copies"]?["holders"]?.AsArray() ?? [];
+        foreach (var h in holders)
+        {
+            var what = h?["state"]?.GetValue<string>() switch
+            {
+                "copying" => "still copying",
+                "missing" => "missing pieces",
+                "failed" => "did not answer its last checks",
+                _ => null,
+            };
+            if (what != null)
+            {
+                var name = h!["name"]?.GetValue<string>() is { Length: > 0 } n ? n : "A device";
+                yield return $"{name}: {what}";
+            }
+        }
     }
 
     public static string CallLine(string state, long seconds) => state switch
