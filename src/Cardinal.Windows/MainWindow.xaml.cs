@@ -25,7 +25,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        model = new AppModel(service, App.Program);
+        model = new AppModel(service, App.Program)
+        {
+            SeenDevicesIn = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window"),
+        };
         DataContext = model;
         model.CallLive += OnCallLive;
         model.Opening += OnOpening;
@@ -147,6 +151,24 @@ public partial class MainWindow : Window
             About.IsChecked = false;
         }
         await model.AnswerAsync(asked, answer);
+    }
+
+    /// <summary>An always-on device that is new is shared with the groups ticked.</summary>
+    private async void OnShareNewDevice(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NewDevice device })
+        {
+            await model.ShareNewDeviceAsync(device, true);
+        }
+    }
+
+    /// <summary>And with none.</summary>
+    private async void OnNotNowNewDevice(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NewDevice device })
+        {
+            await model.ShareNewDeviceAsync(device, false);
+        }
     }
 
     /// <summary>Whether the group shown has where this person's always-on device is.</summary>

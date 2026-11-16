@@ -105,6 +105,19 @@ public sealed record Group(
     /// </summary>
     public bool CanShare => Reach.What.Count > 0;
 
+    /// <summary>
+    /// Whether the choice is shown in About the group: where there is an
+    /// always-on device to share, and where one is shared or a yes waits, so
+    /// that it can be stopped.
+    /// </summary>
+    public bool ShowsSharing => CanShare || Reach.Shared || Reach.Waiting;
+
+    /// <summary>Whether the person has said yes: shared, or waiting to be.</summary>
+    public bool SaidYes => Reach.Shared || Reach.Waiting;
+
+    /// <summary>A yes that waits for the always-on device, said under the choice, or nothing.</summary>
+    public string WaitingLine => Reach.Waiting ? Words.WaitingForDevice(Name) : "";
+
     public static Group From(JsonNode g)
     {
         var last = g["last"];
@@ -135,7 +148,9 @@ public sealed record Reach(
     bool Ask,
     IReadOnlyList<string> Who,
     IReadOnlyList<string> What,
-    IReadOnlyList<string> Added)
+    IReadOnlyList<string> Added,
+    bool Public = false,
+    bool Waiting = false)
 {
     public static readonly Reach Nothing = new(false, false, [], [], []);
 
@@ -150,13 +165,16 @@ public sealed record Reach(
                 r["ask"]?.GetValue<bool>() ?? false,
                 Names(r["who"]),
                 Names(r["what"]),
-                Names(r["added"]));
+                Names(r["added"]),
+                r["public"]?.GetValue<bool>() ?? false,
+                r["waiting"]?.GetValue<bool>() ?? false);
     }
 
     /// <summary>The same if it says the same: the lists by what is in them.</summary>
     public bool Equals(Reach? other) =>
         other is not null && Shared == other.Shared && Ask == other.Ask && Who.SequenceEqual(other.Who)
-        && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added);
+        && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added) && Public == other.Public
+        && Waiting == other.Waiting;
 
     public override int GetHashCode() => HashCode.Combine(Shared, Ask, Who.Count, What.Count, Added.Count);
 }
@@ -194,9 +212,21 @@ public sealed record Member(
         Left: m["left"]?.GetValue<bool>() ?? false);
 }
 
-/// <summary>One answer to something that waits: its words, and the request that says it to the service.</summary>
+/// <summary>
+/// One answer to something that waits: its words, and the request that says
+/// it to the service. An answer that takes several holds one to a line, and
+/// one that changes nothing holds none.
+/// </summary>
 public sealed record Answer(string Words, string Request, bool Suggested = false)
 {
+    /// <summary>An answer that sends every one of these requests, in order.</summary>
+    public static Answer All(string words, IEnumerable<JsonObject> requests) =>
+        new(words, string.Join("\n", requests.Select(r => r.ToJsonString())));
+
+    /// <summary>Every request this answer sends.</summary>
+    public IReadOnlyList<JsonObject> Requests =>
+        Request.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => JsonNode.Parse(r)!.AsObject()).ToList();
+
     public static Answer Of(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
         new(words, Cardinal.Core.Request.Make(cmd, fields).ToJsonString());
 
@@ -205,7 +235,7 @@ public sealed record Answer(string Words, string Request, bool Suggested = false
         Of(words, cmd, fields) with { Suggested = true };
 
     /// <summary>What the request asks for.</summary>
-    public string Cmd => JsonNode.Parse(Request)?["cmd"]?.GetValue<string>() ?? "";
+    public string Cmd => Requests.FirstOrDefault()?["cmd"]?.GetValue<string>() ?? "";
 }
 
 /// <summary>
@@ -256,14 +286,39 @@ public sealed record Asking(
     }
 
     /// <summary>
-    /// Those in a group who can see the address and about whom the person has
-    /// not been asked: someone added since, or someone there whom they have
-    /// refused. Each is said, and one answer covers them.
+    /// What is asked as part of refusing someone who is in groups where this
+    /// person's always-on device is shared, from the service's answer to the
+    /// refusal: once, then, and not again. Nothing where there is no such
+    /// group.
+    /// </summary>
+    public static Asking? StillSees(string who, string id, JsonNode reply)
+    {
+        var groups = reply["reach"]?.AsArray().Select(g => g!).ToList() ?? [];
+        if (groups.Count == 0)
+        {
+            return null;
+        }
+        var stop = groups.Select(g => Request.Make("group-reach", ("group", g["group"]!.GetValue<string>()), ("share", false)));
+        return new Asking(
+            "refused",
+            id,
+            Words.StillSees(who, groups.Select(g => g["name"]?.GetValue<string>() ?? "")),
+            null,
+            [
+                Answer.All(Words.StopSharingThere, stop) with { Suggested = true },
+                new Answer(Words.KeepSharing, ""),
+            ]);
+    }
+
+    /// <summary>
+    /// Those added to a group who can see the address and of whom the person
+    /// has not been told. Each is said, and one answer covers them: either
+    /// is their having been told, and nothing waits for it.
     /// </summary>
     public static Asking Added(Group g) => new(
         "added",
         g.Id,
-        string.Join("\n", g.Reach.Added.Select(name => Words.IsInAndCanSee(name, g.Name))),
+        string.Join("\n", g.Reach.Added.Select(name => Words.WasAddedAndCanSee(name, g.Name))),
         null,
         [
             Answer.First(Words.KeepSharing, "group-reach", ("group", g.Id), ("share", true)),
@@ -291,6 +346,44 @@ public sealed record Asking(
     public override int GetHashCode() => HashCode.Combine(Kind, Id, Text, Question);
 }
 
+/// <summary>A group to tick for an always-on device that is new.</summary>
+public sealed class GroupToTick(string id, string name)
+{
+    public string Id { get; } = id;
+    public string Name { get; } = name;
+    public bool Ticked { get; set; }
+}
+
+/// <summary>
+/// An always-on device that is new, as the service lists it
+/// (`recovery-sheet`), and the person's groups to share it with, each to
+/// tick and none ticked. The service shares it with no group by itself.
+/// </summary>
+public sealed record NewDevice(string Name, string Key, IReadOnlyList<GroupToTick> Groups)
+{
+    public string Asks => Words.ShareWithYourGroups(Name);
+
+    /// <summary>The always-on devices the service lists: what each is called, and what tells it apart.</summary>
+    public static List<(string Name, string Key)> Listed(JsonNode sheet) =>
+        sheet["hosts"]?.AsArray()
+            .Select(h => (h!["name"]?.GetValue<string>() ?? "", h["key"]?.GetValue<string>() ?? "")).ToList() ?? [];
+
+    /// <summary>
+    /// Those that are new to this window: there now, and not seen. None
+    /// where nothing was ever noted: a window opened for the first time
+    /// cannot tell which is new, and asks about none.
+    /// </summary>
+    public static List<(string Name, string Key)> New(
+        IReadOnlySet<string>? seen, IEnumerable<(string Name, string Key)> now) =>
+        seen == null ? [] : now.Where(d => !seen.Contains(d.Key)).ToList();
+
+    public bool Equals(NewDevice? other) =>
+        other is not null && Name == other.Name && Key == other.Key
+        && Groups.Select(g => g.Id).SequenceEqual(other.Groups.Select(g => g.Id));
+
+    public override int GetHashCode() => HashCode.Combine(Name, Key);
+}
+
 /// <summary>
 /// What the service's program says of the data it would start on, asked
 /// before it is started where the window starts it: whether another version
@@ -305,15 +398,15 @@ public sealed record Store(
     long Bytes = 0,
     long Local = 0)
 {
-    /// <summary>Another version wrote it, and this one will not start on it.</summary>
-    public bool Refused => Kind == "other";
+    /// <summary>Another version wrote it, or it cannot be read at all, and this one will not start on it.</summary>
+    public bool Refused => Kind is "other" or "unreadable";
 
     /// <summary>
     /// An earlier version wrote it: the one case where starting again is
     /// offered. A later version's is used by updating, and what cannot be
     /// told is left alone.
     /// </summary>
-    public bool Earlier => Refused && WrittenBy == "earlier";
+    public bool Earlier => Kind == "other" && WrittenBy == "earlier";
 
     public static Store From(JsonNode s)
     {
@@ -590,6 +683,14 @@ public static class Words
         return status["pending_changes"]?.GetValue<bool>() == true ? "Saving your changes" : "Up to date";
     }
 
+    /// <summary>What is said of changes in the folder that could not be saved, or nothing where every change was.</summary>
+    public static string NotSaved(JsonNode status) => (status["not_saved"]?.GetValue<long>() ?? 0) switch
+    {
+        0 => "",
+        1 => "1 change in your Cardinal folder could not be saved. It is still on this device.",
+        var n => $"{n} changes in your Cardinal folder could not be saved. They are still on this device.",
+    };
+
     public static string Copies(JsonNode status)
     {
         return (status["copies"]?["count"]?.GetValue<long>() ?? 0) switch
@@ -632,18 +733,41 @@ public static class Words
     /// with people in it they have not connected with.
     /// </summary>
     public static string NotConnected(IEnumerable<string> names, IEnumerable<string> addresses) =>
-        $"You have not connected with {string.Join(", ", names)}. If you share your always-on device with "
-        + $"this group, they can see its address, {string.Join(", ", addresses)}.";
+        // A group anyone can read asks even where the person has connected
+        // with everyone in it: then there is nobody to name.
+        names.Any()
+            ? $"You have not connected with {string.Join(", ", names)}. If you share your always-on device with "
+                + $"this group, they and anyone added later can see its address, {string.Join(", ", addresses)}."
+            : "If you share your always-on device with this group, the people in it and anyone added later "
+                + $"can see its address, {string.Join(", ", addresses)}.";
 
     public const string JoinSharing = "Join and share it";
     public const string JoinNotSharing = "Join without sharing it";
 
     /// <summary>
-    /// What a person is told of someone in a group who can see the address,
-    /// and about whom they have not been asked.
+    /// What a person is told of someone added to a group who can see the
+    /// address, and of whom they have not been told.
     /// </summary>
-    public static string IsInAndCanSee(string name, string group) =>
-        $"{name} is in {group}, and you are not connected with them. They can see your always-on device's address.";
+    public static string WasAddedAndCanSee(string name, string group) =>
+        $"{name} was added to {group}, and you are not connected with them. They can see your always-on "
+        + "device's address.";
+
+    /// <summary>What is said of a yes that waits for the always-on device.</summary>
+    public static string WaitingForDevice(string group) =>
+        $"Your always-on device cannot be reached right now. It will be shared with {group} when it can.";
+
+    /// <summary>What is asked as part of refusing someone who is in groups that can see the address.</summary>
+    public static string StillSees(string name, IEnumerable<string> groups) =>
+        $"{name} is in {string.Join(", ", groups)} and can still see your always-on device's address there.";
+
+    public const string StopSharingThere = "Stop sharing it there";
+
+    /// <summary>What is asked about an always-on device that is new.</summary>
+    public static string ShareWithYourGroups(string device) => $"Share {device} with your groups?";
+
+    public const string NewDeviceSeen = "People in a group can see its address.";
+    public const string Share = "Share";
+    public const string NotNow = "Not now";
 
     /// <summary>What is said beneath a group's members of those who have left it.</summary>
     public static string LeftTheGroup(IEnumerable<string> names) => $"Left the group: {string.Join(", ", names)}";
@@ -670,6 +794,20 @@ public static class Words
         "Cardinal's data on this device was written by another version, and this version cannot read it. "
         + "Nothing was changed.";
 
+    /// <summary>And of data whose marker is there and cannot be read.</summary>
+    public const string UnreadableData =
+        "Cardinal cannot tell what its data on this device is, so it has not started. Nothing was changed.";
+
+    /// <summary>What is said where a service already holds the data.</summary>
+    public const string AlreadyRunning = "Cardinal is already running.";
+
+    /// <summary>
+    /// Whether what the service's program said is that a service holds its
+    /// data. It says so in its own sentence, which is never shown.
+    /// </summary>
+    public static bool SaysAlreadyRunning(string said) =>
+        said.Contains("Cardinal is already running on") || said.Contains("Cardinal is running on this data");
+
     public const string StartAgain = "Start again on this device";
 
     /// <summary>
@@ -677,10 +815,11 @@ public static class Words
     /// wrote it. The service's own sentence is never shown: it names
     /// commands this machine does not have.
     /// </summary>
-    public static string Refused(Store store) => store.WrittenBy switch
+    public static string Refused(Store store) => (store.Kind, store.WrittenBy) switch
     {
-        "earlier" => OldData,
-        "later" => LaterData,
+        ("unreadable", _) => UnreadableData,
+        (_, "earlier") => OldData,
+        (_, "later") => LaterData,
         _ => OtherData,
     };
 

@@ -70,6 +70,25 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<Talk> Talks { get; } = [];
     /// <summary>Groups offered and introductions, shown above everything until answered.</summary>
     public ObservableCollection<Asking> Waiting { get; } = [];
+
+    /// <summary>Always-on devices that are new: the person is asked once which groups to share each with.</summary>
+    public ObservableCollection<NewDevice> NewDevices { get; } = [];
+
+    /// <summary>
+    /// Where this window notes the always-on devices it has seen, a file for
+    /// each person's data in this folder, so that it asks about a new one
+    /// once. Without it they are noted only while the window is open.
+    /// </summary>
+    public string? SeenDevicesIn { get; init; }
+    private readonly Dictionary<string, HashSet<string>> seenDevices = [];
+    private string whose = "";
+
+    /// <summary>What is asked about someone just refused who still sees the always-on device's address.</summary>
+    private Asking? stillSees;
+    private string notSaved = "";
+
+    /// <summary>Changes in the folder that could not be saved, where there are any.</summary>
+    public string NotSaved { get => notSaved; private set => Set(ref notSaved, value); }
     /// <summary>Who is in the group shown.</summary>
     public ObservableCollection<Member> Members { get; } = [];
     public ObservableCollection<Message> Messages { get; } = [];
@@ -345,7 +364,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         StartAgainAsks = "";
         if (await program.ClearAsync() is { } why)
         {
-            Note = why;
+            Note = Words.SaysAlreadyRunning(why) ? Words.AlreadyRunning : why;
             return;
         }
         refused = null;
@@ -415,6 +434,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                 return;
             }
             Sync = Words.Sync(status);
+            NotSaved = Words.NotSaved(status);
+            await LookForNewDevicesAsync(status);
             if (Page is Page.Away or Page.Setup or Page.Refused)
             {
                 Page = shownPage;
@@ -501,8 +522,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var listed = await service.AskAsync(Request.Make("groups"));
         var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
         var offers = listed["offers"]?.AsArray().Select(o => Asking.Offer(o!)) ?? [];
-        // Someone new in a group who can see where the always-on device is:
-        // the person is told, until they have answered.
+        // Someone added to a group who can see where the always-on device
+        // is: the person is told, and nothing waits for their answer.
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
         var waiting = (await service.AskAsync(Request.Make("introductions")))["introductions"]?.AsArray();
         var introductions = waiting?.Select(i => Asking.Introduction(i!)) ?? [];
@@ -510,7 +531,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
-        Replace(Waiting, offers.Concat(added).Concat(introductions).ToList());
+        Asking[] refusing = stillSees == null ? [] : [stillSees];
+        Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(introductions).ToList());
+        // An always-on device that is new is offered to the groups as they are now.
+        Replace(NewDevices, NewDevices.Select(d => d with { Groups = Ticks(d, groups) }).ToList());
         if (Current != null)
         {
             var same = now.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
@@ -525,6 +549,108 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             }
         }
     }
+
+    /// <summary>The groups to tick for a device, keeping what the person has ticked.</summary>
+    private static List<GroupToTick> Ticks(NewDevice d, IEnumerable<Group> groups)
+    {
+        var ticked = d.Groups.Where(g => g.Ticked).Select(g => g.Id).ToHashSet();
+        return groups.Select(g => new GroupToTick(g.Id, g.Name) { Ticked = ticked.Contains(g.Id) }).ToList();
+    }
+
+    private string SeenAt => System.IO.Path.Combine(
+        SeenDevicesIn ?? "", "always-on-" + new string(whose.Where(char.IsAsciiLetterOrDigit).ToArray()));
+
+    private HashSet<string>? SeenDevices()
+    {
+        if (seenDevices.TryGetValue(whose, out var seen))
+        {
+            return seen;
+        }
+        if (SeenDevicesIn != null && File.Exists(SeenAt))
+        {
+            return seenDevices[whose] = [.. File.ReadAllLines(SeenAt)];
+        }
+        return null;
+    }
+
+    private void NoteSeen(IEnumerable<string> keys)
+    {
+        var seen = seenDevices.TryGetValue(whose, out var had) ? had : seenDevices[whose] = [];
+        seen.UnionWith(keys);
+        if (SeenDevicesIn == null)
+        {
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(SeenDevicesIn);
+            File.WriteAllLines(SeenAt, seen);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Not noted: the person may be asked again another day.
+        }
+    }
+
+    /// <summary>
+    /// Finds the always-on devices that are new since this window last
+    /// looked. The service says nothing of one being new, and shares it with
+    /// no group by itself: the window asks once, when it is set up. A window
+    /// that has never looked notes what is there and asks about none of it.
+    /// With no group there is nothing to ask.
+    /// </summary>
+    private async Task LookForNewDevicesAsync(JsonNode status)
+    {
+        whose = status["identity"]?.ToJsonString() ?? "";
+        List<(string Name, string Key)> now;
+        try
+        {
+            now = NewDevice.Listed(await service.AskAsync(Request.Make("recovery-sheet")));
+        }
+        catch (ServiceError)
+        {
+            // Whatever the service says against listing them, the rest is still drawn.
+            return;
+        }
+        var seen = SeenDevices();
+        if (seen == null)
+        {
+            NoteSeen(now.Select(d => d.Key));
+            return;
+        }
+        var had = NewDevices.ToDictionary(d => d.Key);
+        var fresh = NewDevice.New(seen, now)
+            .Select(d => had.TryGetValue(d.Key, out var was) ? was : new NewDevice(d.Name, d.Key, []));
+        Replace(NewDevices, fresh.ToList());
+    }
+
+    /// <summary>
+    /// The person's answer about an always-on device that was new: it is
+    /// shared with the groups ticked, or with none, and is new no longer.
+    /// </summary>
+    public async Task ShareNewDeviceAsync(NewDevice device, bool share)
+    {
+        NoteSeen([device.Key]);
+        var picked = share ? device.Groups.Where(g => g.Ticked).ToList() : [];
+        Replace(NewDevices, NewDevices.Where(d => d.Key != device.Key).ToList());
+        foreach (var g in picked)
+        {
+            await Do(async () => TellIfWaiting(
+                await service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", true))), g.Name));
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Says, where the service answered that a yes waits for the always-on device, that it does.</summary>
+    private void TellIfWaiting(JsonNode reply, string group)
+    {
+        if (reply["waiting"]?.GetValue<bool>() == true)
+        {
+            Note = Words.WaitingForDevice(reply["name"]?.GetValue<string>() ?? group);
+        }
+    }
+
+    private string GroupName(string? id) => Groups.FirstOrDefault(g => g.Id == id)?.Name ?? "this group";
 
     private async Task LoadChatAsync(Talk talk)
     {
@@ -879,7 +1005,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var (who, name) = (Current.Id, Current.Name);
-        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", "refuse")))))
+        // The service names the groups where they still see the always-on
+        // device's address, now and not again: it is asked about then.
+        if (await Do(async () => stillSees = Asking.StillSees(
+            name, who, await service.AskAsync(Request.Make("contact", ("who", who), ("setting", "refuse"))))))
         {
             Show(Page.Nobody);
             Note = $"{name} refused. They are not told.";
@@ -954,7 +1083,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        await Do(() => service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", share))));
+        await Do(async () => TellIfWaiting(
+            await service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", share))), g.Name));
         await RefreshAsync();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
     }
@@ -1018,8 +1148,18 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// </summary>
     public async Task AnswerAsync(Asking asked, Answer answer)
     {
-        var request = JsonNode.Parse(answer.Request)!.AsObject();
-        if (await Do(() => service.AskAsync(request)) && answer.Cmd == "group-join")
+        // An answer about someone just refused is given once, whatever it is.
+        if (asked.Kind == "refused")
+        {
+            stillSees = null;
+        }
+        var done = true;
+        foreach (var request in answer.Requests)
+        {
+            var group = request["group"]?.GetValue<string>();
+            done &= await Do(async () => TellIfWaiting(await service.AskAsync(request), GroupName(group)));
+        }
+        if (done && answer.Cmd == "group-join")
         {
             await ShowGroupAsync(asked.Id);
             return;

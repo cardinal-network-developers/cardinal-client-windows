@@ -161,7 +161,7 @@ public class WordsTest
         Assert.Equal("Anyone can read what is written in Club, not only the people in it.", asks.Public);
         Assert.Equal(
             "You have not connected with Bo, Dee. If you share your always-on device with this group, "
-            + "they can see its address, 203.0.113.9:7171.",
+            + "they and anyone added later can see its address, 203.0.113.9:7171.",
             asks.Question);
         Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(a => a.Words));
         Assert.Equal(["group-join", "group-join", "group-decline"], asks.Answers.Select(a => a.Cmd));
@@ -191,13 +191,13 @@ public class WordsTest
         var told = Asking.Added(choir);
         Assert.Equal("added", told.Kind);
         Assert.Equal(
-            "Cy is in Choir, and you are not connected with them. They can see your always-on device's address.",
+            "Cy was added to Choir, and you are not connected with them. They can see your always-on device's address.",
             told.Text);
         // Each one is said, and one answer covers them.
         var two = Asking.Added(choir with { Told = choir.Reach with { Added = ["Cy", "Dee"] } });
         Assert.Equal(
-            "Cy is in Choir, and you are not connected with them. They can see your always-on device's address.\n"
-            + "Dee is in Choir, and you are not connected with them. They can see your always-on device's address.",
+            "Cy was added to Choir, and you are not connected with them. They can see your always-on device's address.\n"
+            + "Dee was added to Choir, and you are not connected with them. They can see your always-on device's address.",
             two.Text);
         Assert.Equal(2, two.Answers.Count);
         // The choice in About the group is there only with an always-on device to share.
@@ -216,11 +216,67 @@ public class WordsTest
             """)!));
         Assert.Equal("", new Person("Ben", "1", true, true, 0, "").PublicLine);
 
+        // A group anyone can read asks where everyone in it is known, too: nobody is named.
+        Assert.Equal(
+            "If you share your always-on device with this group, the people in it and anyone added later can "
+            + "see its address, 203.0.113.9:7171.",
+            Words.NotConnected([], ["203.0.113.9:7171"]));
+        // A yes that waits for the always-on device says so, and is still a yes.
+        var waits = Group.From(JsonNode.Parse("""
+            {"group": "cd34", "name": "Choir", "members": 3,
+             "reach": {"shared": false, "ask": false, "who": [], "what": [], "added": [], "waiting": true}}
+            """)!);
+        Assert.Equal(
+            "Your always-on device cannot be reached right now. It will be shared with Choir when it can.",
+            waits.WaitingLine);
+        Assert.True(waits.SaidYes && waits.ShowsSharing && !waits.CanShare);
+        Assert.Equal("", choir.WaitingLine);
+        Assert.True(choir.SaidYes && choir.ShowsSharing);
+        Assert.NotEqual(waits.Reach, waits.Reach with { Waiting = false });
+
+        // Refusing someone answers with the groups where they still see it: asked once, then.
+        var still = Asking.StillSees("Cy", "1", JsonNode.Parse("""
+            {"ok": true, "reach": [{"group": "cd34", "name": "Choir", "what": ["203.0.113.9:7171"]},
+                                   {"group": "ef56", "name": "Club", "what": ["203.0.113.9:7171"]}]}
+            """)!)!;
+        Assert.Equal("refused", still.Kind);
+        Assert.Equal("Cy is in Choir, Club and can still see your always-on device's address there.", still.Text);
+        Assert.Equal(["Stop sharing it there", "Keep sharing it"], still.Answers.Select(a => a.Words));
+        Assert.Equal(["cd34", "ef56"], still.Answers[0].Requests.Select(r => r["group"]!.GetValue<string>()));
+        Assert.All(still.Answers[0].Requests, r => Assert.False(r["share"]!.GetValue<bool>()));
+        Assert.All(still.Answers[0].Requests, r => Assert.Equal("group-reach", r["cmd"]!.GetValue<string>()));
+        // Keep sharing it sends nothing.
+        Assert.Empty(still.Answers[1].Requests);
+        Assert.Equal("", still.Answers[1].Cmd);
+        Assert.Null(Asking.StillSees("Cy", "1", JsonNode.Parse("""{"ok": true}""")!));
+        Assert.Null(Asking.StillSees("Cy", "1", JsonNode.Parse("""{"ok": true, "reach": []}""")!));
+
+        // An always-on device that is new is asked about once.
+        var now = NewDevice.Listed(JsonNode.Parse("""{"hosts": [{"name": "nuc", "addresses": [], "key": "k1"}]}""")!);
+        Assert.Equal([("nuc", "k1")], now);
+        Assert.Empty(NewDevice.New(null, now));
+        Assert.Equal(now, NewDevice.New(new HashSet<string>(), now));
+        Assert.Empty(NewDevice.New(new HashSet<string> { "k1" }, now));
+        Assert.Empty(NewDevice.Listed(JsonNode.Parse("{}")!));
+        Assert.Equal("Share nuc with your groups?", new NewDevice("nuc", "k1", []).Asks);
+
+        // Changes that could not be saved.
+        Assert.Equal("", Words.NotSaved(JsonNode.Parse("{}")!));
+        Assert.Equal("", Words.NotSaved(JsonNode.Parse("""{"not_saved": 0}""")!));
+        Assert.Equal(
+            "3 changes in your Cardinal folder could not be saved. They are still on this device.",
+            Words.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!));
+        Assert.Equal(
+            "1 change in your Cardinal folder could not be saved. It is still on this device.",
+            Words.NotSaved(JsonNode.Parse("""{"not_saved": 1}""")!));
+
         var said = new[]
         {
             asks.Question, asks.Public, told.Text, Words.JoinSharing, Words.JoinNotSharing, Words.KeepSharing,
             Words.StopSharing, Words.ShareHere, Words.OldData, Words.LaterData, Words.OtherData, Words.StartAgain,
-            Words.StartAgainYes, Words.LeftTheGroup(["Ben"]),
+            Words.StartAgainYes, Words.LeftTheGroup(["Ben"]), waits.WaitingLine, still.Text, Words.StopSharingThere,
+            Words.ShareWithYourGroups("nuc"), Words.NewDeviceSeen, Words.Share, Words.NotNow, Words.UnreadableData,
+            Words.AlreadyRunning, Words.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!),
             Words.StartAgainAsks(new Store("other", "earlier", "", true, 3, 2_400_000, 2)),
         };
         foreach (var word in new[] { "host", "key", "session", "token", "identity", "space", "object" })
@@ -273,6 +329,20 @@ public class WordsTest
             Words.Refused(later with { WrittenBy = "another" }));
         Assert.False(later.Earlier);
         Assert.False((later with { WrittenBy = "another" }).Earlier);
+        // A marker that is there and cannot be read: refused in its own words, and never cleared from here.
+        var unreadable = Store.From(JsonNode.Parse(
+            """{"store": "unreadable", "refusal": "Cardinal cannot tell which version …", "holds": {"identity": true}}""")!);
+        Assert.True(unreadable.Refused);
+        Assert.False(unreadable.Earlier);
+        Assert.False((unreadable with { WrittenBy = "earlier" }).Earlier);
+        Assert.Equal(
+            "Cardinal cannot tell what its data on this device is, so it has not started. Nothing was changed.",
+            Words.Refused(unreadable));
+        // A service that already holds the data: said by one that stops for it, and on clearing under it.
+        Assert.True(Words.SaysAlreadyRunning("Error: Cardinal is already running on C:\\x. Nothing was changed."));
+        Assert.True(Words.SaysAlreadyRunning("Cardinal is running on this data. Stop it first. Nothing was changed."));
+        Assert.False(Words.SaysAlreadyRunning(""));
+        Assert.Equal("Cardinal is already running.", Words.AlreadyRunning);
         Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "written_by": "earlier"}""")!).Earlier);
         Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "holds": {"identity": true}}""")!).Refused);
         Assert.False(Store.From(JsonNode.Parse("""{"store": "empty", "holds": {}}""")!).Refused);

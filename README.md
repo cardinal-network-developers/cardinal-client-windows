@@ -9,7 +9,17 @@ start on (`cardinald --store`). Where another version wrote it, nothing is
 started or changed, and the window says so in words. Of an earlier version's
 data it offers to start again, which says what will be removed, asks first,
 and clears it (`cardinald --clear`); of a later version's, or one it cannot
-tell, it offers nothing to clear.
+tell, or data whose marker cannot be read at all, it offers nothing to clear.
+Where clearing is refused because a service holds the data, the window says
+Cardinal is already running. A second service that stops for the same reason
+says so only on its own error output, which the window does not read: it goes
+on saying Starting Cardinal.
+
+The service says nothing when an always-on device is new, and shares it with
+no group by itself. So the window notes the always-on devices it has seen, in
+`Cardinal window` under the local application data, and asks once about one
+that is new which groups to share it with. Opened for the first time, it notes
+what is there and asks about none of it.
 
 - `src/Cardinal.Core`: everything that is not drawing. It runs on any machine.
 - `src/Cardinal.Windows`: the window, the microphone and the speakers.
@@ -38,7 +48,8 @@ markers and a call with real Opus sound; with three people, a group made,
 joined and talked in, an introduction, and a group call in which every voice
 reaches everyone apart; what a group is told of a person's always-on device,
 asked before joining, kept or stopped when someone new comes, and chosen again
-later; and data another version wrote, refused in words and cleared only on
+later; an always-on device that is new, offered to the groups once, and what
+is asked on refusing someone who still sees it; and data another version wrote, refused in words and cleared only on
 the person's word. The window itself has never been run: it compiles here, and
 needs a Windows machine for the rest.
 

@@ -676,7 +676,7 @@ public class LiveTest(ITestOutputHelper output)
         var asks = ben.Waiting.Single();
         Assert.Equal("Carol added you to Garden.", asks.Text);
         Assert.Equal(
-            $"You have not connected with Ana. If you share your always-on device with this group, they can see its address, {at}.",
+            $"You have not connected with Ana. If you share your always-on device with this group, they and anyone added later can see its address, {at}.",
             asks.Question);
         Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(x => x.Words));
         // What a window that did not ask would send joins nothing, and writes nothing.
@@ -764,7 +764,7 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of ana");
         var told = ben.Waiting.Single();
         Assert.Equal(
-            "Ana is in Choir, and you are not connected with them. They can see your always-on device's address.",
+            "Ana was added to Choir, and you are not connected with them. They can see your always-on device's address.",
             told.Text);
         Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(x => x.Words));
         Assert.Equal([at], ben.Groups.Single().Reach.What);
@@ -785,7 +785,7 @@ public class LiveTest(ITestOutputHelper output)
         await carol.AddPeopleAsync([toDan.Id]);
         await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "added"); }, "ben is told of dan");
         told = ben.Waiting.Single();
-        Assert.StartsWith("Dan is in Choir, and you are not connected with them.", told.Text);
+        Assert.StartsWith("Dan was added to Choir, and you are not connected with them.", told.Text);
         await ben.AnswerAsync(told, told.Answers.Single(x => x.Words == "Stop sharing it"));
         Assert.Empty(ben.Waiting);
         Assert.False(ben.Groups.Single().Reach.Shared);
@@ -793,6 +793,63 @@ public class LiveTest(ITestOutputHelper output)
         await ben.RefreshAsync();
         Assert.False(ben.Groups.Single().Reach.Shared);
         Assert.Empty(ben.Waiting);
+        _ = ana;
+    }
+
+    [SkippableFact]
+    public async Task ANewAlwaysOnDeviceIsOfferedToTheGroupsOnceAndRefusingAsksWhereItIsStillSeen()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var c = new Daemon(root, "Carol");
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Ben");
+        var (carol, ana, ben) = await ThreeAsync(c, a, b);
+        var toBen = carol.People.Single(p => p.Name == "Ben");
+
+        // Ben joins a group with Carol while he has no always-on device.
+        await carol.NewGroupAsync("Family", [toBen.Id]);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.IsOffer); }, "ben is offered it");
+        await ben.RespondAsync(ben.Waiting.Single(), true);
+        await ben.RefreshAsync();
+        Assert.False(ben.Groups.Single().Reach.Shared);
+        Assert.Empty(ben.NewDevices);
+
+        // He sets one up. The service shares it with no group by itself; the
+        // window asks once, with each group to tick and none ticked.
+        await AlwaysOnAsync(b);
+        await Until(async () => { await ben.RefreshAsync(); return ben.NewDevices.Count == 1; }, "the new device, asked about");
+        var device = ben.NewDevices.Single();
+        Assert.StartsWith("Share ", device.Asks);
+        Assert.EndsWith(" with your groups?", device.Asks);
+        Assert.Equal(["Family"], device.Groups.Select(g => g.Name));
+        Assert.False(device.Groups.Single().Ticked);
+        await Task.Delay(2000);
+        await ben.RefreshAsync();
+        Assert.False(ben.Groups.Single().Reach.Shared);
+        // A tick is kept while news comes.
+        ben.NewDevices.Single().Groups.Single().Ticked = true;
+        await ben.RefreshAsync();
+        Assert.True(ben.NewDevices.Single().Groups.Single().Ticked);
+        await ben.ShareNewDeviceAsync(ben.NewDevices.Single(), true);
+        await Until(async () => { await ben.RefreshAsync(); return ben.Groups.Single().Reach.Shared; }, "shared with the group ticked");
+        Assert.Empty(ben.NewDevices);
+        await ben.RefreshAsync();
+        Assert.Empty(ben.NewDevices);
+
+        // He refuses Carol, who is in Family and still sees the address
+        // there. The window asks about that then, and nothing is answered for him.
+        ben.Show(Page.Chat, ben.People.Single(p => p.Name == "Carol"));
+        await Settled(ben);
+        await ben.RefuseAsync();
+        await ben.RefreshAsync();
+        var still = ben.Waiting.Single(w => w.Kind == "refused");
+        Assert.Equal("Carol is in Family and can still see your always-on device's address there.", still.Text);
+        Assert.Equal(["Stop sharing it there", "Keep sharing it"], still.Answers.Select(x => x.Words));
+        Assert.True(ben.Groups.Single().Reach.Shared);
+        await ben.AnswerAsync(still, still.Answers[0]);
+        await Until(async () => { await ben.RefreshAsync(); return !ben.Groups.Single().Reach.Shared; }, "sharing stopped there");
+        Assert.DoesNotContain(ben.Waiting, w => w.Kind == "refused");
         _ = ana;
     }
 
