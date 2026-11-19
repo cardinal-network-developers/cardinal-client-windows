@@ -72,9 +72,17 @@ public sealed class Tray : IDisposable
         icon.DoubleClick += (_, _) => open();
     }
 
+    /// <summary>
+    /// Where Windows notes that a person turned a program off at login, in
+    /// Settings or Task Manager: the program's Run entry stays, and an odd
+    /// first byte here says it is not to start.
+    /// </summary>
+    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
     /// <summary>Whether Cardinal starts, with no window, when this person signs in.</summary>
     public static bool OpensAtLogin =>
-        Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue(RunName) is string;
+        Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue(RunName) is string
+        && !(Registry.CurrentUser.OpenSubKey(ApprovedKey)?.GetValue(RunName) is byte[] { Length: > 0 } b && (b[0] & 1) == 1);
 
     public static void SetOpensAtLogin(bool on)
     {
@@ -82,6 +90,9 @@ public sealed class Tray : IDisposable
         if (on)
         {
             key.SetValue(RunName, $"\"{Environment.ProcessPath}\" --background");
+            // Turned off in Settings before: on again, as asked here.
+            using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, true);
+            approved?.DeleteValue(RunName, false);
         }
         else
         {

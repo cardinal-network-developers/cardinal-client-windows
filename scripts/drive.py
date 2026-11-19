@@ -462,37 +462,57 @@ def tray_send_to():
     lnk = r"(Join-Path ([Environment]::GetFolderPath('SendTo')) Cardinal.lnk)"
     ps(f"Remove-Item {lnk} -ErrorAction SilentlyContinue")
 
-    def toggle():
-        # The hidden icons, shown; a click on an open flyout closes it, so a
-        # second if the first did that.
-        icon = None
-        for _ in range(2):
-            hidden = where("Show Hidden Icons", "Button")
-            if hidden:
-                click(*hidden)
-                time.sleep(1.5)
-            icon = where("Cardinal", "Button")
-            if icon:
-                break
-        if not icon:
-            raise TimeoutError("Cardinal's icon in the notification area")
-        click(*icon, button="right")
-        time.sleep(1.5)
-        shot(f"windows-tray-menu-{len(results)}")
-        # Its menu closes as soon as anything is started on the desktop, so
-        # UI Automation cannot look at it: the third item, by its keyboard.
-        for _ in range(3):
-            keys("KEY_DOWN")
-            time.sleep(0.2)
-        keys("KEY_ENTER")
-        time.sleep(1.5)
-
+    toggle = lambda: tray_item(3)
     toggle()
     target = ps(f"$l = {lnk}; if (Test-Path $l) {{ (New-Object -ComObject WScript.Shell).CreateShortcut($l).TargetPath }}").strip()
     check(f"Share from Send to in the notification area puts Cardinal in Send to ({target})",
           target.lower() == APP.lower())
     toggle()
     check("and again takes it away", ps(f"Test-Path {lnk}").strip() == "False")
+
+
+def tray_at_login():
+    """Open at login, turned off in Windows' own Settings (the Run entry
+    stays; StartupApproved says no): the menu says off, and choosing it
+    turns it on again for real."""
+    run = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+    approved = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+    ps(f"Set-ItemProperty '{run}' Cardinal '\"{APP}\" --background'; "
+       f"New-Item -Force '{approved}' | Out-Null; "
+       f"Set-ItemProperty '{approved}' Cardinal ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary")
+    tray_item(2)
+    left = ps(f"(Get-ItemProperty '{approved}' -ErrorAction SilentlyContinue).Cardinal -ne $null; "
+              f"(Get-ItemProperty '{run}' -ErrorAction SilentlyContinue).Cardinal -ne $null").split()
+    check(f"Open at login turned off in Settings is off in the menu, and on again when chosen ({left})",
+          left == ["False", "True"])
+    ps(f"Remove-ItemProperty '{run}' Cardinal -ErrorAction SilentlyContinue")
+
+
+def tray_item(n):
+    """The notification-area menu's nth item, by a real right-click on
+    Cardinal's icon and the menu's keyboard (the menu closes as soon as
+    anything starts on the desktop, so UI Automation cannot look at it)."""
+    # The hidden icons, shown; a click on an open flyout closes it, so a
+    # second if the first did that.
+    icon = None
+    for _ in range(2):
+        hidden = where("Show Hidden Icons", "Button")
+        if hidden:
+            click(*hidden)
+            time.sleep(1.5)
+        icon = where("Cardinal", "Button")
+        if icon:
+            break
+    if not icon:
+        raise TimeoutError("Cardinal's icon in the notification area")
+    click(*icon, button="right")
+    time.sleep(1.5)
+    shot(f"windows-tray-menu-{len(results)}")
+    for _ in range(n):
+        keys("KEY_DOWN")
+        time.sleep(0.2)
+    keys("KEY_ENTER")
+    time.sleep(1.5)
 
 
 def clipboard(root):
@@ -703,6 +723,7 @@ def main():
         closed(sam, them)
         send_to(sam)
         tray_send_to()
+        tray_at_login()
         # Pairing needs the new device to reach this one afterwards, which
         # QEMU's own network does not allow: only with DRIVE_PAIRING set,
         # on a VM whose network is bridged to the machine's.
