@@ -547,9 +547,9 @@
                 </StackPanel>
 
                 <!-- A note -->
-                <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,76" Padding="16,8"
-                        CornerRadius="10" Background="#E0202020"
-                        Visibility="{Binding Note, Converter={StaticResource ShownIfAny}}">
+                <!-- A note: shown a few seconds each time it changes. -->
+                <Border x:Name="NoteShown" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,76"
+                        Padding="16,8" CornerRadius="10" Background="#E0202020" Visibility="Collapsed">
                     <TextBlock Text="{Binding Note}" Foreground="White" TextWrapping="Wrap" />
                 </Border>
             </Grid>
@@ -614,11 +614,24 @@
                     <Button Content="Finish" Style="{StaticResource Accent}" Click="OnFinish" HorizontalAlignment="Stretch" />
                     <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
                 </StackPanel>
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Device}">
+                    <TextBlock Text="Name this device" Style="{StaticResource Title}" />
+                    <TextBlock Text="How it is listed among your devices. People you know do not see it."
+                               Style="{StaticResource Dim}" Margin="0,4,0,14" />
+                    <TextBox Text="{Binding DeviceName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,14"
+                             AutomationProperties.Name="This device's name" />
+                    <Button Content="Show the code" Style="{StaticResource Accent}" Click="OnShowCode"
+                            HorizontalAlignment="Stretch" />
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
+                </StackPanel>
                 <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Pairing}">
                     <TextBlock Text="Add this device" Style="{StaticResource Title}" />
                     <TextBlock Text="On a device you already use, go to Your devices and type this code."
                                TextWrapping="Wrap" Margin="0,4,0,14" />
-                    <TextBox Text="{Binding PairingCode, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="20" />
+                    <TextBox Text="{Binding PairingCode, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="20"
+                             AutomationProperties.Name="The code to type" />
+                    <TextBlock Text="{Binding PairingAt}" Style="{StaticResource Small}" Margin="0,8,0,0"
+                               Visibility="{Binding PairingAt, Converter={StaticResource ShownIfAny}}" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>

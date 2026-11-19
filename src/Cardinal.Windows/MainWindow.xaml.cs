@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
     private readonly Notices notices;
+    private readonly DispatcherTimer noteGoes = new() { Interval = TimeSpan.FromSeconds(4) };
     /// <summary>A look at what to tell of is under way, and whether another is wanted after it.</summary>
     private bool telling, tellAgain;
     /// <summary>The end of the conversation is in view, and is followed.</summary>
@@ -46,6 +47,21 @@ public partial class MainWindow : Window
         notices = new Notices(service, new Toasts(), System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
         model.Refreshed += () => _ = TellAsync();
+        // The note at the bottom says something once, then gets out of the way.
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppModel.Note))
+            {
+                noteGoes.Stop();
+                NoteShown.Visibility = string.IsNullOrEmpty(model.Note) ? Visibility.Collapsed : Visibility.Visible;
+                noteGoes.Start();
+            }
+        };
+        noteGoes.Tick += (_, _) =>
+        {
+            noteGoes.Stop();
+            NoteShown.Visibility = Visibility.Collapsed;
+        };
         ToastNotificationManagerCompat.OnActivated += e =>
             Dispatcher.InvokeAsync(() => OnToast(ToastArguments.Parse(e.Argument)));
         model.CallLive += OnCallLive;
@@ -754,5 +770,7 @@ public partial class MainWindow : Window
     private async void OnFinish(object sender, RoutedEventArgs e) =>
         await model.FinishSetupAsync(PersonName.Text, FirstWord.Text, SecondWord.Text);
 
-    private async void OnJoin(object sender, RoutedEventArgs e) => await model.JoinDevicesAsync();
+    private async void OnJoin(object sender, RoutedEventArgs e) => await model.NameThisDeviceAsync();
+
+    private async void OnShowCode(object sender, RoutedEventArgs e) => await model.JoinDevicesAsync();
 }

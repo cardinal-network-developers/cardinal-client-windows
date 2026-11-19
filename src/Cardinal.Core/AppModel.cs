@@ -7,7 +7,7 @@ namespace Cardinal.Core;
 
 public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call, Refused }
 
-public enum SetupStep { Start, Words, Check, Pairing }
+public enum SetupStep { Start, Words, Check, Device, Pairing }
 
 /// <summary>
 /// What is on show. It holds what the service last said and asks again when
@@ -194,6 +194,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// </summary>
     public string MyName { get => myName; set => Set(ref myName, value); }
     public SetupStep Step { get => step; private set => Set(ref step, value); }
+
+    /// <summary>What to call this device as it is added to the person's others (D71).</summary>
+    public string DeviceName { get => deviceName; set => Set(ref deviceName, value); }
+    private string deviceName = "";
+
+    /// <summary>Where the device being added can be found, should the other not find it by itself.</summary>
+    public string PairingAt { get => pairingAt; private set => Set(ref pairingAt, value); }
+    private string pairingAt = "";
     public string PairingCode { get => pairingCode; private set => Set(ref pairingCode, value); }
     public string FirstAsked => asked.Length == 2 ? $"Word number {asked[0] + 1}" : "";
     public string SecondAsked => asked.Length == 2 ? $"Word number {asked[1] + 1}" : "";
@@ -1341,11 +1349,34 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// Asks what to call this device, offering the machine's name, before it
+    /// is added to the person's others. Their own name is not asked again.
+    /// </summary>
+    public async Task NameThisDeviceAsync()
+    {
+        await Do(async () =>
+        {
+            if (DeviceName.Length == 0)
+            {
+                DeviceName = (await service.AskAsync(Request.Make("status")))["name"]?.GetValue<string>() ?? "";
+            }
+            Step = SetupStep.Device;
+        });
+    }
+
     public async Task JoinDevicesAsync()
     {
         await Do(async () =>
         {
-            var shown = await service.AskAsync(Request.Make("pair-show"));
+            var request = Request.Make("pair-show");
+            if (DeviceName.Trim().Length > 0)
+            {
+                request["device"] = DeviceName.Trim();
+            }
+            var shown = await service.AskAsync(request);
+            var at = shown["addrs"]?.AsArray().Select(a => a!.GetValue<string>()).FirstOrDefault();
+            PairingAt = at == null ? "" : $"If it cannot find this device, give it this place too: {at}";
             PairingCode = shown["code"]!.GetValue<string>();
             Step = SetupStep.Pairing;
         });

@@ -61,9 +61,10 @@ public sealed class Daemon : IDisposable
     public string Cli(params string[] args)
     {
         using var p = Process.Start(Info(args))!;
+        var errors = p.StandardError.ReadToEndAsync();
         var said = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
-        return said;
+        return said + errors.Result;
     }
 
     public void Dispose()
@@ -969,6 +970,39 @@ public class LiveTest(ITestOutputHelper output)
         {
             program.Stop();
         }
+    }
+
+    /// <summary>
+    /// Added to a person's other devices, a device is asked what to call it,
+    /// offered the machine's name, and is listed so on all of them (D71).
+    /// </summary>
+    [SkippableFact]
+    public async Task ADeviceAddedToAPersonsOthersIsNamedAsAsked()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Tablet");
+        var ana = new AppModel(a.Link);
+        var tablet = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await tablet.RefreshAsync();
+        Assert.Equal(Page.Setup, tablet.Page);
+        await tablet.NameThisDeviceAsync();
+        Assert.Equal(SetupStep.Device, tablet.Step);
+        Assert.NotEqual("", tablet.DeviceName);
+        tablet.DeviceName = "Ana's tablet";
+        await tablet.JoinDevicesAsync();
+        Assert.Equal(SetupStep.Pairing, tablet.Step);
+        var at = tablet.PairingAt.Split(": ")[^1];
+        output.WriteLine(tablet.PairingAt);
+        var typed = a.Cli("pair", tablet.PairingCode, "--at", at);
+        output.WriteLine(typed);
+        await Until(async () =>
+        {
+            var devices = (await a.Link.AskAsync(Request.Make("status")))["devices"]!.AsArray();
+            return devices.Any(d => d!["name"]?.GetValue<string>() == "Ana's tablet");
+        }, "the tablet listed as named", 40);
     }
 
     /// <summary>

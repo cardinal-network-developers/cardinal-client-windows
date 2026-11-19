@@ -231,6 +231,8 @@ def names(sam, them, root):
     act("set", "Your name", "Wren Tester")
     act("invoke", "Save")
     until(lambda: says("Your name is changed"), "the name saved", 20)
+    until(lambda: not says("Your name is changed"), "the note gone", 15)
+    check("a note says its piece, then gets out of the way", True)
     act("invoke", "Files")
     time.sleep(1)
     act("invoke", "Your devices")
@@ -468,6 +470,8 @@ def main():
         ps(r"powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 C:\Cardinal\Cardinal.exe")
         until(lambda: says("Welcome to Cardinal"), "the welcome page", 60)
         check("the window starts its service and asks for setup", True)
+        log = ps("Get-Content (Join-Path $env:LOCALAPPDATA 'Cardinal window\\service.log') -ErrorAction SilentlyContinue")
+        check("the service keeps a log, where nothing else would", "daemon started" in log)
         shot("windows-1-welcome")
 
         act("set", "Your name", "Wren")

@@ -21,5 +21,11 @@ public partial class App : Application
     public static ServiceProgram Program { get; } = new(
         Path.Combine(AppContext.BaseDirectory, "cardinald.exe"),
         [],
-        new Dictionary<string, string> { ["CARDINAL_SOCKET"] = PipePath });
+        new Dictionary<string, string>
+        {
+            ["CARDINAL_SOCKET"] = PipePath,
+            // Nothing here collects what a service says: it keeps it (0.1.18 and later).
+            ["CARDINAL_LOG_FILE"] = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "service.log"),
+        });
 }
