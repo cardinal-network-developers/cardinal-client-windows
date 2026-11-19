@@ -966,13 +966,18 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// shared with them; without one they are copied into that folder, and
     /// the conversation shows nothing. A folder is always copied in.
     /// </summary>
-    public async Task ShareFromDiskAsync(IReadOnlyList<string> from, string who, string name, string text)
+    public async Task ShareFromDiskAsync(IReadOnlyList<string> given, string who, string name, string text)
     {
         text = text.Trim();
+        // A link is shared as what it leads to: the service would copy the
+        // link itself, naming a place on this computer that means nothing
+        // to them.
+        var from = given.Select(Followed).ToList();
         var files = from.Where(File.Exists).ToList();
         var copied = text.Length == 0 ? from.ToList() : from.Where(Directory.Exists).ToList();
         var ok = true;
-        if (text.Length > 0 && files.Count > 0)
+        // With a message it is sent, with whatever files there are.
+        if (text.Length > 0)
         {
             var attach = new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray());
             ok = await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text), ("attach", attach))));
@@ -995,6 +1000,20 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             Note = $"Shared with {name}";
         }
         await RefreshAsync();
+    }
+
+    /// <summary>Where a link finally leads; anything else as it is.</summary>
+    public static string Followed(string path)
+    {
+        try
+        {
+            FileSystemInfo f = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            return f.ResolveLinkTarget(true)?.FullName ?? path;
+        }
+        catch (IOException)
+        {
+            return path;
+        }
     }
 
     /// <summary>Copies files from this computer into the folder shown.</summary>

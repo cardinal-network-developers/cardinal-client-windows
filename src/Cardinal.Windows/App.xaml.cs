@@ -70,7 +70,7 @@ public partial class App : Application
     /// <summary>Asks who to share what was handed over with, one handing at a time.</summary>
     private void ShareLeft()
     {
-        foreach (var files in Inbox.Take())
+        foreach (var files in Inbox.Take(TimeSpan.FromMinutes(1)))
         {
             window?.ShareFromDisk(files);
         }

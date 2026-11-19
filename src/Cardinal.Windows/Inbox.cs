@@ -22,8 +22,12 @@ public static class Inbox
         File.Move(part, Path.Combine(Dir, name + ".txt"));
     }
 
-    /// <summary>What was handed over, oldest first, each taken once.</summary>
-    public static List<List<string>> Take()
+    /// <summary>
+    /// What was handed over, oldest first, each taken once. What is older
+    /// than <paramref name="within"/> was left for a window that was going
+    /// away, and is dropped rather than asked about long after.
+    /// </summary>
+    public static List<List<string>> Take(TimeSpan within)
     {
         var all = new List<List<string>>();
         if (!Directory.Exists(Dir))
@@ -34,9 +38,10 @@ public static class Inbox
         {
             try
             {
+                var fresh = DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < within;
                 var files = File.ReadAllLines(f).Where(l => l.Length > 0).ToList();
                 File.Delete(f);
-                if (files.Count > 0)
+                if (fresh && files.Count > 0)
                 {
                     all.Add(files);
                 }

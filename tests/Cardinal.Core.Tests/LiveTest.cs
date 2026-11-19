@@ -175,6 +175,24 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => (await Said()).Any(m => m!["text"]!.GetValue<string>() == "for you"
             && m["attachments"]!.AsArray().Single()!["name"]!.GetValue<string>() == "letter.txt"), "the letter, said");
         await Until(async () => (await AtSams()).Contains("letter.txt"), "the letter in the folder too");
+
+        // A link is shared as what it leads to, not as a link to a place on this computer.
+        var notes = Path.Combine(root, "notes.txt");
+        File.WriteAllText(notes, "some notes\n");
+        var link = Path.Combine(root, "notes-link");
+        File.CreateSymbolicLink(link, notes);
+        await ana.ShareFromDiskAsync([link], who.Id, who.Name, "");
+        await Until(async () => (await AtSams()).Contains("notes.txt"), "what the link leads to at Sam's");
+        var listed = (await b.Link.AskAsync(Request.Make("files", ("path", "People/Ana"))))["files"]!.AsArray()
+            .Single(f => f!["name"]!.GetValue<string>() == "notes.txt");
+        Assert.Equal(11, listed!["size"]!.GetValue<long>());
+
+        // A message with only a folder is still said.
+        var album = Directory.CreateDirectory(Path.Combine(root, "album")).FullName;
+        File.WriteAllText(Path.Combine(album, "a.txt"), "a\n");
+        await ana.ShareFromDiskAsync([album], who.Id, who.Name, "the album");
+        await Until(async () => (await Said()).Any(m => m!["text"]!.GetValue<string>() == "the album"), "the album's message");
+        await Until(async () => (await AtSams()).Contains("album"), "the album in the folder");
     }
 
     [SkippableFact]
