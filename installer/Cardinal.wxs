@@ -9,7 +9,11 @@
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
   <Package Name="Cardinal" Manufacturer="Cardinal" Version="$(Version)"
            UpgradeCode="7fb1c673-4cb3-4a3c-8ecc-c0fa1af23340" Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A later version of Cardinal is already installed." />
+    <!-- A build of the same version replaces the one installed: otherwise
+         Windows keeps the old files and says nothing (two night builds of
+         one version, say). -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A later version of Cardinal is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
