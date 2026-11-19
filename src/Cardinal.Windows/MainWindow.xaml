@@ -11,6 +11,7 @@
         <local:QrPicture x:Key="QrPicture" />
         <local:ShownIfNone x:Key="ShownIfNone" />
         <local:SideOf x:Key="SideOf" />
+        <local:PictureBrush x:Key="PictureBrush" />
         <Style x:Key="Dim" TargetType="TextBlock">
             <Setter Property="Opacity" Value="0.7" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -30,11 +31,16 @@
             <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <!-- Their picture, as this person sees them; the initial until there is one. -->
         <DataTemplate x:Key="Picture">
-            <Border Width="40" Height="40" CornerRadius="20" Background="#22808080">
-                <TextBlock Text="{Binding Initial}" FontWeight="Bold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+            <Grid Width="40" Height="40">
+                <Border CornerRadius="20" Background="#22808080">
+                    <TextBlock Text="{Binding Initial}" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Ellipse Fill="{Binding PictureFile, Converter={StaticResource PictureBrush}}"
+                         Visibility="{Binding PictureFile, Converter={StaticResource ShownIfAny}}" />
+            </Grid>
         </DataTemplate>
         <!-- What can be done with a message. It takes the message from where it opens. -->
         <ContextMenu x:Key="MessageMenu" x:Shared="False">
@@ -203,6 +209,8 @@
                         <DockPanel DockPanel.Dock="Top" Margin="18,10">
                             <ToggleButton x:Name="About" DockPanel.Dock="Right" Content="{Binding SideButton}" Margin="6,0,0,0" />
                             <Button DockPanel.Dock="Right" Content="{Binding CallButton}" Click="OnCall" />
+                            <ContentPresenter DockPanel.Dock="Left" Content="{Binding Current}"
+                                              ContentTemplate="{StaticResource Picture}" Margin="0,0,10,0" />
                             <StackPanel>
                                 <TextBlock Text="{Binding Current.Name}" FontSize="18" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" />
@@ -268,6 +276,9 @@
                                                                 <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                                                 <Button Content="Save" Click="OnSaveFile" Padding="8,1"
                                                                         Visibility="{Binding Savable, Converter={StaticResource ShownIfAny}}" />
+                                                                <Button Content="Use as their picture" Click="OnUseAsPicture" Padding="8,1"
+                                                                        Margin="6,0,0,0"
+                                                                        Visibility="{Binding CanBeTheirPicture, Converter={StaticResource ShownIfAny}}" />
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </DataTemplate>
@@ -308,11 +319,27 @@
                                            Visibility="{Binding Met, Converter={StaticResource ShownIfAny}}" />
                                 <Border Height="10" Visibility="{Binding Met, Converter={StaticResource ShownIfNone}}" />
                                 <TextBlock Text="What you call them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
-                                <DockPanel Margin="0,0,0,14">
+                                <DockPanel Margin="0,0,0,6">
                                     <Button DockPanel.Dock="Right" Content="Rename" Click="OnRename" Margin="8,0,0,0" />
                                     <TextBox Text="{Binding Naming, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNamingKey"
                                              AutomationProperties.Name="What you call them" />
                                 </DockPanel>
+                                <TextBlock Text="{Binding Current.TheirNameLine, FallbackValue={x:Null}}" Style="{StaticResource Small}"
+                                           Margin="0,0,0,6"
+                                           Visibility="{Binding Current.TheirNameLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                <Button Content="Clear name" Click="OnClearName" HorizontalAlignment="Left" Margin="0,0,0,14"
+                                        ToolTip="Call them by the name they gave themselves"
+                                        Visibility="{Binding Current.CanClearName, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                <TextBlock Text="Their picture" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <ContentPresenter Content="{Binding Current}" ContentTemplate="{StaticResource Picture}"
+                                                      Margin="0,0,10,0" />
+                                    <Button Content="Set picture…" Click="OnSetPicture" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <Button Content="Clear picture" Click="OnClearPicture" VerticalAlignment="Center"
+                                            Visibility="{Binding Current.PictureFile, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                </StackPanel>
+                                <TextBlock Text="Only your own devices see the name and picture you choose."
+                                           Style="{StaticResource Small}" Margin="0,0,0,14" />
                                 <TextBlock Text="How your devices reach them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
                                 <RadioButton x:Name="Direct" GroupName="Reach" Click="OnDirect" Margin="0,0,0,8"
                                              IsChecked="{Binding Current.Trusted, Mode=OneWay}">
@@ -325,9 +352,12 @@
                                 <TextBlock Text="{Binding Current.Name, StringFormat=These choices stay on your own devices. {0} is told nothing.}"
                                            Style="{StaticResource Small}" Margin="0,8" />
                                 <Button Content="Introduce to…" Click="OnIntroduce" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
-                                <Button Content="{Binding Current.Name, StringFormat=Refuse {0}}" Click="OnAskRefuse"
+                                <!-- Its words as text: the theme's button applies no format to its content. -->
+                                <Button Click="OnAskRefuse"
                                         HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                        Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfNone}}" />
+                                        Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfNone}}">
+                                    <TextBlock Text="{Binding Current.Name, StringFormat=Refuse {0}}" />
+                                </Button>
                                 <StackPanel Visibility="{Binding RefuseAsks, Converter={StaticResource ShownIfAny}}" Margin="0,8,0,0">
                                     <TextBlock Text="{Binding RefuseAsks}" TextWrapping="Wrap" Margin="0,0,0,8" />
                                     <UniformGrid Columns="2">
@@ -421,11 +451,23 @@
                     <StackPanel Margin="24,18">
                         <TextBlock Text="Your devices" Style="{StaticResource Title}" />
                         <TextBlock Text="{Binding Copies}" Style="{StaticResource Dim}" Margin="0,0,0,14" />
+                        <TextBlock Text="About you" Style="{StaticResource Heading}" Margin="0,0,0,4" />
+                        <TextBlock Text="The name people you meet see, the same on all your devices."
+                                   Style="{StaticResource Dim}" Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,18">
+                            <Button DockPanel.Dock="Right" Content="Save" Click="OnSaveMyName" Margin="8,0,0,0" />
+                            <TextBox Text="{Binding MyName, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnMyNameKey"
+                                     AutomationProperties.Name="Your name" />
+                        </DockPanel>
                         <ItemsControl ItemsSource="{Binding Devices}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,6">
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Seen}" Style="{StaticResource Small}" />
+                                        <Button DockPanel.Dock="Right" Content="Rename" Click="OnRenameDevice" Margin="10,0,0,0"
+                                                VerticalAlignment="Center" Tag="{Binding}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Rename {0}}" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Seen}" Style="{StaticResource Small}"
+                                                   VerticalAlignment="Center" />
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" />
@@ -544,7 +586,7 @@
                     <TextBlock Text="Welcome to Cardinal" Style="{StaticResource Title}" />
                     <TextBlock Text="There is no account. Your name and your files stay on your own devices."
                                Style="{StaticResource Dim}" Margin="0,4,0,14" />
-                    <TextBlock Text="What should your devices call you?" Style="{StaticResource Heading}" Margin="0,0,0,6" />
+                    <TextBlock Text="What should people call you?" Style="{StaticResource Heading}" Margin="0,0,0,6" />
                     <TextBox x:Name="PersonName" Margin="0,0,0,14" AutomationProperties.Name="Your name" />
                     <Button Content="This is my first device" Style="{StaticResource Accent}" Click="OnFirstDevice"
                             HorizontalAlignment="Stretch" Margin="0,0,0,8" />

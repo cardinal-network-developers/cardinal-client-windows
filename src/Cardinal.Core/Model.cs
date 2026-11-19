@@ -13,6 +13,9 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
     public bool HasUnread => Unread > 0;
     public bool IsGroup => this is Group;
 
+    /// <summary>The picture this person sees for them, a file here, if any.</summary>
+    public virtual string? PictureFile => null;
+
     /// <summary>Something said, on one line, for the list of people.</summary>
     public static string OneLine(string? text) =>
         string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -55,8 +58,24 @@ public sealed record Person(
     string Preview,
     bool Connected = false,
     bool Relayed = false,
-    long? Time = null) : Talk(Name, Id, Unread, Preview, Time)
+    long? Time = null,
+    string? Picture = null,
+    bool Own = true,
+    string? Suggested = null) : Talk(Name, Id, Unread, Preview, Time)
 {
+    public override string? PictureFile => Picture;
+
+    /// <summary>
+    /// Under what this person calls them: the name they gave themselves,
+    /// where it is another, or that the name shown is theirs (D71).
+    /// </summary>
+    public string? TheirNameLine => !Own
+        ? "This is the name they gave themselves."
+        : Suggested?.Trim() is { Length: > 0 } theirs && theirs != Name ? $"Their name: {theirs}" : null;
+
+    /// <summary>The name shown is one this person gave them, which can be cleared.</summary>
+    public bool CanClearName => Own;
+
     public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
 
     /// <summary>How this device is in touch with them right now.</summary>
@@ -85,7 +104,10 @@ public sealed record Person(
             preview,
             c["connected"]?.GetValue<bool>() ?? false,
             c["relayed"]?.GetValue<bool>() ?? false,
-            last?["time"]?.GetValue<long>());
+            last?["time"]?.GetValue<long>(),
+            c["picture"]?.GetValue<string>(),
+            c["own"]?.GetValue<bool>() ?? true,
+            c["suggested"]?.GetValue<string>());
     }
 }
 
@@ -485,7 +507,8 @@ public sealed record Message(
             a["size"]?.GetValue<long>(),
             i,
             id,
-            a["type"]?.GetValue<string>() ?? "")).ToList() ?? [];
+            a["type"]?.GetValue<string>() ?? "",
+            InGroup: group)).ToList() ?? [];
         return new Message(
             id,
             mine,
@@ -514,12 +537,18 @@ public sealed record Message(
 /// A file that came with a message. One in a group cannot be saved yet: the
 /// service saves only those of a conversation with one person.
 /// </summary>
-public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null, bool Savable = true)
+public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null, bool Savable = true, bool InGroup = false)
 {
     public string Line => Size is { } n ? $"{Name} · {Words.Size(n)}" : Name;
 
     /// <summary>A picture, which a conversation shows.</summary>
     public bool IsPicture => Kind.StartsWith("image/", StringComparison.Ordinal);
+
+    /// <summary>
+    /// A picture in a conversation with one person, which can be the picture
+    /// this person sees for them.
+    /// </summary>
+    public bool CanBeTheirPicture => IsPicture && !InGroup;
 }
 
 /// <summary>One reaction to a message, with how many gave it.</summary>
@@ -583,7 +612,7 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
     }
 }
 
-public sealed record Device(string Name, string Note, string Seen)
+public sealed record Device(string Name, string Note, string Seen, string Key = "", bool This = false)
 {
     public static Device From(JsonNode d)
     {
@@ -593,7 +622,8 @@ public sealed record Device(string Name, string Note, string Seen)
             : power is "admin" or "root" ? "Manages your other devices"
             : "One of your devices";
         var online = self || (d["online"]?.GetValue<bool>() ?? false);
-        return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline");
+        return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline",
+            d["key"]?.GetValue<string>() ?? "", self);
     }
 }
 

@@ -418,6 +418,75 @@ public partial class MainWindow : Window
 
     private async void OnRename(object sender, RoutedEventArgs e) => await model.RenameAsync();
 
+    private async void OnClearName(object sender, RoutedEventArgs e) => await model.ClearNameAsync();
+
+    /// <summary>
+    /// A picture on this computer, as the picture this person sees for the one
+    /// shown. `CARDINAL_UI_PICK` names one instead, for tests.
+    /// </summary>
+    private async void OnSetPicture(object sender, RoutedEventArgs e)
+    {
+        if (model.Current is not Person p)
+        {
+            return;
+        }
+        var path = Environment.GetEnvironmentVariable("CARDINAL_UI_PICK");
+        if (string.IsNullOrEmpty(path))
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = $"A picture for {p.Name}",
+                Filter = "Pictures|*.jpg;*.jpeg;*.png;*.gif;*.webp;*.bmp|All files|*.*",
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+            path = dialog.FileName;
+        }
+        await model.SetPictureAsync(p.Id, path);
+    }
+
+    private async void OnClearPicture(object sender, RoutedEventArgs e)
+    {
+        if (model.Current is Person p)
+        {
+            await model.SetPictureAsync(p.Id, "");
+        }
+    }
+
+    private async void OnUseAsPicture(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is Attached file)
+        {
+            await model.PictureFromMessageAsync(file);
+        }
+    }
+
+    private async void OnSaveMyName(object sender, RoutedEventArgs e) => await model.SaveMyNameAsync();
+
+    private async void OnMyNameKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await model.SaveMyNameAsync();
+        }
+    }
+
+    private async void OnRenameDevice(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not Device d)
+        {
+            return;
+        }
+        var name = NameWindow.Ask(this, $"Rename {d.Name}", d.Name, "Rename");
+        if (!string.IsNullOrWhiteSpace(name) && name.Trim() != d.Name)
+        {
+            await model.RenameDeviceAsync(d, name);
+        }
+    }
+
     private async void OnNamingKey(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

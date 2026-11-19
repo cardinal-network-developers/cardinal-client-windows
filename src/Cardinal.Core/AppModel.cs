@@ -35,6 +35,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private Message? editing;
     private string doing = "";
     private (string Id, string Name) named = ("", "");
+    private string myName = "";
+    /// <summary>The person's name as last read, so a change being typed is not undone.</summary>
+    private string myNameWas = "";
     private SetupStep step = SetupStep.Start;
     private string pairingCode = "";
     private int[] asked = [];
@@ -184,6 +187,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>What the person is typing to call the one they are looking at.</summary>
     public string Naming { get => naming; set => Set(ref naming, value); }
+
+    /// <summary>
+    /// The name this person suggests for themselves, the same on all their
+    /// devices (D71), as it is being typed on Your devices.
+    /// </summary>
+    public string MyName { get => myName; set => Set(ref myName, value); }
     public SetupStep Step { get => step; private set => Set(ref step, value); }
     public string PairingCode { get => pairingCode; private set => Set(ref pairingCode, value); }
     public string FirstAsked => asked.Length == 2 ? $"Word number {asked[0] + 1}" : "";
@@ -453,6 +462,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                 case Page.Devices:
                     var now = status["devices"]?.AsArray().Select(d => Device.From(d!)).ToList() ?? [];
                     Replace(Devices, now);
+                    var me = (await service.AskAsync(Request.Make("me")))["name"]?.GetValue<string>() ?? "";
+                    if (MyName == myNameWas)
+                    {
+                        MyName = me;
+                    }
+                    myNameWas = me;
                     Copies = Words.Copies(status);
                     break;
             }
@@ -961,6 +976,74 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         var (who, name) = (p.Id, Naming);
         await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("name", name))));
+        await RefreshAsync();
+    }
+
+    /// <summary>Back to the name they gave themselves (D71).</summary>
+    public async Task ClearNameAsync()
+    {
+        if (Current is not Person p)
+        {
+            return;
+        }
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", p.Id), ("name", ""))));
+        await RefreshAsync();
+    }
+
+    /// <summary>
+    /// The picture this person sees for someone, from a file on this computer;
+    /// an empty path clears it. It is copied, and only their own devices see it.
+    /// </summary>
+    public async Task SetPictureAsync(string who, string path)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("picture", path)))))
+        {
+            Note = path.Length == 0 ? "" : "Picture set";
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>A picture that came in the conversation shown, as the picture for its person.</summary>
+    public async Task PictureFromMessageAsync(Attached a)
+    {
+        if (Current is not Person p)
+        {
+            return;
+        }
+        var dir = Kept("pictures");
+        var here = System.IO.Path.Combine(dir, $"{p.Id}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
+        if (!File.Exists(here))
+        {
+            Directory.CreateDirectory(dir);
+            var request = Request.Make("save-attachment", Whose(p), ("id", a.MessageId), ("index", a.Index), ("to", here));
+            if (!await Do(() => service.AskAsync(request)))
+            {
+                return;
+            }
+        }
+        await SetPictureAsync(p.Id, here);
+    }
+
+    /// <summary>The person's own name, on every one of their devices.</summary>
+    public async Task SaveMyNameAsync()
+    {
+        var name = MyName.Trim();
+        if (name.Length == 0)
+        {
+            return;
+        }
+        if (await Do(() => service.AskAsync(Request.Make("me", ("name", name)))))
+        {
+            Note = "Your name is changed on all your devices.";
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Renames one of the person's devices.</summary>
+    public async Task RenameDeviceAsync(Device d, string name)
+    {
+        var request = Request.Make("device-rename", ("device", d.Key), ("name", name.Trim()));
+        await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
 

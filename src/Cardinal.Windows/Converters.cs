@@ -39,6 +39,50 @@ public sealed class ShownIfNone : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>
+/// A picture file, read whole now, so the file can change or go and what is
+/// drawn stays as it was; nothing where there is none or it cannot be read.
+/// </summary>
+public sealed class PictureBrush : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not string { Length: > 0 } path)
+        {
+            return DependencyProperty.UnsetValue;
+        }
+        // A service before 0.1.18 names files in Windows' extended form,
+        // \\?\C:\..., which a Uri cannot hold.
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) && path.Length > 6 && path[5] == ':')
+        {
+            path = path[4..];
+        }
+        if (!System.IO.File.Exists(path))
+        {
+            return DependencyProperty.UnsetValue;
+        }
+        try
+        {
+            var picture = new System.Windows.Media.Imaging.BitmapImage();
+            picture.BeginInit();
+            picture.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            picture.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
+            picture.DecodePixelWidth = 160;
+            picture.UriSource = new Uri(path);
+            picture.EndInit();
+            picture.Freeze();
+            return new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
+        }
+        catch (Exception e) when (e is System.IO.IOException or NotSupportedException or UriFormatException)
+        {
+            return DependencyProperty.UnsetValue;
+        }
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Which side a message sits on.</summary>
 public sealed class SideOf : IValueConverter
 {

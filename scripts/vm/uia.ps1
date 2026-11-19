@@ -19,12 +19,21 @@ try {
   $A = [System.Windows.Automation.AutomationElement]
   $proc = Get-Process Cardinal -ErrorAction Stop | Select-Object -First 1
   $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $proc.Id)
-  $win = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
-  if (-not $win) { throw "no Cardinal window" }
-  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-    [System.Windows.Automation.Condition]::TrueCondition)
+  # The window and any dialog of its own, the newest last.
+  $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
+  if ($wins.Count -eq 0) { throw "no Cardinal window" }
+  $all = @()
+  foreach ($w in $wins) {
+    $all += $w
+    $all += @($w.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+      [System.Windows.Automation.Condition]::TrueCondition))
+  }
   function ValueOf($e) {
     try { return $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { return "" }
+  }
+  function Candidates($n) {
+    @($all | Where-Object { $_.Current.Name -eq $n -and -not $_.Current.IsOffscreen }) +
+    @($all | Where-Object { $_.Current.Name -ne $n -and $_.Current.Name -like "*$n*" -and -not $_.Current.IsOffscreen })
   }
   function Find($n) {
     $exact = @($all | Where-Object { $_.Current.Name -eq $n -and -not $_.Current.IsOffscreen })
@@ -49,7 +58,8 @@ try {
       Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
     }
     "invoke" {
-      $e = Find $Name
+      # The first of that name that can be pressed: a list's row, not the label in it.
+      foreach ($e in (Candidates $Name)) {
       foreach ($p in @([System.Windows.Automation.InvokePattern]::Pattern,
                        [System.Windows.Automation.SelectionItemPattern]::Pattern,
                        [System.Windows.Automation.TogglePattern]::Pattern)) {
@@ -62,12 +72,20 @@ try {
           return
         }
       }
-      throw "'$Name' cannot be pressed"
+      }
+      throw "nothing named '$Name' can be pressed"
     }
     "set" {
-      $e = Find $Name
-      $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
-      Set-Content -Path $out -Value "OK" -Encoding utf8
+      # The first of that name that holds text: a field, not the heading above it.
+      foreach ($e in (Candidates $Name)) {
+        $pat = $null
+        if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pat) -and -not $pat.Current.IsReadOnly) {
+          $pat.SetValue($Text)
+          Set-Content -Path $out -Value "OK" -Encoding utf8
+          return
+        }
+      }
+      throw "nothing named '$Name' takes text"
     }
     "edit" {
       # The field at this place among the window's fields, from 0, for fields

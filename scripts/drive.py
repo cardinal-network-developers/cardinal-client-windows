@@ -177,6 +177,80 @@ def writing(sam, them):
     shot("windows-6-sent")
 
 
+def names(sam, them, root):
+    """D71: the person's own name, the same on all their devices; a device
+    renamed; what this person calls someone, and the name they gave
+    themselves; the picture this person sees for them, from a file or from a
+    picture in the conversation, and cleared."""
+    act("invoke", "Your devices")
+    until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your name" and v == "Wren"],
+          "the person's name", 20)
+    check("Your devices shows the name the person gave at setup", True)
+    act("set", "Your name", "Wren Tester")
+    act("invoke", "Save")
+    until(lambda: says("Your name is changed"), "the name saved", 20)
+    act("invoke", "Files")
+    time.sleep(1)
+    act("invoke", "Your devices")
+    until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your name" and v == "Wren Tester"],
+          "the new name kept", 20)
+    check("the person's name is changed, and kept", True)
+    machine = next(n for k, n, v in screen() if k == "Button" and n.startswith("Rename "))[len("Rename "):]
+    act("invoke", f"Rename {machine}")
+    until(lambda: says("Rename " + machine) and [1 for k, n, v in screen() if k == "Edit" and v == machine],
+          "the rename dialog", 15)
+    edits = [i for i, (k, n, v) in enumerate([e for e in screen() if e[0] == "Edit"]) if v == machine]
+    act("edit", str(edits[0]), "Wren's laptop")
+    act("invoke", "Rename")
+    until(lambda: says("Wren's laptop"), "the device renamed", 20)
+    check(f"a device is renamed ({machine} -> Wren's laptop)", True)
+    shot("windows-7-devices")
+
+    act("invoke", "Sam")
+    until(lambda: says("Your message"), "the conversation", 15)
+    act("invoke", "About")
+    until(lambda: says("What you call them"), "about Sam", 15)
+    act("set", "What you call them", "Samuel")
+    act("invoke", "Rename")
+    until(lambda: says("Their name: Sam"), "their own name shown", 20)
+    check("renamed, the name they gave themselves is shown under it", True)
+    act("invoke", "Clear name")
+    until(lambda: says("This is the name they gave themselves."), "back to their name", 20)
+    check("Clear name goes back to the name they gave themselves", True)
+
+    picture = Path(root) / "face.png"
+    subprocess.run(["convert", "-size", "200x200", "gradient:#d03030-#3050d0", str(picture)], check=True, timeout=20)
+    subprocess.run(["scp", "-q", "-P", "2222", str(picture), "cardinal@127.0.0.1:C:/Users/cardinal/face.png"],
+                   check=True, timeout=60)
+    sam.ask({"cmd": "say", "who": them, "text": "a picture", "attach": [str(picture)]})
+    until(lambda: says("Use as their picture"), "the picture in the conversation", 40)
+    act("invoke", "Use as their picture")
+    until(lambda: says("Clear picture"), "the picture set", 30)
+    check("a picture in the conversation becomes theirs", True)
+    time.sleep(1)
+    shot("windows-8-picture")
+    # Where an initial stands without one, the picture: strong colour there.
+    face = pixel(OUT / "windows-8-picture.png", "Sam")
+    check(f"and it shows where their initial was ({face})", face is not None and max(face) - min(face) > 60)
+    act("invoke", "Clear picture")
+    until(lambda: not says("Clear picture"), "the picture cleared", 20)
+    check("Clear picture takes it away", True)
+
+
+def pixel(picture, name):
+    """The colour at the middle of the picture beside the first row named `name`
+    in the list of people, from a screenshot: (r, g, b)."""
+    row = next((b for kind, n, _, b in screen(boxes=True) if kind == "ListItem" and n.startswith(name)), None)
+    if row is None:
+        return None
+    # The picture is the row's first 40 pixels, after a small margin.
+    x, y = row[0] + 8 + 20, row[1] + row[3] // 2
+    out = subprocess.run(["convert", str(picture), "-format",
+                          f"%[fx:int(255*p{{{x},{y}}}.r)],%[fx:int(255*p{{{x},{y}}}.g)],%[fx:int(255*p{{{x},{y}}}.b)]",
+                          "info:"], capture_output=True, text=True, timeout=20).stdout
+    return tuple(int(v) for v in out.strip().split(",")) if out.strip() else None
+
+
 def shot(name):
     OUT.mkdir(parents=True, exist_ok=True)
     ppm = OUT / f"{name}.ppm"
@@ -310,6 +384,7 @@ def main():
         check("a message written in the window reaches the other person", True)
         shot("windows-3-chat")
         writing(sam, them)
+        names(sam, them, root)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")

@@ -124,6 +124,27 @@ public class WordsTest
     }
 
     [Fact]
+    public void WhatThisPersonCallsSomeoneAndTheNameTheyGaveThemselves()
+    {
+        Person Of(string json) => Person.From(JsonNode.Parse(json)!);
+        var given = Of("""{"name": "Samuel", "id": "1", "own": true, "suggested": "Sam", "picture": "C:\\p\\s.jpg"}""");
+        Assert.Equal("Their name: Sam", given.TheirNameLine);
+        Assert.True(given.CanClearName);
+        Assert.Equal("C:\\p\\s.jpg", given.PictureFile);
+        var same = Of("""{"name": "Sam", "id": "1", "own": true, "suggested": "Sam"}""");
+        Assert.Null(same.TheirNameLine);
+        Assert.Null(same.PictureFile);
+        var theirs = Of("""{"name": "Sam", "id": "1", "own": false, "suggested": "Sam"}""");
+        Assert.Equal("This is the name they gave themselves.", theirs.TheirNameLine);
+        Assert.False(theirs.CanClearName);
+        // A service from before D71 says neither: the name is taken as given here.
+        var old = Of("""{"name": "Sam", "id": "1"}""");
+        Assert.Null(old.TheirNameLine);
+        var d = Device.From(JsonNode.Parse("""{"name": "Desk", "key": "ab12", "this": true}""")!);
+        Assert.Equal(("ab12", true), (d.Key, d.This));
+    }
+
+    [Fact]
     public void ALongMessageIsPreviewedOnOneLineAndReadAsWhoSaidWhat()
     {
         var p = Person.From(JsonNode.Parse("""
