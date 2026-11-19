@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.IO;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
@@ -6,7 +7,8 @@ namespace Cardinal.Windows;
 
 /// <summary>
 /// Cardinal's icon in the notification area, while it runs with its window
-/// closed, as a messaging app does: open it, start it at login, or quit.
+/// closed, as a messaging app does: open it, start it at login, offer it in
+/// Send to, or quit.
 /// </summary>
 public sealed class Tray : IDisposable
 {
@@ -14,14 +16,29 @@ public sealed class Tray : IDisposable
     private const string RunName = "Cardinal";
     private readonly Forms.NotifyIcon icon;
     private readonly Forms.ToolStripMenuItem atLogin;
+    private readonly Forms.ToolStripMenuItem sendTo;
 
     public Tray(Action open, Action copy, Action quit)
     {
         atLogin = new Forms.ToolStripMenuItem("Open at login") { Checked = OpensAtLogin, CheckOnClick = true };
         atLogin.CheckedChanged += (_, _) => SetOpensAtLogin(atLogin.Checked);
+        sendTo = new Forms.ToolStripMenuItem("Share from Send to") { Checked = InSendTo, CheckOnClick = true };
+        sendTo.CheckedChanged += (_, _) =>
+        {
+            try
+            {
+                SetInSendTo(sendTo.Checked);
+            }
+            catch (Exception e)
+            {
+                Log.Write($"Send to: {e}");
+                sendTo.Checked = InSendTo;
+            }
+        };
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Cardinal", null, (_, _) => open());
         menu.Items.Add(atLogin);
+        menu.Items.Add(sendTo);
         menu.Items.Add("Copy to your devices", null, (_, _) => copy());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => quit());
@@ -50,6 +67,32 @@ public sealed class Tray : IDisposable
         {
             key.DeleteValue(RunName, false);
         }
+    }
+
+    /// <summary>The shortcut in Explorer's Send to menu: right-click files, Send to, Cardinal.</summary>
+    public static string SendToShortcut =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SendTo), "Cardinal.lnk");
+
+    public static bool InSendTo => File.Exists(SendToShortcut);
+
+    /// <summary>
+    /// Offers Cardinal in Send to, which hands it the files chosen, or no
+    /// longer. Off until chosen: nothing is put in a person's menus unasked.
+    /// </summary>
+    public static void SetInSendTo(bool on)
+    {
+        if (!on)
+        {
+            File.Delete(SendToShortcut);
+            return;
+        }
+        // Windows' own shell object makes shortcuts; nothing else is needed.
+        var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        dynamic link = ((dynamic)shell).CreateShortcut(SendToShortcut);
+        link.TargetPath = Environment.ProcessPath!;
+        link.WorkingDirectory = AppContext.BaseDirectory;
+        link.Description = "Share with someone in Cardinal";
+        link.Save();
     }
 
     public void Dispose()

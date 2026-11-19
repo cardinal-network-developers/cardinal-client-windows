@@ -20,10 +20,19 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Files given (from Send to) are to be shared.
+        var files = e.Args.Where(a => !a.StartsWith("--", StringComparison.Ordinal))
+            .Where(a => File.Exists(a) || Directory.Exists(a))
+            .Select(Path.GetFullPath).ToList();
         show = new EventWaitHandle(false, EventResetMode.AutoReset, Shown, out var first);
         if (!first)
         {
-            // Another runs: it shows its window, and this one goes.
+            // Another runs: it shows its window, and is handed the files;
+            // this one goes.
+            if (files.Count > 0)
+            {
+                Inbox.Leave(files);
+            }
             show.Set();
             Shutdown();
             return;
@@ -34,7 +43,11 @@ public partial class App : Application
         {
             while (show.WaitOne())
             {
-                Dispatcher.BeginInvoke(Open);
+                Dispatcher.BeginInvoke(() =>
+                {
+                    Open();
+                    ShareLeft();
+                });
             }
         }) { IsBackground = true };
         watcher.Start();
@@ -46,6 +59,20 @@ public partial class App : Application
         else
         {
             window.Show();
+            if (files.Count > 0)
+            {
+                Inbox.Leave(files);
+            }
+            ShareLeft();
+        }
+    }
+
+    /// <summary>Asks who to share what was handed over with, one handing at a time.</summary>
+    private void ShareLeft()
+    {
+        foreach (var files in Inbox.Take())
+        {
+            window?.ShareFromDisk(files);
         }
     }
 

@@ -92,9 +92,11 @@ try {
   $A = [System.Windows.Automation.AutomationElement]
   $proc = Get-Process Cardinal -ErrorAction Stop | Select-Object -First 1
   $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $proc.Id)
-  # The window and any dialog of its own, the newest last.
-  $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
+  # The window and any dialog of its own, the newest first: with a dialog
+  # open, a name is looked for in it before the window behind it.
+  $wins = @($A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond))
   if ($wins.Count -eq 0) { throw "no Cardinal window" }
+  [array]::Reverse($wins)
   $all = @()
   foreach ($w in $wins) {
     $all += $w

@@ -135,6 +135,48 @@ public class LiveTest(ITestOutputHelper output)
         await app.RefreshAsync();
     }
 
+    /// <summary>Files from this computer's disk, from Send to: copied in quietly, or sent with a word.</summary>
+    [SkippableFact]
+    public async Task FilesSentToCardinalAreSharedWithOrWithoutAMessage()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        var ana = new AppModel(a.Link);
+        var sam = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await sam.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); await sam.RefreshAsync(); return ana.People.Count == 1 && sam.People.Count == 1; }, "they meet");
+        var samsAna = sam.People.Single().Id;
+        async Task<List<string>> AtSams() =>
+            [.. (await b.Link.AskAsync(Request.Make("files", ("path", "People/Ana"))))["files"]!.AsArray()
+                .Select(f => f!["name"]!.GetValue<string>())];
+        async Task<JsonArray> Said() =>
+            (await b.Link.AskAsync(Request.Make("messages", ("who", samsAna))))["messages"]!.AsArray();
+
+        var report = Path.Combine(root, "report.txt");
+        File.WriteAllText(report, "the report\n");
+        var trip = Directory.CreateDirectory(Path.Combine(root, "trip")).FullName;
+        File.WriteAllText(Path.Combine(trip, "plan.txt"), "the plan\n");
+        var who = (await ana.SharableAsync()).Single();
+        Assert.Equal("People/Sam", await ana.SharedFolderAsync(who.Id));
+
+        await ana.ShareFromDiskAsync([report, trip], who.Id, who.Name, " ");
+        Assert.Equal("Shared with Sam", ana.Note);
+        await Until(async () => (await AtSams()) is var at && at.Contains("report.txt") && at.Contains("trip"), "both at Sam's");
+        Assert.Empty(await Said());
+
+        var letter = Path.Combine(root, "letter.txt");
+        File.WriteAllText(letter, "a letter\n");
+        await ana.ShareFromDiskAsync([letter], who.Id, who.Name, "for you");
+        await Until(async () => (await Said()).Any(m => m!["text"]!.GetValue<string>() == "for you"
+            && m["attachments"]!.AsArray().Single()!["name"]!.GetValue<string>() == "letter.txt"), "the letter, said");
+        await Until(async () => (await AtSams()).Contains("letter.txt"), "the letter in the folder too");
+    }
+
     [SkippableFact]
     public async Task FilesGoBetweenTwoPeople()
     {

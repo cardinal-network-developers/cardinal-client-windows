@@ -943,6 +943,60 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await RefreshAsync();
     }
 
+    /// <summary>The path of the folder shared with someone, as the service lists each category's folders.</summary>
+    public async Task<string?> SharedFolderAsync(string who)
+    {
+        var top = await service.AskAsync(Request.Make("files", ("path", "")));
+        foreach (var c in top["files"]!.AsArray().Where(f => f!["category"]?.GetValue<bool>() ?? false))
+        {
+            var category = c!["name"]!.GetValue<string>();
+            var inside = await service.AskAsync(Request.Make("files", ("path", category)));
+            var theirs = inside["files"]!.AsArray().FirstOrDefault(f => f!["who"]?.GetValue<string>() == who);
+            if (theirs != null)
+            {
+                return Words.Joined(category, theirs["name"]!.GetValue<string>());
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Shares files from this computer's disk (from Send to) with someone.
+    /// With a message they go in it, which also puts them in the folder
+    /// shared with them; without one they are copied into that folder, and
+    /// the conversation shows nothing. A folder is always copied in.
+    /// </summary>
+    public async Task ShareFromDiskAsync(IReadOnlyList<string> from, string who, string name, string text)
+    {
+        text = text.Trim();
+        var files = from.Where(File.Exists).ToList();
+        var copied = text.Length == 0 ? from.ToList() : from.Where(Directory.Exists).ToList();
+        var ok = true;
+        if (text.Length > 0 && files.Count > 0)
+        {
+            var attach = new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray());
+            ok = await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text), ("attach", attach))));
+        }
+        if (ok && copied.Count > 0)
+        {
+            var to = await SharedFolderAsync(who);
+            if (to == null)
+            {
+                Note = "There is no folder shared with them yet.";
+                return;
+            }
+            foreach (var f in copied)
+            {
+                ok = ok && await Do(() => service.AskAsync(Request.Make("put", ("from", f), ("to", to))));
+            }
+        }
+        if (ok)
+        {
+            Note = $"Shared with {name}";
+        }
+        await RefreshAsync();
+    }
+
     /// <summary>Copies files from this computer into the folder shown.</summary>
     public async Task AddFilesAsync(IReadOnlyList<string> from)
     {

@@ -165,6 +165,41 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Files from this computer, handed over by Send to: asks who to share
+    /// them with, as Share with does for a file of the Cardinal folder.
+    /// </summary>
+    public async void ShareFromDisk(IReadOnlyList<string> files)
+    {
+        try
+        {
+            // The service may still be starting when Cardinal is started with them.
+            List<(string Name, string Id, string Category)> people = [];
+            for (var i = 0; i < 30 && people.Count == 0; i++)
+            {
+                try
+                {
+                    people = await model.SharableAsync();
+                }
+                catch (Exception e) when (e is IOException or TimeoutException or ServiceError)
+                {
+                    await Task.Delay(1000);
+                }
+            }
+            var title = files.Count == 1 ? $"Share {Path.GetFileName(files[0])}" : $"Share {files.Count} files";
+            var share = new ShareWindow(title, "Share", people) { Owner = this };
+            if (share.ShowDialog() == true && share.Chosen is { } who)
+            {
+                await model.ShareFromDiskAsync(files, who.Id, who.Name, share.Message);
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Write($"sharing from Send to: {e}");
+            model.Say("Those files could not be shared.");
+        }
+    }
+
+    /// <summary>
     /// Sends what is on this computer's clipboard to the person's other
     /// devices, unless a password manager marked it to be kept from others.
     /// </summary>

@@ -416,6 +416,35 @@ def closed(sam, them):
     check("and tells of what comes", True)
 
 
+def send_to(sam):
+    """Explorer's Send to hands files to a second start: the one running shows
+    its window and asks who to share them with. Without a message they are
+    copied into the folder shared with that person; with one they are sent
+    in it."""
+    ps(r'Set-Content C:\Users\cardinal\report.txt "the report"; Set-Content C:\Users\cardinal\letter.txt "a letter"')
+    folder = lambda: "People/" + sam.ask({"cmd": "files", "path": "People"})["files"][0]["name"]
+    seen = lambda name: name in [f["name"] for f in sam.ask({"cmd": "files", "path": folder()})["files"]]
+
+    ps(rf"""powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}" -Arguments '"C:\Users\cardinal\report.txt"'""")
+    until(lambda: says("Share report.txt"), "the share dialog", 30)
+    check(f"a file sent to Cardinal is asked about in the one running ({running()[0]} running)", running()[0] == 1)
+    act("invoke", "Sam")
+    act("invoke", "Share")
+    until(lambda: seen("report.txt"), "the report at Sam's", 30)
+    check("without a message it is in the folder shared with them", True)
+
+    ps(rf"""powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}" -Arguments '"C:\Users\cardinal\letter.txt"'""")
+    until(lambda: says("Share letter.txt"), "the share dialog again", 30)
+    act("invoke", "Sam")
+    act("set", "A message, if you like", "for you")
+    shot("windows-send-to")
+    act("invoke", "Share")
+    them = sam.cli("contacts").stdout.split()[0]
+    until(lambda: "for you" in sam.cli("messages", them).stdout, "the letter's message at Sam's", 30)
+    until(lambda: seen("letter.txt"), "the letter in the folder", 30)
+    check("with a message it is sent in it, and is in the folder too", True)
+
+
 def clipboard(root):
     """The clipboard shared by the person's devices: another device of
     theirs, added from the window, copies; the window tells of it, and
@@ -622,6 +651,7 @@ def main():
         names(sam, them, root)
         notifications(sam, them)
         closed(sam, them)
+        send_to(sam)
         # Pairing needs the new device to reach this one afterwards, which
         # QEMU's own network does not allow: only with DRIVE_PAIRING set,
         # on a VM whose network is bridged to the machine's.
