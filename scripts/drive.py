@@ -380,6 +380,41 @@ def notifications(sam, them):
     check("and that goes once the conversation is open", True)
 
 
+def running():
+    """How many Cardinal windows' programs run, and whether a window of theirs
+    is on the desktop (1) or not (0), as UI Automation sees it: a hidden one
+    is not there."""
+    count = ps("@(Get-Process Cardinal -ErrorAction SilentlyContinue).Count").strip()
+    shown = uia("dump")
+    return (int(count or 0), 1 if shown and shown[0].strip() == "OK" else 0)
+
+
+def closed(sam, them):
+    """Closed, the window goes on in the notification area and tells of what
+    comes; started again it shows the one running; started at login it
+    shows nothing and still tells."""
+    act("close")
+    until(lambda: running() == (1, 0), "the window gone, Cardinal still running", 15)
+    check("closing the window leaves Cardinal running, with no window", True)
+    sam.cli("say", them, "Still there?")
+    until(lambda: [x for x in toasts() if x[0] == "messages" and "Still there?" in x[2]],
+          "the message told of with the window closed", 40)
+    check("a message is told of with the window closed", True)
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
+    until(lambda: running() == (1, 1), "the window shown again", 20)
+    check("started again, Cardinal shows its window, and there is still one", True)
+
+    ps("Get-Process Cardinal -ErrorAction SilentlyContinue | Stop-Process -Force")
+    uia("toasts-clear")
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}" -Arguments "--background"')
+    time.sleep(6)
+    check(f"started at login, it shows no window ({running()})", running() == (1, 0))
+    sam.cli("say", them, "Good morning")
+    until(lambda: [x for x in toasts() if x[0] == "messages" and "Good morning" in x[2]],
+          "the message told of with no window", 40)
+    check("and tells of what comes", True)
+
+
 def shot(name):
     OUT.mkdir(parents=True, exist_ok=True)
     ppm = OUT / f"{name}.ppm"
@@ -533,6 +568,7 @@ def main():
         writing(sam, them)
         names(sam, them, root)
         notifications(sam, them)
+        closed(sam, them)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")

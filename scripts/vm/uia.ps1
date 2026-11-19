@@ -7,6 +7,7 @@
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
 #   uia.ps1 scroll <name> up5    scroll what holds that element, by lines (up5, down12)
 #   uia.ps1 toasts               Cardinal's notifications: group|tag|text|text
+#   uia.ps1 close                close the window, as its close button does
 #   uia.ps1 press <name>         press a button of that name anywhere on the desktop
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
@@ -165,6 +166,11 @@ try {
       $step = if ($Text -like "up*") { [System.Windows.Automation.ScrollAmount]::SmallDecrement } else { [System.Windows.Automation.ScrollAmount]::SmallIncrement }
       $n = [int]($Text -replace "[^0-9]", "")
       for ($i = 0; $i -lt $n; $i++) { $pat.ScrollVertical($step) }
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "close" {
+      # The window's own close button, as a person presses it.
+      $wins[0].GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
       Set-Content -Path $out -Value "OK" -Encoding utf8
     }
     "focus" {

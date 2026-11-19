@@ -8,5 +8,8 @@ $a = if ($Arguments) {
   New-ScheduledTaskAction -Execute $Exe -WorkingDirectory $dir
 }
 $p = New-ScheduledTaskPrincipal -UserId "cardinal" -LogonType Interactive
-Register-ScheduledTask -TaskName "gui" -Action $a -Principal $p -Force | Out-Null
+# A program still running from the last start does not stop this one, and
+# none is stopped after a while.
+$s = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName "gui" -Action $a -Principal $p -Settings $s -Force | Out-Null
 Start-ScheduledTask -TaskName "gui"

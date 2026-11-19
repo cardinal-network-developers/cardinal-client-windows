@@ -4,6 +4,9 @@
     <!-- Windows 10 1809 or later: toasts need its notification APIs. -->
     <TargetFramework>net9.0-windows10.0.17763.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- For the icon in the notification area only. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Cardinal.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -16,6 +19,12 @@
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WPF's names, not Windows Forms', where both have one. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="Cardinal.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Cardinal.Core\Cardinal.Core.csproj" />

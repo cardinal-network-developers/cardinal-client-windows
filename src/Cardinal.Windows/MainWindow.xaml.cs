@@ -95,22 +95,52 @@ public partial class MainWindow : Window
             Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower;
             closing.Cancel();
         };
-        Loaded += async (_, _) =>
+        Loaded += (_, _) => Begin();
+        // Closed, it goes on in the notification area and tells of what
+        // comes, as a messaging app does; Quit there ends it.
+        Closing += (_, e) =>
         {
-            try
+            if (!quitting)
             {
-                // Started here unless it already runs, and never on data
-                // another version wrote: then the window says so instead.
-                if (!await model.AnswersAsync())
-                {
-                    await model.AwayAsync();
-                }
-                await model.RunAsync(closing.Token);
-            }
-            catch (OperationCanceledException)
-            {
+                e.Cancel = true;
+                Hide();
             }
         };
+    }
+
+    private bool begun, quitting;
+
+    /// <summary>
+    /// Starts looking at the service, once: when the window is first shown,
+    /// or at once when Cardinal starts at login with no window.
+    /// </summary>
+    public async void Begin()
+    {
+        if (begun)
+        {
+            return;
+        }
+        begun = true;
+        try
+        {
+            // Started here unless it already runs, and never on data
+            // another version wrote: then the window says so instead.
+            if (!await model.AnswersAsync())
+            {
+                await model.AwayAsync();
+            }
+            await model.RunAsync(closing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Closes for good: Quit in the notification area.</summary>
+    public void Quit()
+    {
+        quitting = true;
+        Close();
     }
 
     /// <summary>Plugged in or unplugged: the service is told.</summary>

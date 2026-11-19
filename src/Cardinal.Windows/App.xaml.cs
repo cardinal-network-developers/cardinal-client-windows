@@ -11,6 +11,68 @@ namespace Cardinal.Windows;
 /// </summary>
 public partial class App : Application
 {
+    /// <summary>One Cardinal for each person: started again, it shows the one running.</summary>
+    private static readonly string Shown = $@"Local\Cardinal-show-{Environment.UserName}";
+    private EventWaitHandle? show;
+    private Tray? tray;
+    private MainWindow? window;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        show = new EventWaitHandle(false, EventResetMode.AutoReset, Shown, out var first);
+        if (!first)
+        {
+            // Another runs: it shows its window, and this one goes.
+            show.Set();
+            Shutdown();
+            return;
+        }
+        window = new MainWindow();
+        tray = new Tray(Open, Quit);
+        var watcher = new Thread(() =>
+        {
+            while (show.WaitOne())
+            {
+                Dispatcher.BeginInvoke(Open);
+            }
+        }) { IsBackground = true };
+        watcher.Start();
+        // At login it starts with no window, and tells of what comes.
+        if (e.Args.Contains("--background"))
+        {
+            window.Begin();
+        }
+        else
+        {
+            window.Show();
+        }
+    }
+
+    /// <summary>Shows the window, in front.</summary>
+    private void Open()
+    {
+        if (window == null)
+        {
+            return;
+        }
+        window.Show();
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+        window.Activate();
+    }
+
+    /// <summary>Ends the window, its icon and its notifications; the service goes on.</summary>
+    private void Quit()
+    {
+        tray?.Dispose();
+        tray = null;
+        window?.Quit();
+        Shutdown();
+    }
+
     public static string PipePath { get; } = $@"\\.\pipe\cardinal-{Environment.UserName}";
 
     /// <summary>

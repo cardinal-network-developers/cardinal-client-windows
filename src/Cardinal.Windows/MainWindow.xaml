@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Cardinal.Windows"
         xmlns:core="clr-namespace:Cardinal.Core;assembly=Cardinal.Core"
         Title="Cardinal" Width="1120" Height="720" MinWidth="720" MinHeight="480"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Icon="Cardinal.ico">
     <Window.Resources>
         <local:ShownOn x:Key="ShownOn" />
         <local:ShownIfAny x:Key="ShownIfAny" />
