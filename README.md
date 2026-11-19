@@ -24,6 +24,15 @@ no group by itself. So the window notes the always-on devices it has seen, in
 that is new which groups to share it with. Opened for the first time, it notes
 what is there and asks about none of it.
 
+Closed, the window goes on in the notification area, whose menu has Open at
+login and Share from Send to (both off until chosen). The latter puts a
+Cardinal shortcut in the person's Send to folder: files sent to it reach the
+window already running, which asks who to share them with. With a message
+they are sent in it, which also puts them in the shared folder; without,
+they are copied into that person's folder and the conversation shows
+nothing. A pipe by the service's name that another account made is refused
+before anything is sent over it, and the window says so.
+
 - `src/Cardinal.Core`: everything that is not drawing. It runs on any machine.
 - `src/Cardinal.Windows`: the window, the microphone and the speakers.
 - `tests`: the words, and the whole of `AppModel` against real daemons.
