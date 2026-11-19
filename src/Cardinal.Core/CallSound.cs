@@ -153,9 +153,14 @@ public sealed class Speaking
 }
 
 /// <summary>
-/// The voices of a group call made one sound for the speakers. Each voice is
-/// held apart until it is played, and what is due of each is added together,
-/// kept within what a sample holds.
+/// The voices of a call made one sound for the speakers: one voice in a call
+/// between two people. Each voice is held apart until it is played, and what
+/// is due of each is added together, kept within what a sample holds.
+///
+/// It keeps the delay short. After a stall the frames held up come all at
+/// once, and without this they would be played that late for the rest of the
+/// call. Over each second of playing, the least a voice held is cushion that
+/// was never needed: past <see cref="Ready"/> and a frame more, it goes.
 /// </summary>
 public sealed class Mixer
 {
@@ -166,6 +171,8 @@ public sealed class Mixer
     public const int Ready = 4 * CallLine.FrameSamples;
     /// <summary>The most of a voice held: past this its oldest goes, so it is not heard ever later.</summary>
     public const int MostHeld = 15 * CallLine.FrameSamples;
+    /// <summary>How much playing a delay is watched over before any of it goes.</summary>
+    private const int Watch = CallLine.Rate;
 
     private sealed class Held
     {
@@ -175,6 +182,35 @@ public sealed class Mixer
         public bool Playing;
         /// <summary>Something came since the speakers last took sound.</summary>
         public bool Added;
+        /// <summary>The least held as the speakers took sound, since <see cref="Taken"/> began.</summary>
+        public int Least = int.MaxValue;
+        public int Taken;
+
+        /// <summary>Lets the oldest <paramref name="n"/> samples go.</summary>
+        public void Drop(int n)
+        {
+            while (n > 0 && Frames.TryPeek(out var head))
+            {
+                var m = Math.Min(head.Length - Offset, n);
+                Offset += m;
+                Count -= m;
+                n -= m;
+                if (Offset == head.Length)
+                {
+                    Frames.Dequeue();
+                    Offset = 0;
+                }
+            }
+        }
+    }
+
+    /// <summary>What one voice has waiting to be played.</summary>
+    public int Waiting(string voice)
+    {
+        lock (guard)
+        {
+            return voices.TryGetValue(voice, out var v) ? v.Count : 0;
+        }
     }
 
     private readonly Dictionary<string, Held> voices = [];
@@ -252,9 +288,22 @@ public sealed class Mixer
                         v.Offset = 0;
                     }
                 }
+                v.Least = Math.Min(v.Least, v.Count);
+                v.Taken += sum.Length;
+                if (v.Taken >= Watch)
+                {
+                    if (v.Least > Ready + CallLine.FrameSamples)
+                    {
+                        v.Drop(v.Least - Ready);
+                    }
+                    v.Least = int.MaxValue;
+                    v.Taken = 0;
+                }
                 if (v.Count == 0)
                 {
                     v.Playing = false;
+                    v.Least = int.MaxValue;
+                    v.Taken = 0;
                 }
             }
         }

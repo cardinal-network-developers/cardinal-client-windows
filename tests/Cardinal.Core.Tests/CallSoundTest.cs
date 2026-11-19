@@ -120,6 +120,57 @@ public class CallSoundTest
         Assert.True(Strength(mixed, 440) > 0.8 * Strength(anas, 440) * anas.Count / mixed.Count);
     }
 
+    /// <summary>
+    /// Plays five seconds, the speakers taking 50 ms at a time, with
+    /// <paramref name="came"/> giving how many frames arrive before each take.
+    /// Gives what the voice holds at the end, and what it would hold had none gone.
+    /// </summary>
+    private static (int Held, int Untrimmed) Play(int first, Func<int, int> came)
+    {
+        var mixer = new Mixer();
+        var frame = new short[CallLine.FrameSamples];
+        var into = new short[CallLine.FrameSamples * 5 / 2];
+        var untrimmed = 0;
+        var playing = false;
+        void Add(int frames)
+        {
+            for (var f = 0; f < frames; f++)
+            {
+                mixer.Add("", frame);
+            }
+            untrimmed += frames * frame.Length;
+        }
+        Add(first);
+        for (var n = 0; n < 100; n++)
+        {
+            Add(came(n));
+            playing |= untrimmed >= Mixer.Ready;
+            mixer.Read(into);
+            if (playing)
+            {
+                untrimmed = Math.Max(0, untrimmed - into.Length);
+            }
+        }
+        return (mixer.Waiting(""), untrimmed);
+    }
+
+    [Fact]
+    public void AStandingDelayGoesWithinASecond()
+    {
+        // A stall left a second waiting, and it stays: all but the cushion goes.
+        var (held, _) = Play(50, n => n % 2 == 0 ? 3 : 2);
+        Assert.InRange(held, Mixer.Ready, Mixer.Ready + 3 * CallLine.FrameSamples);
+    }
+
+    [Fact]
+    public void UnevenArrivalKeepsItsCushion()
+    {
+        // Nothing for a while, down to a frame, then a burst catches up: none goes.
+        var (held, untrimmed) = Play(6, n => (n % 4) switch { 2 => 7, 3 => 3, _ => 0 });
+        Assert.True(held > 0);
+        Assert.Equal(untrimmed, held);
+    }
+
     [Fact]
     public void MixedVoicesStayWithinWhatASampleHolds()
     {

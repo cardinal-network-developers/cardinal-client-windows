@@ -9,8 +9,8 @@ using NAudio.Wave;
 namespace Cardinal.Windows;
 
 /// <summary>
-/// A call's microphone and speakers. In a group call the speakers play the
-/// voices mixed; in a call between two people, the one voice as it comes.
+/// A call's microphone and speakers. The speakers play the voices mixed: one
+/// in a call between two people.
 /// </summary>
 public sealed class Sound : IAsyncDisposable
 {
@@ -26,8 +26,7 @@ public sealed class Sound : IAsyncDisposable
     private readonly Stopwatch listened = Stopwatch.StartNew();
     private int loudest;
     private bool quiet;
-    private readonly BufferedWaveProvider heard;
-    private readonly Mixer? mixer;
+    private readonly Mixer mixer = new();
     private readonly Channel<short[]> frames = Channel.CreateBounded<short[]>(
         new BoundedChannelOptions(8) { FullMode = BoundedChannelFullMode.DropOldest });
     private readonly List<short> gathered = [];
@@ -39,18 +38,12 @@ public sealed class Sound : IAsyncDisposable
     private Sound(CallLine line, bool group)
     {
         this.line = line;
-        heard = new BufferedWaveProvider(Format)
-        {
-            BufferDuration = TimeSpan.FromSeconds(1),
-            DiscardOnBufferOverflow = true,
-        };
-        mixer = group ? new Mixer() : null;
         // Either can fail without the other: a call with no speakers can
         // still be heard.
         try
         {
             speakers = new WaveOutEvent { DesiredLatency = 100 };
-            speakers.Init(mixer != null ? new Mixed(mixer) : heard);
+            speakers.Init(new Mixed(mixer));
             speakers.Play();
         }
         catch (Exception e) when (e is MmException or InvalidOperationException)
@@ -139,17 +132,7 @@ public sealed class Sound : IAsyncDisposable
         try
         {
             await line.ListenAsync(
-                (voice, pcm) =>
-                {
-                    if (mixer != null)
-                    {
-                        mixer.Add(voice, pcm);
-                        return;
-                    }
-                    var bytes = new byte[pcm.Length * 2];
-                    Buffer.BlockCopy(pcm, 0, bytes, 0, bytes.Length);
-                    heard.AddSamples(bytes, 0, bytes.Length);
-                },
+                mixer.Add,
                 stop.Token);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException)
