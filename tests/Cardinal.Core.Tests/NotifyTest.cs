@@ -90,6 +90,19 @@ public class NotifyTest
     }
 
     [Fact]
+    public void ACopyFromAnotherDeviceIsToldOfOnceByWhereAndItsStart()
+    {
+        var clip = JsonNode.Parse("""{"text": "first line\nsecond", "from": "Saint Joseph", "here": false}""");
+        var news = Notify.ClipIsNews(clip, null);
+        Assert.Equal(("Saint Joseph", "first line\nsecond"), news);
+        Assert.Equal(("Copied on Saint Joseph", "first line…"), Notify.ClipTold(news!.Value.From, news.Value.Text));
+        Assert.Null(Notify.ClipIsNews(clip, news));
+        Assert.Null(Notify.ClipIsNews(JsonNode.Parse("""{"text": "x", "from": "desk", "here": true}"""), null));
+        Assert.Null(Notify.ClipIsNews(JsonNode.Parse("""{"text": null}"""), null));
+        Assert.Equal(81, Notify.ClipTold("a", new string('x', 100)).Body.Length);
+    }
+
+    [Fact]
     public void WhatWasToldOfIsKept()
     {
         var t = new Told();
@@ -123,6 +136,10 @@ public sealed class ToastsSeen : IToasts
     public void StopRinging() => Ring = null;
 
     void IToasts.Missed(Ring ring) => Missed.Add(ring);
+
+    public readonly List<string> Copies = [];
+
+    public void Copied(string title, string body) => Copies.Add($"{title}: {body}");
 
     public int Cleared;
 

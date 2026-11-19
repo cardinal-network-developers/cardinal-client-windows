@@ -136,6 +136,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Who has left the group shown, said beneath its members, or nothing.</summary>
     public string LeftTheGroup { get => leftTheGroup; private set => Set(ref leftTheGroup, value); }
     public string Note { get => note; private set => Set(ref note, value); }
+
+    /// <summary>Says something at the bottom of the window, as the model's own notes do.</summary>
+    public void Say(string words) => Note = words;
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
 
@@ -230,6 +233,42 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>The service's last `call` reply: the call under way, and how the last one ended.</summary>
     public JsonNode? LastCall { get; private set; }
+
+    /// <summary>The service's last `clip` reply: the last copy on any of the person's devices.</summary>
+    public JsonNode? LastClip { get; private set; }
+
+    /// <summary>The last copy on any of the person's devices, if it can still be pasted.</summary>
+    public async Task<string?> ClipAsync()
+    {
+        try
+        {
+            return (await service.AskAsync(Request.Make("clip")))["text"]?.GetValue<string>();
+        }
+        catch (ServiceError e)
+        {
+            Note = e.Message;
+            return null;
+        }
+    }
+
+    /// <summary>Copies text to the person's other devices; what to say of it.</summary>
+    public async Task CopyToDevicesAsync(string text)
+    {
+        try
+        {
+            var reply = await service.AskAsync(Request.Make("clip-copy", ("text", text.Replace("\r\n", "\n"))));
+            Note = (reply["devices"]?.GetValue<int>() ?? 0) switch
+            {
+                0 => "None of your other devices is online.",
+                1 => "Copied to your other device.",
+                var n => $"Copied to your {n} other devices.",
+            };
+        }
+        catch (ServiceError e)
+        {
+            Note = e.Message;
+        }
+    }
 
     /// <summary>After each look at the service that found it set up.</summary>
     public event Action? Refreshed;
@@ -521,6 +560,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     private async Task LoadCallAsync()
     {
+        // The clipboard shared by the person's devices (a service before 0.1.18 has none).
+        try
+        {
+            LastClip = await service.AskAsync(Request.Make("clip"));
+        }
+        catch (ServiceError)
+        {
+            LastClip = null;
+        }
         LastCall = await service.AskAsync(Request.Make("call"));
         var call = LastCall["call"];
         var was = CallState;
@@ -1326,11 +1374,20 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
     }
 
-    public async Task AddDeviceAsync(string code)
+    /// <summary>
+    /// Adds the device showing `code`; `at` is where it is (ip:port), for
+    /// when this one cannot find it by itself.
+    /// </summary>
+    public async Task AddDeviceAsync(string code, string at = "")
     {
         await Do(async () =>
         {
-            var reply = await service.AskAsync(Request.Make("pair-type", ("code", code.Trim()))); 
+            var request = Request.Make("pair-type", ("code", code.Trim()));
+            if (at.Trim().Length > 0)
+            {
+                request["at"] = at.Trim();
+            }
+            var reply = await service.AskAsync(request);
             Note = $"{reply["name"]?.GetValue<string>()} is added.";
         });
         await RefreshAsync();

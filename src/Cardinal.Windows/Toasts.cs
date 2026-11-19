@@ -76,6 +76,21 @@ public sealed class Toasts : IToasts
         }
     }
 
+    public void Copied(string title, string body)
+    {
+        new ToastContentBuilder()
+            .AddArgument("clip-here", "1")
+            .AddText(title)
+            .AddText(body)
+            .AddButton(new ToastButton().SetContent("Copy here").AddArgument("clip-here", "1")
+                .SetBackgroundActivation())
+            .Show(t =>
+            {
+                t.Tag = "clip";
+                t.Group = "clip";
+            });
+    }
+
     public void Ringing(Ring ring)
     {
         new ToastContentBuilder()

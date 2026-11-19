@@ -485,6 +485,9 @@
                                     Click="OnAddDevice" Margin="8,0,0,0" />
                             <TextBox x:Name="DeviceCode" AutomationProperties.Name="The code shown on the new device" />
                         </DockPanel>
+                        <TextBlock Text="Where it is, if this one cannot find it (it says, under its code)"
+                                   Style="{StaticResource Small}" Margin="0,8,0,4" />
+                        <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
                     </StackPanel>
                 </ScrollViewer>
 

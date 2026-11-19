@@ -29,7 +29,7 @@ public partial class App : Application
             return;
         }
         window = new MainWindow();
-        tray = new Tray(Open, Quit);
+        tray = new Tray(Open, () => _ = window.CopyToDevicesAsync(), Quit);
         var watcher = new Thread(() =>
         {
             while (show.WaitOne())

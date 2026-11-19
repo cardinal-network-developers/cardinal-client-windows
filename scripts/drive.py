@@ -307,7 +307,8 @@ def toasts():
 # Where the buttons of a notification's banner are on a 1280x800 screen, at
 # 100%, for a banner of a title and one line: what UI Automation in the
 # signed-in session cannot see, since the shell draws it.
-BANNER = {"Mark as read": (996, 707), "Open": (1166, 707), "Answer": (1101, 659), "Decline": (1101, 706)}
+BANNER = {"Mark as read": (996, 707), "Open": (1166, 707), "Answer": (1101, 659), "Decline": (1101, 706),
+          "Copy here": (1080, 707)}
 
 
 def press_on_banner(name):
@@ -413,6 +414,58 @@ def closed(sam, them):
     until(lambda: [x for x in toasts() if x[0] == "messages" and "Good morning" in x[2]],
           "the message told of with no window", 40)
     check("and tells of what comes", True)
+
+
+def clipboard(root):
+    """The clipboard shared by the person's devices: another device of
+    theirs, added from the window, copies; the window tells of it, and
+    Copy here puts it on this computer's clipboard; Ctrl+Shift+C sends
+    this computer's clipboard back."""
+    # Started at login just before, it has no window: started again, it shows it.
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
+    until(lambda: running() == (1, 1), "the window", 20)
+    laptop = Person(root, "Laptop")
+    try:
+        shower = subprocess.Popen([BIN, "pair"], env=laptop.env, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True)
+        code = port = None
+        while code is None or port is None:
+            line = shower.stdout.readline()
+            if not line:
+                raise RuntimeError("pair ended early")
+            line = line.strip()
+            if line.startswith("cardinal pair "):
+                code = line.removeprefix("cardinal pair ").split()[0]
+            m = re.search(r"--at \S*:(\d+)", line)
+            if m:
+                port = m.group(1)
+        click_on("ListItem", "Your devices")
+        until(lambda: says("The code shown on the new device"), "Your devices", 15)
+        act("set", "The code shown on the new device", code)
+        act("set", "Where the new device is", f"10.0.2.2:{port}")
+        act("invoke", "Add")
+        shower.wait(60)
+        until(lambda: laptop.ask({"cmd": "status"}).get("identity"), "the laptop added", 60)
+        check("a device is added from the window, by its code and where it is", True)
+
+        uia("toasts-clear")
+        laptop.cli("clip", "copy", "the result: 42\nand more")
+        copied = lambda: [x for x in toasts() if x[0] == "clip"]
+        up = until(copied, "the copy told of", 30)
+        check(f"a copy on another device is told of ({up[0][2]})",
+              up[0][2][0].startswith("Copied on") and up[0][2][1] == "the result: 42…")
+        click(*BANNER["Copy here"])
+        held = lambda: (uia("getclip") + ["", ""])[1]
+        until(lambda: held() == "the result: 42\\nand more", "on this computer's clipboard", 20)
+        check("Copy here puts it on this computer's clipboard", True)
+
+        uia("setclip", "from Windows")
+        click_on("Edit", "Search people")
+        keys("KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_C")
+        until(lambda: laptop.ask({"cmd": "clip"}).get("text") == "from Windows", "the laptop has it", 20)
+        check("Ctrl+Shift+C sends this computer's clipboard to the other devices", True)
+    finally:
+        laptop.stop()
 
 
 def shot(name):
@@ -569,6 +622,11 @@ def main():
         names(sam, them, root)
         notifications(sam, them)
         closed(sam, them)
+        # Pairing needs the new device to reach this one afterwards, which
+        # QEMU's own network does not allow: only with DRIVE_PAIRING set,
+        # on a VM whose network is bridged to the machine's.
+        if os.environ.get("DRIVE_PAIRING"):
+            clipboard(root)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")

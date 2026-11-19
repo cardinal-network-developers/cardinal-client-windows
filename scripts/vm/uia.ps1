@@ -8,6 +8,7 @@
 #   uia.ps1 scroll <name> up5    scroll what holds that element, by lines (up5, down12)
 #   uia.ps1 toasts               Cardinal's notifications: group|tag|text|text
 #   uia.ps1 close                close the window, as its close button does
+#   uia.ps1 getclip | setclip <text>   this person's clipboard
 #   uia.ps1 press <name>         press a button of that name anywhere on the desktop
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
@@ -53,6 +54,18 @@ if ($Cmd -eq "toasts-clear") {
   Get-ChildItem HKCU:\Software\Classes\AppUserModelId -ErrorAction SilentlyContinue |
     Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq "Cardinal" } |
     ForEach-Object { [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($_.PSChildName) }
+  Set-Content -Path $out -Value "OK" -Encoding utf8
+  return
+}
+if ($Cmd -eq "getclip") {
+  Add-Type -AssemblyName System.Windows.Forms
+  $t = [System.Windows.Forms.Clipboard]::GetText()
+  Set-Content -Path $out -Value (@("OK") + ($t -replace "`r?`n", "\n")) -Encoding utf8
+  return
+}
+if ($Cmd -eq "setclip") {
+  Add-Type -AssemblyName System.Windows.Forms
+  [System.Windows.Forms.Clipboard]::SetText($Name)
   Set-Content -Path $out -Value "OK" -Encoding utf8
   return
 }

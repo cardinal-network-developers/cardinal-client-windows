@@ -96,6 +96,15 @@ public partial class MainWindow : Window
             closing.Cancel();
         };
         Loaded += (_, _) => Begin();
+        // Copy to your devices, as on Linux.
+        PreviewKeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.C && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                e.Handled = true;
+                await CopyToDevicesAsync();
+            }
+        };
         // Closed, it goes on in the notification area and tells of what
         // comes, as a messaging app does; Quit there ends it.
         Closing += (_, e) =>
@@ -134,6 +143,44 @@ public partial class MainWindow : Window
         catch (OperationCanceledException)
         {
         }
+    }
+
+    /// <summary>Puts the copy from another of the person's devices on this computer's clipboard.</summary>
+    public async Task CopyHereAsync()
+    {
+        if (await model.ClipAsync() is { } text)
+        {
+            Clipboard.SetText(text.Replace("\n", Environment.NewLine));
+            model.Say("Copied here.");
+        }
+        else
+        {
+            model.Say("That copy is more than ten minutes old, and gone.");
+        }
+    }
+
+    /// <summary>
+    /// Sends what is on this computer's clipboard to the person's other
+    /// devices, unless a password manager marked it to be kept from others.
+    /// </summary>
+    public async Task CopyToDevicesAsync()
+    {
+        // What password managers mark their copies with: excluded from
+        // clipboard watchers, or not for the cloud clipboard (a DWORD of 0).
+        var notForOthers = Clipboard.ContainsData("ExcludeClipboardContentFromMonitorProcessing")
+            || Clipboard.GetData("CanUploadToCloudClipboard") is System.IO.MemoryStream { Length: > 0 } m
+                && m.ReadByte() == 0;
+        if (notForOthers)
+        {
+            model.Say("That was copied from a password manager: it stays on this computer.");
+            return;
+        }
+        if (!Clipboard.ContainsText())
+        {
+            model.Say("There is no text on the clipboard.");
+            return;
+        }
+        await model.CopyToDevicesAsync(Clipboard.GetText());
     }
 
     /// <summary>Closes for good: Quit in the notification area.</summary>
@@ -207,6 +254,7 @@ public partial class MainWindow : Window
                     : null;
                 await notices.LookAsync(model.Identity, [.. model.Talks], open);
                 notices.Call(model.LastCall, open);
+                notices.Clip(model.LastClip);
             } while (tellAgain);
         }
         catch (Exception e) when (e is IOException or ServiceError or TimeoutException)
@@ -236,6 +284,11 @@ public partial class MainWindow : Window
                 await model.MarkReadAsync(talk);
             }
             notices.Withdraw(read);
+            return;
+        }
+        if (Arg("clip-here") != null)
+        {
+            await CopyHereAsync();
             return;
         }
         if (Arg("decline") is { } declined)
@@ -768,8 +821,9 @@ public partial class MainWindow : Window
 
     private async void OnAddDevice(object sender, RoutedEventArgs e)
     {
-        await model.AddDeviceAsync(DeviceCode.Text);
+        await model.AddDeviceAsync(DeviceCode.Text, DeviceAt.Text);
         DeviceCode.Clear();
+        DeviceAt.Clear();
     }
 
     private async void OnInvite(object sender, RoutedEventArgs e) =>

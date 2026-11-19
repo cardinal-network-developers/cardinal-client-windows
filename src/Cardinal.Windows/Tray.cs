@@ -15,13 +15,14 @@ public sealed class Tray : IDisposable
     private readonly Forms.NotifyIcon icon;
     private readonly Forms.ToolStripMenuItem atLogin;
 
-    public Tray(Action open, Action quit)
+    public Tray(Action open, Action copy, Action quit)
     {
         atLogin = new Forms.ToolStripMenuItem("Open at login") { Checked = OpensAtLogin, CheckOnClick = true };
         atLogin.CheckedChanged += (_, _) => SetOpensAtLogin(atLogin.Checked);
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open Cardinal", null, (_, _) => open());
         menu.Items.Add(atLogin);
+        menu.Items.Add("Copy to your devices", null, (_, _) => copy());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => quit());
         icon = new Forms.NotifyIcon

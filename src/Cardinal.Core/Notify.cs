@@ -160,6 +160,34 @@ public static class Notify
 
     public static string MissedCallLine(string name) => $"Missed call from {name}";
 
+    /// <summary>What a copy from another device is told of as: where, and the start of it.</summary>
+    public static (string Title, string Body) ClipTold(string from, string text)
+    {
+        var lines = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var first = lines.FirstOrDefault() ?? "";
+        var preview = first.Length > 80 ? first[..80] : first;
+        if (first.Length > 80 || lines.Count > 1)
+        {
+            preview += "…";
+        }
+        return ($"Copied on {from}", preview);
+    }
+
+    /// <summary>
+    /// Whether a copy is to be told of: one made on another device, as the
+    /// service says (`clip`, from 0.1.18), and not told of already.
+    /// </summary>
+    public static (string From, string Text)? ClipIsNews(JsonNode? clip, (string, string)? told)
+    {
+        var text = clip?["text"]?.GetValue<string>();
+        var from = clip?["from"]?.GetValue<string>();
+        if (text == null || from == null || clip?["here"]?.GetValue<bool>() != false)
+        {
+            return null;
+        }
+        return told == (from, text) ? null : (from, text);
+    }
+
     /// <summary>
     /// A call that rang here and then ended, or gave way to another, without
     /// being answered here, was missed, unless it was declined here, or the
@@ -232,6 +260,9 @@ public interface IToasts
 
     void Missed(Ring ring);
 
+    /// <summary>A copy made on another of the person's devices, with Copy here.</summary>
+    void Copied(string title, string body);
+
     /// <summary>Takes away every notification of this program's.</summary>
     void Clear();
 }
@@ -251,6 +282,19 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
     private string? identity;
     private Ring? rang;
     private string? ringing;
+
+    private (string, string)? clipTold;
+
+    /// <summary>A copy made on another of the person's devices: told of once.</summary>
+    public void Clip(JsonNode? clip)
+    {
+        if (Notify.ClipIsNews(clip, clipTold) is { } news)
+        {
+            var (title, body) = Notify.ClipTold(news.From, news.Text);
+            toasts.Copied(title, body);
+            clipTold = news;
+        }
+    }
 
     /// <summary>A call this person declined here, which is then not missed.</summary>
     public string? Declined { get; set; }
