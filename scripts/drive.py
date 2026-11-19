@@ -93,7 +93,7 @@ def act(*args):
 SCREEN = (1280, 800)
 
 
-def click(x, y):
+def click(x, y, button="left"):
     """A click at a point of the VM's screen, through its tablet: a real one,
     which gives the window clicked the foreground and the keyboard, as
     nothing done through UI Automation can."""
@@ -104,9 +104,9 @@ def click(x, y):
     event({"type": "abs", "data": {"axis": "x", "value": x * 32767 // SCREEN[0]}},
           {"type": "abs", "data": {"axis": "y", "value": y * 32767 // SCREEN[1]}})
     time.sleep(0.2)
-    event({"type": "btn", "data": {"down": True, "button": "left"}})
+    event({"type": "btn", "data": {"down": True, "button": button}})
     time.sleep(0.1)
-    event({"type": "btn", "data": {"down": False, "button": "left"}})
+    event({"type": "btn", "data": {"down": False, "button": button}})
     time.sleep(0.3)
 
 
@@ -445,6 +445,56 @@ def send_to(sam):
     check("with a message it is sent in it, and is in the folder too", True)
 
 
+def where(name, kind=""):
+    """The middle of the first element of that name (and kind, such as
+    Button) anywhere on the desktop."""
+    r = uia("where", name, kind)
+    if not r or r[0].strip() != "OK":
+        return None
+    x, y, w, h = (int(v) for v in r[1].split(","))
+    return (x + w // 2, y + h // 2)
+
+
+def tray_send_to():
+    """The notification area's Share from Send to (its third item), by a
+    real right-click and its keyboard: on, a
+    Cardinal shortcut is in Send to, leading to the window; off, it is gone."""
+    lnk = r"(Join-Path ([Environment]::GetFolderPath('SendTo')) Cardinal.lnk)"
+    ps(f"Remove-Item {lnk} -ErrorAction SilentlyContinue")
+
+    def toggle():
+        # The hidden icons, shown; a click on an open flyout closes it, so a
+        # second if the first did that.
+        icon = None
+        for _ in range(2):
+            hidden = where("Show Hidden Icons", "Button")
+            if hidden:
+                click(*hidden)
+                time.sleep(1.5)
+            icon = where("Cardinal", "Button")
+            if icon:
+                break
+        if not icon:
+            raise TimeoutError("Cardinal's icon in the notification area")
+        click(*icon, button="right")
+        time.sleep(1.5)
+        shot(f"windows-tray-menu-{len(results)}")
+        # Its menu closes as soon as anything is started on the desktop, so
+        # UI Automation cannot look at it: the third item, by its keyboard.
+        for _ in range(3):
+            keys("KEY_DOWN")
+            time.sleep(0.2)
+        keys("KEY_ENTER")
+        time.sleep(1.5)
+
+    toggle()
+    target = ps(f"$l = {lnk}; if (Test-Path $l) {{ (New-Object -ComObject WScript.Shell).CreateShortcut($l).TargetPath }}").strip()
+    check(f"Share from Send to in the notification area puts Cardinal in Send to ({target})",
+          target.lower() == APP.lower())
+    toggle()
+    check("and again takes it away", ps(f"Test-Path {lnk}").strip() == "False")
+
+
 def clipboard(root):
     """The clipboard shared by the person's devices: another device of
     theirs, added from the window, copies; the window tells of it, and
@@ -652,6 +702,7 @@ def main():
         notifications(sam, them)
         closed(sam, them)
         send_to(sam)
+        tray_send_to()
         # Pairing needs the new device to reach this one afterwards, which
         # QEMU's own network does not allow: only with DRIVE_PAIRING set,
         # on a VM whose network is bridged to the machine's.

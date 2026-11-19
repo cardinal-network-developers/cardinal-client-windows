@@ -17,14 +17,25 @@ public sealed class Tray : IDisposable
     private readonly Forms.NotifyIcon icon;
     private readonly Forms.ToolStripMenuItem atLogin;
     private readonly Forms.ToolStripMenuItem sendTo;
+    private bool reading;
 
     public Tray(Action open, Action copy, Action quit)
     {
         atLogin = new Forms.ToolStripMenuItem("Open at login") { Checked = OpensAtLogin, CheckOnClick = true };
-        atLogin.CheckedChanged += (_, _) => SetOpensAtLogin(atLogin.Checked);
+        atLogin.CheckedChanged += (_, _) =>
+        {
+            if (!reading)
+            {
+                SetOpensAtLogin(atLogin.Checked);
+            }
+        };
         sendTo = new Forms.ToolStripMenuItem("Share from Send to") { Checked = InSendTo, CheckOnClick = true };
         sendTo.CheckedChanged += (_, _) =>
         {
+            if (reading)
+            {
+                return;
+            }
             try
             {
                 SetInSendTo(sendTo.Checked);
@@ -36,6 +47,15 @@ public sealed class Tray : IDisposable
             }
         };
         var menu = new Forms.ContextMenuStrip();
+        // What is there now, not when Cardinal started: either can be
+        // changed outside it (Settings, Explorer).
+        menu.Opening += (_, _) =>
+        {
+            reading = true;
+            atLogin.Checked = OpensAtLogin;
+            sendTo.Checked = InSendTo;
+            reading = false;
+        };
         menu.Items.Add("Open Cardinal", null, (_, _) => open());
         menu.Items.Add(atLogin);
         menu.Items.Add(sendTo);

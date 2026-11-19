@@ -10,6 +10,7 @@
 #   uia.ps1 close                close the window, as its close button does
 #   uia.ps1 getclip | setclip <text>   this person's clipboard
 #   uia.ps1 press <name>         press a button of that name anywhere on the desktop
+#   uia.ps1 where <name> [type]  where the first element of that name (and type, such as Button) on the desktop is: x,y,w,h
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
 $ErrorActionPreference = "Stop"
@@ -31,6 +32,24 @@ if ($Cmd -eq "desktop") {
     foreach ($b in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $bc)) { "  button|" + $b.Current.Name }
   }
   Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
+  return
+}
+if ($Cmd -eq "where") {
+  # Anything on the desktop by its name, such as an icon in the notification
+  # area or an item of its menu, for a real click there.
+  try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $e = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants, $cond) |
+      Where-Object { -not $Text -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$Text" })[0]
+    if (-not $e) { throw "nothing on the desktop is named '$Name'" }
+    $r = $e.Current.BoundingRectangle
+    Set-Content -Path $out -Value @("OK", ("{0},{1},{2},{3}" -f [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height)) -Encoding utf8
+  } catch {
+    Set-Content -Path $out -Value ("ERROR " + $_.Exception.Message) -Encoding utf8
+  }
   return
 }
 if ($Cmd -eq "press") {
