@@ -9,7 +9,8 @@ Needs the VM `scripts/vm/make-vm.sh` makes (see its README): reachable with
 
     scripts/drive.py [cardinal-win.zip]
 
-With a zip, the window and service in it are put in C:\\Cardinal first. Each
+With a zip, the window and service in it are put in C:\\Cardinal first; with
+Cardinal.msi, it is installed, and the installed one is driven. Each
 run starts from nothing: the window, the service and their data on the VM are
 removed. The other person ("Sam") gets a home under a temporary directory.
 """
@@ -441,21 +442,34 @@ class Person:
             self.proc.kill()
 
 
-def fresh(zip_path):
-    """Nothing of Cardinal left running or kept on the VM; the build in place."""
+APP = r"C:\Cardinal\Cardinal.exe"
+
+
+def fresh(build):
+    r"""Nothing of Cardinal left running or kept on the VM; the build in place:
+    a zip of the published window, unpacked in C:\Cardinal, or the installer,
+    installed as a person would (in Program Files, with its firewall rule)."""
+    global APP
     # Other windows too: Windows will not let the window take the keyboard
     # from one in front, and what is typed would go there.
     ps("Get-Process Cardinal,cardinald,WindowsTerminal,notepad -ErrorAction SilentlyContinue | Stop-Process -Force; "
        "Start-Sleep 1; "
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
-    if zip_path:
-        subprocess.run(["scp", "-q", "-P", "2222", zip_path, "cardinal@127.0.0.1:C:/Users/cardinal/cardinal-win.zip"],
+    uia("toasts-clear")
+    if build and build.endswith(".msi"):
+        subprocess.run(["scp", "-q", "-P", "2222", build, "cardinal@127.0.0.1:C:/Users/cardinal/Cardinal.msi"],
+                       check=True, timeout=300)
+        ps(r"Remove-NetFirewallRule -Name CardinalTest -ErrorAction SilentlyContinue; "
+           r"Start-Process msiexec -ArgumentList '/i C:\Users\cardinal\Cardinal.msi /qn' -Wait", timeout=600)
+        APP = r"C:\Program Files\Cardinal\Cardinal.exe"
+        return
+    if build:
+        subprocess.run(["scp", "-q", "-P", "2222", build, "cardinal@127.0.0.1:C:/Users/cardinal/cardinal-win.zip"],
                        check=True, timeout=300)
         ps(r"Remove-Item -Recurse -Force C:\Cardinal -ErrorAction SilentlyContinue; "
            r"Expand-Archive -Force C:\Users\cardinal\cardinal-win.zip C:\Cardinal", timeout=300)
-    uia("toasts-clear")
-    # The service listens: Windows would ask the person, as the installer is to say yes for them.
+    # The service listens: Windows would ask the person, as the installer says yes for them.
     ps(r"if (-not (Get-NetFirewallRule -Name CardinalTest -ErrorAction SilentlyContinue)) { "
        r"New-NetFirewallRule -Name CardinalTest -DisplayName 'Cardinal (test)' -Program C:\Cardinal\cardinald.exe "
        r"-Action Allow -Direction Inbound -Profile Any | Out-Null }")
@@ -467,7 +481,7 @@ def main():
     sam = None
     try:
         fresh(zip_path)
-        ps(r"powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 C:\Cardinal\Cardinal.exe")
+        ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
         until(lambda: says("Welcome to Cardinal"), "the welcome page", 60)
         check("the window starts its service and asks for setup", True)
         log = ps("Get-Content (Join-Path $env:LOCALAPPDATA 'Cardinal window\\service.log') -ErrorAction SilentlyContinue")

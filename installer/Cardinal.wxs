@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cardinal for Windows, installed for everyone on the computer: the window and
+  the service beside it in Program Files, a Start menu entry, and a firewall
+  rule for the service, so that Windows does not stop to ask whether it may be
+  reached. Built by build.ps1, on Windows, with WiX 5.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Package Name="Cardinal" Manufacturer="Cardinal" Version="$(Version)"
+           UpgradeCode="7fb1c673-4cb3-4a3c-8ecc-c0fa1af23340" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A later version of Cardinal is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Cardinal">
+        <Files Include="$(Publish)\**" />
+        <Component Id="Firewall">
+          <!-- Whatever the network: Windows calls a home network public until told otherwise. -->
+          <fw:FirewallException Id="Service" Name="Cardinal" Program="[INSTALLFOLDER]cardinald.exe"
+                                Scope="any" Profile="all" />
+          <RegistryValue Root="HKLM" Key="Software\Cardinal" Name="Firewall" Value="1" Type="integer" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu">
+        <Shortcut Id="Cardinal" Name="Cardinal" Target="[INSTALLFOLDER]Cardinal.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\Cardinal" Name="Shortcut" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+  </Package>
+</Wix>

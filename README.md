@@ -36,6 +36,17 @@ so it could not have been built, let alone checked, from Linux.
     cp ../node/target/x86_64-pc-windows-gnu/release/cardinald.exe src/Cardinal.Windows/
     dotnet publish src/Cardinal.Windows -c Release -r win-x64 --self-contained
 
+The installer, on Windows with WiX 5 (`dotnet tool install --global wix
+--version 5.0.2`), from that published folder:
+
+    installer/build.ps1 -Publish <publish folder> -Version 0.1.18
+
+`Cardinal.msi` installs for everyone on the computer: the window and the
+service in Program Files, a Start menu entry, and a firewall rule for the
+service, so that Windows does not stop to ask whether it may be reached.
+Removing it leaves each person's data where it is. The VM in `scripts/vm`
+builds it (it has the SDK and WiX at `C:\dotnet`).
+
 ## Testing
 
     CARDINAL_BIN=$PWD/../node/target/debug/cardinal dotnet test tests/Cardinal.Core.Tests
@@ -53,7 +64,12 @@ reaches everyone apart; what a group is told of a person's always-on device,
 asked before joining, kept or stopped when someone new comes, and chosen again
 later; an always-on device that is new, offered to the groups once, and what
 is asked on refusing someone who still sees it; and data another version wrote, refused in words and cleared only on
-the person's word. The window itself has never been run: it compiles here, and
-needs a Windows machine for the rest.
+the person's word. The window runs on Windows 11, driven by `scripts/drive.py`.
+
+On Windows itself, `scripts/drive.py` drives the window in a VM
+(`scripts/vm/README.md`), from nothing, as a screen reader sees it and with
+real clicks and keys: setup, an invitation, messages, writing, names and
+pictures, and notifications with their buttons. Given `Cardinal.msi`, it
+installs that and drives the installed one.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.
