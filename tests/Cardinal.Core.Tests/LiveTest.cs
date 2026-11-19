@@ -135,6 +135,34 @@ public class LiveTest(ITestOutputHelper output)
         await app.RefreshAsync();
     }
 
+    /// <summary>A call that meets someone on another call says so.</summary>
+    [SkippableFact]
+    public async Task ACallThatMeetsSomeoneOnAnotherCallSaysSo()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        using var c = new Daemon(root, "Cy");
+        var ana = new AppModel(a.Link);
+        var sam = new AppModel(b.Link);
+        var cy = new AppModel(c.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+        await SetUp(cy, c, "Cy");
+        await sam.MakeInvitationAsync(false, $"127.0.0.1:{b.Port}");
+        await ana.UseInvitationAsync(sam.Invitation);
+        await sam.MakeInvitationAsync(false, $"127.0.0.1:{b.Port}");
+        await cy.UseInvitationAsync(sam.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); await cy.RefreshAsync(); return ana.People.Count == 1 && cy.People.Count == 1; }, "they meet Sam");
+        await c.Link.AskAsync(Request.Make("call-start", ("who", cy.People.Single().Id)));
+        await Until(async () => (await b.Link.AskAsync(Request.Make("call")))["call"]?["state"]?.GetValue<string>() == "ringing", "Cy rings Sam");
+        await ana.RefreshAsync();
+        await a.Link.AskAsync(Request.Make("call-start", ("who", ana.People.Single().Id)));
+        await Until(async () => { await ana.RefreshAsync(); return ana.Note == "Sam is on another call."; }, "said Sam is busy");
+        await c.Link.AskAsync(Request.Make("call-end"));
+    }
+
     /// <summary>Files from this computer's disk, from Send to: copied in quietly, or sent with a word.</summary>
     [SkippableFact]
     public async Task FilesSentToCardinalAreSharedWithOrWithoutAMessage()

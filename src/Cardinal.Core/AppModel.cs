@@ -234,6 +234,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>The service's last `call` reply: the call under way, and how the last one ended.</summary>
     public JsonNode? LastCall { get; private set; }
 
+    /// <summary>The last call that ended, as first seen: null until the first look.</summary>
+    private string? endedSeen;
+
     /// <summary>The service's last `clip` reply: the last copy on any of the person's devices.</summary>
     public JsonNode? LastClip { get; private set; }
 
@@ -579,6 +582,16 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         LastCall = await service.AskAsync(Request.Make("call"));
         var call = LastCall["call"];
+        // A call this person made that met someone busy says so; any other
+        // ending is plain to see. Not one that ended before the window looked.
+        var ended = LastCall["ended"];
+        var endedId = ended?["id"]?.GetValue<string>() ?? "";
+        var before = endedSeen;
+        endedSeen = endedId;
+        if (before != null && before != endedId && ended?["how"]?.GetValue<string>() == "busy")
+        {
+            Note = $"{ended?["name"]?.GetValue<string>() ?? "They"} is on another call.";
+        }
         var was = CallState;
         if (call == null)
         {
