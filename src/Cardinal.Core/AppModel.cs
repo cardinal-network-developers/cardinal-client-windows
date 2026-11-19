@@ -863,6 +863,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     public async Task SendAsync(string text)
     {
+        // A Windows box ends its lines with \r\n; every other device's with \n.
+        text = text.Replace("\r\n", "\n").Replace('\r', '\n');
         if (Current == null || (string.IsNullOrWhiteSpace(text) && attaching.Count == 0))
         {
             return;

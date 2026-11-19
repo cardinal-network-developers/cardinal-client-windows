@@ -13,6 +13,17 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
     public bool HasUnread => Unread > 0;
     public bool IsGroup => this is Group;
 
+    /// <summary>Something said, on one line, for the list of people.</summary>
+    public static string OneLine(string? text) =>
+        string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>
+    /// What a screen reader says of it in the list: its name, what is new,
+    /// and the last thing said.
+    /// </summary>
+    public sealed override string ToString() =>
+        Unread > 0 ? $"{Name}, {Unread} new: {Preview}" : $"{Name}: {Preview}";
+
     /// <summary>What a request names it by: `who` for a person, `group` for a group.</summary>
     public abstract string Key { get; }
 
@@ -64,7 +75,7 @@ public sealed record Person(
         var last = c["last"];
         var preview = last == null
             ? "No messages yet"
-            : (last["mine"]?.GetValue<bool>() == true ? "You: " : "") + last["text"]?.GetValue<string>();
+            : (last["mine"]?.GetValue<bool>() == true ? "You: " : "") + OneLine(last["text"]?.GetValue<string>());
         return new Person(
             c["name"]!.GetValue<string>(),
             c["id"]!.GetValue<string>(),
@@ -122,7 +133,7 @@ public sealed record Group(
     {
         var last = g["last"];
         var who = last?["mine"]?.GetValue<bool>() == true ? "You" : last?["from"]?.GetValue<string>();
-        var preview = last == null ? "No messages yet" : $"{who}: {last["text"]?.GetValue<string>()}";
+        var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last["text"]?.GetValue<string>())}";
         return new Group(
             g["name"]!.GetValue<string>(),
             g["group"]!.GetValue<string>(),
@@ -444,6 +455,14 @@ public sealed record Message(
     public bool HasText => Text.Length > 0 || Files.Count == 0;
 
     public bool HasReactions => Shown.Count > 0;
+
+    /// <summary>What a screen reader says of it: who, what, and when.</summary>
+    public override string ToString()
+    {
+        var who = Mine ? "You" : Writer;
+        var what = HasText ? Text : string.Join(", ", Files.Select(f => f.Name));
+        return who is null ? $"{what}, {Line}" : $"{who}: {what}, {Line}";
+    }
 
     /// <summary>
     /// A message in a group, by the name of who wrote it; in a group the

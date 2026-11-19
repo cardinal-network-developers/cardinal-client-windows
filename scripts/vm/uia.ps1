@@ -5,6 +5,7 @@
 #   uia.ps1 set <name> <text>    put text in the field of that name
 #   uia.ps1 focus <name>         give that element the keyboard
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
+#   uia.ps1 scroll <name> up5    scroll what holds that element, by lines (up5, down12)
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
 $ErrorActionPreference = "Stop"
@@ -37,11 +38,13 @@ try {
       $lines = foreach ($e in $all) {
         $c = $e.Current
         if ($c.IsOffscreen) { continue }
-        $v = ValueOf $e
-        if (-not $c.Name -and -not $v) { continue }
+        # One line each: line breaks in a name or a value are written \n.
+        $v = (ValueOf $e) -replace "`r?`n", "\n"
+        $n = $c.Name -replace "`r?`n", "\n"
+        if (-not $n -and -not $v) { continue }
         $r = $c.BoundingRectangle
         "{0}|{1}|{2}|{3},{4},{5},{6}" -f $c.ControlType.ProgrammaticName.Replace("ControlType.", ""),
-          $c.Name, $v, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
+          $n, $v, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
       }
       Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
     }
@@ -71,6 +74,20 @@ try {
       # without a name.
       $edits = @($all | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and -not $_.Current.IsOffscreen })
       $edits[[int]$Name].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "scroll" {
+      # Scrolls what holds the element of that name: up or down, by lines.
+      $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+      $e = Find $Name
+      $pat = $null
+      while ($e -and -not $e.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$pat)) {
+        $e = $walker.GetParent($e)
+      }
+      if (-not $pat) { throw "nothing scrolls '$Name'" }
+      $step = if ($Text -like "up*") { [System.Windows.Automation.ScrollAmount]::SmallDecrement } else { [System.Windows.Automation.ScrollAmount]::SmallIncrement }
+      $n = [int]($Text -replace "[^0-9]", "")
+      for ($i = 0; $i -lt $n; $i++) { $pat.ScrollVertical($step) }
       Set-Content -Path $out -Value "OK" -Encoding utf8
     }
     "focus" {

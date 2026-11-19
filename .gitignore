@@ -3,3 +3,4 @@ obj/
 *.user
 .vs/
 src/Cardinal.Windows/cardinald.exe
+__pycache__/

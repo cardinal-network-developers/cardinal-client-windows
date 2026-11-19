@@ -20,12 +20,19 @@ public partial class MainWindow : Window
     private readonly AppModel model;
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
+    /// <summary>The end of the conversation is in view, and is followed.</summary>
+    private bool pinned = true;
     private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer devicesAgain = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public MainWindow()
     {
         InitializeComponent();
+        // Within the screen, whatever its size: on a small one the box written
+        // in would be under the taskbar.
+        var work = SystemParameters.WorkArea;
+        Width = Math.Min(Width, work.Width);
+        Height = Math.Min(Height, work.Height);
         model = new AppModel(service, App.Program)
         {
             SeenDevicesIn = System.IO.Path.Combine(
@@ -45,7 +52,6 @@ public partial class MainWindow : Window
         devicesAgain.Start();
         model.Opening += OnOpening;
         listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? "";
-        ((INotifyCollectionChanged)model.Messages).CollectionChanged += (_, _) => Scroller.ScrollToBottom();
         Activated += (_, _) =>
         {
             model.Looking = true;
@@ -131,6 +137,7 @@ public partial class MainWindow : Window
             Places.UnselectAll();
             About.IsChecked = false;
             model.Show(CorePage.Chat, t);
+            pinned = true;
             Draft.Focus();
         }
     }
@@ -258,6 +265,7 @@ public partial class MainWindow : Window
     {
         var text = Draft.Text;
         Draft.Clear();
+        pinned = true;
         await model.SendAsync(text);
     }
 
@@ -352,13 +360,45 @@ public partial class MainWindow : Window
         model.StopDoing();
     }
 
+    /// <summary>Enter sends; Shift+Enter starts a new line.</summary>
     private void OnDraftKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
         {
             e.Handled = true;
             Send();
         }
+    }
+
+    /// <summary>
+    /// What is at the bottom of the conversation stays there when the view
+    /// gets shorter or taller (the box written in growing a line, the window
+    /// resized). New messages are followed only from the end, and scrolling
+    /// chooses what is at the bottom.
+    /// </summary>
+    private void OnScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportHeightChange != 0)
+        {
+            if (pinned)
+            {
+                Scroller.ScrollToBottom();
+            }
+            else
+            {
+                Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.ViewportHeightChange);
+            }
+            return;
+        }
+        if (e.ExtentHeightChange != 0)
+        {
+            if (pinned)
+            {
+                Scroller.ScrollToBottom();
+            }
+            return;
+        }
+        pinned = Scroller.VerticalOffset >= Scroller.ScrollableHeight - 24;
     }
 
     private async void OnCall(object sender, RoutedEventArgs e) => await model.CallAsync();

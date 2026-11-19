@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Cardinal.Windows"
         xmlns:core="clr-namespace:Cardinal.Core;assembly=Cardinal.Core"
-        Title="Cardinal" Width="1120" Height="720" MinWidth="720" MinHeight="480">
+        Title="Cardinal" Width="1120" Height="720" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <local:ShownOn x:Key="ShownOn" />
         <local:ShownIfAny x:Key="ShownIfAny" />
@@ -211,11 +212,15 @@
                             </StackPanel>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
-                            <Button DockPanel.Dock="Left" Content="📎" Click="OnAttach" Margin="0,0,8,0" Padding="8,2"
+                            <Button DockPanel.Dock="Left" Content="&#xE723;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                    Click="OnAttach" Margin="0,0,8,0" Padding="8,2"
                                     ToolTip="Attach a file" AutomationProperties.Name="Attach a file" />
                             <Button DockPanel.Dock="Right" Content="Send" Style="{StaticResource Accent}"
                                     Click="OnSend" Margin="8,0,0,0" />
-                            <TextBox x:Name="Draft" KeyDown="OnDraftKey" AutomationProperties.Name="Your message" />
+                            <!-- Wraps, and grows to six lines; then what is in it scrolls. -->
+                            <TextBox x:Name="Draft" PreviewKeyDown="OnDraftKey" AutomationProperties.Name="Your message"
+                                     TextWrapping="Wrap" AcceptsReturn="True" MinLines="1" MaxLines="6"
+                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center" />
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="18,6,14,0"
                                    Visibility="{Binding AttachedLine, Converter={StaticResource ShownIfAny}}">
@@ -229,7 +234,7 @@
                             <TextBlock Text="{Binding Doing}" Style="{StaticResource Small}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" ScrollChanged="OnScrolled">
                             <ItemsControl ItemsSource="{Binding Messages}" Margin="18"
                                           VerticalAlignment="Bottom">
                                 <ItemsControl.ItemTemplate>
@@ -561,9 +566,9 @@
                 <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Check}">
                     <TextBlock Text="Check your words" Style="{StaticResource Title}" Margin="0,0,0,12" />
                     <TextBlock Text="{Binding FirstAsked}" Margin="0,0,0,4" />
-                    <TextBox x:Name="FirstWord" Margin="0,0,0,10" />
+                    <TextBox x:Name="FirstWord" Margin="0,0,0,10" AutomationProperties.Name="{Binding FirstAsked}" />
                     <TextBlock Text="{Binding SecondAsked}" Margin="0,0,0,4" />
-                    <TextBox x:Name="SecondWord" Margin="0,0,0,12" />
+                    <TextBox x:Name="SecondWord" Margin="0,0,0,12" AutomationProperties.Name="{Binding SecondAsked}" />
                     <Button Content="Finish" Style="{StaticResource Accent}" Click="OnFinish" HorizontalAlignment="Stretch" />
                     <TextBlock Text="{Binding Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
                 </StackPanel>

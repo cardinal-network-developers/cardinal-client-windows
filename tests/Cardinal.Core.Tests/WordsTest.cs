@@ -124,6 +124,20 @@ public class WordsTest
     }
 
     [Fact]
+    public void ALongMessageIsPreviewedOnOneLineAndReadAsWhoSaidWhat()
+    {
+        var p = Person.From(JsonNode.Parse("""
+            {"name": "Sam", "id": "1", "trusted": true, "unread": 1,
+             "last": {"mine": false, "text": "one\ntwo\r\n\nthree", "time": 5}}
+            """)!);
+        Assert.Equal("one two three", p.Preview);
+        Assert.Equal("Sam, 1 new: one two three", p.ToString());
+        var m = new Message("m", true, "hi", 5, null, "12:00");
+        Assert.Equal("You: hi, 12:00", m.ToString());
+        Assert.Equal("hi, 12:00", (m with { Mine = false }).ToString());
+    }
+
+    [Fact]
     public void PeopleAndGroupsAreListedMostRecentFirst()
     {
         var people = new Talk[] { new Person("Ana", "1", true, true, 0, "", Time: 30), new Person("Ben", "2", true, true, 0, "") };
