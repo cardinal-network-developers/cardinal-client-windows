@@ -543,7 +543,7 @@ def fresh(build):
     ps("Get-Process Cardinal,cardinald,WindowsTerminal,notepad -ErrorAction SilentlyContinue | Stop-Process -Force; "
        "Start-Sleep 1; "
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
-       "\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
+       "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
     uia("toasts-clear")
     if build and build.endswith(".msi"):
         subprocess.run(["scp", "-q", "-P", "2222", build, "cardinal@127.0.0.1:C:/Users/cardinal/Cardinal.msi"],
