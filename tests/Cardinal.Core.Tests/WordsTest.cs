@@ -468,8 +468,27 @@ public class ChannelTakenTest
         catch (OperationCanceledException)
         {
         }
-        Assert.True(link.Taken);
+        Assert.Equal(Words.ChannelTaken, link.Taken);
         Assert.Equal(Page.Away, app.Page);
         Assert.Equal(Words.ChannelTaken, app.Away);
+    }
+
+    [Fact]
+    public async Task AChannelThatShutsThisWindowOutIsSaidSoAndTriedAgain()
+    {
+        var tries = 0;
+        var link = new ServiceLink(_ => { tries++; throw new ChannelTaken(Words.ChannelShut); });
+        var app = new AppModel(link);
+        Assert.True(await app.AnswersAsync(), "nothing to start beside it");
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+        try
+        {
+            await app.RunAsync(stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Assert.Equal(Words.ChannelShut, app.Away);
+        Assert.True(tries >= 2, $"tried {tries} times");
     }
 }

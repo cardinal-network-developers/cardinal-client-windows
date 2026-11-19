@@ -908,6 +908,14 @@ public static class Words
         "Another account on this computer is using Cardinal's channel, so nothing is sent to it and Cardinal cannot start here. Cardinal will start once that account stops.";
 
     /// <summary>
+    /// The channel lets this window in no more than another account's
+    /// would: a Cardinal started as administrator holds it, or another
+    /// account does.
+    /// </summary>
+    public const string ChannelShut =
+        "Cardinal's channel on this computer is held by a Cardinal started as administrator, or by another account, and does not let this window in. Cardinal will start here once that one stops.";
+
+    /// <summary>
     /// Whether what the service's program said is that a service holds its
     /// data. It says so in its own sentence, which is never shown.
     /// </summary>

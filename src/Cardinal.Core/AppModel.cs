@@ -364,6 +364,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             await service.AskAsync(Request.Make("hello"));
             return true;
         }
+        catch (ChannelTaken)
+        {
+            // Not this person's to start beside: the watch says why, and
+            // tries again.
+            return true;
+        }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or TimeoutException or ServiceError)
         {
             return false;
@@ -408,7 +414,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     {
         if (Page != Page.Refused)
         {
-            Away = service.Taken ? Words.ChannelTaken : "Starting Cardinal";
+            Away = service.Taken ?? "Starting Cardinal";
             Page = Page.Away;
         }
     }

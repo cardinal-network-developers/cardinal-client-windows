@@ -13,7 +13,12 @@ public class ServiceError(string message) : Exception(message);
 /// Cardinal's channel on this computer was made by another account, so
 /// nothing is sent over it.
 /// </summary>
-public sealed class ChannelTaken() : ServiceError(Words.ChannelTaken);
+public sealed class ChannelTaken(string says) : ServiceError(says)
+{
+    public ChannelTaken() : this(Words.ChannelTaken)
+    {
+    }
+}
 
 /// <summary>
 /// The Cardinal service, as this client reaches it: one JSON request per line
@@ -33,7 +38,17 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
         {
             var name = path[@"\\.\pipe\".Length..];
             var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(2000, ct);
+            try
+            {
+                await pipe.ConnectAsync(2000, ct);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A service started as administrator, or another account's
+                // pipe, lets this window in no more than it could be trusted.
+                pipe.Dispose();
+                throw new ChannelTaken(Words.ChannelShut);
+            }
             if (OperatingSystem.IsWindows())
             {
                 Ours(pipe);
@@ -91,8 +106,8 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
         return reply;
     }
 
-    /// <summary>Whether, when last tried, the channel was another account's.</summary>
-    public bool Taken { get; private set; }
+    /// <summary>Why, when last tried, the channel could not be used; null if it could.</summary>
+    public string? Taken { get; private set; }
 
     /// <summary>Yields true each time something changed, and false when the service goes.</summary>
     public async IAsyncEnumerable<bool> NewsAsync([EnumeratorCancellation] CancellationToken ct = default)
@@ -103,12 +118,12 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
             try
             {
                 stream = await open(ct);
-                Taken = false;
+                Taken = null;
                 await WriteLineAsync(stream, "{\"cmd\":\"watch\"}", ct);
             }
-            catch (ChannelTaken)
+            catch (ChannelTaken e)
             {
-                Taken = true;
+                Taken = e.Message;
                 stream = null;
             }
             // A pipe that is not this person's service's is as good as none.
