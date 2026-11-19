@@ -13,6 +13,7 @@ With a zip, the window and service in it are put in C:\\Cardinal first. Each
 run starts from nothing: the window, the service and their data on the VM are
 removed. The other person ("Sam") gets a home under a temporary directory.
 """
+import json
 import os
 import re
 import shutil
@@ -88,6 +89,35 @@ def act(*args):
         raise RuntimeError(f"{args}: {r}")
 
 
+SCREEN = (1280, 800)
+
+
+def click(x, y):
+    """A click at a point of the VM's screen, through its tablet: a real one,
+    which gives the window clicked the foreground and the keyboard, as
+    nothing done through UI Automation can."""
+    def event(*events):
+        cmd = {"execute": "input-send-event", "arguments": {"events": list(events)}}
+        subprocess.run(["virsh", "-c", "qemu:///session", "qemu-monitor-command", DOMAIN, json.dumps(cmd)],
+                       capture_output=True, timeout=10, check=True)
+    event({"type": "abs", "data": {"axis": "x", "value": x * 32767 // SCREEN[0]}},
+          {"type": "abs", "data": {"axis": "y", "value": y * 32767 // SCREEN[1]}})
+    time.sleep(0.2)
+    event({"type": "btn", "data": {"down": True, "button": "left"}})
+    time.sleep(0.1)
+    event({"type": "btn", "data": {"down": False, "button": "left"}})
+    time.sleep(0.3)
+
+
+def click_on(kind, name):
+    """Clicks the middle of the first element of that kind whose name is, or
+    starts with, `name`."""
+    s = screen(boxes=True)
+    b = next((b for k, n, _, b in s if k == kind and n == name), None) or \
+        next(b for k, n, _, b in s if k == kind and n.startswith(name))
+    click(b[0] + b[2] // 2, b[1] + b[3] // 2)
+
+
 def keys(*names):
     """Keys pressed together on the VM's keyboard: keys("KEY_LEFTSHIFT", "KEY_ENTER")."""
     subprocess.run(["virsh", "-c", "qemu:///session", "send-key", DOMAIN, *names],
@@ -113,6 +143,22 @@ def box_and_lowest():
     return box, low and low.split(",")[0]
 
 
+def box_holds(text):
+    """Waits until the box written in holds `text` (lines joined by \\n, as
+    the dump writes them), and its height has settled; then where it is."""
+    want = text.replace("\n", "\\n")
+    until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your message" and v.replace("\\r", "") == want],
+          f"the box to hold {text!r}", 20)
+    last = None
+    for _ in range(10):
+        box, low = box_and_lowest()
+        if last and box == last[0]:
+            return box, low
+        last = (box, low)
+        time.sleep(0.4)
+    return last
+
+
 def writing(sam, them):
     """The box written in wraps and grows to six lines, then scrolls; the
     message at the bottom of the conversation stays there as it grows, at the
@@ -122,23 +168,20 @@ def writing(sam, them):
     until(lambda: box_and_lowest()[1] == "line 30", "the last line at the bottom", 60)
     check("at the end of a conversation, its last message is just above the box", True)
     one, _ = box_and_lowest()
-    act("focus", "Your message")
+    click_on("Edit", "Your message")
     type_keys("one")
     for word in ["two", "three", "four"]:
         keys("KEY_LEFTSHIFT", "KEY_ENTER")
         type_keys(word)
-    time.sleep(1)
-    four, low = box_and_lowest()
+    four, low = box_holds("one\ntwo\nthree\nfour")
     check(f"Shift+Enter starts a line, and the box grows ({one[3]} -> {four[3]})", four[3] > one[3] + 30)
     check(f"and the last message stays just above it ({low})", low == "line 30")
     for word in ["five", "six", "seven", "eight", "nine"]:
         keys("KEY_LEFTSHIFT", "KEY_ENTER")
         type_keys(word)
         if word == "six":
-            time.sleep(1)
-            six, _ = box_and_lowest()
-    time.sleep(1)
-    nine, low = box_and_lowest()
+            six, _ = box_holds("one\ntwo\nthree\nfour\nfive\nsix")
+    nine, low = box_holds("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine")
     check(f"past six lines the box grows no more ({six[3]} -> {nine[3]})", nine[3] == six[3] and six[3] > four[3])
     check(f"and the last message is still just above it ({low})", low == "line 30")
     shot("windows-4-writing")
@@ -155,13 +198,12 @@ def writing(sam, them):
     time.sleep(1)
     _, low = box_and_lowest()
     check(f"scrolling back puts an earlier message at the bottom ({low})", low not in (None, "line 30"))
-    act("focus", "Your message")
+    click_on("Edit", "Your message")
     type_keys("a")
     for word in ["b", "c"]:
         keys("KEY_LEFTSHIFT", "KEY_ENTER")
         type_keys(word)
-    time.sleep(1)
-    grown, kept = box_and_lowest()
+    grown, kept = box_holds("a\nb\nc")
     shot("windows-5-earlier")
     check(f"the box growing keeps that message at the bottom ({low} -> {kept})", kept == low and grown[3] > one[3])
     sam.cli("say", them, "line 31")
@@ -251,6 +293,90 @@ def pixel(picture, name):
     return tuple(int(v) for v in out.strip().split(",")) if out.strip() else None
 
 
+def toasts():
+    """Cardinal's notifications in the notification centre: (group, tag, lines)."""
+    lines = uia("toasts")
+    if not lines or lines[0].strip() != "OK":
+        return []
+    return [(p[0], p[1], p[2:]) for p in (l.split("|") for l in lines[1:]) if len(p) >= 2]
+
+
+# Where the buttons of a notification's banner are on a 1280x800 screen, at
+# 100%, for a banner of a title and one line: what UI Automation in the
+# signed-in session cannot see, since the shell draws it.
+BANNER = {"Mark as read": (996, 707), "Open": (1166, 707), "Answer": (1101, 659), "Decline": (1101, 706)}
+
+
+def press_on_banner(name):
+    """Clicks a button on the banner of Cardinal's newest notification while
+    it shows, as a person does."""
+    click(*BANNER[name])
+
+
+def notifications(sam, them):
+    """New messages and calls as Windows toasts, and their buttons pressed: a
+    message told of with who and what, marked read from it, and gone once
+    its conversation is open; a call ringing as a call, declined or answered
+    from it, and missed once given up."""
+    messages = lambda: [x for x in toasts() if x[0] == "messages"]
+    calls = lambda: [x for x in toasts() if x[0] == "calls"]
+    missed = lambda: [x for x in toasts() if x[0] == "missed"]
+    call_at_sams = lambda: (sam.ask({"cmd": "call"}).get("call") or {}).get("state")
+
+    click_on("ListItem", "Your devices")
+    time.sleep(1)
+    sam.cli("say", them, "Is the map in the car?")
+    until(lambda: messages(), "a first notification", 40)
+    shot("windows-9-toast")
+    click_on("ListItem", "Sam")
+    until(lambda: not messages(), "it gone", 20)
+    click_on("ListItem", "Your devices")
+    time.sleep(1)
+    sam.cli("say", them, "Are you coming tonight?")
+    up = until(lambda: [x for x in messages() if "Are you coming tonight?" in x[2]], "the message's notification", 40)
+    check(f"a message is told of, with who sent it and what it says ({up[0][2]})", up[0][2][0] == "Sam")
+    press_on_banner("Mark as read")
+    until(lambda: sam.ask({"cmd": "messages", "who": them})["messages"][-1].get("state") == "read",
+          "read, at Sam's", 30)
+    until(lambda: not messages(), "the notification gone", 20)
+    check("Mark as read on it marks the conversation read, and it goes", True)
+
+    sam.cli("say", them, "Bring the map")
+    until(lambda: messages(), "the next notification", 40)
+    click_on("ListItem", "Sam")
+    until(lambda: not messages(), "the notification gone", 20)
+    check("opening the conversation takes its notification away", True)
+
+    click_on("ListItem", "Your devices")
+    time.sleep(1)
+    sam.ask({"cmd": "call-start", "who": them})
+    ring = until(calls, "the ring", 30)
+    check(f"a call rings as a call ({ring[0][2]})", "Sam is calling" in ring[0][2])
+    shot("windows-10-ringing")
+    press_on_banner("Decline")
+    until(lambda: call_at_sams() is None, "Sam hears no", 30)
+    time.sleep(3)
+    check("Decline on it says no, and it is not missed", not missed() and not calls())
+
+    sam.ask({"cmd": "call-start", "who": them})
+    until(calls, "the second ring", 30)
+    press_on_banner("Answer")
+    until(lambda: call_at_sams() == "live", "the call live at Sam's", 30)
+    check("Answer on it takes the call", True)
+    shot("windows-11-answered")
+    sam.ask({"cmd": "call-end"})
+    until(lambda: not calls(), "the ring gone", 20)
+
+    sam.ask({"cmd": "call-start", "who": them})
+    until(calls, "the third ring", 30)
+    sam.ask({"cmd": "call-end"})
+    m = until(missed, "the missed call", 30)
+    check(f"a call given up is missed ({m[0][2]})", "Missed call from Sam" in m[0][2] and not calls())
+    click_on("ListItem", "Sam")
+    until(lambda: not missed(), "the missed call read", 20)
+    check("and that goes once the conversation is open", True)
+
+
 def shot(name):
     OUT.mkdir(parents=True, exist_ok=True)
     ppm = OUT / f"{name}.ppm"
@@ -315,7 +441,9 @@ class Person:
 
 def fresh(zip_path):
     """Nothing of Cardinal left running or kept on the VM; the build in place."""
-    ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force; "
+    # Other windows too: Windows will not let the window take the keyboard
+    # from one in front, and what is typed would go there.
+    ps("Get-Process Cardinal,cardinald,WindowsTerminal,notepad -ErrorAction SilentlyContinue | Stop-Process -Force; "
        "Start-Sleep 1; "
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
@@ -324,6 +452,7 @@ def fresh(zip_path):
                        check=True, timeout=300)
         ps(r"Remove-Item -Recurse -Force C:\Cardinal -ErrorAction SilentlyContinue; "
            r"Expand-Archive -Force C:\Users\cardinal\cardinal-win.zip C:\Cardinal", timeout=300)
+    uia("toasts-clear")
     # The service listens: Windows would ask the person, as the installer is to say yes for them.
     ps(r"if (-not (Get-NetFirewallRule -Name CardinalTest -ErrorAction SilentlyContinue)) { "
        r"New-NetFirewallRule -Name CardinalTest -DisplayName 'Cardinal (test)' -Program C:\Cardinal\cardinald.exe "
@@ -385,6 +514,7 @@ def main():
         shot("windows-3-chat")
         writing(sam, them)
         names(sam, them, root)
+        notifications(sam, them)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")

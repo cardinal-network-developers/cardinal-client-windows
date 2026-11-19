@@ -217,6 +217,25 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string EndButton => Words.EndButton(CallInGroup);
     public bool Looking { get => looking; set => looking = value; }
 
+    /// <summary>Whose service this is, as of the last look.</summary>
+    public string Identity { get; private set; } = "";
+
+    /// <summary>The service's last `call` reply: the call under way, and how the last one ended.</summary>
+    public JsonNode? LastCall { get; private set; }
+
+    /// <summary>After each look at the service that found it set up.</summary>
+    public event Action? Refreshed;
+
+    /// <summary>The conversation of this id (<see cref="Telling.IdOf"/>), if listed.</summary>
+    public Talk? TalkOf(string telling) => Talks.FirstOrDefault(t => Telling.IdOf(t) == telling);
+
+    /// <summary>Marks a conversation read, as Mark as read on a notification does.</summary>
+    public async Task MarkReadAsync(Talk talk)
+    {
+        await Do(() => service.AskAsync(Request.Make("mark-read", Whose(talk))));
+        await RefreshAsync();
+    }
+
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (!EqualityComparer<T>.Default.Equals(field, value))
@@ -471,6 +490,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     Copies = Words.Copies(status);
                     break;
             }
+            Identity = status["identity"]!.ToString();
+            Refreshed?.Invoke();
         }
         catch (IOException)
         {
@@ -492,7 +513,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     private async Task LoadCallAsync()
     {
-        var call = (await service.AskAsync(Request.Make("call")))["call"];
+        LastCall = await service.AskAsync(Request.Make("call"));
+        var call = LastCall["call"];
         var was = CallState;
         if (call == null)
         {

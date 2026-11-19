@@ -971,6 +971,73 @@ public class LiveTest(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// A message from someone is told of once, with their words; reading it
+    /// takes it away; a call rung and given up is missed; nothing is told of
+    /// what was there before telling began.
+    /// </summary>
+    [SkippableFact]
+    public async Task NewMessagesAndMissedCallsAreToldOf()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        var ana = new AppModel(a.Link);
+        var sam = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await sam.UseInvitationAsync(ana.Invitation, "Sam");
+        await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists sam");
+        await sam.RefreshAsync();
+        sam.Show(Page.Chat, sam.People[0]);
+        await sam.SendAsync("before telling began");
+        await Until(async () => { await ana.RefreshAsync(); return ana.People[0].Unread == 1; }, "the first message");
+
+        var toasts = new ToastsSeen();
+        var notices = new Notices(a.Link, toasts, Path.Combine(root, "told.json"));
+        var me = (await a.Link.AskAsync(Request.Make("status")))["identity"]!.ToString();
+        await notices.LookAsync(me, ana.Talks, null);
+        Assert.Empty(toasts.Said);
+        Assert.Equal(1, toasts.Cleared);
+
+        await sam.SendAsync("are you there?");
+        await Until(async () => { await ana.RefreshAsync(); return ana.People[0].Unread == 2; }, "the second message");
+        await notices.LookAsync(me, ana.Talks, null);
+        Assert.Equal(["Sam: are you there?\n2 new messages (sound)"], toasts.Said);
+        await notices.LookAsync(me, ana.Talks, null);
+        Assert.Single(toasts.Said);
+        // Started again, it remembers what it told of.
+        var after = new Notices(a.Link, toasts, Path.Combine(root, "told.json"));
+        await after.LookAsync(me, ana.Talks, null);
+        Assert.Single(toasts.Said);
+
+        ana.Show(Page.Chat, ana.People[0]);
+        await ana.RefreshAsync();
+        await after.LookAsync(me, ana.Talks, Telling.IdOf(ana.People[0]));
+        Assert.Empty(toasts.Up);
+
+        await sam.CallAsync();
+        JsonNode? call = null;
+        await Until(async () =>
+        {
+            call = await a.Link.AskAsync(Request.Make("call"));
+            return call["call"]?["state"]?.GetValue<string>() == "ringing";
+        }, "it rings");
+        after.Call(call, null);
+        Assert.Equal("Sam", toasts.Ring?.Name);
+        await sam.EndCallAsync();
+        await Until(async () =>
+        {
+            call = await a.Link.AskAsync(Request.Make("call"));
+            return call["call"] == null;
+        }, "it stops");
+        after.Call(call, null);
+        Assert.Null(toasts.Ring);
+        Assert.Equal("Sam", Assert.Single(toasts.Missed).Name);
+    }
+
     [SkippableFact]
     public async Task AnIntroductionSaidYesToOnBothSidesConnectsTwoPeople()
     {

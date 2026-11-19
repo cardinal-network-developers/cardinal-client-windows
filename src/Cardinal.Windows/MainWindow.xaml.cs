@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Cardinal.Core;
+using Microsoft.Toolkit.Uwp.Notifications;
 using CorePage = Cardinal.Core.Page;
 
 namespace Cardinal.Windows;
@@ -20,6 +21,9 @@ public partial class MainWindow : Window
     private readonly AppModel model;
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
+    private readonly Notices notices;
+    /// <summary>A look at what to tell of is under way, and whether another is wanted after it.</summary>
+    private bool telling, tellAgain;
     /// <summary>The end of the conversation is in view, and is followed.</summary>
     private bool pinned = true;
     private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -39,6 +43,11 @@ public partial class MainWindow : Window
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window"),
         };
         DataContext = model;
+        notices = new Notices(service, new Toasts(), System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
+        model.Refreshed += () => _ = TellAsync();
+        ToastNotificationManagerCompat.OnActivated += e =>
+            Dispatcher.InvokeAsync(() => OnToast(ToastArguments.Parse(e.Argument)));
         model.CallLive += OnCallLive;
         // The service sends no news when a check of a copy comes back, so
         // Your devices is asked again while it is shown.
@@ -130,6 +139,87 @@ public partial class MainWindow : Window
     }
 
     /// <summary>A person or a group picked from the list.</summary>
+    /// <summary>
+    /// Tells of what is new, after each look at the service: never two
+    /// looks at once, and one more if news came during one.
+    /// </summary>
+    private async Task TellAsync()
+    {
+        if (telling)
+        {
+            tellAgain = true;
+            return;
+        }
+        telling = true;
+        try
+        {
+            do
+            {
+                tellAgain = false;
+                var open = IsActive && model.Page == CorePage.Chat && model.Current != null
+                    ? Telling.IdOf(model.Current)
+                    : null;
+                await notices.LookAsync(model.Identity, [.. model.Talks], open);
+                notices.Call(model.LastCall, open);
+            } while (tellAgain);
+        }
+        catch (Exception e) when (e is IOException or ServiceError or TimeoutException)
+        {
+            notices.Forget();
+        }
+        catch (Exception e)
+        {
+            // Telling must not stop the window; what went wrong is kept.
+            Log.Write($"telling: {e}");
+            notices.Forget();
+        }
+        finally
+        {
+            telling = false;
+        }
+    }
+
+    /// <summary>A notification's button, or the notification itself, pressed.</summary>
+    private async void OnToast(ToastArguments args)
+    {
+        string? Arg(string key) => args.TryGetValue(key, out var v) ? v : null;
+        if (Arg("read") is { } read)
+        {
+            if (model.TalkOf(read) is { } talk)
+            {
+                await model.MarkReadAsync(talk);
+            }
+            notices.Withdraw(read);
+            return;
+        }
+        if (Arg("decline") is { } declined)
+        {
+            notices.Declined = declined;
+            await model.EndCallAsync();
+            return;
+        }
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
+        if (Arg("answer") != null)
+        {
+            await model.AnswerAsync();
+            return;
+        }
+        var to = Arg("callback") ?? Arg("open");
+        if (to != null && model.TalkOf(to) is { } t)
+        {
+            PeopleList.SelectedItem = t;
+            if (Arg("callback") != null)
+            {
+                await model.CallAsync();
+            }
+        }
+    }
+
     private void OnPerson(object sender, SelectionChangedEventArgs e)
     {
         if (PeopleList.SelectedItem is Talk t && (model.Current?.Key != t.Key || model.Current?.Id != t.Id))
@@ -405,7 +495,15 @@ public partial class MainWindow : Window
 
     private async void OnAnswer(object sender, RoutedEventArgs e) => await model.AnswerAsync();
 
-    private async void OnEndCall(object sender, RoutedEventArgs e) => await model.EndCallAsync();
+    private async void OnEndCall(object sender, RoutedEventArgs e)
+    {
+        // Declined here, a ring was not missed.
+        if (model.LastCall?["call"]?["state"]?.GetValue<string>() == "ringing")
+        {
+            notices.Declined = model.LastCall["call"]?["id"]?.GetValue<string>();
+        }
+        await model.EndCallAsync();
+    }
 
     private void OnMute(object sender, RoutedEventArgs e)
     {

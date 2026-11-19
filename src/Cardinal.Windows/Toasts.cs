@@ -1,0 +1,121 @@
+using Cardinal.Core;
+using Microsoft.Toolkit.Uwp.Notifications;
+
+namespace Cardinal.Windows;
+
+/// <summary>
+/// Notifications as Windows shows them: toasts, in the notification centre
+/// until read. One for each conversation, which a new message replaces; one
+/// for a call ringing, as a call, with Windows' own ringing; and one for each
+/// call missed. What they say is decided in <see cref="Notices"/>.
+/// </summary>
+public sealed class Toasts : IToasts
+{
+    private const string MessagesGroup = "messages";
+    private const string MissedGroup = "missed";
+    private const string CallsGroup = "calls";
+    private const string RingTag = "ring";
+
+    /// <summary>
+    /// A toast's tag is at most 64 characters, and a group's id is 64 alone:
+    /// `w` and a person's id, `g` and the start of a group's.
+    /// </summary>
+    public static string TagOf(string conversation)
+    {
+        var tag = conversation.StartsWith("group:", StringComparison.Ordinal)
+            ? "g" + conversation["group:".Length..]
+            : "w" + conversation.Replace("who:", "", StringComparison.Ordinal);
+        return tag.Length > 64 ? tag[..64] : tag;
+    }
+
+    public void Show(string conversation, Shown shown, bool alert)
+    {
+        var b = new ToastContentBuilder()
+            .AddArgument("open", conversation)
+            .AddText(shown.Title)
+            .AddText(shown.Body)
+            .AddButton(new ToastButton().SetContent("Mark as read").AddArgument("read", conversation)
+                .SetBackgroundActivation())
+            .AddButton(new ToastButton().SetContent("Open").AddArgument("open", conversation));
+        if (!alert)
+        {
+            b.AddAudio(new ToastAudio { Silent = true });
+        }
+        b.Show(t =>
+        {
+            t.Tag = TagOf(conversation);
+            t.Group = MessagesGroup;
+            // A quiet change, read in part on another device: no banner.
+            t.SuppressPopup = !alert;
+        });
+    }
+
+    public void Withdraw(string conversation)
+    {
+        var tag = TagOf(conversation);
+        try
+        {
+            ToastNotificationManagerCompat.History.Remove(tag, MessagesGroup);
+            ToastNotificationManagerCompat.History.Remove(tag, MissedGroup);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"withdrawing {tag}: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    public void Clear()
+    {
+        try
+        {
+            ToastNotificationManagerCompat.History.Clear();
+        }
+        catch (Exception e)
+        {
+            Log.Write($"clearing: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    public void Ringing(Ring ring)
+    {
+        new ToastContentBuilder()
+            .SetToastScenario(ToastScenario.IncomingCall)
+            .AddArgument("open", ring.Conversation)
+            .AddText(Notify.RingingLine(ring.Name))
+            .AddText("Cardinal call")
+            .AddAudio(new Uri("ms-winsoundevent:Notification.Looping.Call"), loop: true)
+            .AddButton(new ToastButton().SetContent("Answer").AddArgument("answer", ring.Id))
+            .AddButton(new ToastButton().SetContent("Decline").AddArgument("decline", ring.Id)
+                .SetBackgroundActivation())
+            .Show(t =>
+            {
+                t.Tag = RingTag;
+                t.Group = CallsGroup;
+            });
+    }
+
+    public void StopRinging()
+    {
+        try
+        {
+            ToastNotificationManagerCompat.History.Remove(RingTag, CallsGroup);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"stopping the ring: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    public void Missed(Ring ring)
+    {
+        new ToastContentBuilder()
+            .AddArgument("open", ring.Conversation)
+            .AddText(Notify.MissedCallLine(ring.Name))
+            .AddButton(new ToastButton().SetContent("Call back").AddArgument("callback", ring.Conversation))
+            .Show(t =>
+            {
+                t.Tag = TagOf(ring.Conversation);
+                t.Group = MissedGroup;
+            });
+    }
+}

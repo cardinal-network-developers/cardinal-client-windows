@@ -6,6 +6,8 @@
 #   uia.ps1 focus <name>         give that element the keyboard
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
 #   uia.ps1 scroll <name> up5    scroll what holds that element, by lines (up5, down12)
+#   uia.ps1 toasts               Cardinal's notifications: group|tag|text|text
+#   uia.ps1 press <name>         press a button of that name anywhere on the desktop
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
 $ErrorActionPreference = "Stop"
@@ -13,6 +15,63 @@ $out = "C:\Users\cardinal\uia-out.txt"
 if ($Cmd -eq "file") {
   $j = Get-Content C:\Users\cardinal\uia-args.json -Raw -Encoding utf8 | ConvertFrom-Json
   $Cmd = $j.cmd; $Name = $j.name; $Text = $j.text
+}
+if ($Cmd -eq "desktop") {
+  # Each top-level window: its class, process and name, and the buttons in it.
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $A = [System.Windows.Automation.AutomationElement]
+  $lines = foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,
+      [System.Windows.Automation.Condition]::TrueCondition)) {
+    $c = $w.Current
+    $p = (Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue).ProcessName
+    "{0}|{1}|{2}" -f $c.ClassName, $p, $c.Name
+    $bc = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    foreach ($b in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $bc)) { "  button|" + $b.Current.Name }
+  }
+  Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
+  return
+}
+if ($Cmd -eq "press") {
+  # A button of that name anywhere on the desktop, such as on a notification.
+  try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $e = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+      [System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if (-not $e) { throw "nothing on the desktop is named '$Name'" }
+    $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Set-Content -Path $out -Value "OK" -Encoding utf8
+  } catch {
+    Set-Content -Path $out -Value ("ERROR " + $_.Exception.Message) -Encoding utf8
+  }
+  return
+}
+if ($Cmd -eq "toasts-clear") {
+  $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+  Get-ChildItem HKCU:\Software\Classes\AppUserModelId -ErrorAction SilentlyContinue |
+    Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq "Cardinal" } |
+    ForEach-Object { [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($_.PSChildName) }
+  Set-Content -Path $out -Value "OK" -Encoding utf8
+  return
+}
+if ($Cmd -eq "toasts") {
+  # What the notification centre holds of Cardinal's: group|tag|its lines.
+  try {
+    $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    $ids = @(Get-ChildItem HKCU:\Software\Classes\AppUserModelId -ErrorAction SilentlyContinue |
+      Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq "Cardinal" } | ForEach-Object PSChildName)
+    $lines = foreach ($id in $ids) {
+      foreach ($n in [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($id)) {
+        $texts = @($n.Content.GetElementsByTagName("text") | ForEach-Object { $_.InnerText -replace "`r?`n", "\n" })
+        "{0}|{1}|{2}" -f $n.Group, $n.Tag, ($texts -join "|")
+      }
+    }
+    Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
+  } catch {
+    Set-Content -Path $out -Value ("ERROR " + $_.Exception.Message) -Encoding utf8
+  }
+  return
 }
 try {
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -109,6 +168,17 @@ try {
       Set-Content -Path $out -Value "OK" -Encoding utf8
     }
     "focus" {
+      # The window first: started in the background it may not have the
+      # foreground, and keys would go to whatever has. Windows lets a program
+      # take the foreground just after a key it sees, so an Alt goes first.
+      Add-Type -Namespace W -Name U -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+"@
+      [W.U]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+      [W.U]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+      $null = [W.U]::SetForegroundWindow([IntPtr]$wins[0].Current.NativeWindowHandle)
+      Start-Sleep -Milliseconds 200
       (Find $Name).SetFocus()
       Set-Content -Path $out -Value "OK" -Encoding utf8
     }
