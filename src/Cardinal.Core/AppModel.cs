@@ -391,7 +391,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (program is { Exists: true, Running: false } && DateTime.UtcNow - askedProgram > AskAgainAfter)
+        // A channel another holds is no place to start a service beside:
+        // it would only find the data held, again and again.
+        if (service.Taken == null && program is { Exists: true, Running: false } && DateTime.UtcNow - askedProgram > AskAgainAfter)
         {
             askedProgram = DateTime.UtcNow;
             var store = await program.StoreAsync();
@@ -1016,7 +1018,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             FileSystemInfo f = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
             return f.ResolveLinkTarget(true)?.FullName ?? path;
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return path;
         }

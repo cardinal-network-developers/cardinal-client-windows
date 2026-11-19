@@ -491,4 +491,30 @@ public class ChannelTakenTest
         Assert.Equal(Words.ChannelShut, app.Away);
         Assert.True(tries >= 2, $"tried {tries} times");
     }
+
+    [Fact]
+    public async Task OnceTheChannelIsFreeItIsNoLongerSaidTaken()
+    {
+        var tries = 0;
+        var link = new ServiceLink(_ =>
+        {
+            tries++;
+            if (tries == 1)
+            {
+                throw new ChannelTaken(Words.ChannelShut);
+            }
+            throw new IOException("no pipe");
+        });
+        var app = new AppModel(link);
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+        try
+        {
+            await app.RunAsync(stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Assert.Null(link.Taken);
+        Assert.Equal("Starting Cardinal", app.Away);
+    }
 }

@@ -129,6 +129,8 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
             // A pipe that is not this person's service's is as good as none.
             catch (Exception e) when (e is IOException or SocketException or TimeoutException or ServiceError)
             {
+                // Not taken: gone, or not there yet, and to be started.
+                Taken = null;
                 stream = null;
             }
             if (stream != null)
