@@ -124,6 +124,14 @@ public class WordsTest
     }
 
     [Fact]
+    public void FilesWithTwoVersionsAreSaidOnce()
+    {
+        Assert.Equal("", Words.TwoVersions(0));
+        Assert.StartsWith("One file has two versions.", Words.TwoVersions(1));
+        Assert.StartsWith("3 files have two versions.", Words.TwoVersions(3));
+    }
+
+    [Fact]
     public void WhatThisPersonCallsSomeoneAndTheNameTheyGaveThemselves()
     {
         Person Of(string json) => Person.From(JsonNode.Parse(json)!);

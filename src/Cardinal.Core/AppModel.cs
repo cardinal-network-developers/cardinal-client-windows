@@ -758,7 +758,21 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var now = DateTime.Now;
         Replace(Files, reply["files"]!.AsArray().Select(f => FileEntry.From(f!, now)).ToList());
         Place = Place.From(reply["place"]);
+        // Two devices changed a file apart: both versions are kept, and said.
+        try
+        {
+            var conflicts = await service.AskAsync(Request.Make("conflicts"));
+            TwoVersions = Words.TwoVersions(conflicts["conflicts"]?.AsArray().Count ?? 0);
+        }
+        catch (ServiceError)
+        {
+            TwoVersions = "";
+        }
     }
+
+    /// <summary>On Files: how many files have two versions, if any.</summary>
+    public string TwoVersions { get => twoVersions; private set => Set(ref twoVersions, value); }
+    private string twoVersions = "";
 
     /// <summary>
     /// A picture that came with a message, as a file here once fetched; until

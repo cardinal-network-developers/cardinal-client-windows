@@ -811,7 +811,8 @@ public class LiveTest(ITestOutputHelper output)
         // Ben joins a group with Carol while he has no always-on device.
         await carol.NewGroupAsync("Family", [toBen.Id]);
         await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.IsOffer); }, "ben is offered it");
-        await ben.RespondAsync(ben.Waiting.Single(), true);
+        // Only the offer is answered: something else may wait beside it.
+        await ben.RespondAsync(ben.Waiting.Single(w => w.IsOffer), true);
         await ben.RefreshAsync();
         Assert.False(ben.Groups.Single().Reach.Shared);
         Assert.Empty(ben.NewDevices);

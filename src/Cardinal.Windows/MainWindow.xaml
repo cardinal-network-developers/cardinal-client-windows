@@ -424,6 +424,8 @@
                         <StackPanel>
                             <TextBlock Text="{Binding FilesTitle}" Style="{StaticResource Title}" />
                             <TextBlock Text="{Binding FilesNote}" Style="{StaticResource Dim}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding TwoVersions}" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                       Visibility="{Binding TwoVersions, Converter={StaticResource ShownIfAny}}" />
                         </StackPanel>
                     </DockPanel>
                     <ListBox ItemsSource="{Binding Files}" MouseDoubleClick="OnFile" KeyDown="OnFileKey" BorderThickness="0"

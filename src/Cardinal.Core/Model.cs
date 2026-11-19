@@ -633,6 +633,14 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
 /// </summary>
 public static class Words
 {
+    /// <summary>Files that two devices changed apart, which are kept both ways.</summary>
+    public static string TwoVersions(int n) => n switch
+    {
+        0 => "",
+        1 => "One file has two versions. Both are in the folder, under two names.",
+        _ => $"{n} files have two versions. Both are in the folder, under two names.",
+    };
+
     public static string State(string state, string name) => state switch
     {
         "waiting" => $"Waiting for {name}",
