@@ -143,6 +143,11 @@ public partial class MainWindow : Window
         catch (OperationCanceledException)
         {
         }
+        catch (Exception e)
+        {
+            Log.Write($"looking at the service stopped: {e}");
+            model.Say("Cardinal stopped looking at its service; start it again.");
+        }
     }
 
     /// <summary>Puts the copy from another of the person's devices on this computer's clipboard.</summary>

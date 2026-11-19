@@ -452,3 +452,24 @@ public class WordsTest
         Assert.Equal("Replying to Ben: hey", Words.ReplyingTo(two, "Ben"));
     }
 }
+
+public class ChannelTakenTest
+{
+    [Fact]
+    public async Task AChannelAnotherAccountMadeIsSaidSo()
+    {
+        var link = new ServiceLink(_ => throw new ChannelTaken());
+        var app = new AppModel(link);
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        try
+        {
+            await app.RunAsync(stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Assert.True(link.Taken);
+        Assert.Equal(Page.Away, app.Page);
+        Assert.Equal(Words.ChannelTaken, app.Away);
+    }
+}

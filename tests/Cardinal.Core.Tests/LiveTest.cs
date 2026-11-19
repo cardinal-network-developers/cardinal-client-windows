@@ -844,7 +844,7 @@ public class LiveTest(ITestOutputHelper output)
         ben.Show(Page.Chat, ben.People.Single(p => p.Name == "Carol"));
         await Settled(ben);
         await ben.RefuseAsync();
-        await ben.RefreshAsync();
+        await Until(async () => { await ben.RefreshAsync(); return ben.Waiting.Any(w => w.Kind == "refused"); }, "asked about the address still seen");
         var still = ben.Waiting.Single(w => w.Kind == "refused");
         Assert.Equal("Carol is in Family and can still see your always-on device's address there.", still.Text);
         Assert.Equal(["Stop sharing it there", "Keep sharing it"], still.Answers.Select(x => x.Words));

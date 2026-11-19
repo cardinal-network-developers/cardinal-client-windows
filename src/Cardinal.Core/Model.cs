@@ -901,6 +901,13 @@ public static class Words
     public const string AlreadyRunning = "Cardinal is already running.";
 
     /// <summary>
+    /// Another account on this computer made Cardinal's channel while this
+    /// person's service was not running, so this one cannot start.
+    /// </summary>
+    public const string ChannelTaken =
+        "Another account on this computer is using Cardinal's channel, so nothing is sent to it and Cardinal cannot start here. Cardinal will start once that account stops.";
+
+    /// <summary>
     /// Whether what the service's program said is that a service holds its
     /// data. It says so in its own sentence, which is never shown.
     /// </summary>

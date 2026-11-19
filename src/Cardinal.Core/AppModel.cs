@@ -408,7 +408,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     {
         if (Page != Page.Refused)
         {
-            Away = "Starting Cardinal";
+            Away = service.Taken ? Words.ChannelTaken : "Starting Cardinal";
             Page = Page.Away;
         }
     }

@@ -27,3 +27,12 @@ and gives PowerShell, and turns off sleep and the lock screen.
 Learned on the way: the OpenSSH capability's firewall rule covers private
 networks only, and QEMU's network is public to Windows (setup.ps1 widens it);
 PowerShell opened with Win+R is not elevated (Ctrl+Shift+Enter, then Alt+Y).
+
+`impostor.ps1` checks the window against a pipe by Cardinal's name that
+another account made while no service ran: run it as a second, standard
+account (a scheduled task), start the window, and C:\impostor\got.txt should
+show connections but no `GOT` line, while the window says another account is
+using the channel; stopping it, the service starts within seconds. Windows
+PowerShell 5.1 is .NET Framework, so the pipe's security goes to
+`NamedPipeServerStream`'s constructor (there is no `NamedPipeServerStreamAcl`
+there; a script using it makes no pipe and counts nothing real).

@@ -7,7 +7,13 @@ using System.Text.Json.Nodes;
 namespace Cardinal.Core;
 
 /// <summary>The service said no. The message is meant for the person.</summary>
-public sealed class ServiceError(string message) : Exception(message);
+public class ServiceError(string message) : Exception(message);
+
+/// <summary>
+/// Cardinal's channel on this computer was made by another account, so
+/// nothing is sent over it.
+/// </summary>
+public sealed class ChannelTaken() : ServiceError(Words.ChannelTaken);
 
 /// <summary>
 /// The Cardinal service, as this client reaches it: one JSON request per line
@@ -28,6 +34,10 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
             var name = path[@"\\.\pipe\".Length..];
             var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(2000, ct);
+            if (OperatingSystem.IsWindows())
+            {
+                Ours(pipe);
+            }
             return pipe;
         }
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -36,6 +46,29 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
     }
 
     public Task<Stream> OpenRawAsync(CancellationToken ct = default) => open(ct);
+
+    /// <summary>
+    /// The pipe is this person's service's, not one another account made by
+    /// its name while none ran: what goes over it, the words of messages
+    /// among them, is for nobody else. A service is owned by the account
+    /// that started it, or by Administrators where it was started elevated.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void Ours(NamedPipeClientStream pipe)
+    {
+        var owner = pipe.GetAccessControl().GetOwner(typeof(System.Security.Principal.SecurityIdentifier))
+            as System.Security.Principal.SecurityIdentifier;
+        using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var admin = new System.Security.Principal.SecurityIdentifier(
+            System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null);
+        var ours = owner != null
+            && (owner == me.User || (owner == admin && (me.Groups?.Contains(admin) ?? false)));
+        if (!ours)
+        {
+            pipe.Dispose();
+            throw new ChannelTaken();
+        }
+    }
 
     public static async Task WriteLineAsync(Stream to, string line, CancellationToken ct = default)
     {
@@ -58,6 +91,9 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
         return reply;
     }
 
+    /// <summary>Whether, when last tried, the channel was another account's.</summary>
+    public bool Taken { get; private set; }
+
     /// <summary>Yields true each time something changed, and false when the service goes.</summary>
     public async IAsyncEnumerable<bool> NewsAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
@@ -67,9 +103,16 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
             try
             {
                 stream = await open(ct);
+                Taken = false;
                 await WriteLineAsync(stream, "{\"cmd\":\"watch\"}", ct);
             }
-            catch (Exception e) when (e is IOException or SocketException or TimeoutException)
+            catch (ChannelTaken)
+            {
+                Taken = true;
+                stream = null;
+            }
+            // A pipe that is not this person's service's is as good as none.
+            catch (Exception e) when (e is IOException or SocketException or TimeoutException or ServiceError)
             {
                 stream = null;
             }
