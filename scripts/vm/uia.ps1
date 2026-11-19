@@ -1,0 +1,83 @@
+# What a screen reader sees of the Cardinal window, and acting on it by name.
+# Run in the signed-in session (UI Automation does not cross sessions):
+#   uia.ps1 dump                 every element with a name: type|name|value|x,y,w,h
+#   uia.ps1 invoke <name>        press the button (or select the item) of that name
+#   uia.ps1 set <name> <text>    put text in the field of that name
+#   uia.ps1 focus <name>         give that element the keyboard
+#   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
+# The answer is written to C:\Users\cardinal\uia-out.txt.
+param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
+$ErrorActionPreference = "Stop"
+$out = "C:\Users\cardinal\uia-out.txt"
+if ($Cmd -eq "file") {
+  $j = Get-Content C:\Users\cardinal\uia-args.json -Raw -Encoding utf8 | ConvertFrom-Json
+  $Cmd = $j.cmd; $Name = $j.name; $Text = $j.text
+}
+try {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $A = [System.Windows.Automation.AutomationElement]
+  $proc = Get-Process Cardinal -ErrorAction Stop | Select-Object -First 1
+  $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $proc.Id)
+  $win = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+  if (-not $win) { throw "no Cardinal window" }
+  $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  function ValueOf($e) {
+    try { return $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { return "" }
+  }
+  function Find($n) {
+    $exact = @($all | Where-Object { $_.Current.Name -eq $n -and -not $_.Current.IsOffscreen })
+    if ($exact.Count) { return $exact[0] }
+    $part = @($all | Where-Object { $_.Current.Name -like "*$n*" -and -not $_.Current.IsOffscreen })
+    if ($part.Count) { return $part[0] }
+    throw "nothing named '$n'"
+  }
+  switch ($Cmd) {
+    "dump" {
+      $lines = foreach ($e in $all) {
+        $c = $e.Current
+        if ($c.IsOffscreen) { continue }
+        $v = ValueOf $e
+        if (-not $c.Name -and -not $v) { continue }
+        $r = $c.BoundingRectangle
+        "{0}|{1}|{2}|{3},{4},{5},{6}" -f $c.ControlType.ProgrammaticName.Replace("ControlType.", ""),
+          $c.Name, $v, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
+      }
+      Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
+    }
+    "invoke" {
+      $e = Find $Name
+      foreach ($p in @([System.Windows.Automation.InvokePattern]::Pattern,
+                       [System.Windows.Automation.SelectionItemPattern]::Pattern,
+                       [System.Windows.Automation.TogglePattern]::Pattern)) {
+        $pat = $null
+        if ($e.TryGetCurrentPattern($p, [ref]$pat)) {
+          if ($pat -is [System.Windows.Automation.InvokePattern]) { $pat.Invoke() }
+          elseif ($pat -is [System.Windows.Automation.SelectionItemPattern]) { $pat.Select() }
+          else { $pat.Toggle() }
+          Set-Content -Path $out -Value "OK" -Encoding utf8
+          return
+        }
+      }
+      throw "'$Name' cannot be pressed"
+    }
+    "set" {
+      $e = Find $Name
+      $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "edit" {
+      # The field at this place among the window's fields, from 0, for fields
+      # without a name.
+      $edits = @($all | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and -not $_.Current.IsOffscreen })
+      $edits[[int]$Name].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "focus" {
+      (Find $Name).SetFocus()
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+  }
+} catch {
+  Set-Content -Path $out -Value ("ERROR " + $_.Exception.Message) -Encoding utf8
+}
