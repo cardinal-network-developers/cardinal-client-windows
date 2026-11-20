@@ -654,6 +654,9 @@ public static class Words
     public static string Joined(string folder, string name) => folder.Length == 0 ? name : $"{folder}/{name}";
 
     /// <summary>What the call page says when this computer's sound goes wrong.</summary>
+    public const string NoCamera = "Cardinal cannot use this computer's camera, so they cannot see you.";
+    public const string CameraButton = "Camera";
+    public const string CameraTip = "Show them your camera";
     public const string NoMicrophone = "Cardinal cannot use this computer's microphone, so they cannot hear you.";
     public const string NoSpeakers = "Cardinal cannot use this computer's speakers, so you cannot hear them.";
     public const string QuietMicrophone = "No sound is coming from your microphone. Check that it is on and not muted.";

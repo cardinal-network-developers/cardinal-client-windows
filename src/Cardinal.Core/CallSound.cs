@@ -332,6 +332,8 @@ public sealed class CallLine : IAsyncDisposable
     private readonly IOpusEncoder encoder;
     private readonly Dictionary<string, Voice> voices = [];
     private readonly Speaking speaking = new();
+    /// <summary>Sound and video write on one connection, a whole line at a time.</summary>
+    private readonly SemaphoreSlim writing = new(1, 1);
     private uint seq;
 
     private CallLine(Stream stream, bool group)
@@ -385,7 +387,27 @@ public sealed class CallLine : IAsyncDisposable
         Array.Copy(packet, 0, frame, 4, n);
         seq += 1;
         var line = new JsonObject { ["audio"] = Convert.ToHexStringLower(frame) };
-        await ServiceLink.WriteLineAsync(stream, line.ToJsonString(), ct);
+        await WriteAsync(line.ToJsonString(), ct);
+    }
+
+    /// <summary>Sends one RTP packet of video, as a `frame` line of the video format.</summary>
+    public Task SendVideoAsync(byte[] packet, CancellationToken ct = default)
+    {
+        var line = new JsonObject { ["frame"] = Convert.ToHexStringLower(packet), ["format"] = Formats.VideoHex };
+        return WriteAsync(line.ToJsonString(), ct);
+    }
+
+    private async Task WriteAsync(string line, CancellationToken ct)
+    {
+        await writing.WaitAsync(ct);
+        try
+        {
+            await ServiceLink.WriteLineAsync(stream, line, ct);
+        }
+        finally
+        {
+            writing.Release();
+        }
     }
 
     /// <summary>Hands each 20 ms of sound heard to <paramref name="play"/>, until the call goes.</summary>
@@ -393,16 +415,31 @@ public sealed class CallLine : IAsyncDisposable
         ListenAsync((_, pcm) => play(pcm), ct);
 
     /// <summary>
+    /// Hands each 20 ms of sound heard to <paramref name="heard"/>, and each
+    /// packet of video (the video format's, and no other) to <paramref name="video"/>.
+    /// </summary>
+    public Task ListenAsync(Action<short[]> play, Action<byte[]>? video, CancellationToken ct = default) =>
+        ListenAsync((_, pcm) => play(pcm), ct, video);
+
+    /// <summary>
     /// Hands each 20 ms of sound heard to <paramref name="heard"/> with whose
     /// voice it is, until the call goes: in a call between two people there is
     /// one voice, and it is "".
     /// </summary>
-    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default)
+    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
         while (await reader.ReadLineAsync(ct) is { } line)
         {
             var said = JsonNode.Parse(line);
+            if (said?["frame"]?.GetValue<string>() is { } packet)
+            {
+                if (video != null && said["format"]?.GetValue<string>() == Formats.VideoHex)
+                {
+                    video(Convert.FromHexString(packet));
+                }
+                continue;
+            }
             var hex = said?["audio"]?.GetValue<string>();
             if (hex == null)
             {

@@ -226,6 +226,16 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     }
 
     public string EndButton => Words.EndButton(CallInGroup);
+
+    /// <summary>
+    /// Whether this computer can do video calls (VP8 here): its calls then
+    /// offer and take video as well as voice. Calls in a group are voice only.
+    /// </summary>
+    public bool VideoHere { get; set; }
+
+    /// <summary>Whether the call, live, carries video: both ends took it (core proposals/video.md).</summary>
+    public bool CallHasVideo { get => callHasVideo; private set => Set(ref callHasVideo, value); }
+    private bool callHasVideo;
     public bool Looking { get => looking; set => looking = value; }
 
     /// <summary>Whose service this is, as of the last look.</summary>
@@ -597,6 +607,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             CallState = "";
             CallCount = "";
+            CallHasVideo = false;
             if (Page == Page.Call)
             {
                 Page = shownPage;
@@ -611,6 +622,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         CallName = call["name"]!.GetValue<string>();
         // Said before the call goes live, so that its sound starts as a group's.
         CallInGroup = call["group"] != null;
+        // And whether it has video, so that its video starts with its sound.
+        CallHasVideo = state == "live" && !CallInGroup
+            && call["taken"] is JsonArray taken && taken.Any(f => f?.GetValue<string>() == Formats.VideoHex);
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
         // The service counts the devices this one links with; this person is on it too.
@@ -1560,14 +1574,29 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var whose = Whose(Current);
-        await Do(() => service.AskAsync(Request.Make("call-start", whose)));
+        await Do(() => service.AskAsync(WithFormats(Request.Make("call-start", whose), Current is Group)));
         await RefreshAsync();
     }
 
     public async Task AnswerAsync()
     {
-        await Do(() => service.AskAsync(Request.Make("call-answer")));
+        var group = LastCall?["call"]?["group"] != null;
+        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group)));
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// A call started or answered offers or takes voice and video where this
+    /// computer can do video; a group's call, and one from a computer that
+    /// cannot, says nothing of formats, and is voice as calls always were.
+    /// </summary>
+    public JsonObject WithFormats(JsonObject request, bool group)
+    {
+        if (VideoHere && !group)
+        {
+            request["format_names"] = new JsonArray(Formats.Voice, Formats.Video);
+        }
+        return request;
     }
 
     public async Task EndCallAsync()

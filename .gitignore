@@ -4,3 +4,4 @@ obj/
 .vs/
 src/Cardinal.Windows/cardinald.exe
 __pycache__/
+src/Cardinal.Windows/cardinal_vpx.dll
