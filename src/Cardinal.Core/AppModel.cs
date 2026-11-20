@@ -97,6 +97,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<Message> Messages { get; } = [];
     public ObservableCollection<FileEntry> Files { get; } = [];
     public ObservableCollection<Device> Devices { get; } = [];
+    /// <summary>Recoveries of this person's under way, and the people they guard.</summary>
+    public ObservableCollection<MyRecovery> MyRecoveries { get; } = [];
+    public ObservableCollection<Guarded> Guarding { get; } = [];
     public ObservableCollection<string> RecoveryWords { get; } = [];
 
     public Page Page { get => page; private set => Set(ref page, value); }
@@ -556,6 +559,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     }
                     myNameWas = me;
                     Copies = Words.Copies(status);
+                    await LoadGuardiansAsync();
                     break;
             }
             Identity = status["identity"]!.ToString();
@@ -1542,6 +1546,91 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             }
             Step = SetupStep.Device;
         });
+    }
+
+    /// <summary>What the devices page says of this person's guardians.</summary>
+    public string GuardiansLine { get => guardiansLine; private set => Set(ref guardiansLine, value); }
+    private string guardiansLine = "";
+
+    /// <summary>No guardians yet: Choose guardians is offered.</summary>
+    public bool NoGuardians { get => noGuardians; private set => Set(ref noGuardians, value); }
+    private bool noGuardians;
+
+    /// <summary>Whether the service has guardians at all (one before them does not).</summary>
+    public bool HasGuardians { get => hasGuardians; private set => Set(ref hasGuardians, value); }
+    private bool hasGuardians;
+
+    private async Task LoadGuardiansAsync()
+    {
+        JsonObject mine, theirs;
+        try
+        {
+            mine = await service.AskAsync(Request.Make("guardians"));
+            theirs = await service.AskAsync(Request.Make("guarding"));
+        }
+        catch (ServiceError)
+        {
+            HasGuardians = false;
+            return;
+        }
+        HasGuardians = true;
+        GuardiansLine = Guardians.Line(mine);
+        NoGuardians = !Guardians.Chosen(mine);
+        Replace(MyRecoveries, Guardians.Mine(mine));
+        Replace(Guarding, Guardians.Guarding(theirs));
+    }
+
+    /// <summary>The people who may be chosen as guardians: those this person trusts.</summary>
+    public List<string> CouldGuard() => People.Where(p => p.Trusted).Select(p => p.Name).ToList();
+
+    /// <summary>Chooses guardians. Null if done, or what the service said is wrong.</summary>
+    public async Task<string?> ChooseGuardiansAsync(IReadOnlyList<string> who, int threshold, int days, string words)
+    {
+        try
+        {
+            await service.AskAsync(Guardians.Set(who, threshold, days, words));
+        }
+        catch (ServiceError e)
+        {
+            return e.Message;
+        }
+        catch (IOException)
+        {
+            return "Cardinal is not running";
+        }
+        Note = "Your guardians are chosen.";
+        await RefreshAsync();
+        return null;
+    }
+
+    /// <summary>Says a recovery of this person's is not them: it waits twice as long.</summary>
+    public async Task ObjectAsync(MyRecovery r)
+    {
+        await Do(() => service.AskAsync(Request.Make("guardians-object", ("fingerprint", r.Fingerprint))));
+        await RefreshAsync();
+    }
+
+    /// <summary>The code that starts someone's recovery on their new device; null if there is none.</summary>
+    public async Task<string?> HelpRecoverAsync(Guarded g)
+    {
+        string? code = null;
+        await Do(async () =>
+            code = (await service.AskAsync(Request.Make("guarding-help", ("who", g.Name))))["code"]?.GetValue<string>());
+        return code;
+    }
+
+    /// <summary>Agrees to, or confirms, someone's recovery, with the code they read out.</summary>
+    public async Task GuardAsync(GuardedRecovery r, string code)
+    {
+        if (r.Command == null)
+        {
+            return;
+        }
+        if (await Do(() => service.AskAsync(Request.Make(r.Command, ("who", r.Who), ("fingerprint", Guardians.Code(code))))))
+        {
+            Note = $"Done, for {r.Who}.";
+        }
+        await RefreshAsync();
     }
 
     public async Task JoinDevicesAsync()
