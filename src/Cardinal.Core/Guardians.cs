@@ -3,7 +3,11 @@ using System.Text.Json.Nodes;
 namespace Cardinal.Core;
 
 /// <summary>A recovery of this person's under way, which they can say is not them.</summary>
-public sealed record MyRecovery(string Fingerprint, string Line, bool CanObject);
+public sealed record MyRecovery(string Fingerprint, string Line, bool CanObject)
+{
+    /// <summary>What a screen reader says of it.</summary>
+    public override string ToString() => Line;
+}
 
 /// <summary>
 /// A recovery of someone this person guards: what it stands at, and what
@@ -12,6 +16,8 @@ public sealed record MyRecovery(string Fingerprint, string Line, bool CanObject)
 public sealed record GuardedRecovery(string Who, string Line, string? Action, string? Command)
 {
     public bool CanAct => Action != null;
+
+    public override string ToString() => Line;
 }
 
 /// <summary>Someone this person guards. Equal by what it shows, so that a look
@@ -22,6 +28,8 @@ public sealed record Guarded(string Name, string Line, IReadOnlyList<GuardedReco
         other is not null && Name == other.Name && Line == other.Line && Recoveries.SequenceEqual(other.Recoveries);
 
     public override int GetHashCode() => HashCode.Combine(Name, Line, Recoveries.Count);
+
+    public override string ToString() => Line;
 }
 
 /// <summary>

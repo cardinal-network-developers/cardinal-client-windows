@@ -98,3 +98,15 @@ public class GuardiansTest
         Assert.Equal("ABCDE-FGHIJ", Guardians.Code(" abcde-fghij "));
     }
 }
+
+public class GuardiansSaidTest
+{
+    [Fact]
+    public void A_screen_reader_hears_the_line()
+    {
+        var g = new Guarded("Ana", "Ana: one of 2 guardians", []);
+        Assert.Equal("Ana: one of 2 guardians", g.ToString());
+        Assert.Equal("x", new MyRecovery("F", "x", true).ToString());
+        Assert.Equal("y", new GuardedRecovery("Ana", "y", null, null).ToString());
+    }
+}

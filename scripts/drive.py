@@ -381,6 +381,38 @@ def notifications(sam, them):
     check("and that goes once the conversation is open", True)
 
 
+def words_of(said):
+    """The 24 words `cardinal init` shows, in order."""
+    numbered = {int(n): w for n, w in re.findall(r"\b(\d+)\.\s+([a-z]+)", said)}
+    return " ".join(numbered[i] for i in range(1, 25)) if len(numbered) >= 24 else ""
+
+
+def guardians(sam, sam_words):
+    """Guardians on Your devices: none chosen yet, with Choose guardians…;
+    then Sam names this person his guardian, and the window shows him among
+    the people it guards, with a code to help him recover. (A recovery
+    itself needs the new device to reach the window, which QEMU's network
+    does not allow.)"""
+    click_on("ListItem", "Your devices")
+    until(lambda: says("Choose a few of them as guardians"), "the guardians part", 30)
+    check("Your devices offers guardians while there are none",
+          bool(says("Choose guardians")))
+    me = sam.ask({"cmd": "contacts"})["contacts"][0]["name"]
+    r = sam.ask({"cmd": "guardians-set", "who": [me], "threshold": 1, "delay": 6, "words": sam_words})
+    check(f"Sam names the window's person his guardian ({r.get('error', 'ok')})", r.get("ok") is not False)
+    until(lambda: says("People you guard"), "People you guard", 60)
+    line = says("Sam: one of 1 guardians")
+    check(f"the window shows Sam among the people it guards ({line[0][1] if line else ''})",
+          bool(line) and "any 1 after 6 seconds" in line[0][1])
+    act("invoke", "Help Sam recover")
+    time.sleep(2)
+    code = uia("where", "The recovery code")
+    check("Help them recover shows a code to give him", bool(code) and code[0].strip() == "OK")
+    shot("windows-guardians-code")
+    uia("press", "Done")
+    time.sleep(1)
+
+
 def running():
     """How many Cardinal windows' programs run, and whether a window of theirs
     is on the desktop (1) or not (0), as UI Automation sees it: a hidden one
@@ -697,7 +729,7 @@ def main():
         check("setup finishes", True)
 
         sam = Person(root, "Sam")
-        sam.cli("init", "--yes", "--name", "Sam")
+        sam_words = words_of(sam.cli("init", "--yes", "--name", "Sam").stdout)
         code = sam.cli("invite", "--address", f"10.0.2.2:{sam.port}", "--name", "Sam").stdout.strip()
         act("invoke", "Add someone")
         until(lambda: says("Use an invitation"), "add someone", 15)
@@ -724,6 +756,7 @@ def main():
         send_to(sam)
         tray_send_to()
         tray_at_login()
+        guardians(sam, sam_words)
         # Pairing needs the new device to reach this one afterwards, which
         # QEMU's own network does not allow: only with DRIVE_PAIRING set,
         # on a VM whose network is bridged to the machine's.
