@@ -146,6 +146,8 @@ try {
         $n = $c.Name -replace "`r?`n", "\n"
         if (-not $n -and -not $v) { continue }
         $r = $c.BoundingRectangle
+        # An element with no size (a picture not yet there) has an empty box.
+        if ($r.IsEmpty) { $r = New-Object System.Windows.Rect(0, 0, 0, 0) }
         "{0}|{1}|{2}|{3},{4},{5},{6}" -f $c.ControlType.ProgrammaticName.Replace("ControlType.", ""),
           $n, $v, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
       }
