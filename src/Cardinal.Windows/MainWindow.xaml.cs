@@ -277,6 +277,7 @@ public partial class MainWindow : Window
         CameraButton.IsChecked = false;
         cameraTrouble = null;
         TheirVideo.Source = null;
+        TheirVideo.Visibility = Visibility.Collapsed;
         TheirCameraOff.Visibility = Visibility.Visible;
         MyVideo.Source = null;
         MyVideoShown.Visibility = Visibility.Collapsed;
@@ -699,6 +700,7 @@ public partial class MainWindow : Window
         {
             Draw(ref theirs, t);
             TheirVideo.Source = theirs;
+            TheirVideo.Visibility = Visibility.Visible;
             TheirCameraOff.Visibility = Visibility.Collapsed;
             theirsLast = DateTime.UtcNow;
         }
@@ -706,6 +708,7 @@ public partial class MainWindow : Window
         {
             // Nothing for a while: their camera went off.
             TheirVideo.Source = null;
+            TheirVideo.Visibility = Visibility.Collapsed;
             TheirCameraOff.Visibility = Visibility.Visible;
         }
         if (video.TakeMine() is { } m)

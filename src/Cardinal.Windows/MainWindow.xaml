@@ -541,7 +541,8 @@
                         <Grid>
                             <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Foreground="#B0FFFFFF"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Image x:Name="TheirVideo" Stretch="Uniform" AutomationProperties.Name="Their camera" />
+                            <Image x:Name="TheirVideo" Stretch="Uniform" AutomationProperties.Name="Their camera"
+                                   Visibility="Collapsed" />
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding CallName}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
@@ -554,7 +555,7 @@
                                 Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
                         <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
                                       Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                        <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Click="OnCamera" Margin="0,0,12,0"
+                        <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
                                       ToolTip="Show them your camera" AutomationProperties.Name="Camera"
                                       Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
                         <Button Content="{Binding EndButton}" MinWidth="120" Click="OnEndCall" />
