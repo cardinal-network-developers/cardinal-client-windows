@@ -488,6 +488,58 @@
                         <TextBlock Text="Where it is, if this one cannot find it (it says, under its code)"
                                    Style="{StaticResource Small}" Margin="0,8,0,4" />
                         <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
+
+                        <!-- Guardians: this person's own, a recovery of theirs under way, and the people they guard. -->
+                        <StackPanel Visibility="{Binding HasGuardians, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="Guardians" Style="{StaticResource Heading}" Margin="0,22,0,4" />
+                            <TextBlock Text="{Binding GuardiansLine}" Style="{StaticResource Dim}" Margin="0,0,0,8" />
+                            <Button Content="Choose guardians…" HorizontalAlignment="Left" Click="OnChooseGuardians"
+                                    Visibility="{Binding NoGuardians, Converter={StaticResource ShownIfAny}}" />
+                            <ItemsControl ItemsSource="{Binding MyRecoveries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap" Foreground="#FFB3261E" />
+                                            <Button Content="It is not me" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                                    Click="OnNotMe" Tag="{Binding}"
+                                                    Visibility="{Binding CanObject, Converter={StaticResource ShownIfAny}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="People you guard" Style="{StaticResource Heading}" Margin="0,18,0,4"
+                                       Visibility="{Binding Guarding.Count, Converter={StaticResource ShownIfAny}}" />
+                            <ItemsControl ItemsSource="{Binding Guarding}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,6">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Help them recover" Click="OnHelpRecover"
+                                                        Tag="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        ToolTip="Give them a code for their new device"
+                                                        AutomationProperties.Name="{Binding Name, StringFormat=Help {0} recover}" />
+                                                <TextBlock Text="{Binding Line}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Recoveries}" Margin="16,0,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,6,0,0">
+                                                            <TextBlock Text="{Binding Line}" Style="{StaticResource Dim}" />
+                                                            <DockPanel Margin="0,4,0,0"
+                                                                       Visibility="{Binding CanAct, Converter={StaticResource ShownIfAny}}">
+                                                                <Button DockPanel.Dock="Right" Content="{Binding Action}" Style="{StaticResource Accent}"
+                                                                        Click="OnGuard" Tag="{Binding}" Margin="8,0,0,0" MinWidth="90" />
+                                                                <TextBox AutomationProperties.Name="The code they read you" />
+                                                            </DockPanel>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
 

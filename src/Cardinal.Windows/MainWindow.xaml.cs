@@ -951,6 +951,37 @@ public partial class MainWindow : Window
         DeviceAt.Clear();
     }
 
+    private void OnChooseGuardians(object sender, RoutedEventArgs e)
+    {
+        new ChooseGuardiansWindow(model.CouldGuard(), model.ChooseGuardiansAsync) { Owner = this }.ShowDialog();
+    }
+
+    private async void OnNotMe(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is MyRecovery r)
+        {
+            await model.ObjectAsync(r);
+        }
+    }
+
+    private async void OnHelpRecover(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Guarded g && await model.HelpRecoverAsync(g) is { } code)
+        {
+            new RecoveryCodeWindow(g.Name, code) { Owner = this }.ShowDialog();
+        }
+    }
+
+    /// <summary>Agree or Confirm, with the code typed beside it.</summary>
+    private async void OnGuard(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: GuardedRecovery r, Parent: DockPanel row })
+        {
+            var typed = row.Children.OfType<TextBox>().FirstOrDefault()?.Text ?? "";
+            await model.GuardAsync(r, typed);
+        }
+    }
+
     private async void OnInvite(object sender, RoutedEventArgs e) =>
         await model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text);
 
