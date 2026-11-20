@@ -437,3 +437,28 @@ public class GStreamerTest
         }
     }
 }
+
+public class FormatsAskedTest
+{
+    private static AppModel App(bool video) =>
+        new(new ServiceLink(_ => throw new IOException("no service"))) { VideoHere = video };
+
+    [Fact]
+    public void A_call_answered_or_started_with_video_here_names_voice_and_video()
+    {
+        // An answer that names nothing takes voice only (node 69f8738), so the
+        // answer names both as the start does.
+        foreach (var cmd in new[] { "call-start", "call-answer" })
+        {
+            var r = App(true).WithFormats(Request.Make(cmd), group: false);
+            Assert.Equal("""["voice 1","video vp8 1"]""", r["format_names"]!.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void Without_video_here_or_in_a_group_nothing_is_named()
+    {
+        Assert.Null(App(false).WithFormats(Request.Make("call-answer"), group: false)["format_names"]);
+        Assert.Null(App(true).WithFormats(Request.Make("call-start"), group: true)["format_names"]);
+    }
+}

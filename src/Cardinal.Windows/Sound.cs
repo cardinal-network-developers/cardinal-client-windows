@@ -10,7 +10,8 @@ namespace Cardinal.Windows;
 
 /// <summary>
 /// A call's microphone and speakers. The speakers play the voices mixed: one
-/// in a call between two people.
+/// in a call between two people. A call with video has its camera and their
+/// pictures here too, on the same connection.
 /// </summary>
 public sealed class Sound : IAsyncDisposable
 {
@@ -35,9 +36,16 @@ public sealed class Sound : IAsyncDisposable
 
     public bool Muted { get; set; }
 
-    private Sound(CallLine line, bool group)
+    /// <summary>The call's video, where it has some.</summary>
+    public CallVideo? Video { get; }
+
+    private Sound(CallLine line, bool group, bool video)
     {
         this.line = line;
+        if (video)
+        {
+            Video = new CallVideo(line.SendVideoAsync, Camera.Open);
+        }
         // Either can fail without the other: a call with no speakers can
         // still be heard.
         try
@@ -66,9 +74,9 @@ public sealed class Sound : IAsyncDisposable
         listening = Task.Run(ListenAsync);
     }
 
-    public static async Task<Sound> StartAsync(ServiceLink service, bool group)
+    public static async Task<Sound> StartAsync(ServiceLink service, bool group, bool video = false)
     {
-        return new Sound(await CallLine.OpenAsync(service, group), group);
+        return new Sound(await CallLine.OpenAsync(service, group), group, video);
     }
 
     /// <summary>What the person should know about this computer's sound, if anything.</summary>
@@ -131,9 +139,7 @@ public sealed class Sound : IAsyncDisposable
     {
         try
         {
-            await line.ListenAsync(
-                mixer.Add,
-                stop.Token);
+            await line.ListenAsync(mixer.Add, stop.Token, Video == null ? null : Video.Heard);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException)
         {
@@ -147,6 +153,10 @@ public sealed class Sound : IAsyncDisposable
         microphone?.Dispose();
         speakers?.Stop();
         speakers?.Dispose();
+        if (Video != null)
+        {
+            await Video.DisposeAsync();
+        }
         await Task.WhenAll(sending, listening);
         await line.DisposeAsync();
     }

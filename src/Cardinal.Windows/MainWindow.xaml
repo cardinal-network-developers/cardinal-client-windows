@@ -534,6 +534,16 @@
                 <!-- A call -->
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Call}">
+                    <!-- Their camera, while the call has video: its room is there from
+                         the start, so that their picture coming moves nothing. -->
+                    <Border Width="560" Height="315" CornerRadius="8" Background="#FF101010" Margin="0,0,0,16"
+                            Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}">
+                        <Grid>
+                            <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Foreground="#B0FFFFFF"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="TheirVideo" Stretch="Uniform" AutomationProperties.Name="Their camera" />
+                        </Grid>
+                    </Border>
                     <TextBlock Text="{Binding CallName}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
                     <TextBlock Text="{Binding CallStanding}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                     <TextBlock Text="{Binding CallCount}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,2,0,0"
@@ -544,12 +554,22 @@
                                 Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
                         <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
                                       Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
+                        <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Click="OnCamera" Margin="0,0,12,0"
+                                      ToolTip="Show them your camera" AutomationProperties.Name="Camera"
+                                      Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
                         <Button Content="{Binding EndButton}" MinWidth="120" Click="OnEndCall" />
                     </StackPanel>
                     <!-- Its room is kept, so that nothing moves under the pointer when it speaks. -->
                     <TextBlock x:Name="CallTrouble" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
                                MinHeight="40" Margin="0,14,0,0" HorizontalAlignment="Center" />
                 </StackPanel>
+
+                <!-- What this person's camera sends, small in a corner and over
+                     the page, so that turning it on moves nothing under the pointer. -->
+                <Border x:Name="MyVideoShown" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"
+                        CornerRadius="6" Background="#FF101010" Visibility="Collapsed">
+                    <Image x:Name="MyVideo" Width="160" Height="90" Stretch="Uniform" AutomationProperties.Name="Your camera" />
+                </Border>
 
                 <!-- A note -->
                 <!-- A note: shown a few seconds each time it changes. -->

@@ -34,5 +34,15 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>cardinald.exe</Link>
     </None>
+    <!-- VP8 for video calls (native/vpx/build.sh), with libvpx's licence. -->
+    <None Include="$(ProjectDir)cardinal_vpx.dll" Condition="Exists('$(ProjectDir)cardinal_vpx.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>cardinal_vpx.dll</Link>
+    </None>
+    <None Include="..\..\native\vpx\libvpx-LICENSE.txt;..\..\native\vpx\libvpx-PATENTS.txt"
+          Condition="Exists('$(ProjectDir)cardinal_vpx.dll')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
   </ItemGroup>
 </Project>

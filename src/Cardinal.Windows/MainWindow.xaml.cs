@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Cardinal.Core;
 using Microsoft.Toolkit.Uwp.Notifications;
@@ -29,6 +31,12 @@ public partial class MainWindow : Window
     private bool pinned = true;
     private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer devicesAgain = new() { Interval = TimeSpan.FromSeconds(5) };
+    /// <summary>The call's pictures are drawn about as often as they come, while it has video.</summary>
+    private readonly DispatcherTimer drawing = new() { Interval = TimeSpan.FromMilliseconds(1000.0 / CallVideo.Fps) };
+    private WriteableBitmap? theirs, mine;
+    private DateTime theirsLast;
+    /// <summary>Why the camera could not be used, for the rest of the call.</summary>
+    private string? cameraTrouble;
 
     public MainWindow()
     {
@@ -43,6 +51,8 @@ public partial class MainWindow : Window
             SeenDevicesIn = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window"),
         };
+        // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
+        model.VideoHere = Vpx.Available;
         DataContext = model;
         notices = new Notices(service, new Toasts(), System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
@@ -76,7 +86,8 @@ public partial class MainWindow : Window
         };
         devicesAgain.Start();
         model.Opening += OnOpening;
-        listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? "";
+        listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? cameraTrouble ?? "";
+        drawing.Tick += (_, _) => DrawVideo();
         Activated += (_, _) =>
         {
             model.Looking = true;
@@ -245,8 +256,13 @@ public partial class MainWindow : Window
         {
             try
             {
-                sound = await Sound.StartAsync(service, model.CallInGroup);
+                sound = await Sound.StartAsync(service, model.CallInGroup, model.CallHasVideo);
                 listening.Start();
+                if (sound.Video != null)
+                {
+                    theirsLast = DateTime.MinValue;
+                    drawing.Start();
+                }
             }
             catch (IOException)
             {
@@ -255,8 +271,15 @@ public partial class MainWindow : Window
             return;
         }
         listening.Stop();
+        drawing.Stop();
         CallTrouble.Text = "";
         Mute.IsChecked = false;
+        CameraButton.IsChecked = false;
+        cameraTrouble = null;
+        TheirVideo.Source = null;
+        TheirCameraOff.Visibility = Visibility.Visible;
+        MyVideo.Source = null;
+        MyVideoShown.Visibility = Visibility.Collapsed;
         if (sound != null)
         {
             await sound.DisposeAsync();
@@ -651,6 +674,65 @@ public partial class MainWindow : Window
             sound.Muted = Mute.IsChecked == true;
         }
         Mute.Content = Mute.IsChecked == true ? "Unmute" : "Mute";
+    }
+
+    private void OnCamera(object sender, RoutedEventArgs e)
+    {
+        if (sound?.Video is { } video)
+        {
+            video.Camera = CameraButton.IsChecked == true;
+            if (video.Camera)
+            {
+                cameraTrouble = null;
+            }
+        }
+    }
+
+    /// <summary>Their newest picture in place, this person's in the corner, and what went wrong.</summary>
+    private void DrawVideo()
+    {
+        if (sound?.Video is not { } video)
+        {
+            return;
+        }
+        if (video.TakeTheirs() is { } t)
+        {
+            Draw(ref theirs, t);
+            TheirVideo.Source = theirs;
+            TheirCameraOff.Visibility = Visibility.Collapsed;
+            theirsLast = DateTime.UtcNow;
+        }
+        else if (DateTime.UtcNow - theirsLast > TimeSpan.FromSeconds(2) && TheirVideo.Source != null)
+        {
+            // Nothing for a while: their camera went off.
+            TheirVideo.Source = null;
+            TheirCameraOff.Visibility = Visibility.Visible;
+        }
+        if (video.TakeMine() is { } m)
+        {
+            Draw(ref mine, m);
+            MyVideo.Source = mine;
+            MyVideoShown.Visibility = model.Page == CorePage.Call ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else if (!video.Camera)
+        {
+            MyVideoShown.Visibility = Visibility.Collapsed;
+        }
+        if (video.TakeTrouble() is { } trouble)
+        {
+            CameraButton.IsChecked = false;
+            cameraTrouble = trouble;
+            CallTrouble.Text = sound.Trouble ?? trouble;
+        }
+    }
+
+    private static void Draw(ref WriteableBitmap? bitmap, Picture p)
+    {
+        if (bitmap == null || bitmap.PixelWidth != p.Width || bitmap.PixelHeight != p.Height)
+        {
+            bitmap = new WriteableBitmap(p.Width, p.Height, 96, 96, PixelFormats.Bgra32, null);
+        }
+        bitmap.WritePixels(new Int32Rect(0, 0, p.Width, p.Height), p.Bgra, p.Width * 4, 0);
     }
 
     private async void OnRename(object sender, RoutedEventArgs e) => await model.RenameAsync();
