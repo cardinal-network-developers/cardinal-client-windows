@@ -12,6 +12,7 @@
         <local:ShownIfNone x:Key="ShownIfNone" />
         <local:SideOf x:Key="SideOf" />
         <local:PictureBrush x:Key="PictureBrush" />
+        <local:Not x:Key="Not" />
         <!-- A check box that says when it is turned, looking as every other does. -->
         <Style TargetType="local:Choice" BasedOn="{StaticResource {x:Type CheckBox}}" />
         <Style x:Key="Dim" TargetType="TextBlock">
@@ -240,6 +241,9 @@
                                 <!-- A group anyone can read says so. -->
                                 <TextBlock Text="{Binding Current.PublicLine}" Style="{StaticResource Small}"
                                            Visibility="{Binding Current.PublicLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                <!-- Their guardians recovered them: said quietly, in the service's words. -->
+                                <TextBlock Text="{Binding RecoveredLine}" Style="{StaticResource Small}"
+                                           Visibility="{Binding RecoveredLine, Converter={StaticResource ShownIfAny}}" />
                             </StackPanel>
                         </DockPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
@@ -539,56 +543,145 @@
                                    Style="{StaticResource Small}" Margin="0,8,0,4" />
                         <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
 
-                        <!-- Guardians: this person's own, a recovery of theirs under way, and the people they guard. -->
+                        <!-- Guardians: this person's own, a change or a recovery of theirs under way, and
+                             the people they guard, as the service says them (D77-D80). -->
                         <StackPanel Visibility="{Binding HasGuardians, Converter={StaticResource ShownIfAny}}">
                             <TextBlock Text="Guardians" Style="{StaticResource Heading}" Margin="0,22,0,4" />
-                            <TextBlock Text="{Binding GuardiansLine}" Style="{StaticResource Dim}" Margin="0,0,0,8" />
-                            <Button Content="Choose guardians…" HorizontalAlignment="Left" Click="OnChooseGuardians"
-                                    Visibility="{Binding NoGuardians, Converter={StaticResource ShownIfAny}}" />
-                            <ItemsControl ItemsSource="{Binding MyRecoveries}">
+                            <TextBlock Text="{Binding GuardiansLine}" Style="{StaticResource Dim}" Margin="0,0,0,6" />
+                            <TextBlock Text="{Binding ReadyLine}" Style="{StaticResource Dim}" Margin="0,0,0,6"
+                                       Visibility="{Binding ReadyLine, Converter={StaticResource ShownIfAny}}" />
+                            <ItemsControl ItemsSource="{Binding OwnChanges}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,8,0,0">
-                                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap" Foreground="#FFB3261E" />
+                                        <StackPanel Margin="0,4,0,4">
+                                            <TextBlock Text="{Binding Line}" Style="{StaticResource Dim}" />
+                                            <TextBlock Text="{Binding Objected}" Style="{StaticResource Dim}" Margin="0,4,0,0"
+                                                       Visibility="{Binding Objected, Converter={StaticResource ShownIfAny}}" />
                                             <Button Content="It is not me" HorizontalAlignment="Left" Margin="0,6,0,0"
-                                                    Click="OnNotMe" Tag="{Binding}"
+                                                    Click="OnNotMe" Tag="{Binding Fingerprint}" ToolTip="If you did not ask for this change"
                                                     Visibility="{Binding CanObject, Converter={StaticResource ShownIfAny}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="People you guard" Style="{StaticResource Heading}" Margin="0,18,0,4"
-                                       Visibility="{Binding Guarding.Count, Converter={StaticResource ShownIfAny}}" />
-                            <ItemsControl ItemsSource="{Binding Guarding}">
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Content="Ask someone to be a guardian…" Click="OnAskGuardians" Margin="0,0,8,0" />
+                                <Button Content="{Binding ChooseButton}" Click="OnChooseGuardians" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding FrozenLine}" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,8,0,0"
+                                       Visibility="{Binding FrozenLine, Converter={StaticResource ShownIfAny}}" />
+                            <ItemsControl ItemsSource="{Binding MyRecoveries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,6">
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" Content="Help them recover" Click="OnHelpRecover"
-                                                        Tag="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                        ToolTip="Give them a code for their new device"
-                                                        AutomationProperties.Name="{Binding Name, StringFormat=Help {0} recover}" />
-                                                <TextBlock Text="{Binding Line}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                            </DockPanel>
-                                            <ItemsControl ItemsSource="{Binding Recoveries}" Margin="16,0,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,6,0,0">
-                                                            <TextBlock Text="{Binding Line}" Style="{StaticResource Dim}" />
-                                                            <DockPanel Margin="0,4,0,0"
-                                                                       Visibility="{Binding CanAct, Converter={StaticResource ShownIfAny}}">
-                                                                <Button DockPanel.Dock="Right" Content="{Binding Action}" Style="{StaticResource Accent}"
-                                                                        Click="OnGuard" Tag="{Binding}" Margin="8,0,0,0" MinWidth="90" />
-                                                                <TextBox AutomationProperties.Name="The code they read you" />
-                                                            </DockPanel>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Warning}" Value="True">
+                                                                <Setter Property="Foreground" Value="#FFB3261E" />
+                                                                <Setter Property="Opacity" Value="1" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Objected}" Style="{StaticResource Dim}" Margin="0,4,0,0"
+                                                       Visibility="{Binding Objected, Converter={StaticResource ShownIfAny}}" />
+                                            <Button Content="It is not me" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                                    Click="OnNotMe" Tag="{Binding Fingerprint}"
+                                                    Visibility="{Binding CanObject, Converter={StaticResource ShownIfAny}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <StackPanel Visibility="{Binding GuardsAnyone, Converter={StaticResource ShownIfAny}}">
+                                <TextBlock Text="People you guard" Style="{StaticResource Heading}" Margin="0,18,0,4" />
+                                <ItemsControl ItemsSource="{Binding GuardRequests}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,6">
+                                                <Button DockPanel.Dock="Right" Content="Accept" Style="{StaticResource Accent}"
+                                                        Click="OnAcceptGuarding" Tag="{Binding}" Margin="10,0,0,0"
+                                                        VerticalAlignment="Center" MinWidth="90"
+                                                        AutomationProperties.Name="{Binding AcceptName}" />
+                                                <TextBlock Text="{Binding Line}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding AcceptedGuarding}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Style="{StaticResource Dim}" Margin="0,4" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Guarding}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,6">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="Recovery invitation…" Click="OnRecoveryInvitation"
+                                                            Tag="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                            ToolTip="{Binding InviteTip}"
+                                                            AutomationProperties.Name="{Binding InviteName}" />
+                                                    <TextBlock Text="{Binding Line}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                                <StackPanel Margin="16,4,0,0">
+                                                    <TextBlock Text="{Binding Copy}" Style="{StaticResource Small}" Margin="0,0,0,4"
+                                                               Visibility="{Binding Copy, Converter={StaticResource ShownIfAny}}" />
+                                                    <ItemsControl ItemsSource="{Binding Recoveries}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Margin="0,6,0,0">
+                                                                    <TextBlock Text="{Binding Shows}" Style="{StaticResource Dim}"
+                                                                               Visibility="{Binding Shows, Converter={StaticResource ShownIfAny}}" />
+                                                                    <TextBlock Text="{Binding State}" TextWrapping="Wrap" />
+                                                                    <TextBlock Text="{Binding Objected}" TextWrapping="Wrap" Foreground="#FFB3261E"
+                                                                               Visibility="{Binding Objected, Converter={StaticResource ShownIfAny}}" />
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                        <Button Content="{Binding Button}" Style="{StaticResource Accent}"
+                                                                                Click="OnHeed" Tag="{Binding}" Margin="0,0,8,0" MinWidth="90"
+                                                                                Visibility="{Binding CanAct, Converter={StaticResource ShownIfAny}}" />
+                                                                        <Button Content="Never confirm this one…" Click="OnNever" Tag="{Binding}"
+                                                                                Visibility="{Binding CanNever, Converter={StaticResource ShownIfAny}}" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,6,0,0"
+                                                               Visibility="{Binding Warning, Converter={StaticResource ShownIfAny}}" />
+                                                    <ItemsControl ItemsSource="{Binding Never}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding}" Style="{StaticResource Small}" Margin="0,4,0,0" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <ItemsControl ItemsSource="{Binding Changes}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Margin="0,6,0,0">
+                                                                    <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
+                                                                    <TextBlock Text="{Binding Objected}" TextWrapping="Wrap" Foreground="#FFB3261E"
+                                                                               Visibility="{Binding Objected, Converter={StaticResource ShownIfAny}}" />
+                                                                    <Button Content="{Binding Button}" Style="{StaticResource Accent}"
+                                                                            HorizontalAlignment="Left" Margin="0,4,0,0"
+                                                                            Click="OnConfirmChange" Tag="{Binding}"
+                                                                            Visibility="{Binding CanConfirm, Converter={StaticResource ShownIfAny}}" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -758,6 +851,8 @@
                     <Button Content="This is my first device" Style="{StaticResource Accent}" Click="OnFirstDevice"
                             HorizontalAlignment="Stretch" Margin="0,0,0,8" />
                     <Button Content="I already use Cardinal on another device" Click="OnJoin" HorizontalAlignment="Stretch" />
+                    <Button Content="{x:Static core:Recovery.Lost}" Click="OnLost" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                            Background="Transparent" BorderThickness="0" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Words}">
                     <TextBlock Text="Write these 24 words down" Style="{StaticResource Title}" />
@@ -799,6 +894,109 @@
                              AutomationProperties.Name="The code to type" />
                     <TextBlock Text="{Binding PairingAt}" Style="{StaticResource Small}" Margin="0,8,0,0"
                                Visibility="{Binding PairingAt, Converter={StaticResource ShownIfAny}}" />
+                </StackPanel>
+
+                <!-- Lost every device and the words: guardians give the person back. -->
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Recover}">
+                    <TextBlock Text="Back with your guardians' help" Style="{StaticResource Title}" />
+                    <TextBlock Text="{x:Static core:Recovery.AskingHow}" Style="{StaticResource Dim}" Margin="0,4,0,14" />
+                    <TextBox x:Name="RecoverInvitation" Margin="0,0,0,10" KeyDown="OnRecoverInvitationKey"
+                             AutomationProperties.Name="A guardian's recovery invitation" />
+                    <Button Content="Start" Style="{StaticResource Accent}" Click="OnRecoverStart" HorizontalAlignment="Stretch" />
+                    <Button Content="{x:Static core:Recovery.Here}" Click="OnGuardianHereFirst" HorizontalAlignment="Stretch"
+                            Margin="0,8,0,0" ToolTip="{x:Static core:Recovery.HereTip}" />
+                    <TextBlock Text="{Binding RecoverSaid}" Style="{StaticResource Dim}" Margin="0,8,0,0"
+                               Visibility="{Binding RecoverSaid, Converter={StaticResource ShownIfAny}}" />
+                    <Button Content="Back" Click="OnRecoverBack" HorizontalAlignment="Left" Margin="0,8,0,0"
+                            Background="Transparent" BorderThickness="0" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Reading}">
+                    <TextBlock Text="Read these words to each guardian" Style="{StaticResource Title}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Static core:Recovery.ReadHow}" Style="{StaticResource Dim}" Margin="0,4,0,14" />
+                    <TextBox Text="{Binding Fingerprint, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="26"
+                             BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Focusable="False"
+                             AutomationProperties.Name="The five words" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding RecoverySteps}" Margin="0,0,0,12">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Mark}" Width="22"
+                                               FontFamily="Segoe UI Symbol" AutomationProperties.Name="" />
+                                    <TextBlock Text="{Binding Words}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Opacity" Value="0.7" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Done}" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- Once it is in effect: when the devices were lost, where it removes any, and Finish. -->
+                    <StackPanel Visibility="{Binding Finishing, Converter={StaticResource ShownIfAny}}">
+                        <StackPanel Visibility="{Binding AsksWhenLost, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="When did you lose your devices?" Style="{StaticResource Heading}" Margin="0,0,0,4" />
+                            <TextBlock Text="{x:Static core:Recovery.LostHow}" Style="{StaticResource Dim}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="LostWhen" ItemsSource="{x:Static core:Recovery.LostWhen}" SelectedIndex="0"
+                                      Margin="0,0,0,10" AutomationProperties.Name="When did you lose your devices?" />
+                        </StackPanel>
+                        <Button Content="Finish" Style="{StaticResource Accent}" Click="OnRecoverFinish" HorizontalAlignment="Stretch"
+                                IsEnabled="{Binding RecoveryBusy, Converter={StaticResource Not}}" />
+                    </StackPanel>
+                    <TextBox Text="{Binding FinishSaid, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                             TextWrapping="Wrap" Opacity="0.7" Margin="0,8,0,0" AutomationProperties.Name="What the service said"
+                             Visibility="{Binding FinishSaid, Converter={StaticResource ShownIfAny}}" />
+                    <Separator Margin="0,12" />
+                    <TextBlock Text="Another guardian" Style="{StaticResource Heading}" Margin="0,0,0,4" />
+                    <TextBlock Text="{x:Static core:Recovery.AnotherHow}" Style="{StaticResource Dim}" Margin="0,0,0,8" />
+                    <DockPanel IsEnabled="{Binding MoreGuardians}">
+                        <Button DockPanel.Dock="Right" Content="Add" Click="OnAnotherGuardian" Margin="8,0,0,0" MinWidth="70" />
+                        <TextBox x:Name="AnotherInvitation" AutomationProperties.Name="Another guardian's recovery invitation" />
+                    </DockPanel>
+                    <Button Content="{x:Static core:Recovery.InviteHere}" Click="OnGuardianHere" HorizontalAlignment="Left"
+                            Margin="0,8,0,0" IsEnabled="{Binding MoreGuardians}" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=Back}">
+                    <TextBlock Text="You are back. Write down your new words" Style="{StaticResource Title}" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,14" Text="{x:Static core:Recovery.BackSays}" />
+                    <ItemsControl ItemsSource="{Binding NewWords}" FontFamily="Consolas" Margin="0,0,0,14">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <Button Content="I have written them down" Style="{StaticResource Accent}" Click="OnNewWordsWritten"
+                            HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding Step, Converter={StaticResource ShownOn}, ConverterParameter=PairAgain}">
+                    <TextBlock Text="Pair your other devices again" Style="{StaticResource Title}" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,14" Text="{x:Static core:Recovery.PairHow}" />
+                    <ItemsControl ItemsSource="{Binding PairList}" Margin="8,0,0,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Key}" FontFamily="Consolas" Style="{StaticResource Small}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding SetAside}" Margin="8,0,0,14">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource Small}" Margin="0,2" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Done" Style="{StaticResource Accent}" Click="OnPairedAgain" HorizontalAlignment="Stretch" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>

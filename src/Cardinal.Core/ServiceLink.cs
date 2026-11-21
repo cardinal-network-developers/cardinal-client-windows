@@ -7,7 +7,14 @@ using System.Text.Json.Nodes;
 namespace Cardinal.Core;
 
 /// <summary>The service said no. The message is meant for the person.</summary>
-public class ServiceError(string message) : Exception(message);
+public class ServiceError(string message) : Exception(message)
+{
+    /// <summary>The recovery words would let the same request through (`needs_words`).</summary>
+    public bool NeedsWords { get; init; }
+
+    /// <summary>An `accept` of a new device's recovery invitation needs whom it is for (`needs_for`).</summary>
+    public bool NeedsFor { get; init; }
+}
 
 /// <summary>
 /// Cardinal's channel on this computer was made by another account, so
@@ -101,7 +108,11 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
         var reply = JsonNode.Parse(line)?.AsObject() ?? throw new ServiceError("no answer");
         if (reply["ok"]?.GetValue<bool>() != true)
         {
-            throw new ServiceError(reply["error"]?.GetValue<string>() ?? "no answer");
+            throw new ServiceError(reply["error"]?.GetValue<string>() ?? "no answer")
+            {
+                NeedsWords = reply["needs_words"] is JsonValue w && w.TryGetValue<bool>(out var words) && words,
+                NeedsFor = reply["needs_for"] is JsonValue f && f.TryGetValue<bool>(out var whom) && whom,
+            };
         }
         return reply;
     }

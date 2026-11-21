@@ -88,7 +88,10 @@ public sealed class Daemon : IDisposable
 
     public void Dispose()
     {
-        process.Kill();
+        if (!process.HasExited)
+        {
+            process.Kill();
+        }
         process.WaitForExit();
     }
 }
@@ -123,8 +126,8 @@ public class LiveTest(ITestOutputHelper output)
         throw new TimeoutException(what);
     }
 
-    /// <summary>Sets up a person the way the window does.</summary>
-    private static async Task SetUp(AppModel app, Daemon d, string name)
+    /// <summary>Sets up a person the way the window does; their 24 words.</summary>
+    private static async Task<string> SetUp(AppModel app, Daemon d, string name)
     {
         await app.RefreshAsync();
         Assert.Equal(Page.Setup, app.Page);
@@ -142,6 +145,7 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => { await app.RefreshAsync(); return app.Page != Page.Setup; }, "setup");
         await Task.Yield();
         _ = d;
+        return string.Join(" ", words);
     }
 
     /// <summary>
@@ -1366,6 +1370,408 @@ public class LiveTest(ITestOutputHelper output)
         await ana.SendAsync("hello ben");
         await Until(async () => { await ben.RefreshAsync(); return ben.Messages.Any(m => m.Text == "hello ben"); }, "ben has it");
         Assert.Null(ben.Messages.Single().Writer);
+    }
+
+    /// <summary>
+    /// A whole recovery through two guardians who are strangers to each
+    /// other, with no host (D77-D80), as the windows do it. Ana asks Bo and
+    /// Cy; each accepts under People you guard; she names them (2 of 2, a 4 s
+    /// wait), and each comes to hold a sealed copy of her account. Her one
+    /// device is then gone. A new device, from the welcome page ("I lost my
+    /// devices…"), makes an invitation for Cy, who is there, before it knows
+    /// whom it recovers; Cy takes it up and says whom it is for. Bo's
+    /// recovery invitation is added. Bo agrees and confirms after the
+    /// warning, with the five words, refused without "I understand" or with
+    /// other words; Cy too. The new device shows how far it has come, asks
+    /// when the devices were lost, and Finish makes it Ana's: new words, her
+    /// contacts back, her old words dead, and her lost device to pair again.
+    /// Bo's About Ana says, quietly, that her guardians recovered her.
+    /// </summary>
+    [SkippableFact]
+    public async Task AWholeRecoveryThroughTwoGuardiansWhoAreStrangers()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Bo");
+        using var c = new Daemon(root, "Cy");
+        var ana = new AppModel(a.Link);
+        var bo = new AppModel(b.Link);
+        var cy = new AppModel(c.Link);
+        try
+        {
+            var words = await SetUp(ana, a, "Ana");
+            await SetUp(bo, b, "Bo");
+            await SetUp(cy, c, "Cy");
+            foreach (var g in new[] { bo, cy })
+            {
+                await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+                await g.UseInvitationAsync(ana.Invitation);
+            }
+            await Until(async () => (await ana.TrustedAsync()).Count == 2, "Ana meets Bo and Cy", 30);
+            var trusted = await ana.TrustedAsync();
+            string Called(string who) => trusted.Single(n => n.StartsWith(who, StringComparison.OrdinalIgnoreCase));
+
+            // Ana asks both in the window; each accepts in theirs.
+            ana.Show(Page.Devices);
+            await Settled(ana);
+            Assert.Equal(Guardians.None, ana.GuardiansLine);
+            Assert.Equal("Choose guardians…", ana.ChooseButton);
+            foreach (var who in new[] { "Bo", "Cy" })
+            {
+                Assert.Equal("Ask", Guardians.AskState(Called(who), await ana.MyGuardiansAsync()));
+                Assert.Null(await ana.AskGuardianAsync(Called(who)));
+            }
+            Assert.Equal("Asked", Guardians.AskState(Called("Bo"), await ana.MyGuardiansAsync()));
+            foreach (var g in new[] { bo, cy })
+            {
+                g.Show(Page.Devices);
+                await Until(async () => { await g.RefreshAsync(); return g.GuardRequests.Count == 1; }, "asked", 30);
+                Assert.True(g.GuardsAnyone);
+                var asked = g.GuardRequests.Single();
+                Assert.StartsWith("Ana asked you to be their guardian.", asked.Line);
+                await g.AcceptGuardingAsync(asked);
+                Assert.Equal("You accepted. Ana can now choose you as a guardian.", g.Note);
+                await Settled(g);
+                Assert.Equal(["You accepted guarding Ana. They have not chosen you yet."], g.AcceptedGuarding);
+            }
+            await Until(async () =>
+            {
+                await ana.RefreshAsync();
+                return ana.ReadyLine.StartsWith("Accepted, and can be chosen: ") && !ana.ReadyLine.Contains("Asked");
+            }, "both ready", 30);
+            Assert.Equal("accepted", Guardians.ChooseNote(Called("Cy"), await ana.MyGuardiansAsync()));
+
+            // Named with a short wait, through the service, as the dialog
+            // offers days only.
+            await Until(async () =>
+            {
+                var set = Guardians.Set([Called("Bo"), Called("Cy")], 2, 1, words);
+                set["delay"] = 4;
+                try
+                {
+                    return (await a.Link.AskAsync(set))["pending"]?.GetValue<bool>() == false;
+                }
+                catch (ServiceError)
+                {
+                    return false;
+                }
+            }, "Ana names Bo and Cy", 60);
+            await Settled(ana);
+            Assert.Equal("Change guardians…", ana.ChooseButton);
+            Assert.EndsWith("all of them, can give you back who you are, after 4 seconds.", ana.GuardiansLine);
+            // In touch as contacts, each guardian takes her account, sealed.
+            foreach (var (g, who) in new[] { (bo, "Bo"), (cy, "Cy") })
+            {
+                await Until(async () =>
+                {
+                    a.Cli("say", Called(who), "you guard me now");
+                    await g.RefreshAsync();
+                    return g.Guarding.SingleOrDefault()?.Copy != null;
+                }, $"{who} holds her account", 90);
+                Assert.Equal("Ana: one of 2 guardians, any 2 of them after 4 seconds.", g.Guarding.Single().Line);
+            }
+            var strangers = (await bo.TrustedAsync()).Concat(await cy.TrustedAsync()).ToList();
+            Assert.Equal(["Ana", "Ana"], strangers.Select(n => n[..3]).ToList());
+            var anaStatus = await a.Link.AskAsync(Request.Make("status"));
+            var anaId = anaStatus["identity_id"]!.GetValue<string>();
+            var anaDevice = anaStatus["devices"]!.AsArray().First(d => d?["this"]?.GetValue<bool>() == true)!["name"]!
+                .GetValue<string>();
+            a.Dispose();
+
+            // A new device, with Cy beside it, from the welcome page.
+            using var n = new Daemon(root, "New");
+            var fresh = new AppModel(n.Link);
+            await fresh.RefreshAsync();
+            Assert.Equal((Page.Setup, SetupStep.Start), (fresh.Page, fresh.Step));
+            await fresh.LostAsync();
+            Assert.Equal(SetupStep.Recover, fresh.Step);
+            var here = await fresh.InviteGuardianHereAsync(first: true);
+            Assert.StartsWith("cardinal:", here);
+            Assert.Equal(SetupStep.Reading, fresh.Step);
+            Assert.Null((await n.Link.AskAsync(Request.Make("recover")))["identity"]?.GetValue<string>());
+            string? whom = null;
+            cy.AskingWhom += code => whom = code;
+            cy.Show(Page.Add);
+            await cy.UseInvitationAsync(here!);
+            Assert.Equal(here, whom);
+            Assert.Equal(["Ana"], await cy.GuardedNamesAsync());
+            Assert.Null(await cy.AcceptForAsync(here!, "Ana"));
+            Assert.Equal(Guardians.RecoveryFor("Ana"), cy.Note);
+            await Until(async () =>
+                (await n.Link.AskAsync(Request.Make("recover")))["identity"]?.GetValue<string>() is { } id
+                && anaId.StartsWith(id[..16]), "the new device learns it recovers Ana", 60);
+            Assert.DoesNotContain(await cy.TrustedAsync(), x => x.Contains("ecover"));
+            await Until(async () =>
+            {
+                await fresh.PollRecoveryAsync();
+                return fresh.RecoverySteps.Count == 6 && fresh.RecoverySteps[1].Done;
+            }, "Cy's device proposes it", 60);
+            var fp = fresh.Fingerprint;
+            Assert.Equal(5, fp.Split(' ').Length);
+            Assert.Equal("1 guardian is in touch.", fresh.RecoverySteps[0].Words);
+            Assert.False(fresh.Finishing);
+            Assert.True(fresh.MoreGuardians);
+
+            // Bo, elsewhere, gives an invitation, which the new device adds.
+            await Until(async () => { await bo.RefreshAsync(); return bo.Guarding.Count == 1; }, "Bo guards Ana");
+            var invitation = await bo.RecoveryInvitationAsync(bo.Guarding.Single());
+            Assert.StartsWith("cardinal:", invitation);
+            Assert.True(await fresh.AddGuardianAsync(invitation!));
+            Assert.Equal(Recovery.AnotherHasIt, fresh.FinishSaid);
+            await Until(async () =>
+            {
+                await fresh.PollRecoveryAsync();
+                return fresh.RecoverySteps[0].Words == "2 guardians are in touch.";
+            }, "the new device is in touch with both", 60);
+
+            // Each agrees after the warning, with the five words read out.
+            async Task<GuardedRecovery> Shown(AppModel g, Func<GuardedRecovery, bool> ready, string what)
+            {
+                GuardedRecovery? r = null;
+                if (g.Page != Page.Devices)
+                {
+                    g.Show(Page.Devices);
+                }
+                await Until(async () =>
+                {
+                    await g.RefreshAsync();
+                    r = g.Guarding.SingleOrDefault()?.Recoveries.SingleOrDefault();
+                    return r != null && r.Fingerprint == fp && ready(r);
+                }, what, 60);
+                return r!;
+            }
+            var seen = await Shown(bo, r => r.Action == Heed.Endorse, "Bo's device sees it");
+            Assert.Equal($"The new device shows “{fp}”.", seen.Shows);
+            var caution = seen.Caution ?? await bo.CautionAsync("Ana");
+            Assert.False(string.IsNullOrWhiteSpace(caution));
+            Assert.Equal(caution, await bo.CautionAsync("Ana"));
+            Assert.NotNull(await bo.HeedAsync(Heed.Endorse, "Ana", false, fp, null));
+            var wrong = await bo.HeedAsync(Heed.Endorse, "Ana", true, "abandon ability able about above", null);
+            Assert.NotNull(wrong);
+            output.WriteLine($"other words: {wrong}");
+            // Read out loud and typed as heard: capitals and dashes do not matter.
+            Assert.Null(await bo.HeedAsync(Heed.Endorse, "Ana", true, fp.ToUpperInvariant().Replace(' ', '-'), null));
+            Assert.Equal("You agreed to Ana's recovery.", bo.Note);
+            await Shown(cy, r => r.Action == Heed.Endorse, "Cy's device sees it");
+            Assert.Null(await cy.HeedAsync(Heed.Endorse, "Ana", true, fp, null));
+            await Until(async () =>
+            {
+                await fresh.PollRecoveryAsync();
+                return fresh.RecoverySteps[2].Done;
+            }, "the new device sees both agreed", 60);
+            Assert.Equal("Agreed: 2 of the 2 needed.", fresh.RecoverySteps[2].Words);
+
+            // After the wait, each confirms.
+            foreach (var (g, who) in new[] { (bo, "Bo"), (cy, "Cy") })
+            {
+                await Shown(g, r => r.Action == Heed.Confirm, $"{who} may confirm");
+                Assert.NotNull(await g.HeedAsync(Heed.Confirm, "Ana", false, fp, null));
+                Assert.Null(await g.HeedAsync(Heed.Confirm, "Ana", true, fp, null));
+            }
+            await Until(async () =>
+            {
+                await fresh.PollRecoveryAsync();
+                return fresh.Finishing && fresh.RecoveryHeld;
+            }, "in effect, the account given back", 90);
+            Assert.All(fresh.RecoverySteps, s => Assert.True(s.Done));
+            Assert.False(fresh.MoreGuardians);
+            Assert.True(fresh.AsksWhenLost);
+
+            // Within the last hour; Finish makes the device Ana's.
+            await fresh.FinishRecoveryAsync(1, withoutAccount: false);
+            Assert.Equal(SetupStep.Back, fresh.Step);
+            Assert.Equal(24, fresh.NewWords.Count);
+            var status = await n.Link.AskAsync(Request.Make("status"));
+            Assert.Equal(anaId, status["identity_id"]!.GetValue<string>());
+            // The window stays on the new words, though the device is hers already.
+            await fresh.RefreshAsync();
+            Assert.Equal((Page.Setup, SetupStep.Back), (fresh.Page, fresh.Step));
+            await Assert.ThrowsAsync<ServiceError>(() => n.Link.AskAsync(Request.Make("recovery-check", ("words", words))));
+            var again = fresh.NewWords.Select(w => w.Split(' ')[1]);
+            await n.Link.AskAsync(Request.Make("recovery-check", ("words", string.Join(" ", again))));
+            Assert.Contains(fresh.PairList, p => p.Name == anaDevice);
+            await fresh.NewWordsWrittenAsync();
+            Assert.Equal(SetupStep.PairAgain, fresh.Step);
+            await fresh.PairedAgainAsync();
+            Assert.Equal(SetupStep.Start, fresh.Step);
+            Assert.NotEqual(Page.Setup, fresh.Page);
+            await Until(async () =>
+            {
+                var back = await fresh.TrustedAsync();
+                return back.Count == 2;
+            }, "her contacts are back, from what her guardians held", 60);
+
+            // Bo is told, quietly, under her name.
+            await Until(async () =>
+            {
+                await bo.RefreshAsync();
+                var her = bo.People.FirstOrDefault(p => p.Name.StartsWith("Ana"));
+                if (her == null)
+                {
+                    return false;
+                }
+                bo.Show(Page.Chat, her);
+                await Settled(bo);
+                return bo.RecoveredLine.Length > 0;
+            }, "Bo's window says Ana was recovered", 60);
+            output.WriteLine(bo.RecoveredLine);
+            Assert.StartsWith("Ana was recovered by guardians they chose", bo.RecoveredLine);
+        }
+        finally
+        {
+            try
+            {
+                a.Dispose();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// A change of guardians and a recovery that is not hers, as the windows
+    /// show them (D77-D80). Ana's guardians are Bo and Cy (4 s wait); she
+    /// changes them to Bo and Di with no words, which waits for Bo and Cy: her
+    /// page shows the change with It is not me, Di's says she named him, and
+    /// Bo confirms after the warning, refused without "I understand". Then a
+    /// device that is not Ana's starts a recovery with Bo's invitation: Ana's
+    /// page warns of it and she says it is not her; Bo's shows it with the
+    /// objection, and he says never to confirm it.
+    /// </summary>
+    [SkippableFact]
+    public async Task AChangeOfGuardiansAndARecoveryThatIsNotHers()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Bo");
+        using var c = new Daemon(root, "Cy");
+        using var d = new Daemon(root, "Di");
+        var ana = new AppModel(a.Link);
+        var (bo, cy, di) = (new AppModel(b.Link), new AppModel(c.Link), new AppModel(d.Link));
+        var words = await SetUp(ana, a, "Ana");
+        foreach (var (g, name) in new[] { (bo, "Bo"), (cy, "Cy"), (di, "Di") })
+        {
+            await SetUp(g, g == bo ? b : g == cy ? c : d, name);
+            await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+            await g.UseInvitationAsync(ana.Invitation);
+        }
+        await Until(async () => (await ana.TrustedAsync()).Count == 3, "Ana meets them", 30);
+        var trusted = await ana.TrustedAsync();
+        string Called(string who) => trusted.Single(n => n.StartsWith(who, StringComparison.OrdinalIgnoreCase));
+        foreach (var (g, who) in new[] { (bo, "Bo"), (cy, "Cy"), (di, "Di") })
+        {
+            Assert.Null(await ana.AskGuardianAsync(Called(who)));
+            g.Show(Page.Devices);
+            await Until(async () => { await g.RefreshAsync(); return g.GuardRequests.Count == 1; }, $"{who} is asked", 30);
+            await g.AcceptGuardingAsync(g.GuardRequests.Single());
+        }
+        await Until(async () =>
+        {
+            var set = Guardians.Set([Called("Bo"), Called("Cy")], 2, 1, words);
+            set["delay"] = 4;
+            try
+            {
+                return (await a.Link.AskAsync(set))["pending"]?.GetValue<bool>() == false;
+            }
+            catch (ServiceError)
+            {
+                return false;
+            }
+        }, "Ana names Bo and Cy", 60);
+        await Until(async () => { await bo.RefreshAsync(); return bo.Guarding.Count == 1; }, "Bo guards her", 60);
+        await Until(async () => { await cy.RefreshAsync(); return cy.Guarding.Count == 1; }, "Cy guards her", 60);
+
+        // A device that is not hers starts a recovery with Bo's invitation.
+        var code = await bo.RecoveryInvitationAsync(bo.Guarding.Single());
+        using var x = new Daemon(root, "Someone");
+        var fp = (await x.Link.AskAsync(Request.Make("recover-start", ("code", code))))["fingerprint"]!.GetValue<string>();
+        ana.Show(Page.Devices);
+        try
+        {
+            await Until(async () =>
+            {
+                await ana.RefreshAsync();
+                return ana.MyRecoveries.Any(r => r.Fingerprint == fp && r.CanObject);
+            }, "Ana's page warns of it", 60);
+        }
+        catch (TimeoutException)
+        {
+            output.WriteLine("recover: " + (await x.Link.AskAsync(Request.Make("recover"))).ToJsonString());
+            output.WriteLine("bo: " + (await b.Link.AskAsync(Request.Make("guarding"))).ToJsonString());
+            output.WriteLine("di: " + (await d.Link.AskAsync(Request.Make("guarding"))).ToJsonString());
+            output.WriteLine("ana: " + (await a.Link.AskAsync(Request.Make("guardians"))).ToJsonString());
+            throw;
+        }
+        Assert.True(ana.MyRecoveries.Single(r => r.Fingerprint == fp).Warning);
+        await ana.ObjectAsync(fp);
+        Assert.Equal(Guardians.Objecting, ana.Note);
+        await Settled(ana);
+        Assert.Equal(Guardians.YouObjected, ana.MyRecoveries.Single(r => r.Fingerprint == fp).Objected);
+        GuardedRecovery? theirs = null;
+        await Until(async () =>
+        {
+            await bo.RefreshAsync();
+            theirs = bo.Guarding.Single().Recoveries.SingleOrDefault(r => r.Fingerprint == fp);
+            return theirs?.Objected != null;
+        }, "Bo sees she objected", 60);
+        Assert.True(theirs!.CanNever);
+        Assert.Null(await bo.NeverAsync("Ana", fp));
+        await Settled(bo);
+        Assert.Equal([$"You said never to confirm the recovery “{fp}”."], bo.Guarding.Single().Never);
+
+        // The change, chosen in the window with no words: Bo, kept, accepts again.
+        await b.Link.AskAsync(Request.Make("guarding-accept", ("who", "Ana")));
+        ana.Show(Page.Devices);
+        await Settled(ana);
+        var choosing = Guardians.ChoosingAs(await ana.MyGuardiansAsync());
+        Assert.False(choosing.AsksWords);
+        await Until(async () => await ana.ChooseGuardiansAsync([Called("Bo"), Called("Di")], 2, 1, null) == null,
+            "the change is asked for", 30);
+        Assert.Equal("Your guardians are asked to confirm the change.", ana.Note);
+        await Settled(ana);
+        var change = Assert.Single(ana.OwnChanges);
+        Assert.Contains($"A change of your guardians to {Called("Bo")} and {Called("Di")}, any 2 of them", change.Line);
+        Assert.True(change.CanObject);
+        Assert.StartsWith(Called("Bo"), ana.GuardiansLine);
+        Assert.Contains(Called("Cy"), ana.GuardiansLine);
+        await Until(async () =>
+        {
+            await di.RefreshAsync();
+            return di.AcceptedGuarding.Any(l => l.Contains("named you in a change"));
+        }, "Di is told she named him", 30);
+
+        // Bo confirms after the wait and the warning; Cy through the service.
+        GuardedChange? asked = null;
+        await Until(async () =>
+        {
+            await bo.RefreshAsync();
+            asked = bo.Guarding.Single().Changes.SingleOrDefault();
+            return asked?.CanConfirm == true;
+        }, "Bo may confirm the change", 60);
+        Assert.StartsWith("Ana asked to change their guardians: 2 guardians, any 2 of them after 1 day.", asked!.Line);
+        Assert.NotNull(await bo.HeedAsync(Heed.Change, "Ana", false, "", asked.Fingerprint));
+        Assert.Null(await bo.HeedAsync(Heed.Change, "Ana", true, "", asked.Fingerprint));
+        Assert.Equal("You confirmed Ana's change of guardians.", bo.Note);
+        await Until(async () =>
+        {
+            try
+            {
+                await c.Link.AskAsync(Request.Make("guarding-confirm-change", ("who", "Ana"), ("understood", true)));
+                return true;
+            }
+            catch (ServiceError)
+            {
+                return false;
+            }
+        }, "Cy confirms", 30);
+        await Until(async () =>
+        {
+            await ana.RefreshAsync();
+            return ana.OwnChanges.Count == 0 && ana.GuardiansLine.Contains(Called("Di"));
+        }, "her guardians are Bo and Di", 60);
     }
 
     private static double Strength(List<short> pcm, double hz)

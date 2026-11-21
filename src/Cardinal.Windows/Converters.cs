@@ -147,3 +147,11 @@ public sealed class Choice : System.Windows.Controls.CheckBox
         Turned?.Invoke(this, new RoutedEventArgs());
     }
 }
+
+/// <summary>True for false, and false for true.</summary>
+public sealed class Not : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
+}

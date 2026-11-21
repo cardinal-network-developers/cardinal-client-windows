@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool pinned = true;
     private readonly DispatcherTimer listening = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer devicesAgain = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer recoveryAgain = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     /// <summary>The call's pictures are drawn about as often as they come, while it has video.</summary>
     private readonly DispatcherTimer drawing = new() { Interval = TimeSpan.FromMilliseconds(1000.0 / CallVideo.Fps) };
     private WriteableBitmap? theirs, mine;
@@ -101,6 +102,11 @@ public partial class MainWindow : Window
             }
         };
         devicesAgain.Start();
+        // While the five words are on show, how far the recovery has come is
+        // asked again and again.
+        recoveryAgain.Tick += async (_, _) => await model.PollRecoveryAsync();
+        recoveryAgain.Start();
+        model.AskingWhom += OnAskingWhom;
         model.Opening += OnOpening;
         listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? cameraTrouble ?? "";
         drawing.Tick += (_, _) => DrawVideo();
@@ -993,36 +999,142 @@ public partial class MainWindow : Window
         DeviceAt.Clear();
     }
 
-    private void OnChooseGuardians(object sender, RoutedEventArgs e)
+    private async void OnAskGuardians(object sender, RoutedEventArgs e)
     {
-        new ChooseGuardiansWindow(model.CouldGuard(), model.ChooseGuardiansAsync) { Owner = this }.ShowDialog();
+        var trusted = await model.TrustedAsync();
+        var mine = await model.MyGuardiansAsync();
+        new AskGuardiansWindow(trusted, mine, model.AskGuardianAsync) { Owner = this }.ShowDialog();
+        await model.RefreshAsync();
     }
 
+    private async void OnChooseGuardians(object sender, RoutedEventArgs e)
+    {
+        var trusted = await model.TrustedAsync();
+        var mine = await model.MyGuardiansAsync();
+        new ChooseGuardiansWindow(trusted, mine, model.ChooseGuardiansAsync) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>It is not me: of a recovery of this person's, or a change of their guardians.</summary>
     private async void OnNotMe(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is MyRecovery r)
+        if ((sender as FrameworkElement)?.Tag is string fingerprint)
         {
-            await model.ObjectAsync(r);
+            await model.ObjectAsync(fingerprint);
         }
     }
 
-    private async void OnHelpRecover(object sender, RoutedEventArgs e)
+    private async void OnAcceptGuarding(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is Guarded g && await model.HelpRecoverAsync(g) is { } code)
+        if ((sender as FrameworkElement)?.Tag is GuardRequest r)
         {
-            new RecoveryCodeWindow(g.Name, code) { Owner = this }.ShowDialog();
+            await model.AcceptGuardingAsync(r);
         }
     }
 
-    /// <summary>Agree or Confirm, with the code typed beside it.</summary>
-    private async void OnGuard(object sender, RoutedEventArgs e)
+    private async void OnRecoveryInvitation(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: GuardedRecovery r, Parent: DockPanel row })
+        if ((sender as FrameworkElement)?.Tag is Guarded g && await model.RecoveryInvitationAsync(g) is { } code)
         {
-            var typed = row.Children.OfType<TextBox>().FirstOrDefault()?.Text ?? "";
-            await model.GuardAsync(r, typed);
+            new InvitationWindow("Recovery invitation", $"For {g.Name}'s new device", Guardians.InvitationSays(g.Name), code)
+            { Owner = this }.ShowDialog();
         }
     }
+
+    /// <summary>Agree… or Confirm…: the service's warning, "I understand", and the five words.</summary>
+    private void OnHeed(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is GuardedRecovery { Action: { } act } r)
+        {
+            new HeedWindow(act, r.Who, r.Caution, model.CautionAsync,
+                (understood, typed) => model.HeedAsync(act, r.Who, understood, typed, null)) { Owner = this }.ShowDialog();
+        }
+    }
+
+    private void OnConfirmChange(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is GuardedChange c)
+        {
+            new HeedWindow(Heed.Change, c.Who, c.Caution, model.CautionAsync,
+                (understood, typed) => model.HeedAsync(Heed.Change, c.Who, understood, typed, c.Fingerprint))
+            { Owner = this }.ShowDialog();
+        }
+    }
+
+    private void OnNever(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is GuardedRecovery r)
+        {
+            new NeverWindow(r.Who, r.Fingerprint, () => model.NeverAsync(r.Who, r.Fingerprint)) { Owner = this }.ShowDialog();
+        }
+    }
+
+    /// <summary>A new device's recovery invitation, taken up here: whom it is for, of those this person guards.</summary>
+    private async void OnAskingWhom(string code)
+    {
+        var guarded = await model.GuardedNamesAsync();
+        new WhomWindow(guarded, who => model.AcceptForAsync(code, who)) { Owner = this }.ShowDialog();
+    }
+
+    private async void OnLost(object sender, RoutedEventArgs e) => await model.LostAsync();
+
+    private void OnRecoverBack(object sender, RoutedEventArgs e) => model.RecoverBack();
+
+    private async void OnRecoverStart(object sender, RoutedEventArgs e)
+    {
+        if (await model.StartRecoveryAsync(RecoverInvitation.Text))
+        {
+            RecoverInvitation.Clear();
+        }
+    }
+
+    private void OnRecoverInvitationKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            OnRecoverStart(sender, e);
+        }
+    }
+
+    private async void OnAnotherGuardian(object sender, RoutedEventArgs e)
+    {
+        if (await model.AddGuardianAsync(AnotherInvitation.Text))
+        {
+            AnotherInvitation.Clear();
+        }
+    }
+
+    private void OnGuardianHereFirst(object sender, RoutedEventArgs e) => InviteGuardianHere(first: true);
+
+    private void OnGuardianHere(object sender, RoutedEventArgs e) => InviteGuardianHere(first: false);
+
+    /// <summary>An invitation made on this device for a guardian beside the person.</summary>
+    private async void InviteGuardianHere(bool first)
+    {
+        if (await model.InviteGuardianHereAsync(first) is { } code)
+        {
+            new InvitationWindow("For a guardian here", "For a guardian here with you", Recovery.HereSays, code)
+            { Owner = this }.ShowDialog();
+        }
+    }
+
+    private async void OnRecoverFinish(object sender, RoutedEventArgs e)
+    {
+        // What the service said last: no guardian gave the account back yet.
+        var without = false;
+        if (!model.RecoveryHeld)
+        {
+            if (new WithoutAccountWindow { Owner = this }.ShowDialog() != true)
+            {
+                return;
+            }
+            without = true;
+        }
+        await model.FinishRecoveryAsync(Math.Max(0, LostWhen.SelectedIndex), without);
+    }
+
+    private async void OnNewWordsWritten(object sender, RoutedEventArgs e) => await model.NewWordsWrittenAsync();
+
+    private async void OnPairedAgain(object sender, RoutedEventArgs e) => await model.PairedAgainAsync();
 
     private async void OnInvite(object sender, RoutedEventArgs e) =>
         await model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text);

@@ -7,7 +7,13 @@ namespace Cardinal.Core;
 
 public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call, Refused, Settings }
 
-public enum SetupStep { Start, Words, Check, Device, Pairing }
+/// <summary>
+/// The welcome page's steps: setting up, or adding this device; and, lost
+/// every device, back with guardians: Recover (a guardian's invitation),
+/// Reading (the five words, how far it has come, Finish), Back (the new
+/// words) and PairAgain.
+/// </summary>
+public enum SetupStep { Start, Words, Check, Device, Pairing, Recover, Reading, Back, PairAgain }
 
 /// <summary>
 /// What is on show. It holds what the service last said and asks again when
@@ -101,9 +107,17 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<Message> Messages { get; } = [];
     public ObservableCollection<FileEntry> Files { get; } = [];
     public ObservableCollection<Device> Devices { get; } = [];
-    /// <summary>Recoveries of this person's under way, and the people they guard.</summary>
+    /// <summary>Recoveries of this person's, changes of their guardians under way, and the people they guard.</summary>
     public ObservableCollection<MyRecovery> MyRecoveries { get; } = [];
+    public ObservableCollection<OwnChange> OwnChanges { get; } = [];
+    public ObservableCollection<GuardRequest> GuardRequests { get; } = [];
+    public ObservableCollection<string> AcceptedGuarding { get; } = [];
     public ObservableCollection<Guarded> Guarding { get; } = [];
+    /// <summary>A recovery on this device: how far it has come, the new words, and the devices to pair again.</summary>
+    public ObservableCollection<RecoveryStep> RecoverySteps { get; } = [];
+    public ObservableCollection<string> NewWords { get; } = [];
+    public ObservableCollection<PairAgain> PairList { get; } = [];
+    public ObservableCollection<string> SetAside { get; } = [];
     public ObservableCollection<string> RecoveryWords { get; } = [];
 
     public Page Page
@@ -549,6 +563,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Members.Clear();
         LeftTheGroup = "";
         Met = "";
+        RecoveredLine = "";
         RefuseAsks = "";
         StopDoing();
         SendNoFiles();
@@ -594,6 +609,19 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             if (status["identity"] == null)
             {
                 Page = Page.Setup;
+                // A recovery under way on this device goes on where it was.
+                if (Step == SetupStep.Start && await RecoverAsync() is { } now
+                    && (Guardians.True(now["under_way"]) || Guardians.True(now["finished"])) && Step == SetupStep.Start)
+                {
+                    await LostAsync();
+                }
+                return;
+            }
+            // Back with guardians' help, the person is shown their new words
+            // before anything else, though the device is theirs again already;
+            // a finish makes it theirs before it answers, so the five words stay too.
+            if (Page == Page.Setup && Step is SetupStep.Reading or SetupStep.Back or SetupStep.PairAgain)
+            {
                 return;
             }
             Sync = Words.Sync(status);
@@ -926,7 +954,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var reply = await service.AskAsync(Request.Make("contacts"));
         var them = reply["contacts"]!.AsArray().FirstOrDefault(c => c?["identity"]?.GetValue<string>() == id);
         Met = Words.Met(them?["met"]);
+        // Their guardians gave them back who they are: said quietly, in the
+        // service's words, under their name.
+        RecoveredLine = Guardians.Recovered(Current?.Name ?? "", them);
     }
+
+    /// <summary>Under the name of someone their guardians recovered, as the service says it (`recovered`).</summary>
+    public string RecoveredLine { get => recoveredLine; private set => Set(ref recoveredLine, value); }
+    private string recoveredLine = "";
 
     private async Task LoadFilesAsync()
     {
@@ -1647,11 +1682,40 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Uses an invitation; <paramref name="via"/> says how it came, which the service remembers.</summary>
     public async Task UseInvitationAsync(string code, string via = "pasted")
     {
-        if (await Do(() => service.AskAsync(Request.Make("accept", ("code", code.Trim()), ("via", via)))))
+        JsonObject reply;
+        try
         {
-            Note = "Connected.";
-            Show(Page.Nobody);
+            reply = await service.AskAsync(Request.Make("accept", ("code", code.Trim()), ("via", via)));
         }
+        // A new device's invitation made before it knew whom it recovers:
+        // this person, its guardian, says whom, of those they guard.
+        catch (ServiceError e) when (e.NeedsFor || e.Message.Contains("say whom"))
+        {
+            Note = e.Message;
+            AskingWhom?.Invoke(code.Trim());
+            return;
+        }
+        catch (ServiceError e)
+        {
+            Note = e.Message;
+            await RefreshAsync();
+            return;
+        }
+        catch (IOException)
+        {
+            Note = "Cardinal is not running";
+            return;
+        }
+        // The new device of someone this person guards: a recovery, not a
+        // contact, shown with the people they guard.
+        if (reply["recovery_of"] is JsonValue)
+        {
+            Note = Guardians.RecoveryOf;
+            await RefreshAsync();
+            return;
+        }
+        Note = "Connected.";
+        Show(Page.Nobody);
     }
 
     /// <summary>
@@ -1720,9 +1784,21 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string GuardiansLine { get => guardiansLine; private set => Set(ref guardiansLine, value); }
     private string guardiansLine = "";
 
-    /// <summary>No guardians yet: Choose guardians is offered.</summary>
-    public bool NoGuardians { get => noGuardians; private set => Set(ref noGuardians, value); }
-    private bool noGuardians;
+    /// <summary>Choose guardians…, or Change guardians… once there are some.</summary>
+    public string ChooseButton { get => chooseButton; private set => Set(ref chooseButton, value); }
+    private string chooseButton = "Choose guardians…";
+
+    /// <summary>Who accepted and can be chosen, and who was asked, as the service says.</summary>
+    public string ReadyLine { get => readyLine; private set => Set(ref readyLine, value); }
+    private string readyLine = "";
+
+    /// <summary>Said where the service says this identity is frozen.</summary>
+    public string FrozenLine { get => frozenLine; private set => Set(ref frozenLine, value); }
+    private string frozenLine = "";
+
+    /// <summary>Whether People you guard has anything: requests, those accepted, or people guarded.</summary>
+    public bool GuardsAnyone { get => guardsAnyone; private set => Set(ref guardsAnyone, value); }
+    private bool guardsAnyone;
 
     /// <summary>Whether the service has guardians at all (one before them does not).</summary>
     public bool HasGuardians { get => hasGuardians; private set => Set(ref hasGuardians, value); }
@@ -1743,61 +1819,402 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         HasGuardians = true;
         GuardiansLine = Guardians.Line(mine);
-        NoGuardians = !Guardians.Chosen(mine);
+        ChooseButton = Guardians.ChooseButton(mine);
+        ReadyLine = Guardians.Ready(mine);
+        FrozenLine = Guardians.IsFrozen(mine) ? Guardians.Frozen : "";
+        Replace(OwnChanges, Guardians.Changes(mine, DateTimeOffset.Now.ToUnixTimeMilliseconds()));
         Replace(MyRecoveries, Guardians.Mine(mine));
-        Replace(Guarding, Guardians.Guarding(theirs));
+        var requests = Guardians.Asked(theirs);
+        var accepted = Guardians.Accepted(theirs);
+        var people = Guardians.Guarding(theirs);
+        Replace(GuardRequests, requests);
+        Replace(AcceptedGuarding, accepted);
+        Replace(Guarding, people);
+        GuardsAnyone = requests.Count + accepted.Count + people.Count > 0;
+        // A wait that ends offers what it held back, then.
+        NextGuardianWait = Guardians.NextWait(theirs);
     }
 
-    /// <summary>The people who may be chosen as guardians: those this person trusts.</summary>
-    public List<string> CouldGuard() => People.Where(p => p.Trusted).Select(p => p.Name).ToList();
+    /// <summary>How long until a wait a guardian is shown ends, in ms, as last asked.</summary>
+    public long? NextGuardianWait { get; private set; }
 
-    /// <summary>Chooses guardians. Null if done, or what the service said is wrong.</summary>
-    public async Task<string?> ChooseGuardiansAsync(IReadOnlyList<string> who, int threshold, int days, string words)
+    /// <summary>The service's `guardians`, for the dialogs that choose and ask; null where it has none.</summary>
+    public async Task<JsonObject?> MyGuardiansAsync()
     {
         try
         {
-            await service.AskAsync(Guardians.Set(who, threshold, days, words));
+            return await service.AskAsync(Request.Make("guardians"));
+        }
+        catch (Exception e) when (e is ServiceError or IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The contacts who may be asked or chosen as guardians: those this person trusts.</summary>
+    public async Task<List<string>> TrustedAsync()
+    {
+        try
+        {
+            var v = await service.AskAsync(Request.Make("contacts"));
+            return Guardians.Each(v["contacts"])
+                .Where(c => Guardians.True(c?["trusted"]) && !Guardians.True(c?["refused"]))
+                .Select(c => Guardians.Str(c?["name"]))
+                .Where(n => n.Length > 0)
+                .ToList();
+        }
+        catch (Exception e) when (e is ServiceError or IOException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>A request whose failure is said where it was made: null if done, else the service's words.</summary>
+    private async Task<(JsonObject? Reply, string? Error)> TryAsync(JsonObject request)
+    {
+        try
+        {
+            return (await service.AskAsync(request), null);
         }
         catch (ServiceError e)
         {
-            return e.Message;
+            return (null, e.Message);
         }
         catch (IOException)
         {
-            return "Cardinal is not running";
+            return (null, "Cardinal is not running");
         }
-        Note = "Your guardians are chosen.";
+    }
+
+    /// <summary>Asks a contact to be a guardian; they accept on their own device. Null if asked.</summary>
+    public async Task<string?> AskGuardianAsync(string who)
+    {
+        var (_, error) = await TryAsync(Request.Make("guardians-ask", ("who", who)));
+        if (error != null)
+        {
+            Note = error;
+        }
+        return error;
+    }
+
+    /// <summary>Accepts guarding someone who asked: they can then choose this person.</summary>
+    public async Task AcceptGuardingAsync(GuardRequest asked)
+    {
+        var (reply, error) = await TryAsync(Request.Make("guarding-accept", ("who", asked.Name)));
+        Note = error ?? $"You accepted. {Guardians.StrOrNull(reply?["name"]) ?? asked.Name} can now choose you as a guardian.";
+        await RefreshAsync();
+    }
+
+    /// <summary>Chooses guardians, or changes them (no words). Null if done, or what the service said is wrong.</summary>
+    public async Task<string?> ChooseGuardiansAsync(IReadOnlyList<string> who, int threshold, int days, string? words)
+    {
+        var (reply, error) = await TryAsync(Guardians.Set(who, threshold, days, words));
+        if (error != null)
+        {
+            return error;
+        }
+        Note = Guardians.SetSaid(reply);
         await RefreshAsync();
         return null;
     }
 
-    /// <summary>Says a recovery of this person's is not them: it waits twice as long.</summary>
-    public async Task ObjectAsync(MyRecovery r)
+    /// <summary>Says a recovery, or a change of guardians, of this person's is not them: it waits twice as long.</summary>
+    public async Task ObjectAsync(string fingerprint)
     {
-        await Do(() => service.AskAsync(Request.Make("guardians-object", ("fingerprint", r.Fingerprint))));
+        var (_, error) = await TryAsync(Request.Make("guardians-object", ("fingerprint", fingerprint)));
+        Note = error ?? Guardians.Objecting;
         await RefreshAsync();
     }
 
-    /// <summary>The code that starts someone's recovery on their new device; null if there is none.</summary>
-    public async Task<string?> HelpRecoverAsync(Guarded g)
+    /// <summary>A recovery invitation for the new device of someone this person guards; null if there is none.</summary>
+    public async Task<string?> RecoveryInvitationAsync(Guarded g)
     {
-        string? code = null;
-        await Do(async () =>
-            code = (await service.AskAsync(Request.Make("guarding-help", ("who", g.Name))))["code"]?.GetValue<string>());
-        return code;
+        var (reply, error) = await TryAsync(Request.Make("guarding-invite", ("who", g.Name)));
+        if (error != null)
+        {
+            Note = error;
+        }
+        return Guardians.StrOrNull(reply?["code"]);
     }
 
-    /// <summary>Agrees to, or confirms, someone's recovery, with the code they read out.</summary>
-    public async Task GuardAsync(GuardedRecovery r, string code)
+    /// <summary>The warning to show before agreeing or confirming, where the service gave none with it.</summary>
+    public async Task<string> CautionAsync(string who) =>
+        Guardians.Str((await TryAsync(Request.Make("guarding-caution", ("who", who)))).Reply?["caution"]);
+
+    /// <summary>Agrees, confirms, or confirms a change, after the warning. Null if done, else the service's words.</summary>
+    public async Task<string?> HeedAsync(Heed act, string who, bool understood, string typed, string? change)
     {
-        if (r.Command == null)
+        var (_, error) = await TryAsync(Guardians.Heeded(act, who, understood, typed, change));
+        if (error == null)
+        {
+            Note = act.Done(who);
+            await RefreshAsync();
+        }
+        return error;
+    }
+
+    /// <summary>Never to confirm a recovery, on all this person's devices. Null if done.</summary>
+    public async Task<string?> NeverAsync(string who, string fingerprint)
+    {
+        var (_, error) = await TryAsync(Request.Make("guarding-never", ("who", who), ("fingerprint", fingerprint)));
+        if (error == null)
+        {
+            await RefreshAsync();
+        }
+        return error;
+    }
+
+    /// <summary>A new device's recovery invitation, made before it knew whom it recovers: the guardian is asked whom.</summary>
+    public event Action<string>? AskingWhom;
+
+    /// <summary>The people this person guards, by the names their contacts call them.</summary>
+    public async Task<List<string>> GuardedNamesAsync() =>
+        Guardians.Each((await TryAsync(Request.Make("guarding"))).Reply?["guarding"])
+            .Select(g => Guardians.Str(g?["name"])).Where(n => n.Length > 0).ToList();
+
+    /// <summary>Takes up a new device's recovery invitation for someone this person guards. Null if done.</summary>
+    public async Task<string?> AcceptForAsync(string code, string who)
+    {
+        var (_, error) = await TryAsync(Request.Make("accept", ("code", code.Trim()), ("for", who)));
+        if (error == null)
+        {
+            Note = Guardians.RecoveryFor(who);
+            await RefreshAsync();
+        }
+        return error;
+    }
+
+    /// <summary>The service's `recover`, or null where it has none.</summary>
+    private async Task<JsonObject?> RecoverAsync()
+    {
+        try
+        {
+            return await service.AskAsync(Request.Make("recover"));
+        }
+        catch (ServiceError)
+        {
+            return null;
+        }
+    }
+
+    public string RecoverSaid { get => recoverSaid; private set => Set(ref recoverSaid, value); }
+    private string recoverSaid = "";
+
+    public string FinishSaid { get => finishSaid; private set => Set(ref finishSaid, value); }
+    private string finishSaid = "";
+
+    /// <summary>The five words this device shows, which the person reads to each guardian.</summary>
+    public string Fingerprint { get => fingerprint; private set => Set(ref fingerprint, value); }
+    private string fingerprint = "";
+
+    /// <summary>In effect: when the devices were lost, and Finish, are offered.</summary>
+    public bool Finishing { get => finishing; private set => Set(ref finishing, value); }
+    private bool finishing;
+
+    /// <summary>"When did you lose your devices?" is asked: the recovery removes some.</summary>
+    public bool AsksWhenLost { get => asksWhenLost; private set => Set(ref asksWhenLost, value); }
+    private bool asksWhenLost;
+
+    /// <summary>More guardians can be added until the recovery is in effect.</summary>
+    public bool MoreGuardians { get => moreGuardians; private set => Set(ref moreGuardians, value); }
+    private bool moreGuardians = true;
+
+    /// <summary>A guardian gave the account back, as last asked.</summary>
+    public bool RecoveryHeld { get; private set; }
+
+    /// <summary>Finishing, which no look at how far it has come may interrupt.</summary>
+    public bool RecoveryBusy { get => recoveryBusy; private set => Set(ref recoveryBusy, value); }
+    private bool recoveryBusy;
+    private bool recoveryAsking;
+
+    /// <summary>"I lost my devices, and my guardians can help": one already under way goes on from where it was.</summary>
+    public async Task LostAsync()
+    {
+        RecoverSaid = "";
+        Step = SetupStep.Recover;
+        var now = await RecoverAsync();
+        if (Guardians.True(now?["finished"]))
+        {
+            ShowNewWords(now);
+        }
+        else if (Guardians.True(now?["under_way"]))
+        {
+            DrawProgress(now);
+            Step = SetupStep.Reading;
+        }
+    }
+
+    public void RecoverBack() => Step = SetupStep.Start;
+
+    private void DrawProgress(JsonNode? v)
+    {
+        Fingerprint = Guardians.Str(v?["fingerprint"]);
+        Replace(RecoverySteps, Recovery.Steps(v));
+        Finishing = Recovery.Finishing(v);
+        AsksWhenLost = Recovery.AsksWhenLost(v);
+        MoreGuardians = !Finishing;
+        RecoveryHeld = Recovery.Held(v);
+    }
+
+    private void ShowNewWords(JsonNode? v)
+    {
+        Replace(NewWords, Recovery.NewWords(v));
+        Replace(PairList, Recovery.ToPairAgain(v));
+        Replace(SetAside, Recovery.SetAside(v));
+        Step = SetupStep.Back;
+    }
+
+    /// <summary>A guardian's recovery invitation starts it, and meets that guardian. True if it did.</summary>
+    public async Task<bool> StartRecoveryAsync(string code)
+    {
+        code = code.Trim();
+        if (code.Length == 0)
+        {
+            return false;
+        }
+        RecoverSaid = Recovery.Reaching;
+        var (v, error) = await TryAsync(Request.Make("recover-start", ("code", code)));
+        if (error != null)
+        {
+            RecoverSaid = error;
+            return false;
+        }
+        RecoverSaid = "";
+        FinishSaid = "";
+        Fingerprint = Guardians.Str(v?["fingerprint"]);
+        Step = SetupStep.Reading;
+        if (await RecoverAsync() is { } now)
+        {
+            DrawProgress(now);
+        }
+        return true;
+    }
+
+    /// <summary>Another guardian's recovery invitation, for the same recovery. True if taken.</summary>
+    public async Task<bool> AddGuardianAsync(string code)
+    {
+        code = code.Trim();
+        if (code.Length == 0)
+        {
+            return false;
+        }
+        var (_, error) = await TryAsync(Request.Make("recover-start", ("code", code)));
+        FinishSaid = error ?? Recovery.AnotherHasIt;
+        return error == null;
+    }
+
+    /// <summary>
+    /// An invitation made on this device for a guardian beside the person.
+    /// From the first page (`first`), it starts the recovery first: the
+    /// guardian's device then says whom it is for. The code, or null.
+    /// </summary>
+    public async Task<string?> InviteGuardianHereAsync(bool first)
+    {
+        void Said(string e)
+        {
+            if (first)
+            {
+                RecoverSaid = e;
+            }
+            else
+            {
+                FinishSaid = e;
+            }
+        }
+        if (first && (await TryAsync(Request.Make("recover-start"))).Error is { } failed)
+        {
+            Said(failed);
+            return null;
+        }
+        var (v, error) = await TryAsync(Request.Make("recover-invite"));
+        if (error != null)
+        {
+            Said(error);
+            return null;
+        }
+        if (first)
+        {
+            RecoverSaid = "";
+            FinishSaid = "";
+            if (await RecoverAsync() is { } now)
+            {
+                DrawProgress(now);
+            }
+            Step = SetupStep.Reading;
+        }
+        return Guardians.StrOrNull(v?["code"]);
+    }
+
+    /// <summary>While the five words are on show, how far the recovery has come; never while it finishes.</summary>
+    public async Task PollRecoveryAsync()
+    {
+        if (Page != Page.Setup || Step != SetupStep.Reading || RecoveryBusy || recoveryAsking)
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make(r.Command, ("who", r.Who), ("fingerprint", Guardians.Code(code))))))
+        recoveryAsking = true;
+        JsonObject? now;
+        try
         {
-            Note = $"Done, for {r.Who}.";
+            now = await RecoverAsync();
         }
+        catch (Exception e) when (e is IOException or TimeoutException or System.Net.Sockets.SocketException)
+        {
+            now = null;
+        }
+        finally
+        {
+            recoveryAsking = false;
+        }
+        if (now == null || Step != SetupStep.Reading || RecoveryBusy)
+        {
+            return;
+        }
+        if (Guardians.True(now["finished"]))
+        {
+            ShowNewWords(now);
+        }
+        else if (Guardians.True(now["under_way"]))
+        {
+            DrawProgress(now);
+        }
+    }
+
+    /// <summary>
+    /// Finishes a recovery in effect: this device becomes the person's.
+    /// `lostWhen` is the choice of <see cref="Recovery.LostWhen"/>, used where asked.
+    /// </summary>
+    public async Task FinishRecoveryAsync(int lostWhen, bool withoutAccount)
+    {
+        var at = AsksWhenLost ? Recovery.LostAt(lostWhen, DateTimeOffset.Now) : null;
+        RecoveryBusy = true;
+        FinishSaid = "Finishing…";
+        var (v, error) = await TryAsync(Recovery.Finish(at, withoutAccount));
+        RecoveryBusy = false;
+        if (error != null)
+        {
+            FinishSaid = error;
+            return;
+        }
+        FinishSaid = "";
+        ShowNewWords(v);
+    }
+
+    /// <summary>The new words are written down: the devices to pair again, if the account remembers any.</summary>
+    public async Task NewWordsWrittenAsync()
+    {
+        NewWords.Clear();
+        if (PairList.Count + SetAside.Count > 0)
+        {
+            Step = SetupStep.PairAgain;
+            return;
+        }
+        await PairedAgainAsync();
+    }
+
+    public async Task PairedAgainAsync()
+    {
+        Step = SetupStep.Start;
         await RefreshAsync();
     }
 
