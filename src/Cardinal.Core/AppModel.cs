@@ -759,11 +759,17 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
     }
 
-    /// <summary>The groups to tick for a device, keeping what the person has ticked.</summary>
+    /// <summary>
+    /// The groups to tick for a device, as the service says each is shared,
+    /// keeping what the person has ticked or unticked.
+    /// </summary>
     private static List<GroupToTick> Ticks(NewDevice d, IEnumerable<Group> groups)
     {
-        var ticked = d.Groups.Where(g => g.Ticked).Select(g => g.Id).ToHashSet();
-        return groups.Select(g => new GroupToTick(g.Id, g.Name) { Ticked = ticked.Contains(g.Id) }).ToList();
+        var chose = d.Groups.Where(g => g.Choice != null).ToDictionary(g => g.Id, g => g.Choice);
+        return groups.Select(g => new GroupToTick(g.Id, g.Name, g.Reach)
+        {
+            Choice = chose.TryGetValue(g.Id, out var c) ? c : null,
+        }).ToList();
     }
 
     private string SeenAt => System.IO.Path.Combine(
@@ -803,8 +809,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>
     /// Finds the always-on devices that are new since this window last
-    /// looked. The service says nothing of one being new, and shares it with
-    /// no group by itself: the window asks once, when it is set up. A window
+    /// looked. The service says nothing of one being new, and shares it by
+    /// itself only with groups where everyone else is the person's contact
+    /// (D75): the window asks once, when it is set up. A window
     /// that has never looked notes what is there and asks about none of it.
     /// With no group there is nothing to ask.
     /// </summary>
@@ -835,18 +842,22 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     }
 
     /// <summary>
-    /// The person's answer about an always-on device that was new: it is
-    /// shared with the groups ticked, or with none, and is new no longer.
+    /// The person's answer about an always-on device that was new: Share
+    /// shares it with the groups ticked and stops it in a group it named
+    /// itself in that they unticked; Not now changes nothing. Either way it
+    /// is new no longer.
     /// </summary>
     public async Task ShareNewDeviceAsync(NewDevice device, bool share)
     {
         NoteSeen([device.Key]);
-        var picked = share ? device.Groups.Where(g => g.Ticked).ToList() : [];
+        var changes = share
+            ? device.Groups.Where(g => g.Change != null).Select(g => (g.Id, g.Name, Share: g.Change!.Value)).ToList()
+            : [];
         Replace(NewDevices, NewDevices.Where(d => d.Key != device.Key).ToList());
-        foreach (var g in picked)
+        foreach (var (id, name, to) in changes)
         {
             await Do(async () => TellIfWaiting(
-                await service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", true))), g.Name));
+                await service.AskAsync(Request.Make("group-reach", ("group", id), ("share", to))), name));
         }
         await RefreshAsync();
     }

@@ -130,6 +130,24 @@ public class NetworkTest
     }
 
     [Fact]
+    public void ANewAlwaysOnDeviceComesTickedWhereItNamedItself()
+    {
+        var shared = Reach.Nothing with { Shared = true };
+        var waiting = Reach.Nothing with { Waiting = true };
+        Assert.True(new GroupToTick("1", "Family", shared).Ticked);
+        Assert.True(new GroupToTick("1", "Family", waiting).Ticked);
+        Assert.False(new GroupToTick("1", "Club").Ticked);
+        // The person's choice wins after that.
+        Assert.False(new GroupToTick("1", "Family", shared) { Ticked = false }.Ticked);
+        Assert.True(new GroupToTick("1", "Club") { Ticked = true }.Ticked);
+        // Share changes only what differs: stops where unticked, shares where ticked.
+        Assert.Null(new GroupToTick("1", "Family", shared).Change);
+        Assert.Equal(false, new GroupToTick("1", "Family", shared) { Ticked = false }.Change);
+        Assert.Equal(true, new GroupToTick("1", "Club") { Ticked = true }.Change);
+        Assert.Null(new GroupToTick("1", "Club").Change);
+    }
+
+    [Fact]
     public void AWindowSaysItIsOpenOnItsWatch()
     {
         var watch = JsonNode.Parse(WindowOpen.Watch)!;

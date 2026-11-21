@@ -18,11 +18,13 @@ says why in the service's words. Your devices is asked again every few
 seconds while shown, since the service sends no news when a check of a copy
 comes back.
 
-The service says nothing when an always-on device is new, and shares it with
-no group by itself. So the window notes the always-on devices it has seen, in
-`Cardinal window` under the local application data, and asks once about one
-that is new which groups to share it with. Opened for the first time, it notes
-what is there and asks about none of it.
+The service says nothing when an always-on device is new, and shares it by
+itself only with groups where everyone else is the person's contact (D75). So
+the window notes the always-on devices it has seen, in `Cardinal window` under
+the local application data, and asks once about one that is new which groups
+to share it with. Opened for the first time, it notes what is there and asks
+about none of it. A group it already names itself in comes ticked; unticked,
+Share stops it there.
 
 Where the service says to ask (`network`, `ask`), a quiet line above the page
 asks "Is this your network?", with No and Yes; it waits, and left unanswered

@@ -423,18 +423,41 @@ public sealed record Asking(
     public override int GetHashCode() => HashCode.Combine(Kind, Id, Text, Question);
 }
 
-/// <summary>A group to tick for an always-on device that is new.</summary>
-public sealed class GroupToTick(string id, string name)
+/// <summary>
+/// A group to tick for an always-on device that is new. A host names itself,
+/// unasked, where every other member is a contact (D75), so a group it is
+/// already shared with comes ticked, as the service's reach says; once the
+/// person ticks or unticks it, their choice holds.
+/// </summary>
+public sealed class GroupToTick(string id, string name, Reach? reach = null)
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
-    public bool Ticked { get; set; }
+
+    /// <summary>What the group's people are told of the always-on device, as the service said it.</summary>
+    public Reach Reach { get; } = reach ?? Reach.Nothing;
+
+    /// <summary>The person's tick, where they gave one.</summary>
+    public bool? Choice { get; set; }
+
+    /// <summary>Whether the group is shared with already: shared, or a yes waiting.</summary>
+    public bool Shared => Reach.Shared || Reach.Waiting;
+
+    public bool Ticked { get => Choice ?? Shared; set => Choice = value; }
+
+    /// <summary>
+    /// What Share changes for it: shares it where it is ticked and not
+    /// shared, stops where it is shared and not ticked, and leaves the rest
+    /// (null).
+    /// </summary>
+    public bool? Change => Ticked != Shared ? Ticked : null;
 }
 
 /// <summary>
 /// An always-on device that is new, as the service lists it
 /// (`recovery-sheet`), and the person's groups to share it with, each to
-/// tick and none ticked. The service shares it with no group by itself.
+/// tick. The service shares it by itself only with groups where everyone
+/// else is the person's contact (D75); those come ticked.
 /// </summary>
 public sealed record NewDevice(string Name, string Key, IReadOnlyList<GroupToTick> Groups)
 {
@@ -454,9 +477,13 @@ public sealed record NewDevice(string Name, string Key, IReadOnlyList<GroupToTic
         IReadOnlySet<string>? seen, IEnumerable<(string Name, string Key)> now) =>
         seen == null ? [] : now.Where(d => !seen.Contains(d.Key)).ToList();
 
+    /// <summary>
+    /// The same if it asks the same: the same groups, each shared or not as
+    /// before. A group the device names itself in since is drawn ticked.
+    /// </summary>
     public bool Equals(NewDevice? other) =>
         other is not null && Name == other.Name && Key == other.Key
-        && Groups.Select(g => g.Id).SequenceEqual(other.Groups.Select(g => g.Id));
+        && Groups.Select(g => (g.Id, g.Shared)).SequenceEqual(other.Groups.Select(g => (g.Id, g.Shared)));
 
     public override int GetHashCode() => HashCode.Combine(Name, Key);
 }

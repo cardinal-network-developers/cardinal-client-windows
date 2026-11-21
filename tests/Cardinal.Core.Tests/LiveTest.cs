@@ -1029,24 +1029,34 @@ public class LiveTest(ITestOutputHelper output)
         Assert.False(ben.Groups.Single().Reach.Shared);
         Assert.Empty(ben.NewDevices);
 
-        // He sets one up. The service shares it with no group by itself; the
-        // window asks once, with each group to tick and none ticked.
+        // He sets one up. Everyone else in Family is his contact, so it names
+        // itself there unasked (D75); the window asks once, with Family
+        // ticked as the service says it is shared.
         await AlwaysOnAsync(b);
         await Until(async () => { await ben.RefreshAsync(); return ben.NewDevices.Count == 1; }, "the new device, asked about");
         var device = ben.NewDevices.Single();
         Assert.StartsWith("Share ", device.Asks);
         Assert.EndsWith(" with your groups?", device.Asks);
         Assert.Equal(["Family"], device.Groups.Select(g => g.Name));
-        Assert.False(device.Groups.Single().Ticked);
-        await Task.Delay(2000);
+        await Until(async () =>
+        {
+            await ben.RefreshAsync();
+            return ben.Groups.Single().Reach.Shared && ben.NewDevices.Single().Groups.Single().Ticked;
+        }, "shared with Family at once, and ticked");
+        // His choice holds while news comes: unticked stays unticked.
+        ben.NewDevices.Single().Groups.Single().Ticked = false;
         await ben.RefreshAsync();
-        Assert.False(ben.Groups.Single().Reach.Shared);
-        // A tick is kept while news comes.
+        Assert.False(ben.NewDevices.Single().Groups.Single().Ticked);
+        Assert.Equal(false, ben.NewDevices.Single().Groups.Single().Change);
         ben.NewDevices.Single().Groups.Single().Ticked = true;
         await ben.RefreshAsync();
         Assert.True(ben.NewDevices.Single().Groups.Single().Ticked);
+        Assert.Null(ben.NewDevices.Single().Groups.Single().Change);
+        // Share leaves it shared.
         await ben.ShareNewDeviceAsync(ben.NewDevices.Single(), true);
-        await Until(async () => { await ben.RefreshAsync(); return ben.Groups.Single().Reach.Shared; }, "shared with the group ticked");
+        await Task.Delay(2000);
+        await ben.RefreshAsync();
+        Assert.True(ben.Groups.Single().Reach.Shared);
         Assert.Empty(ben.NewDevices);
         await ben.RefreshAsync();
         Assert.Empty(ben.NewDevices);
