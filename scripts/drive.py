@@ -413,6 +413,169 @@ def guardians(sam, sam_words):
     time.sleep(1)
 
 
+def win_ask(req):
+    """One request to the service on the VM, over its pipe, as the window asks."""
+    import base64
+    b64 = base64.b64encode(json.dumps(req).encode()).decode()
+    out = ps(rf"powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cardinal\ask.ps1 -B64 {b64}")
+    line = next((l for l in reversed(out.lstrip("\ufeff").splitlines()) if l.strip().startswith("{")), "{}")
+    return json.loads(line)
+
+
+def toggled(name, kind="CheckBox"):
+    """Whether the check box (or toggle button) of that name is on, as a
+    screen reader hears it: On, Off, or None where there is none."""
+    return next((v for k, n, v in screen() if k == kind and n == name), None)
+
+
+# A router for the service on the VM to see, for the network question; one
+# asked is on loopback, where nothing answers.
+TEST_ROUTER = {"CARDINAL_TEST_ROUTER_MAC": "02:00:00:00:00:76", "CARDINAL_TEST_GATEWAY": "127.0.0.1:9"}
+
+
+def test_router(on):
+    """Names the test router in the person's environment on the VM, which the
+    window's service is started with, or takes it away."""
+    for k, v in TEST_ROUTER.items():
+        value = f"'{v}'" if on else "$null"
+        ps(f"[Environment]::SetEnvironmentVariable('{k}', {value}, 'User')")
+
+
+def restart_window():
+    """Cardinal and its service stopped, and the window started again on the same data."""
+    ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1")
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
+    until(lambda: says("Search people"), "the window again", 60)
+
+
+def settings(sam, them):
+    """D74, D75 and D76 in the window, judged by the service: Settings as the
+    service says the network; with a router seen, "Is this your network?"
+    above the page, answered No, then marked in Settings; routers off and on
+    for all devices and this one; read markers off (Sam does not see the
+    window read) and on; how Sam is reached; and, once this computer is an
+    always-on device, About Sam says whether he is told where it is, with
+    Take out."""
+    net = win_ask({"cmd": "network"})
+    check(f"the service on Windows says what it can tell of its network ({net})", "known" in net)
+    act("invoke", "Settings")
+    until(lambda: says("This network"), "Settings", 20)
+    if not net.get("known"):
+        check("where it cannot tell, Settings says so, and offers nothing to mark",
+              bool(says("This computer cannot tell which network it is on, so it never asks a router."))
+              and toggled("This is my network") is None)
+    check("and nothing asks whether this is the person's network", not says("Is this your network?"))
+    status = win_ask({"cmd": "status"})
+    check(f"read markers are on unless turned off, as the service says ({status.get('read_markers')})",
+          status.get("read_markers") is True and toggled("Let others see when I've read their messages") == "On")
+    shot("windows-settings-1")
+
+    test_router(True)
+    try:
+        restart_window()
+        until(lambda: win_ask({"cmd": "network"}).get("known"), "the test router seen", 30)
+        until(lambda: says("Is this your network?"), "the question", 30)
+        check("with a router seen, the window asks, quietly, whether this is the person's network",
+              win_ask({"cmd": "network"}).get("ask") is True)
+        shot("windows-settings-2-asked")
+        act("invoke", "No, this is not my network")
+        until(lambda: win_ask({"cmd": "network"}).get("answered"), "the no at the service", 20)
+        until(lambda: not says("Is this your network?"), "the question gone", 20)
+        check("No is kept by the service as not mine, and the question goes",
+              win_ask({"cmd": "network"}).get("mine") is False)
+
+        act("invoke", "Settings")
+        until(lambda: toggled("This is my network") == "Off", "the network, not mine, in Settings", 20)
+        check("Settings says it is not the person's",
+              bool(says("The network this computer is on is not yours.")) and bool(says("Its router: 02:00:00:00:00:76")))
+        act("invoke", "This is my network")
+        until(lambda: win_ask({"cmd": "network"}).get("mine"), "marked mine at the service", 20)
+        until(lambda: says("The network this computer is on is yours."), "said as mine", 20)
+        check("marked in Settings, it is the person's, as the service says", toggled("This is my network") == "On")
+
+        router = lambda: win_ask({"cmd": "router"})
+        check("asking routers is on for all devices and this one", router().get("everywhere") and router().get("this_device"))
+        act("invoke", "Ask routers on my networks")
+        until(lambda: router().get("everywhere") is False, "routers off for all devices", 20)
+        until(lambda: toggled("Ask routers on my networks") == "Off", "the switch off", 20)
+        check("Ask routers on my networks turns it off for all devices", router().get("on") is False)
+        act("invoke", "Ask routers on my networks")
+        until(lambda: router().get("everywhere") is True, "routers on again", 20)
+        act("invoke", "This device asks too")
+        until(lambda: router().get("this_device") is False, "this device off", 20)
+        until(lambda: toggled("This device asks too") == "Off", "its switch off", 20)
+        check("This device asks too turns it off here alone",
+              router().get("everywhere") is True and router().get("on") is False)
+        act("invoke", "This device asks too")
+        until(lambda: router().get("this_device") is True, "this device on again", 20)
+        check("and both on again", router().get("on") is True)
+        shot("windows-settings-3")
+
+        # Read markers off: Sam does not see the window read what he sends.
+        act("invoke", "Let others see when I've read their messages")
+        until(lambda: win_ask({"cmd": "status"}).get("read_markers") is False, "read markers off", 20)
+        check("read markers turned off, as the service says",
+              toggled("Let others see when I've read their messages") == "Off")
+        sam.cli("say", them, "Did you see this one?")
+        until(lambda: says("Did you see this one?"), "the message in the list", 30)
+        click_on("ListItem", "Sam")
+        until(lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("unread") == 0, "read here", 30)
+        time.sleep(4)
+        last = lambda: sam.ask({"cmd": "messages", "who": them})["messages"][-1]
+        check(f"read here, Sam is not told ({last().get('state')})", last().get("state") != "read")
+        act("invoke", "Settings")
+        until(lambda: toggled("Let others see when I've read their messages") == "Off", "Settings again", 20)
+        act("invoke", "Let others see when I've read their messages")
+        until(lambda: win_ask({"cmd": "status"}).get("read_markers") is True, "read markers on", 20)
+        sam.cli("say", them, "And this one?")
+        until(lambda: says("And this one?"), "the next message in the list", 30)
+        click_on("ListItem", "Sam")
+        until(lambda: last().get("text") == "And this one?" and last().get("state") == "read", "read at Sam's", 30)
+        check("on again, Sam sees it read", True)
+
+        # How Sam is reached, as the service says it.
+        person = win_ask({"cmd": "conversations"})["conversations"][0]
+        header = "Connected nearby, on this network" if person.get("nearby") and person.get("connected") \
+            and not person.get("relayed") else None
+        check(f"how Sam is reached is said as the service says it (nearby: {person.get('nearby')})",
+              bool(says(header)) if header else not says("Connected nearby"))
+
+        # This computer made an always-on device: About Sam says whether he is told where it is.
+        made = win_ask({"cmd": "host", "addresses": ["10.0.2.15:7171"]})
+        check(f"this computer is made an always-on device ({made.get('error', 'ok')})", made.get("ok"))
+        reach = lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("reach") or {}
+        if toggled("About", "Button") != "On":
+            act("invoke", "About")
+        until(lambda: says("Your always-on devices"), "the always-on part of About Sam", 40)
+        tell = "Tell Sam where your always-on devices are"
+        told = lambda r: "On" if (r.get("shared") or r.get("waiting") or r.get("named")) and not r.get("said_no") else "Off"
+        until(lambda: toggled(tell) == told(reach()), "the tick as the service says", 30)
+        check(f"About Sam ends with whether he is told where they are ({reach()})", True)
+        named = until(lambda: reach().get("named"), "the always-on device named to Sam", 60)
+        until(lambda: says(f"Take {named[0]} out"), "Take out", 20)
+        shot("windows-settings-4-about")
+        act("invoke", f"Take {named[0]} out")
+        until(lambda: named[0] not in (reach().get("named") or []), "taken out at the service", 30)
+        check(f"Take out takes {named[0]} out for Sam", not says(f"Take {named[0]} out"))
+        # Taken out, the box says what is left, as the service says it.
+        until(lambda: toggled(tell) == told(reach()), "the tick after Take out", 30)
+        if toggled(tell) == "Off":
+            act("invoke", tell)
+            until(lambda: reach().get("named") and toggled(tell) == "On", "named again on a yes", 60)
+            check(f"ticked, {named[0]} is named to Sam again", True)
+        act("invoke", tell)
+        until(lambda: reach().get("said_no"), "the no at the service", 30)
+        until(lambda: says("You said no. Your always-on devices stay out until you tick this again."), "the no said", 20)
+        check("unticked, he is told nothing, and the window says the no", toggled(tell) == "Off")
+        act("invoke", tell)
+        until(lambda: not reach().get("said_no") and (reach().get("shared") or reach().get("waiting")
+                                                        or reach().get("named")), "the yes at the service", 60)
+        until(lambda: toggled(tell) == "On", "ticked again", 20)
+        check("ticked again, he is told again", True)
+    finally:
+        test_router(False)
+
+
 def running():
     """How many Cardinal windows' programs run, and whether a window of theirs
     is on the desktop (1) or not (0), as UI Automation sees it: a hidden one
@@ -757,6 +920,7 @@ def main():
         tray_send_to()
         tray_at_login()
         guardians(sam, sam_words)
+        settings(sam, them)
         # Pairing needs the new device to reach this one afterwards, which
         # QEMU's own network does not allow: only with DRIVE_PAIRING set,
         # on a VM whose network is bridged to the machine's.
@@ -766,6 +930,7 @@ def main():
         check(f"stopped: {e}", False)
         shot("windows-stopped")
     finally:
+        test_router(False)
         if sam:
             sam.stop()
         ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force")

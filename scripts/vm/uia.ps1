@@ -1,6 +1,7 @@
 # What a screen reader sees of the Cardinal window, and acting on it by name.
 # Run in the signed-in session (UI Automation does not cross sessions):
 #   uia.ps1 dump                 every element with a name: type|name|value|x,y,w,h
+#                                (a check box's value is On or Off)
 #   uia.ps1 invoke <name>        press the button (or select the item) of that name
 #   uia.ps1 set <name> <text>    put text in the field of that name
 #   uia.ps1 focus <name>         give that element the keyboard
@@ -123,7 +124,9 @@ try {
       [System.Windows.Automation.Condition]::TrueCondition))
   }
   function ValueOf($e) {
-    try { return $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { return "" }
+    try { return $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { }
+    # A check box or a switch says whether it is on: On, Off or Indeterminate.
+    try { return [string]$e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState } catch { return "" }
   }
   function Candidates($n) {
     @($all | Where-Object { $_.Current.Name -eq $n -and -not $_.Current.IsOffscreen }) +

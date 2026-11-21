@@ -20,6 +20,7 @@ public sealed class Daemon : IDisposable
     public readonly int Port;
     public readonly ServiceLink Link;
     public readonly string Socket;
+    private readonly IReadOnlyDictionary<string, string> environment;
 
     public static bool Available => File.Exists(Bin);
 
@@ -29,8 +30,22 @@ public sealed class Daemon : IDisposable
     /// </summary>
     public static string Alone => Path.Combine(Path.GetDirectoryName(Bin) ?? "", "cardinald");
 
-    public Daemon(string root, string name)
+    /// <summary>
+    /// A service of its own. It sees no router unless `environment` names
+    /// one (CARDINAL_TEST_ROUTER_MAC), and then asks one only on loopback,
+    /// where nothing answers: no real router is ever asked.
+    /// </summary>
+    public Daemon(string root, string name, IReadOnlyDictionary<string, string>? environment = null)
     {
+        this.environment = new Dictionary<string, string>
+        {
+            ["CARDINAL_TEST_ROUTER_MAC"] = "none",
+            ["CARDINAL_TEST_GATEWAY"] = "127.0.0.1:9",
+        };
+        foreach (var (k, v) in environment ?? new Dictionary<string, string>())
+        {
+            ((Dictionary<string, string>)this.environment)[k] = v;
+        }
         Home = Path.Combine(root, name);
         Directory.CreateDirectory(Path.Combine(Home, "files"));
         var listener = new TcpSocket();
@@ -55,6 +70,10 @@ public sealed class Daemon : IDisposable
         info.Environment["CARDINAL_HOME"] = Home;
         info.Environment["CARDINAL_SOCKET"] = Socket;
         info.Environment["HOME"] = Home;
+        foreach (var (k, v) in environment)
+        {
+            info.Environment[k] = v;
+        }
         return info;
     }
 
@@ -133,6 +152,111 @@ public class LiveTest(ITestOutputHelper output)
     {
         await Task.Delay(300);
         await app.RefreshAsync();
+    }
+
+    /// <summary>
+    /// "Is this your network?" asked where the service says, answered no and
+    /// then marked in Settings; routers off and on for all devices and this
+    /// one; read markers off (Ben does not see Ana read) and on: each judged
+    /// by the service. A window's watch that says it is open is taken.
+    /// </summary>
+    [SkippableFact]
+    public async Task TheNetworkQuestionAndSettingsAsTheServiceSaysThem()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana", new Dictionary<string, string>
+        {
+            ["CARDINAL_TEST_ROUTER_MAC"] = "02:00:00:00:00:76",
+        });
+        using var b = new Daemon(root, "Ben");
+        var ana = new AppModel(a.Link);
+        var ben = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(ben, b, "Ben");
+        Assert.True(ana.Network.Known);
+        Assert.True(ana.Network.Ask);
+        Assert.True(ana.AskingNetwork);
+        // Ben's service sees no router: nothing is asked, and nothing is offered to mark.
+        Assert.False(ben.Network.Known);
+        Assert.False(ben.AskingNetwork);
+        Assert.StartsWith("This computer cannot tell", ben.Network.Line);
+
+        await ana.AnswerNetworkAsync(false);
+        Assert.False(ana.AskingNetwork);
+        var said = await a.Link.AskAsync(Request.Make("network"));
+        Assert.True(said["answered"]!.GetValue<bool>());
+        Assert.False(said["mine"]!.GetValue<bool>());
+        Assert.Equal("The network this computer is on is not yours.", ana.Network.Line);
+
+        ana.Show(Page.Settings);
+        await Settled(ana);
+        Assert.False(ana.AskingNetwork);
+        Assert.Equal("Its router: 02:00:00:00:00:76", ana.Network.RouterLine);
+        await ana.AnswerNetworkAsync(true);
+        Assert.True((await a.Link.AskAsync(Request.Make("network")))["mine"]!.GetValue<bool>());
+        Assert.Equal("The network this computer is on is yours.", ana.Network.Line);
+
+        Assert.True(ana.Routers.Everywhere);
+        await ana.SetRoutersAsync(false, thisDevice: false);
+        Assert.False((await a.Link.AskAsync(Request.Make("router")))["everywhere"]!.GetValue<bool>());
+        Assert.False(ana.Routers.Everywhere);
+        Assert.False(ana.Routers.On);
+        await ana.SetRoutersAsync(true, thisDevice: false);
+        Assert.True((await a.Link.AskAsync(Request.Make("router")))["everywhere"]!.GetValue<bool>());
+        await ana.SetRoutersAsync(false, thisDevice: true);
+        Assert.False((await a.Link.AskAsync(Request.Make("router")))["this_device"]!.GetValue<bool>());
+        Assert.False(ana.Routers.ThisDevice);
+        Assert.True(ana.Routers.Everywhere);
+        await ana.SetRoutersAsync(true, thisDevice: true);
+        Assert.True((await a.Link.AskAsync(Request.Make("router")))["this_device"]!.GetValue<bool>());
+        Assert.True(ana.Routers.ThisDevice);
+
+        // Read markers: on unless turned off.
+        Assert.True(ana.ReadMarkersSaid);
+        Assert.True(ana.ReadMarkersOn);
+        await ana.SetReadMarkersAsync(false);
+        Assert.False(ana.ReadMarkersOn);
+        Assert.False((await a.Link.AskAsync(Request.Make("status")))["read_markers"]!.GetValue<bool>());
+
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await ben.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists ben");
+        await Until(async () => { await ben.RefreshAsync(); return ben.People.Count == 1; }, "ben lists ana");
+        // The service says what Ana is told of Ben's always-on devices; he has none, so nothing is shown.
+        Assert.True(ben.People[0].ReachSaid);
+        ben.Show(Page.Chat, ben.People[0]);
+        Assert.False(ben.HaveAlwaysOn);
+        Assert.False(ben.ShowsHosts);
+
+        await ben.SendAsync("did you read this?");
+        await Until(async () => { await ana.RefreshAsync(); return ana.People[0].Unread == 1; }, "the message at Ana's");
+        ana.Show(Page.Chat, ana.People[0]);
+        await Until(async () => { await ana.RefreshAsync(); return ana.People[0].Unread == 0; }, "read at Ana's");
+        await Task.Delay(3000);
+        await ben.RefreshAsync();
+        Assert.NotEqual("read", ben.Messages.Single().State);
+
+        ana.Show(Page.Settings);
+        await Settled(ana);
+        await ana.SetReadMarkersAsync(true);
+        Assert.True(ana.ReadMarkersOn);
+        await ben.SendAsync("and this?");
+        ana.Show(Page.Chat, ana.People[0]);
+        await Until(async () =>
+        {
+            await ana.RefreshAsync();
+            await ben.RefreshAsync();
+            return ben.Messages.Count == 2 && ben.Messages[^1].State == "read";
+        }, "read travels back once on", 30);
+
+        // A watch that says a window is open is a watch: news comes on it.
+        await using var watch = await a.Link.OpenRawAsync();
+        await ServiceLink.WriteLineAsync(watch, WindowOpen.Watch);
+        using var reader = new StreamReader(watch);
+        var first = JsonNode.Parse((await reader.ReadLineAsync())!)!;
+        Assert.True(first["ok"]!.GetValue<bool>());
+        Assert.Equal("changed", first["event"]!.GetValue<string>());
     }
 
     /// <summary>A call that meets someone on another call says so.</summary>
