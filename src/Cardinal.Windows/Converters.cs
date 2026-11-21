@@ -155,3 +155,16 @@ public sealed class Not : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
 }
+
+/// <summary>
+/// A list whose rows a screen reader reaches as what is drawn in them: its
+/// automation peer is the plain one, whose children are the rows' own
+/// elements, not one peer per item. An ItemsControl's item peers, once the
+/// list is drawn anew, keep the row and lose what is in it, so its buttons
+/// could not be reached.
+/// </summary>
+public sealed class PlainItems : System.Windows.Controls.ItemsControl
+{
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);
+}

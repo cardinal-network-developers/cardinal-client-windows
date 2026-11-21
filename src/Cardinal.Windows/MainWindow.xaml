@@ -249,8 +249,8 @@
                         </DockPanel>
                         <!-- A group that moved on, ended, or holds back what this person wrote:
                              quietly, as the service says it. -->
-                        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding GroupNotes}" Margin="68,0,18,8">
-                            <ItemsControl.ItemTemplate>
+                        <local:PlainItems DockPanel.Dock="Top" ItemsSource="{Binding GroupNotes}" Margin="68,0,18,8">
+                            <local:PlainItems.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,4,0,0">
                                         <Button DockPanel.Dock="Right" Content="{Binding Button}" Click="OnGroupNote" Tag="{Binding}"
@@ -260,8 +260,8 @@
                                         <TextBlock Text="{Binding Words}" Style="{StaticResource Small}" />
                                     </DockPanel>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </local:PlainItems.ItemTemplate>
+                        </local:PlainItems>
                         <!-- In place of the field, for a reader. -->
                         <TextBlock DockPanel.Dock="Bottom" Text="{Binding ReaderLine}" Style="{StaticResource Dim}" Margin="18,14"
                                    Visibility="{Binding ReaderLine, Converter={StaticResource ShownIfAny}}" />
@@ -445,8 +445,8 @@
                                         Visibility="{Binding Current.IsGroup, Converter={StaticResource ShownIfAny}}">
                                 <TextBlock Text="Members" FontSize="18" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding Current.Header}" Style="{StaticResource Small}" Margin="0,0,0,12" />
-                                <ItemsControl ItemsSource="{Binding Members}">
-                                    <ItemsControl.ItemTemplate>
+                                <local:PlainItems ItemsSource="{Binding Members}">
+                                    <local:PlainItems.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="0,0,0,10">
                                                 <StackPanel Orientation="Horizontal">
@@ -467,8 +467,8 @@
                                                 </WrapPanel>
                                             </StackPanel>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </local:PlainItems.ItemTemplate>
+                                </local:PlainItems>
                                 <!-- Beneath them, who has left. -->
                                 <TextBlock Text="{Binding LeftTheGroup}" Style="{StaticResource Small}" Margin="0,0,0,10"
                                            Visibility="{Binding LeftTheGroup, Converter={StaticResource ShownIfAny}}" />

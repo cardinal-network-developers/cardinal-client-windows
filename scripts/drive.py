@@ -434,18 +434,6 @@ def shown(words, secs=30, scroll=True):
     raise TimeoutError(f"nothing says {words!r}")
 
 
-def member_button(member, name, nth):
-    """Presses a button in a member's row of About a group: by its name, or,
-    where UI Automation lost the row's buttons once the list was drawn anew
-    (it lists the row alone), by a real click at the `nth` button's place in
-    the row."""
-    if says(name):
-        press(name)
-        return
-    row = next(b for k, n, _, b in screen(boxes=True) if k == "DataItem" and n.split(",")[0] == member)
-    click(row[0] + (50 if nth == 0 else 190), row[1] + 35)
-
-
 def press(name, secs=20):
     """Presses the button of that name, scrolling to it if it is out of
     sight; again, if the list it is in was drawn anew under it."""
@@ -531,8 +519,7 @@ def succession(sam, root):
         click_on("ListItem", "Choir")
         until(lambda: says("ute was here"), "Choir open", 60)
         act("invoke", "Members")
-        until(lambda: [1 for k, n, _ in screen() if k == "DataItem" and n.split(",")[0] == "Ute"], "Ute listed", 30)
-        member_button("Ute", "Take Ute out of the group", 1)
+        press("Take Ute out of the group", 30)
         until(lambda: says("Take Ute out of Choir?"), "the dialog", 15)
         shot("windows-succession-1-take-out")
         check("Take out of the group… asks first, saying what it does",
@@ -548,7 +535,8 @@ def succession(sam, root):
         check("Sam's device follows by itself", bool(until(lambda: mine(sam).get("was") == choir, "Sam follows", 60)))
         check("Ute's Choir has ended", bool(until(lambda: mine(ute).get("ended"), "ended for Ute", 60)))
         second = mine(sam)["group"]
-        member_button("Sam", "Change the role of Sam", 0)
+        # Reached as a screen reader reaches it, after the list was drawn anew.
+        press("Change the role of Sam", 30)
         until(lambda: says("Sam's role in Choir"), "the roles", 15)
         act("invoke", "Reader: Can read, and cannot write")
         shot("windows-succession-3-role")
