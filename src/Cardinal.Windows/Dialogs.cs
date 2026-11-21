@@ -171,3 +171,50 @@ public sealed class ChooseWindow : Window
         Loaded += (_, _) => Keyboard.Focus(named ? name : search);
     }
 }
+
+/// <summary>
+/// Asks before a change to who is in a group, saying what it does: taking
+/// someone out, or, with roles to choose from, changing theirs (as the GTK
+/// window asks).
+/// </summary>
+public sealed class GroupChangeWindow : Window
+{
+    /// <summary>The role chosen, where roles were offered.</summary>
+    public string? Role { get; private set; }
+
+    public GroupChangeWindow(string title, string says, string answer, IReadOnlyList<string>? roles = null, string now = "")
+    {
+        Title = title;
+        Width = 420;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var col = new StackPanel { Margin = new Thickness(16) };
+        col.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        col.Children.Add(new TextBlock { Text = says, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var choices = new List<(RadioButton, string)>();
+        foreach (var (role, called, what) in Cardinal.Core.Succession.Roles.Where(r => roles?.Contains(r.Role) == true))
+        {
+            var b = new RadioButton { Content = $"{called}: {what}", GroupName = "role", IsChecked = role == now, Margin = new Thickness(0, 0, 0, 6) };
+            choices.Add((b, role));
+            col.Children.Add(b);
+        }
+        if (roles?.Contains("reader") == true)
+        {
+            col.Children.Add(new TextBlock { Text = Cardinal.Core.Succession.LowerRoleSays, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) });
+        }
+        var yes = new Button { Content = answer, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0) };
+        yes.Click += (_, _) =>
+        {
+            Role = choices.FirstOrDefault(c => c.Item1.IsChecked == true).Item2;
+            DialogResult = true;
+        };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(yes);
+        col.Children.Add(buttons);
+        Content = col;
+        Loaded += (_, _) => Keyboard.Focus(cancel);
+    }
+}

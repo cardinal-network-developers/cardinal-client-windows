@@ -232,7 +232,8 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="18,10">
                             <ToggleButton x:Name="About" DockPanel.Dock="Right" Content="{Binding SideButton}" Margin="6,0,0,0" />
-                            <Button DockPanel.Dock="Right" Content="{Binding CallButton}" Click="OnCall" />
+                            <Button DockPanel.Dock="Right" Content="{Binding CallButton}" Click="OnCall"
+                                    Visibility="{Binding CurrentOpen, Converter={StaticResource ShownIfAny}}" />
                             <ContentPresenter DockPanel.Dock="Left" Content="{Binding Current}"
                                               ContentTemplate="{StaticResource Picture}" Margin="0,0,10,0" />
                             <StackPanel>
@@ -246,7 +247,26 @@
                                            Visibility="{Binding RecoveredLine, Converter={StaticResource ShownIfAny}}" />
                             </StackPanel>
                         </DockPanel>
-                        <DockPanel DockPanel.Dock="Bottom" Margin="14,10">
+                        <!-- A group that moved on, ended, or holds back what this person wrote:
+                             quietly, as the service says it. -->
+                        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding GroupNotes}" Margin="68,0,18,8">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,4,0,0">
+                                        <Button DockPanel.Dock="Right" Content="{Binding Button}" Click="OnGroupNote" Tag="{Binding}"
+                                                Margin="8,0,0,0" Padding="8,1" VerticalAlignment="Center"
+                                                AutomationProperties.Name="{Binding ButtonName}"
+                                                Visibility="{Binding HasButton, Converter={StaticResource ShownIfAny}}" />
+                                        <TextBlock Text="{Binding Words}" Style="{StaticResource Small}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- In place of the field, for a reader. -->
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ReaderLine}" Style="{StaticResource Dim}" Margin="18,14"
+                                   Visibility="{Binding ReaderLine, Converter={StaticResource ShownIfAny}}" />
+                        <DockPanel DockPanel.Dock="Bottom" Margin="14,10"
+                                   Visibility="{Binding CanWrite, Converter={StaticResource ShownIfAny}}">
                             <Button DockPanel.Dock="Left" Content="&#xE723;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                     Click="OnAttach" Margin="0,0,8,0" Padding="8,2"
                                     ToolTip="Attach a file" AutomationProperties.Name="Attach a file" />
@@ -429,12 +449,21 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="0,0,0,10">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding RoleLabel, StringFormat=' · {0}'}" Style="{StaticResource Small}"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding RoleLabel, Converter={StaticResource ShownIfAny}}" />
+                                                </StackPanel>
                                                 <WrapPanel Margin="0,4,0,0">
-                                                    <Button Content="Ask to meet" Click="OnAskToMeet" Padding="8,1" Margin="0,0,6,0"
+                                                    <Button Content="Ask to meet" Click="OnAskToMeet" Padding="8,1" Margin="0,0,6,4"
                                                             Visibility="{Binding Meetable, Converter={StaticResource ShownIfAny}}" />
-                                                    <Button Content="Remove from group" Click="OnRemoveMember" Padding="8,1"
-                                                            Visibility="{Binding Removable, Converter={StaticResource ShownIfAny}}" />
+                                                    <Button Content="Change role…" Click="OnChangeRole" Padding="8,1" Margin="0,0,6,4"
+                                                            AutomationProperties.Name="{Binding ChangeRoleName}"
+                                                            Visibility="{Binding CanChangeRole, Converter={StaticResource ShownIfAny}}" />
+                                                    <Button Content="Take out of the group…" Click="OnRemoveMember" Padding="8,1" Margin="0,0,6,4"
+                                                            AutomationProperties.Name="{Binding TakeOutName}"
+                                                            Visibility="{Binding CanTakeOut, Converter={StaticResource ShownIfAny}}" />
                                                 </WrapPanel>
                                             </StackPanel>
                                         </DataTemplate>
@@ -443,9 +472,12 @@
                                 <!-- Beneath them, who has left. -->
                                 <TextBlock Text="{Binding LeftTheGroup}" Style="{StaticResource Small}" Margin="0,0,0,10"
                                            Visibility="{Binding LeftTheGroup, Converter={StaticResource ShownIfAny}}" />
+                                <!-- And who was taken out when it moved on. -->
+                                <TextBlock Text="{Binding TakenOutLine}" Style="{StaticResource Small}" Margin="0,0,0,10"
+                                           Visibility="{Binding TakenOutLine, Converter={StaticResource ShownIfAny}}" />
                                 <!-- Only an admin changes who is in it. -->
                                 <Button Content="Add people" Click="OnAddPeople" HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                        Visibility="{Binding Current.Admin, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                        Visibility="{Binding CanAddPeople, Converter={StaticResource ShownIfAny}}" />
                                 <!-- The same choice as when joining, later, shown only where there is an
                                      always-on device to share. The service says what is shared. -->
                                 <local:Choice Turned="OnShareHere" Margin="0,14,0,6"
@@ -457,7 +489,8 @@
                                 <TextBlock Text="{Binding Current.WaitingLine, FallbackValue=''}" Style="{StaticResource Small}"
                                            TextWrapping="Wrap" Margin="0,0,0,6"
                                            Visibility="{Binding Current.WaitingLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
-                                <Button Content="Leave group" Click="OnLeaveGroup" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                                <Button Content="Leave group" Click="OnLeaveGroup" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                        Visibility="{Binding CurrentOpen, Converter={StaticResource ShownIfAny}}" />
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

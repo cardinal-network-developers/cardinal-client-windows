@@ -1,0 +1,261 @@
+using System.Text.Json.Nodes;
+using static Cardinal.Core.Guardians;
+
+namespace Cardinal.Core;
+
+/// <summary>
+/// What one move of a group changed, as the service names those it
+/// concerns (`moved`, `did_not_stand_changes`): who was taken out, and whose
+/// role changed. `By` and `At` only for `moved`: who moved it, by their clock.
+/// </summary>
+public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(string Name, string From, string To)> Roles,
+    string? By = null, long? At = null, string? Group = null)
+{
+    public static GroupChange? From(JsonNode? c) => c is not JsonObject ? null : new GroupChange(
+        Strings(c["taken_out"]),
+        Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
+        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]));
+
+    /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
+    public string What
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (TakenOut.Count > 0)
+            {
+                parts.Add($"{AndList(TakenOut)} {(TakenOut.Count == 1 ? "was" : "were")} taken out");
+            }
+            parts.AddRange(Roles.Select(r => r.Name == "You"
+                ? $"you are now {Succession.ARole(r.To)}"
+                : $"{r.Name} is now {Succession.ARole(r.To)}"));
+            return AndList(parts);
+        }
+    }
+
+    public bool Equals(GroupChange? o) => o is not null && TakenOut.SequenceEqual(o.TakenOut)
+        && Roles.SequenceEqual(o.Roles) && By == o.By && At == o.At && Group == o.Group;
+
+    public override int GetHashCode() => HashCode.Combine(TakenOut.Count, Roles.Count, By, At, Group);
+}
+
+/// <summary>
+/// Groups that move on (`spaces.md#members-and-roles`), as the window says
+/// them, after the GTK window: taking someone out and changing a role, each
+/// asked first; and, quietly under a group's name, that it moved on and who
+/// did it, that it ended here, what is held back with Post again, what was
+/// not posted, and the person's changes that did not stand.
+/// </summary>
+public static class Succession
+{
+    public const string PostAgain = "Post again";
+
+    public const string TakeOut = "Take out";
+
+    public const string Change = "Change";
+
+    public const string LowerRoleSays =
+        "A lower role moves the group on, as taking someone out does: everyone's devices follow by themselves, " +
+        "and the group carries on as it was.";
+
+    /// <summary>The roles in a group, as the service names them, with what each is called and may do.</summary>
+    public static readonly (string Role, string Called, string What)[] Roles =
+    [
+        ("reader", "Reader", "Can read, and cannot write"),
+        ("member", "Member", "Can read and write"),
+        ("admin", "Admin", "Can also add people and rename the group"),
+    ];
+
+    /// <summary>What a role is called, from the service's name for it.</summary>
+    public static string RoleName(string role) => role switch
+    {
+        "owner" => "Owner",
+        "admin" => "Admin",
+        "reader" => "Reader",
+        "taken out" => "Taken out",
+        _ => "Member",
+    };
+
+    public static string ARole(string role) => role switch
+    {
+        "admin" => "an admin",
+        "owner" => "the owner",
+        _ => $"a {RoleName(role).ToLowerInvariant()}",
+    };
+
+    private static int Rank(string r) => r switch
+    {
+        "owner" => 3,
+        "admin" => 2,
+        "reader" => 0,
+        _ => 1,
+    };
+
+    /// <summary>
+    /// The roles this person may give a member, from this person's role and
+    /// theirs: the owner any, an admin only a higher one than they have; the
+    /// owner's own, nobody. Empty: there is nothing to change.
+    /// </summary>
+    public static List<string> RolesOffered(string mine, string theirs)
+    {
+        if (theirs is "owner" or "taken out")
+        {
+            return [];
+        }
+        var offered = mine switch
+        {
+            "owner" => Roles.Select(r => r.Role).ToList(),
+            "admin" => Roles.Select(r => r.Role).Where(r => Rank(r) > Rank(theirs)).ToList(),
+            _ => [],
+        };
+        return offered.All(r => r == theirs) ? [] : offered;
+    }
+
+    /// <summary>Whether this person may take someone out: its owner alone, and not themselves, nor the owner.</summary>
+    public static bool MayTakeOut(string mine, string theirs, bool them) =>
+        mine == "owner" && theirs is not ("owner" or "taken out") && !them;
+
+    public static string TakeOutTitle(string who, string group) => $"Take {who} out of {group}?";
+
+    public static string TakeOutSays(string who, string group) =>
+        $"{group} carries on without {who}, for everyone else. {who} keeps what they already have from it, and will " +
+        "not see anything new. They are told the group ended for them.";
+
+    public static string TakenOutLine(string who, string group) => $"{who} is out of {group}. It carries on without them.";
+
+    public static string RoleTitle(string who, string group) => $"{who}'s role in {group}";
+
+    public static string RoleAsks(string who, string group) => $"What may {who} do in {group}?";
+
+    public static string RoleChangedLine(string who, string role, string group) => $"{who} is now {ARole(role)} in {group}.";
+
+    /// <summary>In place of the field, for a reader.</summary>
+    public static string ReaderLine(string group) => $"You can read {group}, and not write in it.";
+
+    /// <summary>Beneath the members: who was taken out, by the name the others saw.</summary>
+    public static string TakenOutOf(IReadOnlyList<string> names) => $"Taken out: {string.Join(", ", names)}";
+
+    private static string Things(long n) => n == 1 ? "1 thing" : $"{n} things";
+
+    /// <summary>That a group moved on: who did it, when, and what it changed, as `moved` says.</summary>
+    public static string MovedLine(Group g)
+    {
+        if (g.Moved is { } m)
+        {
+            var who = m.By is null or "You" ? "you" : m.By;
+            var when = m.At is { } at ? $"On {DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime():d MMMM}, " : "";
+            var said = $"{when}{who} moved {g.Name} on";
+            said = char.ToUpperInvariant(said[0]) + said[1..];
+            var what = m.What;
+            return what.Length > 0
+                ? $"{said}: {what}. It carries on here with what it had."
+                : $"{said}. It carries on here with what it had.";
+        }
+        // A service that says only that it did, not who changed what.
+        return $"{g.Name} moved on: its owner took someone out of it, or changed what someone may do there. " +
+               "It carries on here with what it had.";
+    }
+
+    /// <summary>Whether the line that it moved on is shown: `moved` while it lasts, or `was` from a service that has no `moved`.</summary>
+    public static bool ShowsMoved(Group g) => g.Open && (g.Moved != null || (g.Was != null && !g.SaysMoved));
+
+    public static string EndedLine(Group g) =>
+        $"{g.Name} has ended: {g.Ended!.Trim().TrimEnd('.')}. What was written here until then stays, to read. " +
+        "Nothing new can be written here.";
+
+    public static string HeldBackLine(Group g)
+    {
+        var (waits, it) = g.HeldBack == 1 ? ("is", "it") : ("are", "them");
+        return $"{Things(g.HeldBack)} you wrote before {g.Name} moved on {waits} waiting: someone is in it now who was " +
+               $"not when you wrote {it}. Post again, and they will see {it} too.";
+    }
+
+    public static string NotPostedLine(Group g) =>
+        $"{Things(g.NotPosted)} you wrote before {g.Name} moved on {(g.NotPosted == 1 ? "was" : "were")} not posted " +
+        "again: your role in it no longer allows it.";
+
+    /// <summary>The person's changes that did not take, each with what it would have done where the service says.</summary>
+    public static List<string> DidNotStandLines(Group g)
+    {
+        if (g.DidNotStandChanges.Count > 0)
+        {
+            return g.DidNotStandChanges.Select(c => c.What.Length > 0
+                ? $"A change you made to who is in {g.Name} did not take ({c.What}): another change was made at the " +
+                  "same time, and that one stands. Look at who is in it now, and make it again if you still want to."
+                : $"A change you made to who is in {g.Name} did not take: another change was made at the same time, " +
+                  "and that one stands. Look at who is in it now, and make it again if you still want to.").ToList();
+        }
+        var n = g.DidNotStand.Count;
+        if (n == 0)
+        {
+            return [];
+        }
+        var (what, it) = n == 1 ? ("A change you made", "it") : ($"{n} changes you made", "them");
+        return [$"{what} to who is in {g.Name} did not take: another change was made at the same time, and that one " +
+                $"stands. Look at who is in it now, and make {it} again if you still want to."];
+    }
+
+    /// <summary>
+    /// The quiet lines under a group's name, in order, for this person in
+    /// their role there: (words, what its button does, if any).
+    /// </summary>
+    public static List<GroupNote> Notes(Group g, string myRole)
+    {
+        var notes = new List<GroupNote>();
+        if (g.Ended != null)
+        {
+            notes.Add(new GroupNote(EndedLine(g)));
+        }
+        // Its owner moved it on, and needs no note of that from a service
+        // that says only that it did.
+        if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
+        {
+            notes.Add(new GroupNote(MovedLine(g), g.Moved != null ? NoteAct.Seen : NoteAct.None));
+        }
+        notes.AddRange(DidNotStandLines(g).Select(l => new GroupNote(l)));
+        if (g.NotPosted > 0 && g.Open)
+        {
+            notes.Add(new GroupNote(NotPostedLine(g)));
+        }
+        if (g.HeldBack > 0 && g.Open)
+        {
+            notes.Add(new GroupNote(HeldBackLine(g), NoteAct.PostAgain));
+        }
+        return notes;
+    }
+
+    /// <summary>
+    /// The id under which a group is listed now, where `id` is its old one,
+    /// that it moved on from and is no longer listed; null where it is listed
+    /// as it is, or gone.
+    /// </summary>
+    public static string? MovedTo(IEnumerable<Group> groups, string id)
+    {
+        var list = groups.ToList();
+        return list.Any(g => g.Id == id) ? null : list.FirstOrDefault(g => g.Was == id)?.Id;
+    }
+}
+
+public enum NoteAct
+{
+    None,
+    PostAgain,
+    Seen,
+}
+
+/// <summary>A quiet line under a group's name, and what its button does.</summary>
+public sealed record GroupNote(string Words, NoteAct Act = NoteAct.None)
+{
+    public bool HasButton => Act != NoteAct.None;
+
+    public string Button => Act switch
+    {
+        NoteAct.PostAgain => Succession.PostAgain,
+        NoteAct.Seen => "OK",
+        _ => "",
+    };
+
+    public string ButtonName => Act == NoteAct.Seen ? "OK, seen that it moved on" : Button;
+
+    public override string ToString() => Words;
+}

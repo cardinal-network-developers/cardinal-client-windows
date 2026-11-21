@@ -140,7 +140,53 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CallButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SideButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsHosts)));
+            DrawGroupState();
         }
+    }
+
+    /// <summary>The quiet lines under a group's name: moved on, ended, held back, not posted, did not stand.</summary>
+    public ObservableCollection<GroupNote> GroupNotes { get; } = [];
+
+    /// <summary>This person's role in the group shown, as its members were last listed, by its id.</summary>
+    private (string Id, string Role) myRole = ("", "");
+
+    /// <summary>The field to write in is shown: not for a reader, nor in a group that ended here.</summary>
+    public bool CanWrite { get => canWrite; private set => Set(ref canWrite, value); }
+    private bool canWrite = true;
+
+    /// <summary>In place of the field, for a reader.</summary>
+    public string ReaderLine { get => readerLine; private set => Set(ref readerLine, value); }
+    private string readerLine = "";
+
+    /// <summary>Calls and leaving are for a group that goes on here, and anyone else.</summary>
+    public bool CurrentOpen => Current is not Group { Open: false };
+
+    /// <summary>Add people: for an admin of a group that goes on here.</summary>
+    public bool CanAddPeople => Current is Group { Admin: true, Open: true };
+
+    /// <summary>Beneath the members: who was taken out.</summary>
+    public string TakenOutLine { get => takenOutLine; private set => Set(ref takenOutLine, value); }
+    private string takenOutLine = "";
+
+    private void DrawGroupState()
+    {
+        // The service says this person's role with the group (`role`); an
+        // older one only among its members, as last listed.
+        var role = Current is Group { Role.Length: > 0 } said ? (said.Open ? said.Role : "")
+            : Current is Group g && myRole.Id == g.Id ? myRole.Role : "";
+        if (Current is Group group)
+        {
+            Replace(GroupNotes, Succession.Notes(group, role));
+        }
+        else
+        {
+            GroupNotes.Clear();
+        }
+        var reader = Current is Group { Open: true } && role == "reader";
+        CanWrite = CurrentOpen && !reader;
+        ReaderLine = reader ? Succession.ReaderLine(Current!.Name) : "";
+        Redraw(nameof(CurrentOpen));
+        Redraw(nameof(CanAddPeople));
     }
 
     /// <summary>Whether this person has any always-on device, as last listed.</summary>
@@ -775,6 +821,11 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         if (Current != null)
         {
             var same = now.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
+            // A group open here that moved on is open under its new id: the same group.
+            if (same == null && Current is Group && Succession.MovedTo(groups, Current.Id) is { } moved)
+            {
+                same = now.FirstOrDefault(t => t.Key == "group" && t.Id == moved);
+            }
             if (same == null)
             {
                 Show(Page.Nobody);
@@ -935,11 +986,22 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // The service goes on listing someone who has left, and says so of
         // them. They are not among its members, and are named beneath them.
         var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
-        var left = everyone.Where(m => m.Left).Select(m => m.Name).ToList();
+        // Whoever was taken out when it moved on is listed too, marked, by
+        // the name the others saw: named beneath, apart from who left.
+        var left = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
         LeftTheGroup = left.Count > 0 ? Words.LeftTheGroup(left) : "";
-        var members = everyone.Where(m => !m.Left).Select(m => m with
+        var out_ = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
+        TakenOutLine = out_.Count > 0 ? Succession.TakenOutOf(out_) : "";
+        // What this person may do about each is what their role is in it,
+        // and nothing in a group that ended for them.
+        var mine = !g.Open ? "" : g.Role.Length > 0 ? g.Role : everyone.FirstOrDefault(m => m.You && !m.Left)?.Role ?? "";
+        myRole = (g.Id, mine);
+        DrawGroupState();
+        var members = everyone.Where(m => !m.Left && !m.TakenOut).Select(m => m with
         {
-            Removable = g.Admin && !m.You,
+            Removable = false,
+            CanTakeOut = Succession.MayTakeOut(mine, m.Role, m.You),
+            RolesOffered = m.You ? [] : Succession.RolesOffered(mine, m.Role),
             // Asking to meet goes through an admin, if the group introduces
             // its members and this one is to be introduced.
             Meetable = g.Introductions && m.Introduce && !m.Contact && !m.You && m.Shown != null
@@ -1554,13 +1616,51 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await RefreshAsync();
     }
 
+    /// <summary>Takes someone out of the group shown: it moves on without them. Its owner's alone.</summary>
     public async Task RemoveAsync(Member m)
     {
         if (Current is not Group g)
         {
             return;
         }
-        await Do(() => service.AskAsync(Request.Make("group-remove", ("group", g.Id), ("who", m.Called))));
+        if (await Do(() => service.AskAsync(Request.Make("group-remove", ("group", g.Id), ("who", m.Called)))))
+        {
+            Note = Succession.TakenOutLine(m.Name, g.Name);
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Gives someone another role in the group shown; a lower one moves it on.</summary>
+    public async Task ChangeRoleAsync(Member m, string role)
+    {
+        if (Current is not Group g || role == m.Role)
+        {
+            return;
+        }
+        if (await Do(() => service.AskAsync(Request.Make("group-role", ("group", g.Id), ("who", m.Called), ("role", role)))))
+        {
+            Note = Succession.RoleChangedLine(m.Name, role, g.Name);
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>A quiet line's button: Post again what was held back, or OK to the note that it moved on.</summary>
+    public async Task GroupNoteAsync(GroupNote note)
+    {
+        if (Current is not Group g)
+        {
+            return;
+        }
+        var cmd = note.Act switch
+        {
+            NoteAct.PostAgain => "group-post-again",
+            NoteAct.Seen => "group-moved-seen",
+            _ => null,
+        };
+        if (cmd != null)
+        {
+            await Do(() => service.AskAsync(Request.Make(cmd, ("group", g.Id))));
+        }
         await RefreshAsync();
     }
 

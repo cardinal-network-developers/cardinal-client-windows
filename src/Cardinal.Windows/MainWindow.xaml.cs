@@ -503,11 +503,36 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Take out of the group…: asked first, saying what it does.</summary>
     private async void OnRemoveMember(object sender, RoutedEventArgs e)
     {
-        if (MemberOf(sender) is { } m)
+        if (MemberOf(sender) is { } m && model.Current is { } g
+            && new GroupChangeWindow(Succession.TakeOutTitle(m.Name, g.Name), Succession.TakeOutSays(m.Name, g.Name),
+                Succession.TakeOut) { Owner = this }.ShowDialog() == true)
         {
             await model.RemoveAsync(m);
+        }
+    }
+
+    /// <summary>Change role…: the roles this person may give, and what a lower one does.</summary>
+    private async void OnChangeRole(object sender, RoutedEventArgs e)
+    {
+        if (MemberOf(sender) is { } m && model.Current is { } g)
+        {
+            var w = new GroupChangeWindow(Succession.RoleTitle(m.Name, g.Name), Succession.RoleAsks(m.Name, g.Name),
+                Succession.Change, m.RolesOffered, m.Role) { Owner = this };
+            if (w.ShowDialog() == true && w.Role is { } role)
+            {
+                await model.ChangeRoleAsync(m, role);
+            }
+        }
+    }
+
+    private async void OnGroupNote(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is GroupNote n)
+        {
+            await model.GroupNoteAsync(n);
         }
     }
 

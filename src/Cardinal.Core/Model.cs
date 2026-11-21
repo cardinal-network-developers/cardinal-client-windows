@@ -158,8 +158,36 @@ public sealed record Group(
     bool Public = false,
     Reach? Told = null) : Talk(Name, Id, Unread, Preview, Time)
 {
+    // Groups that move on (`groups`): the id it took the place of; why it
+    // ended here, with nothing in its place; what this device holds back,
+    // or did not post again; who moved it here and what that changed, until
+    // seen; and this person's changes that did not stand.
+    public string? Was { get; init; }
+    public string? Ended { get; init; }
+    public long HeldBack { get; init; }
+    public long NotPosted { get; init; }
+    public GroupChange? Moved { get; init; }
+    /// <summary>The service says `moved` at all (one before it does not).</summary>
+    public bool SaysMoved { get; init; }
+    public IReadOnlyList<string> DidNotStand { get; init; } = [];
+    public IReadOnlyList<GroupChange> DidNotStandChanges { get; init; } = [];
+    /// <summary>This person's role in it, where the service says (`role`); empty where it does not.</summary>
+    public string Role { get; init; } = "";
+
+    /// <summary>Whether this person can still write here: not in a group that ended for them.</summary>
+    public bool Open => Ended == null;
+
+    public bool Equals(Group? o) => o is not null && Name == o.Name && Id == o.Id && Members == o.Members
+        && Admin == o.Admin && Introductions == o.Introductions && Unread == o.Unread && Preview == o.Preview
+        && Time == o.Time && Public == o.Public && Equals(Told, o.Told) && Was == o.Was && Ended == o.Ended
+        && HeldBack == o.HeldBack && NotPosted == o.NotPosted && Equals(Moved, o.Moved) && SaysMoved == o.SaysMoved
+        && DidNotStand.SequenceEqual(o.DidNotStand) && DidNotStandChanges.SequenceEqual(o.DidNotStandChanges)
+        && Role == o.Role;
+
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Members, Unread, Preview, Ended, HeldBack);
+
     public override string Key => "group";
-    public override string Header => Words.People(Members);
+    public override string Header => Ended != null ? "Ended" : Words.People(Members);
     public override string InIt => Words.People(Members);
     public override string PublicLine => Public ? Words.PublicGroup(Name) : "";
 
@@ -200,7 +228,19 @@ public sealed record Group(
             preview,
             last?["time"]?.GetValue<long>(),
             g["public"]?.GetValue<bool>() ?? false,
-            Reach.From(g["reach"]));
+            Reach.From(g["reach"]))
+        {
+            Was = Guardians.StrOrNull(g["was"]),
+            Ended = Guardians.StrOrNull(g["ended"]),
+            HeldBack = Guardians.Long(g["held_back"]),
+            NotPosted = Guardians.Long(g["not_posted"]),
+            Moved = GroupChange.From(g["moved"]),
+            SaysMoved = (g as JsonObject)?.ContainsKey("moved") ?? false,
+            DidNotStand = Guardians.Strings(g["did_not_stand"]),
+            Role = Guardians.Str(g["role"]),
+            DidNotStandChanges = Guardians.Each(g["did_not_stand_changes"]).Select(GroupChange.From)
+                .OfType<GroupChange>().ToList(),
+        };
     }
 }
 
@@ -270,8 +310,39 @@ public sealed record Member(
     bool Introduce,
     bool Removable = false,
     bool Meetable = false,
-    bool Left = false)
+    bool Left = false,
+    bool TakenOut = false)
 {
+    /// <summary>Take out of the group…: for the owner, of anyone but themselves and the owner.</summary>
+    public bool CanTakeOut { get; init; }
+
+    /// <summary>The roles this person may give them; Change role… where there are any.</summary>
+    public IReadOnlyList<string> RolesOffered { get; init; } = [];
+
+    public bool CanChangeRole => RolesOffered.Count > 0;
+
+    /// <summary>Beside the name: Admin or Reader, as GTK says it; nothing for a member.</summary>
+    public string RoleLabel => Role switch
+    {
+        "owner" or "admin" => "Admin",
+        "reader" => "Reader",
+        _ => "",
+    };
+
+    public string TakeOutName => $"Take {Name} out of the group";
+
+    public string ChangeRoleName => $"Change the role of {Name}";
+
+    /// <summary>What a screen reader says of them in the list: their name, and their role where it is not a member's.</summary>
+    public override string ToString() => RoleLabel.Length > 0 ? $"{Name}, {RoleLabel}" : Name;
+
+    public bool Equals(Member? o) => o is not null && Name == o.Name && Shown == o.Shown && Id == o.Id && You == o.You
+        && Contact == o.Contact && Role == o.Role && Introduce == o.Introduce && Removable == o.Removable
+        && Meetable == o.Meetable && Left == o.Left && TakenOut == o.TakenOut && CanTakeOut == o.CanTakeOut
+        && RolesOffered.SequenceEqual(o.RolesOffered);
+
+    public override int GetHashCode() => HashCode.Combine(Name, Id, Role, CanTakeOut);
+
     /// <summary>
     /// How the service finds them in the group: a contact by what this person
     /// calls them, anyone else by the name the group shows.
@@ -286,7 +357,8 @@ public sealed record Member(
         m["contact"]?.GetValue<bool>() ?? false,
         m["role"]?.GetValue<string>() ?? "member",
         m["introduce"]?.GetValue<bool>() ?? false,
-        Left: m["left"]?.GetValue<bool>() ?? false);
+        Left: m["left"]?.GetValue<bool>() ?? false,
+        TakenOut: m["taken_out"]?.GetValue<bool>() ?? false);
 }
 
 /// <summary>

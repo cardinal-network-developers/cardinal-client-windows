@@ -706,19 +706,22 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal(["Ana", "Carol", "You"], ben.Members.Select(m => m.Name).Order());
         Assert.True(ben.Members.Single(m => m.Name == "Ana").Meetable);
         Assert.False(ben.Members.Single(m => m.Name == "Carol").Meetable);
-        Assert.DoesNotContain(ben.Members, m => m.Removable);
+        // A member may change nothing about anyone; the owner may take out
+        // anyone else and change their role (AGroupMovesOn does both).
+        Assert.DoesNotContain(ben.Members, m => m.CanTakeOut || m.CanChangeRole);
+        Assert.False(ben.CanAddPeople);
         await Settled(carol);
-        Assert.True(carol.Members.Where(m => !m.You).All(m => m.Removable));
-        // Nobody is taken out of a group yet, and the service says why in
-        // words, which are shown: to Ben, that only its owner can, and to
-        // Carol, who owns it, that this version cannot.
+        Assert.True(carol.Members.Where(m => !m.You).All(m => m.CanTakeOut && m.CanChangeRole));
+        Assert.Equal(["reader", "member", "admin"], carol.Members.First(m => !m.You).RolesOffered);
+        Assert.DoesNotContain(carol.Members.Where(m => m.You), m => m.CanTakeOut || m.CanChangeRole);
+        // Only its owner takes someone out: the service says so in words,
+        // which are shown, and nobody is taken out.
         await ben.RemoveAsync(ben.Members.Single(m => m.Name == "Ana"));
         Assert.Contains("only the owner of Garden", ben.Note);
-        await carol.RemoveAsync(carol.Members.Single(m => m.Name == "Ben"));
-        Assert.Contains("Ben cannot be taken out of Garden yet", carol.Note);
         await Settled(carol);
         Assert.Equal(3, carol.Members.Count);
         Assert.Equal(3, carol.Groups.Single().Members);
+        Assert.Empty(carol.GroupNotes);
 
         // Carol calls everyone; both ring with the group's name, and answer.
         await carol.CallAsync();
@@ -1772,6 +1775,106 @@ public class LiveTest(ITestOutputHelper output)
             await ana.RefreshAsync();
             return ana.OwnChanges.Count == 0 && ana.GuardiansLine.Contains(Called("Di"));
         }, "her guardians are Bo and Di", 60);
+    }
+
+    /// <summary>
+    /// A group that moves on (spaces.md#members-and-roles), as the windows
+    /// do it, with three services. Carol, its owner, takes Ben out: the group
+    /// moves on, and Ana's window follows it to its new id by itself, says
+    /// quietly who moved it and what changed until she says OK, and she and
+    /// Carol go on talking. Ben's Choir has ended, saying why: kept to read,
+    /// with nothing to write in, call or leave, and what was said after does
+    /// not reach him. Then Carol lowers Ana to a reader: it moves on again,
+    /// and Ana's window follows, with no field, saying she can read and not
+    /// write. Ben is listed as taken out.
+    /// </summary>
+    [SkippableFact]
+    public async Task AGroupMovesOnWhenSomeoneIsTakenOutOrLowered()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var c = new Daemon(root, "Carol");
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Ben");
+        var (carol, ana, ben) = await ThreeAsync(c, a, b);
+        await carol.NewGroupAsync("Choir", [carol.People.Single(p => p.Name == "Ana").Id,
+            carol.People.Single(p => p.Name == "Ben").Id]);
+        var first = carol.Current!.Id;
+        foreach (var them in new[] { ana, ben })
+        {
+            await Until(async () => { await them.RefreshAsync(); return them.Waiting.Any(w => w.IsOffer); }, "offered");
+            await them.RespondAsync(them.Waiting.Single(), true);
+        }
+        await ben.SendAsync("ben was here");
+        await Until(async () => { await carol.RefreshAsync(); return carol.Messages.Any(m => m.Text == "ben was here"); },
+            "carol has it");
+        Assert.Empty(ana.GroupNotes);
+        Assert.True(ana.CanWrite);
+
+        // Carol takes Ben out.
+        await Settled(carol);
+        var benThere = carol.Members.Single(m => m.Name == "Ben");
+        Assert.True(benThere.CanTakeOut);
+        await carol.RemoveAsync(benThere);
+        Assert.Equal("Ben is out of Choir. It carries on without them.", carol.Note);
+        await Until(async () => { await carol.RefreshAsync(); return carol.Current?.Id != first; }, "carol follows", 30);
+        var second = carol.Current!.Id;
+        Assert.Equal(first, ((Group)carol.Current).Was);
+        await Settled(carol);
+        Assert.Equal(2, carol.Members.Count);
+        Assert.Equal("Taken out: Ben", carol.TakenOutLine);
+        Assert.Equal("", carol.LeftTheGroup);
+
+        // Ana's window follows by itself, and says how it moved on.
+        await Until(async () => { await ana.RefreshAsync(); return ana.Current?.Id == second; }, "ana follows", 60);
+        await Settled(ana);
+        var moved = Assert.Single(ana.GroupNotes, n => n.Act == NoteAct.Seen);
+        output.WriteLine(moved.Words);
+        Assert.StartsWith("On ", moved.Words);
+        Assert.Contains(", Carol moved Choir on: ", moved.Words);
+        Assert.EndsWith(": Ben was taken out. It carries on here with what it had.", moved.Words);
+        Assert.Contains(ana.Messages, m => m.Text == "ben was here");
+        Assert.True(ana.CanWrite);
+        await ana.GroupNoteAsync(moved);
+        await Settled(ana);
+        Assert.DoesNotContain(ana.GroupNotes, n => n.Act == NoteAct.Seen);
+        await ana.SendAsync("still singing");
+        await Until(async () => { await carol.RefreshAsync(); return carol.Messages.Any(m => m.Text == "still singing"); },
+            "they go on talking", 30);
+
+        // Ben's Choir has ended, kept to read.
+        await Until(async () => { await ben.RefreshAsync(); return ben.Groups.Single().Ended != null; }, "ended for ben", 60);
+        await Settled(ben);
+        var ended = (Group)ben.Current!;
+        Assert.Equal(first, ended.Id);
+        Assert.Equal("Ended", ended.Header);
+        var why = Assert.Single(ben.GroupNotes);
+        output.WriteLine(why.Words);
+        Assert.StartsWith("Choir has ended: ", why.Words);
+        Assert.EndsWith("What was written here until then stays, to read. Nothing new can be written here.", why.Words);
+        Assert.False(ben.CanWrite);
+        Assert.False(ben.CurrentOpen);
+        Assert.False(ben.CanAddPeople);
+        Assert.DoesNotContain(ben.Members, m => m.CanTakeOut || m.CanChangeRole);
+        Assert.DoesNotContain(ben.Messages, m => m.Text == "still singing");
+
+        // Carol lowers Ana to a reader: it moves on again.
+        await Settled(carol);
+        var anaThere = carol.Members.Single(m => m.Name == "Ana");
+        Assert.Contains("reader", anaThere.RolesOffered);
+        await carol.ChangeRoleAsync(anaThere, "reader");
+        Assert.Equal("Ana is now a reader in Choir.", carol.Note);
+        await Until(async () => { await carol.RefreshAsync(); return carol.Current?.Id != second; }, "it moves on again", 30);
+        var third = carol.Current!.Id;
+        await Settled(carol);
+        Assert.Equal("Reader", carol.Members.Single(m => m.Name == "Ana").RoleLabel);
+        await Until(async () => { await ana.RefreshAsync(); return ana.Current?.Id == third; }, "ana follows again", 60);
+        await Until(async () => { await ana.RefreshAsync(); return !ana.CanWrite; }, "ana reads", 30);
+        Assert.Equal("You can read Choir, and not write in it.", ana.ReaderLine);
+        var lowered = Assert.Single(ana.GroupNotes, n => n.Act == NoteAct.Seen);
+        output.WriteLine(lowered.Words);
+        Assert.EndsWith(": you are now a reader. It carries on here with what it had.", lowered.Words);
+        Assert.DoesNotContain(ana.Members, m => m.CanTakeOut || m.CanChangeRole);
     }
 
     private static double Strength(List<short> pcm, double hz)
