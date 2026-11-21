@@ -161,6 +161,73 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
     }
 }
 
+/// <summary>
+/// Tells the service a window is open, for as long as it is: a watch that
+/// says `window` (`{"cmd":"watch","window":true}`), held while the window is
+/// on the desktop. Bluetooth set to "while Cardinal is open" is on while one
+/// is. The news on it is not read for anything: the connection is what
+/// counts. A service that does not know the field takes it as a watch.
+/// </summary>
+public sealed class WindowOpen(ServiceLink service)
+{
+    public const string Watch = "{\"cmd\":\"watch\",\"window\":true}";
+
+    private CancellationTokenSource? open;
+
+    /// <summary>Whether the service is being told a window is open.</summary>
+    public bool IsOpen => open != null;
+
+    /// <summary>The window is shown: from now until <see cref="Closed"/>, the service is told so.</summary>
+    public void Opened()
+    {
+        if (open != null)
+        {
+            return;
+        }
+        open = new CancellationTokenSource();
+        _ = HoldAsync(open.Token);
+    }
+
+    /// <summary>The window is gone from the desktop, though Cardinal goes on.</summary>
+    public void Closed()
+    {
+        open?.Cancel();
+        open = null;
+    }
+
+    private async Task HoldAsync(CancellationToken ct)
+    {
+        var buffer = new byte[512];
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await using var stream = await service.OpenRawAsync(ct);
+                await ServiceLink.WriteLineAsync(stream, Watch, ct);
+                while (await stream.ReadAsync(buffer, ct) > 0)
+                {
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e) when (e is IOException or SocketException or TimeoutException or ServiceError)
+            {
+                // Gone, or not there yet: tried again.
+            }
+            try
+            {
+                await Task.Delay(1000, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+}
+
 /// <summary>Builds a request.</summary>
 public static class Request
 {

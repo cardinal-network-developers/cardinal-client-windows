@@ -129,3 +129,21 @@ public sealed class QrPicture : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
+
+/// <summary>
+/// A check box that says each time the person turns it, however they do:
+/// with the mouse, the keyboard, or a screen reader. WPF raises Click for the
+/// first two only; UI Automation's Toggle changes the box and says nothing,
+/// so a choice made that way would never reach the service. A value drawn
+/// from the model does not count as turning it.
+/// </summary>
+public sealed class Choice : System.Windows.Controls.CheckBox
+{
+    public event RoutedEventHandler? Turned;
+
+    protected override void OnToggle()
+    {
+        base.OnToggle();
+        Turned?.Invoke(this, new RoutedEventArgs());
+    }
+}

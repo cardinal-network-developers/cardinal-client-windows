@@ -61,9 +61,40 @@ public sealed record Person(
     long? Time = null,
     string? Picture = null,
     bool Own = true,
-    string? Suggested = null) : Talk(Name, Id, Unread, Preview, Time)
+    string? Suggested = null,
+    bool Nearby = false,
+    Reach? Told = null) : Talk(Name, Id, Unread, Preview, Time)
 {
     public override string? PictureFile => Picture;
+
+    // Nearby: found on the local network, a session with one of their
+    // devices there, not a tag seen alone (hosts.md#local-discovery, D74).
+    // Told: what they are told of this person's always-on devices (D75), as
+    // the service says it; a service that says nothing is not taken to say
+    // "nothing".
+
+    /// <summary>What they are told of this person's always-on devices.</summary>
+    public Reach Reach => Told ?? Reach.Nothing;
+
+    /// <summary>The service said what they are told (`reach`), so that it can be shown.</summary>
+    public bool ReachSaid => Told != null;
+
+    /// <summary>
+    /// Whether About them shows what they are told of this person's
+    /// always-on devices: only where the service says, and there is
+    /// something to tell or something told.
+    /// </summary>
+    public bool ShowsHosts(bool haveAlwaysOn) =>
+        ReachSaid && (haveAlwaysOn || Reach.Shared || Reach.Waiting || Reach.SaidNo || Reach.Named.Count > 0);
+
+    /// <summary>Whether the person's yes to telling them stands, as the service says it.</summary>
+    public bool TellsWhere => (Reach.Shared || Reach.Waiting || Reach.Named.Count > 0) && !Reach.SaidNo;
+
+    /// <summary>The choice in About them.</summary>
+    public string TellWhereLine => Words.TellWhere(Name);
+
+    /// <summary>The no the person gave, under it, or nothing.</summary>
+    public string SaidNoLine => Reach.SaidNo ? Words.SaidNo : "";
 
     /// <summary>
     /// Under what this person calls them: the name they gave themselves,
@@ -79,11 +110,12 @@ public sealed record Person(
     public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
 
     /// <summary>How this device is in touch with them right now.</summary>
-    public string Connection => (Connected, Relayed) switch
+    public string Connection => (Connected, Relayed, Nearby) switch
     {
-        (false, _) => "Not connected right now",
-        (true, true) => "Connected through an always-on device",
-        (true, false) => "Connected directly",
+        (false, _, _) => "Not connected right now",
+        (true, true, _) => "Connected through an always-on device",
+        (true, false, true) => "Connected nearby, on this network",
+        (true, false, false) => "Connected directly",
     };
 
     public override string Key => "who";
@@ -107,7 +139,9 @@ public sealed record Person(
             last?["time"]?.GetValue<long>(),
             c["picture"]?.GetValue<string>(),
             c["own"]?.GetValue<bool>() ?? true,
-            c["suggested"]?.GetValue<string>());
+            c["suggested"]?.GetValue<string>(),
+            c["nearby"]?.GetValue<bool>() ?? false,
+            c["reach"] is JsonObject r ? Reach.From(r) : null);
     }
 }
 
@@ -183,8 +217,16 @@ public sealed record Reach(
     IReadOnlyList<string> What,
     IReadOnlyList<string> Added,
     bool Public = false,
-    bool Waiting = false)
+    bool Waiting = false,
+    bool SaidNo = false,
+    IReadOnlyList<string>? NamedNow = null)
 {
+    // SaidNo: the person said no here, so their always-on devices do not
+    // name themselves until they say yes again (D75).
+
+    /// <summary>For a person: the always-on devices of this person's named to them now, by name.</summary>
+    public IReadOnlyList<string> Named => NamedNow ?? [];
+
     public static readonly Reach Nothing = new(false, false, [], [], []);
 
     public static Reach From(JsonNode? r)
@@ -200,14 +242,16 @@ public sealed record Reach(
                 Names(r["what"]),
                 Names(r["added"]),
                 r["public"]?.GetValue<bool>() ?? false,
-                r["waiting"]?.GetValue<bool>() ?? false);
+                r["waiting"]?.GetValue<bool>() ?? false,
+                r["said_no"]?.GetValue<bool>() ?? false,
+                Names(r["named"]));
     }
 
     /// <summary>The same if it says the same: the lists by what is in them.</summary>
     public bool Equals(Reach? other) =>
         other is not null && Shared == other.Shared && Ask == other.Ask && Who.SequenceEqual(other.Who)
         && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added) && Public == other.Public
-        && Waiting == other.Waiting;
+        && Waiting == other.Waiting && SaidNo == other.SaidNo && Named.SequenceEqual(other.Named);
 
     public override int GetHashCode() => HashCode.Combine(Shared, Ask, Who.Count, What.Count, Added.Count);
 }
@@ -879,6 +923,55 @@ public static class Words
 
     /// <summary>The same choice later, in About the group.</summary>
     public const string ShareHere = "Share my always-on device with this group";
+
+    /// <summary>In About a person: whether they are told where this person's always-on devices are (D75).</summary>
+    public static string TellWhere(string name) => $"Tell {name} where your always-on devices are";
+
+    /// <summary>Under it.</summary>
+    public const string TellWhereWhy = "Then their devices can find yours through them when you are not connected directly.";
+
+    /// <summary>Under it, where the person said no.</summary>
+    public const string SaidNo = "You said no. Your always-on devices stay out until you tick this again.";
+
+    /// <summary>
+    /// What is said of the person's answer about their always-on devices for
+    /// someone, by what the service answers (`named`), or nothing where it
+    /// says nothing known.
+    /// </summary>
+    public static string? NamedLine(string? named, string who, string? device = null)
+    {
+        var it = device ?? "That always-on device";
+        return named switch
+        {
+            "named" => $"{who} can now find your devices through your always-on devices.",
+            "waiting" => $"Your always-on device cannot be reached right now. {who} is told where it is as soon as it can be.",
+            "no host" => "You have no always-on device to tell them of.",
+            "none" => $"{who} is no longer told where your always-on devices are. They stay out until you say yes again.",
+            "taken out" => $"{it} is no longer named for {who}, and stays out until you say yes again.",
+            "not named" => $"{it} was not named for {who}. It stays out until you say yes again.",
+            _ => null,
+        };
+    }
+
+    /// <summary>The quiet question, and what it is for.</summary>
+    public const string NetworkQuestion = "Is this your network?";
+    public const string NetworkWhy = "If it is, your devices may ask its router to let the people you trust reach "
+        + "them here. Say no at someone else's.";
+
+    /// <summary>The words of network settings.</summary>
+    public const string MyNetwork = "This is my network";
+    public const string MyNetworkWhy = "Your answer holds on all your devices. A network is known by its router, "
+        + "so a network that is not yours stays not yours wherever you take this device.";
+    public const string AskRouters = "Ask routers on my networks";
+    public const string AskRoutersWhy = "On your own networks only, and on all your devices: your devices ask the "
+        + "router to let the people you trust reach them, and tell those people the address it gives.";
+    public const string ThisDeviceAsks = "This device asks too";
+    public const string ThisDeviceAsksWhy = "Off, this device never asks a router, wherever it is.";
+
+    /// <summary>The words of the read-marker setting (profiles.md, "Read markers are the person's to give").</summary>
+    public const string ReadMarkers = "Let others see when I've read their messages";
+    public const string ReadMarkersOff = "When this is off, others won't see what you've read. You still see "
+        + "what they've read, where they let you.";
 
     /// <summary>What is said of data an earlier version of Cardinal wrote.</summary>
     public const string OldData =

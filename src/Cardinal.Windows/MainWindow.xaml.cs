@@ -21,6 +21,8 @@ public partial class MainWindow : Window
 {
     private readonly ServiceLink service = ServiceLink.At(App.PipePath);
     private readonly AppModel model;
+    /// <summary>Tells the service a window is open while this one is on the desktop.</summary>
+    private readonly WindowOpen windowOpen;
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
     private readonly Notices notices;
@@ -54,6 +56,20 @@ public partial class MainWindow : Window
         // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
         model.VideoHere = Vpx.Available;
         DataContext = model;
+        windowOpen = new WindowOpen(service);
+        // Hidden in the notification area it is not open: Bluetooth set to
+        // "while Cardinal is open" goes off then.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                windowOpen.Opened();
+            }
+            else
+            {
+                windowOpen.Closed();
+            }
+        };
         notices = new Notices(service, new Toasts(), System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
         model.Refreshed += () => _ = TellAsync();
@@ -445,7 +461,7 @@ public partial class MainWindow : Window
     /// <summary>Whether the group shown has where this person's always-on device is.</summary>
     private async void OnShareHere(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox box)
+        if (sender is Choice box)
         {
             await model.ShareHereAsync(box.IsChecked == true);
         }
@@ -819,6 +835,32 @@ public partial class MainWindow : Window
     }
 
     private async void OnDirect(object sender, RoutedEventArgs e) => await model.RegardAsync("trust");
+
+    private async void OnNetworkNo(object sender, RoutedEventArgs e) => await model.AnswerNetworkAsync(false);
+
+    private async void OnNetworkYes(object sender, RoutedEventArgs e) => await model.AnswerNetworkAsync(true);
+
+    private static bool Ticked(object sender) => sender is CheckBox { IsChecked: true };
+
+    private async void OnMyNetwork(object sender, RoutedEventArgs e) => await model.AnswerNetworkAsync(Ticked(sender));
+
+    private async void OnAskRouters(object sender, RoutedEventArgs e) =>
+        await model.SetRoutersAsync(Ticked(sender), thisDevice: false);
+
+    private async void OnThisDeviceAsks(object sender, RoutedEventArgs e) =>
+        await model.SetRoutersAsync(Ticked(sender), thisDevice: true);
+
+    private async void OnReadMarkers(object sender, RoutedEventArgs e) => await model.SetReadMarkersAsync(Ticked(sender));
+
+    private async void OnTellWhere(object sender, RoutedEventArgs e) => await model.TellWhereAsync(Ticked(sender));
+
+    private async void OnTakeOut(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string device })
+        {
+            await model.TakeOutAsync(device);
+        }
+    }
 
     private async void OnHostsOnly(object sender, RoutedEventArgs e) => await model.RegardAsync("hosts-only");
 

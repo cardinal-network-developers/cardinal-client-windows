@@ -24,6 +24,30 @@ no group by itself. So the window notes the always-on devices it has seen, in
 that is new which groups to share it with. Opened for the first time, it notes
 what is there and asks about none of it.
 
+Where the service says to ask (`network`, `ask`), a quiet line above the page
+asks "Is this your network?", with No and Yes; it waits, and left unanswered
+it is a no, as the service takes it (D76). The answer is the service's to
+keep, for all the person's devices. Settings, at the foot of the list of
+people, says which network this is and whether it is the person's, with the
+same question as a check box; asking routers on the person's networks, for
+all their devices (`router`, `on`) and for this one (`this_device`); and
+"Let others see when I've read their messages" (`read-markers`), on unless
+turned off, shown only where the service can say. Where the service cannot
+tell which network it is on, Settings says so, plainly, and offers nothing
+to mark.
+
+How a person is reached, under their name, says "Connected nearby, on this
+network" where the service says `nearby` (D74). Where it says what they are
+told of the person's always-on devices (a person's `reach`), About them ends
+with whether to tell them, each one named to them with Take out, and the no
+the person gave (D75); the service answers what became of it (`named`),
+which the window says in words.
+
+While the window is on the desktop it holds a second watch that says
+`"window": true`, so that Bluetooth set to "while Cardinal is open" is on
+while it is; hidden in the notification area, it lets go of it. A service
+that does not know the field takes it as an ordinary watch.
+
 Closed, the window goes on in the notification area, whose menu has Open at
 login and Share from Send to (both off until chosen). The latter puts a
 Cardinal shortcut in the person's Send to folder: files sent to it reach the
@@ -66,6 +90,9 @@ version wrote starts the service as the window does, from `cardinald` beside
 that `cardinal`, and is skipped if it is not there. The daemons' homes are made
 under `TMPDIR`.
 
+The test services see no router unless a test names one
+(`CARDINAL_TEST_ROUTER_MAC`), and then ask one only on loopback.
+
 This runs on Linux, and covers setup, an invitation, a conversation, read
 markers and a call with real Opus sound; with three people, a group made,
 joined and talked in, an introduction, and a group call in which every voice
@@ -78,7 +105,10 @@ the person's word. The window runs on Windows 11, driven by `scripts/drive.py`.
 On Windows itself, `scripts/drive.py` drives the window in a VM
 (`scripts/vm/README.md`), from nothing, as a screen reader sees it and with
 real clicks and keys: setup, an invitation, messages, writing, names and
-pictures, and notifications with their buttons. Given `Cardinal.msi`, it
+pictures, notifications with their buttons, and Settings: the network
+question (with a test router named in the person's environment), routers and
+read markers, each judged by the VM's own service (`scripts/vm/ask.ps1`), and
+About someone's always-on devices once the VM is made one. Given `Cardinal.msi`, it
 installs that and drives the installed one.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.

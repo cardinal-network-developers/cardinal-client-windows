@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
 
-public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call, Refused }
+public enum Page { Nobody, Chat, Files, Devices, Add, Away, Setup, Call, Refused, Settings }
 
 public enum SetupStep { Start, Words, Check, Device, Pairing }
 
@@ -55,6 +55,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private string refusedSays = "";
     private string startAgainAsks = "";
     private DateTime askedProgram = DateTime.MinValue;
+    private bool haveAlwaysOn;
+    private Network network = new();
+    private Routers routers = new();
+    private bool? readMarkers;
 
     /// <summary>How long before a service that did not stay up is asked about and started again.</summary>
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(10);
@@ -102,7 +106,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<Guarded> Guarding { get; } = [];
     public ObservableCollection<string> RecoveryWords { get; } = [];
 
-    public Page Page { get => page; private set => Set(ref page, value); }
+    public Page Page
+    {
+        get => page;
+        private set
+        {
+            Set(ref page, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AskingNetwork)));
+        }
+    }
 
     /// <summary>The person or group whose conversation is shown.</summary>
     public Talk? Current
@@ -113,8 +125,60 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             Set(ref current, value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CallButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SideButton)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsHosts)));
         }
     }
+
+    /// <summary>Whether this person has any always-on device, as last listed.</summary>
+    public bool HaveAlwaysOn
+    {
+        get => haveAlwaysOn;
+        private set
+        {
+            Set(ref haveAlwaysOn, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsHosts)));
+        }
+    }
+
+    /// <summary>
+    /// Whether About the person shown ends with what they are told of this
+    /// person's always-on devices (D75): only where the service says it.
+    /// </summary>
+    public bool ShowsHosts => Current is Person p && p.ShowsHosts(HaveAlwaysOn);
+
+    /// <summary>The network this computer is on, as the service says it (`network`, D76).</summary>
+    public Network Network
+    {
+        get => network;
+        private set
+        {
+            Set(ref network, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AskingNetwork)));
+        }
+    }
+
+    /// <summary>
+    /// "Is this your network?", quietly above the page, where the service
+    /// says to ask; not on Settings, which asks it too. Unanswered is a no.
+    /// </summary>
+    public bool AskingNetwork => Network.Ask && Page != Page.Settings;
+
+    /// <summary>Whether this person's devices ask routers (`router`).</summary>
+    public Routers Routers { get => routers; private set => Set(ref routers, value); }
+
+    /// <summary>Whether others see what this person has read; null where the service cannot say.</summary>
+    public bool? ReadMarkersOn
+    {
+        get => readMarkers;
+        private set
+        {
+            Set(ref readMarkers, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReadMarkersSaid)));
+        }
+    }
+
+    /// <summary>The service can say whether others see what this person has read, so it is shown.</summary>
+    public bool ReadMarkersSaid => readMarkers != null;
 
     /// <summary>How the person shown met this person, in About them.</summary>
     public string Met { get => met; private set => Set(ref met, value); }
@@ -534,6 +598,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             }
             Sync = Words.Sync(status);
             NotSaved = Words.NotSaved(status);
+            Network = Network.From(status["network"]);
             await LookForNewDevicesAsync(status);
             if (Page is Page.Away or Page.Setup or Page.Refused)
             {
@@ -560,6 +625,18 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     myNameWas = me;
                     Copies = Words.Copies(status);
                     await LoadGuardiansAsync();
+                    break;
+                case Page.Settings:
+                    Routers = Routers.From(status["router"]);
+                    // A service that cannot turn them off shows nothing to turn off.
+                    try
+                    {
+                        ReadMarkersOn = ReadMarkers.From((await service.AskAsync(Request.Make("read-markers")))["on"]);
+                    }
+                    catch (ServiceError)
+                    {
+                        ReadMarkersOn = null;
+                    }
                     break;
             }
             Identity = status["identity"]!.ToString();
@@ -744,6 +821,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             // Whatever the service says against listing them, the rest is still drawn.
             return;
         }
+        HaveAlwaysOn = now.Count > 0;
         var seen = SeenDevices();
         if (seen == null)
         {
@@ -1273,6 +1351,85 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         var who = p.Id;
         await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", setting))));
+        await RefreshAsync();
+    }
+
+    /// <summary>
+    /// The person's answer to "Is this your network?", for every device of
+    /// theirs; unanswered is a no, as the service takes it (D76).
+    /// </summary>
+    public async Task AnswerNetworkAsync(bool mine)
+    {
+        Network = Network with { Ask = false };
+        await Do(() => service.AskAsync(Request.Make("network", ("mine", mine))));
+        await RefreshAsync();
+        Redraw(nameof(Network));
+    }
+
+    /// <summary>
+    /// Draws a setting again as the service says it, changed or not: a check
+    /// box the person clicked shows what was kept, not what was clicked.
+    /// </summary>
+    private void Redraw(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+    /// <summary>Asking routers, on every device of the person's or on this one alone (`router`).</summary>
+    public async Task SetRoutersAsync(bool on, bool thisDevice)
+    {
+        var request = thisDevice
+            ? Request.Make("router", ("on", on), ("this_device", true))
+            : Request.Make("router", ("on", on));
+        await Do(async () => Routers = Routers.From(await service.AskAsync(request)));
+        await RefreshAsync();
+        Redraw(nameof(Routers));
+    }
+
+    /// <summary>Whether others see what this person has read, on every device of theirs (`read-markers`).</summary>
+    public async Task SetReadMarkersAsync(bool on)
+    {
+        await Do(async () => ReadMarkersOn =
+            ReadMarkers.From((await service.AskAsync(Request.Make("read-markers", ("on", on))))["on"]) ?? on);
+        await RefreshAsync();
+        Redraw(nameof(ReadMarkersOn));
+    }
+
+    /// <summary>The person says yes or no to telling the person shown where their always-on devices are (D75).</summary>
+    public async Task TellWhereAsync(bool yes)
+    {
+        if (Current is not Person p)
+        {
+            return;
+        }
+        var (who, name) = (p.Id, p.Name);
+        await Do(async () =>
+        {
+            var reply = await service.AskAsync(
+                Request.Make("contact", ("who", who), ("setting", yes ? "name-hosts" : "no-hosts")));
+            if (Words.NamedLine(reply["named"]?.GetValue<string>(), name) is { } line)
+            {
+                Note = line;
+            }
+        });
+        await RefreshAsync();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
+    }
+
+    /// <summary>Takes one always-on device out, for the person shown.</summary>
+    public async Task TakeOutAsync(string device)
+    {
+        if (Current is not Person p)
+        {
+            return;
+        }
+        var (who, name) = (p.Id, p.Name);
+        await Do(async () =>
+        {
+            var reply = await service.AskAsync(
+                Request.Make("contact", ("who", who), ("setting", "no-host"), ("host", device)));
+            if (Words.NamedLine(reply["named"]?.GetValue<string>(), name, device) is { } line)
+            {
+                Note = line;
+            }
+        });
         await RefreshAsync();
     }
 

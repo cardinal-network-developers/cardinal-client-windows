@@ -12,6 +12,8 @@
         <local:ShownIfNone x:Key="ShownIfNone" />
         <local:SideOf x:Key="SideOf" />
         <local:PictureBrush x:Key="PictureBrush" />
+        <!-- A check box that says when it is turned, looking as every other does. -->
+        <Style TargetType="local:Choice" BasedOn="{StaticResource {x:Type CheckBox}}" />
         <Style x:Key="Dim" TargetType="TextBlock">
             <Setter Property="Opacity" Value="0.7" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -62,13 +64,33 @@
 
     <Grid>
         <!-- Setup and the service being away take the whole window. -->
-        <Grid Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Nobody|Chat|Files|Devices|Add|Call}">
+        <Grid Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Nobody|Chat|Files|Devices|Add|Call|Settings}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-            <DockPanel Grid.Column="0" Background="#0A808080">
+            <!-- "Is this your network?", quietly above the page, where the service says to ask (D76).
+                 It waits, and asks nothing of the person: unanswered is a no, as No is. -->
+            <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#14808080" Padding="16,6,10,6"
+                    Visibility="{Binding AskingNetwork, Converter={StaticResource ShownIfAny}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Yes" Click="OnNetworkYes" MinWidth="64" Margin="6,0,0,0"
+                            VerticalAlignment="Center" AutomationProperties.Name="Yes, this is my network" />
+                    <Button DockPanel.Dock="Right" Content="No" Click="OnNetworkNo" MinWidth="64" Margin="6,0,0,0"
+                            VerticalAlignment="Center" AutomationProperties.Name="No, this is not my network" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{x:Static core:Words.NetworkQuestion}" FontWeight="SemiBold" />
+                        <TextBlock Text="{x:Static core:Words.NetworkWhy}" Style="{StaticResource Small}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <DockPanel Grid.Row="1" Grid.Column="0" Background="#0A808080">
                 <StackPanel DockPanel.Dock="Top" Margin="14,12">
                     <DockPanel Margin="0,0,0,4">
                         <Button DockPanel.Dock="Right" Content="New group" Click="OnNewGroup" Padding="8,1" />
@@ -158,6 +180,7 @@
                         <ListBoxItem Tag="Files" Content="Files" />
                         <ListBoxItem Tag="Devices" Content="Your devices" />
                         <ListBoxItem Tag="Add" Content="Add someone" />
+                        <ListBoxItem Tag="Settings" Content="Settings" />
                     </ListBox>
                     <TextBlock Text="{Binding Sync}" Style="{StaticResource Small}" Margin="10,8" />
                     <TextBlock Text="{Binding NotSaved}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="10,0,10,8"
@@ -194,7 +217,7 @@
                 </ListBox>
             </DockPanel>
 
-            <Grid Grid.Column="1">
+            <Grid Grid.Row="1" Grid.Column="1">
                 <TextBlock Text="Pick someone to talk to, or add someone." Style="{StaticResource Dim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Nobody}" />
@@ -365,6 +388,33 @@
                                         <Button Content="Cancel" Click="OnCancelRefuse" Margin="4,0,0,0" />
                                     </UniformGrid>
                                 </StackPanel>
+                                <!-- Last, so that nothing above moves when it is shown: only where the service
+                                     says what they are told, and there is something to tell (D75). -->
+                                <StackPanel Margin="0,22,0,0"
+                                            Visibility="{Binding ShowsHosts, Converter={StaticResource ShownIfAny}}">
+                                    <TextBlock Text="Your always-on devices" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                    <local:Choice Turned="OnTellWhere" Margin="0,0,0,4"
+                                              AutomationProperties.Name="{Binding Current.TellWhereLine, FallbackValue=''}"
+                                              IsChecked="{Binding Current.TellsWhere, Mode=OneWay, FallbackValue=False}">
+                                        <TextBlock Text="{Binding Current.TellWhereLine, FallbackValue=''}" TextWrapping="Wrap" />
+                                    </local:Choice>
+                                    <TextBlock Text="{x:Static core:Words.TellWhereWhy}" Style="{StaticResource Small}" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding Current.Reach.Named, FallbackValue={x:Null}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,4,0,0">
+                                                    <Button DockPanel.Dock="Right" Content="Take out" Click="OnTakeOut" Tag="{Binding}"
+                                                            Padding="8,1" Margin="8,0,0,0"
+                                                            AutomationProperties.Name="{Binding StringFormat=Take {0} out}" />
+                                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding Current.SaidNoLine, FallbackValue=''}" Style="{StaticResource Small}"
+                                               Margin="0,6,0,0"
+                                               Visibility="{Binding Current.SaidNoLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                </StackPanel>
                             </StackPanel>
                             <!-- The members of a group -->
                             <StackPanel Margin="18,14"
@@ -394,11 +444,11 @@
                                         Visibility="{Binding Current.Admin, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
                                 <!-- The same choice as when joining, later, shown only where there is an
                                      always-on device to share. The service says what is shared. -->
-                                <CheckBox Click="OnShareHere" Margin="0,14,0,6"
+                                <local:Choice Turned="OnShareHere" Margin="0,14,0,6"
                                           Visibility="{Binding Current.ShowsSharing, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}"
                                           IsChecked="{Binding Current.SaidYes, Mode=OneWay, FallbackValue=False}">
                                     <TextBlock Text="{x:Static core:Words.ShareHere}" TextWrapping="Wrap" />
-                                </CheckBox>
+                                </local:Choice>
                                 <!-- A yes that waits for the always-on device. -->
                                 <TextBlock Text="{Binding Current.WaitingLine, FallbackValue=''}" Style="{StaticResource Small}"
                                            TextWrapping="Wrap" Margin="0,0,0,6"
@@ -539,6 +589,45 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Settings: the network, as the service says it, and whether others see what this
+                     person has read, where the service can say. -->
+                <ScrollViewer Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Settings}">
+                    <StackPanel Margin="24,18" MaxWidth="620" HorizontalAlignment="Left">
+                        <TextBlock Text="Settings" Style="{StaticResource Title}" Margin="0,0,0,14" />
+                        <TextBlock Text="This network" Style="{StaticResource Heading}" Margin="0,0,0,4" />
+                        <!-- Where the computer cannot tell, it says so, and offers nothing to mark. -->
+                        <TextBlock Text="{Binding Network.Line}" Style="{StaticResource Dim}" />
+                        <TextBlock Text="{Binding Network.RouterLine}" Style="{StaticResource Small}" Margin="0,2,0,0"
+                                   Visibility="{Binding Network.RouterLine, Converter={StaticResource ShownIfAny}}" />
+                        <StackPanel Margin="0,10,0,0" Visibility="{Binding Network.Known, Converter={StaticResource ShownIfAny}}">
+                            <local:Choice Turned="OnMyNetwork" IsChecked="{Binding Network.Mine, Mode=OneWay}"
+                                      AutomationProperties.Name="{x:Static core:Words.MyNetwork}">
+                                <TextBlock Text="{x:Static core:Words.MyNetwork}" TextWrapping="Wrap" />
+                            </local:Choice>
+                            <TextBlock Text="{x:Static core:Words.MyNetworkWhy}" Style="{StaticResource Small}" Margin="28,2,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="Routers" Style="{StaticResource Heading}" Margin="0,22,0,8" />
+                        <local:Choice Turned="OnAskRouters" IsChecked="{Binding Routers.Everywhere, Mode=OneWay}"
+                                  AutomationProperties.Name="{x:Static core:Words.AskRouters}">
+                            <TextBlock Text="{x:Static core:Words.AskRouters}" TextWrapping="Wrap" />
+                        </local:Choice>
+                        <TextBlock Text="{x:Static core:Words.AskRoutersWhy}" Style="{StaticResource Small}" Margin="28,2,0,10" />
+                        <local:Choice Turned="OnThisDeviceAsks" IsChecked="{Binding Routers.ThisDevice, Mode=OneWay}"
+                                  AutomationProperties.Name="{x:Static core:Words.ThisDeviceAsks}">
+                            <TextBlock Text="{x:Static core:Words.ThisDeviceAsks}" TextWrapping="Wrap" />
+                        </local:Choice>
+                        <TextBlock Text="{x:Static core:Words.ThisDeviceAsksWhy}" Style="{StaticResource Small}" Margin="28,2,0,0" />
+                        <StackPanel Visibility="{Binding ReadMarkersSaid, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="Messages" Style="{StaticResource Heading}" Margin="0,22,0,8" />
+                            <local:Choice Turned="OnReadMarkers" IsChecked="{Binding ReadMarkersOn, Mode=OneWay}"
+                                      AutomationProperties.Name="{x:Static core:Words.ReadMarkers}">
+                                <TextBlock Text="{x:Static core:Words.ReadMarkers}" TextWrapping="Wrap" />
+                            </local:Choice>
+                            <TextBlock Text="{x:Static core:Words.ReadMarkersOff}" Style="{StaticResource Small}" Margin="28,2,0,0" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
