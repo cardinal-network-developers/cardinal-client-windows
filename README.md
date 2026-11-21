@@ -45,6 +45,42 @@ with whether to tell them, each one named to them with Take out, and the no
 the person gave (D75); the service answers what became of it (`named`),
 which the window says in words.
 
+Guardians are on Your devices (D77-D80), drawn from what the service says.
+A person asks contacts they trust to be guardians (`guardians-ask`); each
+accepts on their own device, under People you guard (`guarding-accept`). The
+page and the choosing dialog say who was asked and who accepted (`asked`,
+`ready`). The first guardians are chosen with the 24 words; a later change
+asks none, and waits for the guardians in office to confirm it: each change
+under way is shown as the service lists it (`changes`), with "It is not me".
+So is a recovery of the person's.
+
+For the people they guard, a guardian gives a recovery invitation, as text
+and a QR code (`guarding-invite`). A recovery of someone shows the five
+words its new device shows; Agree… and, after the wait, Confirm… first show
+the service's warning (`caution`), word for word, and go on only with "I
+understand" ticked and the five words typed as the person reads them.
+"Never confirm this one…" is for a recovery the person says is not theirs,
+or a new device they lost; a second recovery is warned of in the service's
+words; a change of their guardians is confirmed the same way, without words,
+and one that names them says so (`named_in_change`, which the service lists
+apart from `accepted`). Someone whose guardians recovered them says so,
+quietly, under their name (`recovered`).
+
+On a new device, "I lost my devices, and my guardians can help" on the
+welcome page takes a guardian's invitation, or, for a guardian who is there,
+makes one at once ("A guardian is here with me…"): their window, taking it
+up under Add someone, asks whom it is for, of those they guard (`accept`,
+`for`, where the service says `needs_for`). Then it shows the five words to
+read out and how far it has come, as `recover` says: guardians in touch,
+asked, agreed, confirmed, in effect, and the account given back. Another
+guardian's invitation can be added, or, for one who is there, an invitation
+made on this device (`recover-invite`). Once it is in effect, it asks when
+the devices were lost (`lost_at`), where the recovery removes any
+(`lost_devices`), and finishes; with no account given back yet, it asks
+plainly before going on without it. The new 24 words come next, then "Pair
+your other devices again", with the devices the account remembers. A
+recovery under way is taken up again when the window opens.
+
 While the window is on the desktop it holds a second watch that says
 `"window": true`, so that Bluetooth set to "while Cardinal is open" is on
 while it is; hidden in the notification area, it lets go of it. A service
@@ -101,8 +137,10 @@ joined and talked in, an introduction, and a group call in which every voice
 reaches everyone apart; what a group is told of a person's always-on device,
 asked before joining, kept or stopped when someone new comes, and chosen again
 later; an always-on device that is new, offered to the groups once, and what
-is asked on refusing someone who still sees it; and data another version wrote, refused in words and cleared only on
-the person's word. The window runs on Windows 11, driven by `scripts/drive.py`.
+is asked on refusing someone who still sees it; data another version wrote, refused in words and cleared only on
+the person's word; a whole recovery through two guardians who are strangers to each other, with no host, from asking
+and accepting to the new words, the device to pair again and "was recovered" under her name; and a change of
+guardians confirmed after the warning, a recovery that is not hers objected to, and Never. The window runs on Windows 11, driven by `scripts/drive.py`.
 
 On Windows itself, `scripts/drive.py` drives the window in a VM
 (`scripts/vm/README.md`), from nothing, as a screen reader sees it and with
@@ -110,7 +148,14 @@ real clicks and keys: setup, an invitation, messages, writing, names and
 pictures, notifications with their buttons, and Settings: the network
 question (with a test router named in the person's environment), routers and
 read markers, each judged by the VM's own service (`scripts/vm/ask.ps1`), and
-About someone's always-on devices once the VM is made one. Given `Cardinal.msi`, it
-installs that and drives the installed one.
+About someone's always-on devices once the VM is made one; guardians, with the
+VM's person guarding Sam, who is recovered on a new device of his (Agree… and Confirm… after the
+warning, other words refused, his objection, "was recovered" under his name), and Tess's change of
+guardians confirmed; and last, from nothing, the VM as Ana's new device, recovered from the welcome
+page through Bo and Cy, strangers, with no host, to her new words and the device to pair again.
+`DRIVE_ONLY=guardians` drives those two parts alone. QEMU's network lets nothing reach the VM,
+so every connection starts from it: Sam's new device makes the invitation, which the window takes
+up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;
+the window's own invitation for a guardian there is checked as shown. Given `Cardinal.msi`, it installs that and drives the installed one.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.

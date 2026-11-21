@@ -80,11 +80,22 @@ def screen(boxes=False):
     return out
 
 
+def plain(words):
+    """Words as they cross to the VM and back: an ellipsis or curly quotes
+    do not survive the console's code page, so they are left out, and what
+    is left is looked for within the name."""
+    for c in "…“”":
+        words = words.replace(c, "")
+    return words
+
+
 def says(words):
+    words = plain(words)
     return [e for e in screen() if words in e[1] or words in e[2]]
 
 
 def act(*args):
+    args = tuple(plain(a) for a in args)
     r = uia(*args)
     if not r or r[0].strip() != "OK":
         raise RuntimeError(f"{args}: {r}")
@@ -387,30 +398,332 @@ def words_of(said):
     return " ".join(numbered[i] for i in range(1, 25)) if len(numbered) >= 24 else ""
 
 
-def guardians(sam, sam_words):
-    """Guardians on Your devices: none chosen yet, with Choose guardians…;
-    then Sam names this person his guardian, and the window shows him among
-    the people it guards, with a code to help him recover. (A recovery
-    itself needs the new device to reach the window, which QEMU's network
-    does not allow.)"""
+def wheel(clicks, x=760, y=450):
+    """The mouse wheel over the page, through QEMU's tablet: down for
+    positive `clicks`, up for negative."""
+    button = "wheel-down" if clicks > 0 else "wheel-up"
+    for _ in range(abs(clicks)):
+        cmd = {"execute": "input-send-event", "arguments": {"events": [
+            {"type": "abs", "data": {"axis": "x", "value": x * 32767 // SCREEN[0]}},
+            {"type": "abs", "data": {"axis": "y", "value": y * 32767 // SCREEN[1]}}]}}
+        subprocess.run(["virsh", "-c", "qemu:///session", "qemu-monitor-command", DOMAIN, json.dumps(cmd)],
+                       capture_output=True, timeout=10, check=True)
+        for down in (True, False):
+            cmd = {"execute": "input-send-event", "arguments": {"events": [
+                {"type": "btn", "data": {"down": down, "button": button}}]}}
+            subprocess.run(["virsh", "-c", "qemu:///session", "qemu-monitor-command", DOMAIN, json.dumps(cmd)],
+                           capture_output=True, timeout=10, check=True)
+        time.sleep(0.05)
+    time.sleep(0.5)
+
+
+def shown(words, secs=30, scroll=True):
+    """Waits until something says `words`, scrolling the page to it if need
+    be (what is out of sight is not seen): down, then back up."""
+    end = time.time() + secs
+    n = 0
+    while time.time() < end:
+        hit = says(words)
+        if hit:
+            return hit
+        if scroll:
+            wheel(10 if n % 8 < 5 else -10)
+            n += 1
+        time.sleep(0.5)
+    raise TimeoutError(f"nothing says {words!r}")
+
+
+def press(name, secs=20):
+    """Presses the button of that name, scrolling to it if it is out of sight."""
+    shown(name, secs)
+    act("invoke", name)
+
+
+def inside_port(person):
+    """The UDP port of the service inside `person`'s, which answers their
+    recovery invitations: a recovering device's helper, or a guardian's
+    persona. No request says it, and an invitation given an address
+    (`at`) takes its port as given, so it is read off the process here."""
+    out = subprocess.run(["ss", "-H", "-u", "-l", "-n", "-p"], capture_output=True, text=True, timeout=10).stdout
+    ports = set()
+    for line in out.splitlines():
+        if f"pid={person.proc.pid}," in line:
+            ports.add(int(line.split()[3].rsplit(":", 1)[1]))
+    ports.discard(person.port)
+    if len(ports) != 1:
+        raise RuntimeError(f"{person.name}'s inside service: ports {sorted(ports)}")
+    return ports.pop()
+
+
+def heed(title, words=None, wrong=None):
+    """The warning dialog: the service's words, the button held back until
+    "I understand" is ticked (and five words typed); `wrong` words first,
+    refused in the service's words."""
+    until(lambda: says(title), f"the dialog {title}", 20)
+    go = title.split(" ")[0] if not title.endswith("change of guardians") else "Confirm the change"
+    try:
+        act("invoke", go)
+        held = False
+    except RuntimeError:
+        held = True
+    act("invoke", "I understand")
+    if words is not None:
+        if wrong:
+            act("set", "The five words they read you", wrong)
+            time.sleep(0.5)
+            act("invoke", go)
+            said = until(lambda: [v for k, n, v in screen() if n == "What the service said" and v], "refused", 20)
+            check(f"other words are refused, in the service's words ({said[0][:60]}…)", True)
+        act("set", "The five words they read you", words.upper().replace(" ", "-"))
+    time.sleep(0.5)
+    shot("windows-guardians-" + re.sub(r"[^a-z]+", "-", title.lower()).strip("-"))
+    act("invoke", go)
+    return held
+
+
+def guardians(sam, sam_words, root):
+    """Guardians on Your devices, from what the service says (D77-D80): the
+    page with none; asking Sam in the window; Sam asks the window's person,
+    who accepts there; Sam names them, and People you guard shows him, with
+    his recovery invitation as text and QR code. A new device of Sam's on
+    this machine starts a recovery: the window shows its five words and
+    Agree…, whose warning is the service's, held back until "I understand"
+    and the five words, other words refused. Sam's own device objects; after
+    the doubled wait, Confirm…, and Sam is back; under his name, that his
+    guardians recovered him. The new device's invitation is taken up in the
+    window, which asks whom it is for. Tess names the window's person, then changes
+    her guardians: the window says she named them in a change, and after the
+    wait Confirm the change…, after the warning."""
     click_on("ListItem", "Your devices")
-    until(lambda: says("Choose a few of them as guardians"), "the guardians part", 30)
-    check("Your devices offers guardians while there are none",
-          bool(says("Choose guardians")))
+    shown("Ask a few of them, and once they accept")
+    check("Your devices says what guardians are, with Ask and Choose",
+          bool(says("Ask someone to be a guardian…")) and bool(says("Choose guardians…")))
     me = sam.ask({"cmd": "contacts"})["contacts"][0]["name"]
-    r = sam.ask({"cmd": "guardians-set", "who": [me], "threshold": 1, "delay": 6, "words": sam_words})
-    check(f"Sam names the window's person his guardian ({r.get('error', 'ok')})", r.get("ok") is not False)
-    until(lambda: says("People you guard"), "People you guard", 60)
-    line = says("Sam: one of 1 guardians")
-    check(f"the window shows Sam among the people it guards ({line[0][1] if line else ''})",
-          bool(line) and "any 1 after 6 seconds" in line[0][1])
-    act("invoke", "Help Sam recover")
-    time.sleep(2)
-    code = uia("where", "The recovery code")
-    check("Help them recover shows a code to give him", bool(code) and code[0].strip() == "OK")
-    shot("windows-guardians-code")
-    uia("press", "Done")
+    press("Ask someone to be a guardian…")
+    until(lambda: says("Ask Sam"), "the asking dialog", 20)
+    shot("windows-guardians-1-ask")
+    act("invoke", "Ask Sam")
+    check("asked in the window, Sam's service says so",
+          bool(until(lambda: me in sam.ask({"cmd": "guarding"}).get("asked", []), "Sam asked", 30)))
+    act("invoke", "Done")
     time.sleep(1)
+
+    sam.ask({"cmd": "guardians-ask", "who": me})
+    shown("Sam asked you to be their guardian", 60)
+    shot("windows-guardians-2-asked")
+    press("Accept guarding Sam")
+    check("accepted in the window, Sam can choose them",
+          bool(until(lambda: me in sam.ask({"cmd": "guardians"}).get("ready", []), "ready at Sam's", 60)))
+    r = until(lambda: (lambda r: r if r.get("ok") else None)(
+        sam.ask({"cmd": "guardians-set", "who": [me], "threshold": 1, "delay": 6, "words": sam_words})),
+        "Sam names them", 60)
+    line = shown("Sam: one of 1 guardians", 60)
+    check(f"People you guard shows Sam ({line[0][1]})", "any 1 of them after 6 seconds." in line[0][1])
+    # In touch as contacts, the guardian takes his account, sealed.
+    until(lambda: (sam.cli("say", me, "you guard me now"),
+                   any(g.get("account_copy") for g in win_ask({"cmd": "guarding"}).get("guarding", [])))[1],
+          "the window's service holds Sam's account", 120)
+    shown("You hold a sealed copy of Sam's account", 30)
+    check("and says it holds his account, sealed", True)
+    press("A recovery invitation for Sam")
+    until(lambda: says("The invitation as a QR code"), "the invitation", 20)
+    code = [v for k, n, v in screen() if n == "The invitation" and v.startswith("cardinal:")]
+    check("Recovery invitation… shows it as text and as a QR code", bool(code))
+    shot("windows-guardians-3-invitation")
+    act("invoke", "Done")
+    time.sleep(1)
+
+    # Sam's new device, on this machine, beside his guardian: its invitation,
+    # made before it knows whom it recovers, is taken up in the window
+    # under Add someone, which asks whom it is for. (The VM can reach this
+    # machine; QEMU's network lets nothing reach the VM.)
+    new = Person(root, "SamNew")
+    try:
+        new.ask({"cmd": "recover-start"})
+        invitation = new.ask({"cmd": "recover-invite", "at": f"10.0.2.2:{inside_port(new)}"})["code"]
+        act("invoke", "Add someone")
+        until(lambda: says("Use an invitation"), "add someone", 15)
+        act("set", "The invitation they sent you", invitation)
+        act("invoke", "Connect")
+        until(lambda: says("Whom is this for?"), "the window asks whom it is for", 60)
+        shot("windows-guardians-4-whom")
+        act("invoke", "Sam")
+        until(lambda: (new.ask({"cmd": "recover"}).get("identity") or "")
+              == sam.ask({"cmd": "status"})["identity_id"], "taken up for Sam", 60)
+        check("a new device's invitation, taken up in the window, asks whom it is for, and is Sam's", True)
+        fp = until(lambda: (lambda v: v.get("asked") and v.get("fingerprint"))(new.ask({"cmd": "recover"})),
+                   "the window's device proposes it", 60)
+        click_on("ListItem", "Your devices")
+        shown(fp, 90)
+        check("a recovery of Sam shows the five words his new device shows", True)
+        shot("windows-guardians-5-recovery")
+        caution = win_ask({"cmd": "guarding-caution", "who": "Sam"})["caution"]
+        press("Agree…")
+        until(lambda: says(caution[:40]), "the warning", 20)
+        check("Agree… shows the service's warning, word for word", bool(says(caution)))
+        held = heed("Agree to Sam's recovery", fp, wrong="abandon ability able about above")
+        check("Agree cannot be pressed before I understand and the five words", held)
+        mine = lambda: (next(g for g in win_ask({"cmd": "guarding"})["guarding"] if g["name"] == "Sam")
+                        ["recoveries"] or [{}])[0]
+        check("agreed in the window, with the words typed as heard",
+              bool(until(lambda: mine().get("endorsed_by_me"), "endorsed", 30)))
+        until(lambda: any(x["fingerprint"] == fp for x in sam.ask({"cmd": "guardians"})["recoveries"]),
+              "Sam's device sees it", 60)
+        sam.ask({"cmd": "guardians-object", "fingerprint": fp})
+        shown("said it is not them, so the wait is twice as long", 60)
+        check("one of Sam's own devices objected: the window says the wait doubles", True)
+        press("Confirm…", 60)
+        heed("Confirm Sam's recovery", fp)
+        check("confirmed in the window after the wait",
+              bool(until(lambda: mine().get("confirmed_by_me"), "confirmed", 30)))
+        check("the recovery is in effect",
+              bool(until(lambda: new.ask({"cmd": "recover"}).get("in_effect"), "in effect", 60)))
+        shown("Sam is back, on their new device.", 30)
+        shot("windows-guardians-6-back")
+        new.ask({"cmd": "recover-finish"})
+        act("invoke", "Sam")
+        shown("Sam was recovered by guardians they chose", 90, scroll=False)
+        check("under his name, quietly: his guardians recovered him", True)
+        shot("windows-guardians-7-recovered")
+    finally:
+        new.stop()
+
+    # Tess names the window's person, then changes her guardians.
+    tess = Person(root, "Tess")
+    try:
+        words = words_of(tess.cli("init", "--yes", "--name", "Tess").stdout)
+        invite = tess.cli("invite", "--address", f"10.0.2.2:{tess.port}", "--name", "Tess").stdout.strip()
+        act("invoke", "Add someone")
+        until(lambda: says("Use an invitation"), "add someone", 15)
+        act("set", "The invitation they sent you", invite)
+        act("invoke", "Connect")
+        until(lambda: "connected" in tess.cli("contacts").stdout, "Tess meets them", 60)
+        them = tess.ask({"cmd": "contacts"})["contacts"][0]["name"]
+        tess.ask({"cmd": "guardians-ask", "who": them})
+        click_on("ListItem", "Your devices")
+        press("Accept guarding Tess", 60)
+        until(lambda: (lambda r: r if r.get("ok") else None)(
+            tess.ask({"cmd": "guardians-set", "who": [them], "threshold": 1, "delay": 6, "words": words})),
+            "Tess names them", 60)
+        shown("Tess: one of 1 guardians", 60)
+        win_ask({"cmd": "guarding-accept", "who": "Tess"})
+        until(lambda: (lambda r: r if r.get("ok") else None)(
+            tess.ask({"cmd": "guardians-set", "who": [them], "threshold": 1, "delay": 86400})),
+            "Tess asks for a change", 60)
+        shown("they named you in a change of their guardians", 60)
+        check("the window says Tess named them in a change waiting for confirmation", True)
+        shown("Tess asked to change their guardians", 60)
+        press("Confirm the change…", 60)
+        check("Confirm the change cannot be pressed before I understand",
+              heed("Confirm Tess's change of guardians"))
+        check("the change is confirmed in the window, after the warning",
+              bool(until(lambda: not tess.ask({"cmd": "guardians"}).get("changes"), "the change in effect", 60)))
+        shot("windows-guardians-8-change")
+    finally:
+        tess.stop()
+
+
+def recovering(root):
+    """The VM as a new device: from the welcome page, "I lost my devices, and
+    my guardians can help", through Bo and Cy, who are strangers, with no
+    host. "A guardian is here with me" makes an invitation before it knows
+    whom it recovers, shown as text and QR code; Cy's and Bo's invitations
+    are added in the window; they agree and confirm; the window
+    shows how far it has come, asks when the devices were lost, and Finish
+    makes it Ana's: new words, then the device she lost to pair again."""
+    ana, bo, cy = Person(root, "Ana"), Person(root, "Bo"), Person(root, "Cy")
+    try:
+        words = words_of(ana.cli("init", "--yes", "--name", "Ana").stdout)
+        for g in (bo, cy):
+            g.cli("init", "--yes", "--name", g.name)
+            code = ana.cli("invite", "--address", f"127.0.0.1:{ana.port}", "--name", "Ana").stdout.strip()
+            g.cli("accept", code, "--name", "Ana")
+        until(lambda: sum(c["connected"] for c in ana.ask({"cmd": "contacts"})["contacts"]) == 2, "Ana meets them", 60)
+        names = [c["name"] for c in ana.ask({"cmd": "contacts"})["contacts"]]
+        for g in (bo, cy):
+            ana.ask({"cmd": "guardians-ask", "who": next(n for n in names if n.lower() == g.name.lower())})
+            until(lambda: "Ana" in g.ask({"cmd": "guarding"})["asked"], f"{g.name} is asked", 30)
+            g.ask({"cmd": "guarding-accept", "who": "Ana"})
+        until(lambda: ana.ask({"cmd": "guardians-set", "who": names, "threshold": 2, "delay": 6,
+                               "words": words}).get("ok"), "Ana names Bo and Cy", 60)
+        for g in (bo, cy):
+            until(lambda: (ana.cli("say", next(n for n in names if n.lower() == g.name.lower()), "hi"),
+                           any(x["account_copy"] for x in g.ask({"cmd": "guarding"})["guarding"]))[1],
+                  f"{g.name} holds her account", 90)
+        ana_id = ana.ask({"cmd": "status"})["identity_id"]
+        lost = next(d["name"] for d in ana.ask({"cmd": "status"})["devices"] if d.get("this"))
+        ana.stop()
+
+        fresh(None)
+        ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
+        until(lambda: says("Welcome to Cardinal"), "the welcome page", 60)
+        act("invoke", "I lost my devices, and my guardians can help")
+        until(lambda: says("Back with your guardians' help"), "the recovery page", 20)
+        shot("windows-recovering-1-asking")
+        act("invoke", "A guardian is here with me…")
+        until(lambda: says("For a guardian here with you"), "the invitation for a guardian here", 30)
+        here = [v for k, n, v in screen() if n == "The invitation" and v.startswith("cardinal:")]
+        check("a guardian here: the window makes an invitation before it knows whom", bool(here))
+        shot("windows-recovering-2-here")
+        act("invoke", "Done")
+        # Cy, beside it, could take that up; QEMU's network lets nothing
+        # reach the VM, so here each guardian's own invitation is added.
+        for g in (cy, bo):
+            g.ask({"cmd": "guarding-invite", "who": "Ana"})
+            code = g.ask({"cmd": "guarding-invite", "who": "Ana", "at": f"10.0.2.2:{inside_port(g)}"})["code"]
+            act("set", "Another guardian's recovery invitation", code)
+            act("invoke", "Add")
+            until(lambda: says("That guardian has your recovery too."), f"{g.name}'s invitation taken", 60)
+            act("set", "Another guardian's recovery invitation", "")
+            if g is cy:
+                until(lambda: (win_ask({"cmd": "recover"}).get("identity") or "") == ana_id,
+                      "the VM learns it is Ana", 60)
+                fp = until(lambda: says("Asked: a guardian's device proposed your recovery.") and
+                           win_ask({"cmd": "recover"})["fingerprint"], "Cy's device proposes it", 60)
+                check(f"the five words are shown to read out ({fp})", bool(says(fp)))
+                shot("windows-recovering-3-read")
+        until(lambda: says("2 guardians are in touch."), "both in touch", 60)
+        check("their invitations, added in the window, put it in touch with both", True)
+        for g in (bo, cy):
+            until(lambda: g.ask({"cmd": "guarding-endorse", "who": "Ana", "fingerprint": fp,
+                                 "understood": True}).get("ok"), f"{g.name} agrees", 60)
+        until(lambda: says("Agreed: 2 of the 2 needed."), "agreed shown", 60)
+        for g in (bo, cy):
+            until(lambda: g.ask({"cmd": "guarding-confirm", "who": "Ana", "fingerprint": fp,
+                                 "understood": True}).get("ok"), f"{g.name} confirms", 60)
+        until(lambda: says("Finish") and says("Your guardians gave back what they hold of yours"),
+              "in effect, the account back", 90)
+        check("the window says it is in effect and the account is back, and offers Finish", True)
+        shot("windows-recovering-4-in-effect")
+        # Its list opened by a click, then the next choice by the keyboard.
+        click_on("ComboBox", "When did you lose your devices?")
+        time.sleep(1)
+        keys("KEY_DOWN")
+        time.sleep(0.3)
+        keys("KEY_ENTER")
+        time.sleep(1)
+        shot("windows-recovering-4b-lost-when")
+        # A list that cannot be typed in says its choice to no one but the
+        # eye: the screenshot shows it.
+        check("it asks when the devices were lost", bool(says("When did you lose your devices?")))
+        act("invoke", "Finish")
+        until(lambda: says("You are back. Write down your new words"), "the new words", 60)
+        check("Finish makes the VM Ana's", win_ask({"cmd": "status"}).get("identity_id") == ana_id)
+        new_words = {n for k, n, v in screen() if re.match(r"\d+\. \w+$", n)}
+        check(f"and shows her 24 new words ({len(new_words)})", len(new_words) == 24)
+        shot("windows-recovering-5-words")
+        act("invoke", "I have written them down")
+        until(lambda: says("Pair your other devices again"), "pair again", 20)
+        check(f"then the device she lost, to pair again ({lost})", bool(says(lost)))
+        shot("windows-recovering-6-pair-again")
+        act("invoke", "Done")
+        until(lambda: says("Add someone"), "the main window", 30)
+        until(lambda: says("Bo") and says("Cy"), "her contacts back", 60)
+        check("her contacts are back, from what her guardians held", True)
+        shot("windows-recovering-7-back")
+    finally:
+        for p in (ana, bo, cy):
+            p.stop()
 
 
 def win_ask(req):
@@ -912,20 +1225,28 @@ def main():
         until(lambda: "Hello from Windows" in sam.cli("messages", them).stdout, "the reply at Sam's", 30)
         check("a message written in the window reaches the other person", True)
         shot("windows-3-chat")
-        writing(sam, them)
-        names(sam, them, root)
-        notifications(sam, them)
-        closed(sam, them)
-        send_to(sam)
-        tray_send_to()
-        tray_at_login()
-        guardians(sam, sam_words)
-        settings(sam, them)
-        # Pairing needs the new device to reach this one afterwards, which
-        # QEMU's own network does not allow: only with DRIVE_PAIRING set,
-        # on a VM whose network is bridged to the machine's.
-        if os.environ.get("DRIVE_PAIRING"):
-            clipboard(root)
+        # DRIVE_ONLY=guardians drives the guardians and a recovery alone;
+        # DRIVE_ONLY=recovering, the recovery alone.
+        only = os.environ.get("DRIVE_ONLY")
+        if not only:
+            writing(sam, them)
+            names(sam, them, root)
+            notifications(sam, them)
+            closed(sam, them)
+            send_to(sam)
+            tray_send_to()
+            tray_at_login()
+            settings(sam, them)
+            # Pairing needs the new device to reach this one afterwards, which
+            # QEMU's own network does not allow: only with DRIVE_PAIRING set,
+            # on a VM whose network is bridged to the machine's.
+            if os.environ.get("DRIVE_PAIRING"):
+                clipboard(root)
+        # After the rest: Sam is recovered on another device here.
+        if only != "recovering":
+            guardians(sam, sam_words, root)
+        # Last, as it starts the VM's Cardinal again from nothing.
+        recovering(root)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")
