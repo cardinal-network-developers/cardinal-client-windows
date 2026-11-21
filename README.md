@@ -45,6 +45,27 @@ with whether to tell them, each one named to them with Take out, and the no
 the person gave (D75); the service answers what became of it (`named`),
 which the window says in words.
 
+Nobody is taken out of a group in place: its owner moves it on, to one that
+carries on without them, and everyone else's devices follow by themselves.
+In About a group, beside each member, Take out of the group… (for its owner)
+and Change role… (reader, member or admin; an admin may only give a higher
+one, and a lower one is the owner's and moves the group on too). Each asks
+first, says what it does, and sends `group-remove` or `group-role`; whatever
+the service says against it is shown as it says it. A group open in the
+window is followed to its new id (`was`). Whoever was taken out is named
+beneath the members ("Taken out: …"), apart from who left.
+
+Under a group's name, quietly: who moved it on, when, and what that changed
+(`moved`), with OK (`group-moved-seen`), or, from a service that does not say
+`moved`, only that it moved on; that it has ended here, with the service's
+reason (`ended`), when the person was taken out, and is then kept to read,
+with no field to write in, no call and no Leave; what this device held back
+from it (`held_back`), with Post again (`group-post-again`); what was not
+posted again since the person's role no longer allows it (`not_posted`); and
+the person's own changes that did not take, each with what it would have
+done (`did_not_stand_changes`). A reader (`role`) sees, in place of the
+field, that they can read the group and not write in it.
+
 Guardians are on Your devices (D77-D80), drawn from what the service says.
 A person asks contacts they trust to be guardians (`guardians-ask`); each
 accepts on their own device, under People you guard (`guarding-accept`). The
@@ -139,8 +160,10 @@ asked before joining, kept or stopped when someone new comes, and chosen again
 later; an always-on device that is new, offered to the groups once, and what
 is asked on refusing someone who still sees it; data another version wrote, refused in words and cleared only on
 the person's word; a whole recovery through two guardians who are strangers to each other, with no host, from asking
-and accepting to the new words, the device to pair again and "was recovered" under her name; and a change of
-guardians confirmed after the warning, a recovery that is not hers objected to, and Never. The window runs on Windows 11, driven by `scripts/drive.py`.
+and accepting to the new words, the device to pair again and "was recovered" under her name; a change of
+guardians confirmed after the warning, a recovery that is not hers objected to, and Never; and a group that
+moves on, with three services: the owner takes someone out, the others follow by themselves and are told who
+moved it, the one taken out sees it ended, kept to read, and a role lowered to a reader leaves no field. The window runs on Windows 11, driven by `scripts/drive.py`.
 
 On Windows itself, `scripts/drive.py` drives the window in a VM
 (`scripts/vm/README.md`), from nothing, as a screen reader sees it and with
@@ -153,7 +176,10 @@ VM's person guarding Sam, who is recovered on a new device of his (Agree… and 
 warning, other words refused, his objection, "was recovered" under his name), and Tess's change of
 guardians confirmed; and last, from nothing, the VM as Ana's new device, recovered from the welcome
 page through Bo and Cy, strangers, with no host, to her new words and the device to pair again.
-`DRIVE_ONLY=guardians` drives those two parts alone. QEMU's network lets nothing reach the VM,
+Before them, groups that move on: the VM's person takes Ute out of Choir and lowers Sam to a
+reader by clicks, after the dialogs; lowered in Sam's Band, the window has no field and says how it
+moved on, with OK; taken out, Band has ended there. `DRIVE_ONLY=succession`, `guardians` or
+`recovering` drives a part alone. QEMU's network lets nothing reach the VM,
 so every connection starts from it: Sam's new device makes the invitation, which the window takes
 up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;
 the window's own invitation for a guardian there is checked as shown. Given `Cardinal.msi`, it installs that and drives the installed one.

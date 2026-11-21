@@ -430,13 +430,35 @@ def shown(words, secs=30, scroll=True):
             wheel(10 if n % 8 < 5 else -10)
             n += 1
         time.sleep(0.5)
+    print("buttons:", [e[1] for e in screen() if e[0] == "Button"], flush=True)
     raise TimeoutError(f"nothing says {words!r}")
 
 
+def member_button(member, name, nth):
+    """Presses a button in a member's row of About a group: by its name, or,
+    where UI Automation lost the row's buttons once the list was drawn anew
+    (it lists the row alone), by a real click at the `nth` button's place in
+    the row."""
+    if says(name):
+        press(name)
+        return
+    row = next(b for k, n, _, b in screen(boxes=True) if k == "DataItem" and n.split(",")[0] == member)
+    click(row[0] + (50 if nth == 0 else 190), row[1] + 35)
+
+
 def press(name, secs=20):
-    """Presses the button of that name, scrolling to it if it is out of sight."""
-    shown(name, secs)
-    act("invoke", name)
+    """Presses the button of that name, scrolling to it if it is out of
+    sight; again, if the list it is in was drawn anew under it."""
+    for attempt in range(4):
+        shown(name, secs)
+        try:
+            act("invoke", name)
+            return
+        except RuntimeError:
+            if attempt == 3:
+                print("seen:", [e for e in screen(boxes=True) if plain(name) in e[1]], flush=True)
+                raise
+            time.sleep(1)
 
 
 def inside_port(person):
@@ -481,6 +503,93 @@ def heed(title, words=None, wrong=None):
     return held
 
 
+def succession(sam, root):
+    """Groups that move on, in the window. The window's person owns Choir,
+    with Sam and Ute: Take Ute out of the group…, after the dialog that says
+    what it does, moves it on without her; the window follows it, lists her
+    as taken out, and Sam's service follows. Change Sam's role… to a reader
+    moves it on again. Then in Sam's Band the window's person is lowered to
+    a reader: the window has no field and says they can read, with a quiet
+    line saying how it moved on and OK; then taken out, Band has ended, kept
+    to read, with no call."""
+    ute = Person(root, "Ute")
+    try:
+        ute.cli("init", "--yes", "--name", "Ute")
+        win_ask({"cmd": "accept", "code": ute.cli("invite", "--address", f"10.0.2.2:{ute.port}", "--name", "Ute")
+                 .stdout.strip()})
+        code = ute.cli("invite", "--address", f"127.0.0.1:{ute.port}", "--name", "Ute").stdout.strip()
+        sam.cli("accept", code, "--name", "Ute")
+        until(lambda: sum(c["connected"] for c in ute.ask({"cmd": "contacts"})["contacts"]) == 2, "Ute meets them", 60)
+        names = {c["name"].lower(): c["name"] for c in win_ask({"cmd": "contacts"})["contacts"]}
+        choir = win_ask({"cmd": "group-create", "name": "Choir", "people": [names["sam"], names["ute"]]})["group"]
+        for p in (sam, ute):
+            until(lambda: any(o["group"] == choir for o in p.ask({"cmd": "groups"})["offers"]), f"{p.name} offered", 60)
+            p.ask({"cmd": "group-join", "group": choir})
+        ute.ask({"cmd": "say", "group": choir, "text": "ute was here"})
+        # The list's row: once the VM is an always-on device, the question
+        # which groups to share it with names Choir too.
+        click_on("ListItem", "Choir")
+        until(lambda: says("ute was here"), "Choir open", 60)
+        act("invoke", "Members")
+        until(lambda: [1 for k, n, _ in screen() if k == "DataItem" and n.split(",")[0] == "Ute"], "Ute listed", 30)
+        member_button("Ute", "Take Ute out of the group", 1)
+        until(lambda: says("Take Ute out of Choir?"), "the dialog", 15)
+        shot("windows-succession-1-take-out")
+        check("Take out of the group… asks first, saying what it does",
+              bool(says("Choir carries on without Ute, for everyone else.")))
+        act("invoke", "Take out")
+        mine = lambda p: next((g for g in p.ask({"cmd": "groups"})["groups"] if g["name"] == "Choir"), {})
+        until(lambda: (lambda g: g.get("was") == choir)(next((g for g in win_ask({"cmd": "groups"})["groups"]
+                                                               if g["name"] == "Choir"), {})), "Choir moves on", 60)
+        check("taken out in the window, the group moves on without her", True)
+        shown("Taken out: Ute", 30, scroll=False)
+        check("the window follows it, and lists her as taken out", True)
+        shot("windows-succession-2-taken-out")
+        check("Sam's device follows by itself", bool(until(lambda: mine(sam).get("was") == choir, "Sam follows", 60)))
+        check("Ute's Choir has ended", bool(until(lambda: mine(ute).get("ended"), "ended for Ute", 60)))
+        second = mine(sam)["group"]
+        member_button("Sam", "Change the role of Sam", 0)
+        until(lambda: says("Sam's role in Choir"), "the roles", 15)
+        act("invoke", "Reader: Can read, and cannot write")
+        shot("windows-succession-3-role")
+        act("invoke", "Change")
+        until(lambda: mine(sam).get("was") == second, "it moves on again", 60)
+        role = lambda: next((m["role"] for m in sam.ask({"cmd": "group-members", "group": mine(sam)["group"]})["members"]
+                             if m.get("you")), "")
+        check("Change role… to a reader moves it on, and Sam is a reader",
+              bool(until(lambda: role() == "reader", "Sam a reader", 60)))
+
+        # Sam's Band: the window's person lowered, then taken out.
+        them = next(c["name"] for c in sam.ask({"cmd": "contacts"})["contacts"] if c["name"].lower() != "ute")
+        band = sam.ask({"cmd": "group-create", "name": "Band", "people": [them]})["group"]
+        until(lambda: any(o["group"] == band for o in win_ask({"cmd": "groups"})["offers"]), "the window offered Band", 60)
+        win_ask({"cmd": "group-join", "group": band})
+        me = next(m["name"] for m in sam.ask({"cmd": "group-members", "group": band})["members"] if not m.get("you"))
+        sam.ask({"cmd": "say", "group": band, "text": "band starts"})
+        # The list's row: once the VM is an always-on device, the question
+        # which groups to share it with names Band too.
+        click_on("ListItem", "Band")
+        until(lambda: says("band starts"), "Band open", 60)
+        until(lambda: sam.ask({"cmd": "group-role", "group": band, "who": me, "role": "reader"}).get("ok"), "lowered", 60)
+        shown("You can read Band, and not write in it.", 90, scroll=False)
+        check("lowered to a reader, the window has no field and says so", not says("Your message"))
+        line = shown("moved Band on", 30, scroll=False)
+        check(f"and says quietly how it moved on ({line[0][1][:70]}…)", "you are now a reader" in line[0][1])
+        shot("windows-succession-4-reader")
+        act("invoke", "OK, seen that it moved on")
+        until(lambda: not says("moved Band on"), "the note seen", 30)
+        check("OK clears the note, for all this person's devices",
+              next(g for g in win_ask({"cmd": "groups"})["groups"] if g["name"] == "Band").get("moved") is None)
+        now = next(g for g in sam.ask({"cmd": "groups"})["groups"] if g["name"] == "Band")["group"]
+        until(lambda: sam.ask({"cmd": "group-remove", "group": now, "who": me}).get("ok"), "taken out", 60)
+        shown("Band has ended", 90, scroll=False)
+        check("taken out, Band has ended in the window, kept to read, with no field and no call",
+              not says("Your message") and not says("Call everyone") and bool(says("band starts")))
+        shot("windows-succession-5-ended")
+    finally:
+        ute.stop()
+
+
 def guardians(sam, sam_words, root):
     """Guardians on Your devices, from what the service says (D77-D80): the
     page with none; asking Sam in the window; Sam asks the window's person,
@@ -498,7 +607,8 @@ def guardians(sam, sam_words, root):
     shown("Ask a few of them, and once they accept")
     check("Your devices says what guardians are, with Ask and Choose",
           bool(says("Ask someone to be a guardian…")) and bool(says("Choose guardians…")))
-    me = sam.ask({"cmd": "contacts"})["contacts"][0]["name"]
+    # What Sam calls the window's person (Ute, from the groups part, is not them).
+    me = next(c["name"] for c in sam.ask({"cmd": "contacts"})["contacts"] if c["name"].lower() != "ute")
     press("Ask someone to be a guardian…")
     until(lambda: says("Ask Sam"), "the asking dialog", 20)
     shot("windows-guardians-1-ask")
@@ -1226,7 +1336,8 @@ def main():
         check("a message written in the window reaches the other person", True)
         shot("windows-3-chat")
         # DRIVE_ONLY=guardians drives the guardians and a recovery alone;
-        # DRIVE_ONLY=recovering, the recovery alone.
+        # DRIVE_ONLY=recovering, the recovery alone; DRIVE_ONLY=succession,
+        # groups that move on alone.
         only = os.environ.get("DRIVE_ONLY")
         if not only:
             writing(sam, them)
@@ -1242,11 +1353,14 @@ def main():
             # on a VM whose network is bridged to the machine's.
             if os.environ.get("DRIVE_PAIRING"):
                 clipboard(root)
+        if only in (None, "", "succession"):
+            succession(sam, root)
         # After the rest: Sam is recovered on another device here.
-        if only != "recovering":
+        if only in (None, "", "guardians"):
             guardians(sam, sam_words, root)
         # Last, as it starts the VM's Cardinal again from nothing.
-        recovering(root)
+        if only in (None, "", "guardians", "recovering"):
+            recovering(root)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("windows-stopped")
