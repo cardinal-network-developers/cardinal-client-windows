@@ -102,19 +102,19 @@
                 </StackPanel>
                 <!-- An always-on device that is new: which groups to share it with, each to tick and
                      none ticked, asked once. -->
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding NewDevices}" Margin="10,0,10,4">
-                    <ItemsControl.ItemTemplate>
+                <local:PlainItems DockPanel.Dock="Top" ItemsSource="{Binding NewDevices}" Margin="10,0,10,4">
+                    <local:PlainItems.ItemTemplate>
                         <DataTemplate>
                             <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,6" Background="#1A808080">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Asks}" TextWrapping="Wrap" />
-                                    <ItemsControl ItemsSource="{Binding Groups}" Margin="0,6,0,0">
-                                        <ItemsControl.ItemTemplate>
+                                    <local:PlainItems ItemsSource="{Binding Groups}" Margin="0,6,0,0">
+                                        <local:PlainItems.ItemTemplate>
                                             <DataTemplate>
                                                 <CheckBox IsChecked="{Binding Ticked, Mode=TwoWay}" Content="{Binding Name}" />
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </local:PlainItems.ItemTemplate>
+                                    </local:PlainItems>
                                     <TextBlock Text="{x:Static core:Words.NewDeviceSeen}" Style="{StaticResource Small}"
                                                TextWrapping="Wrap" Margin="0,4,0,0" />
                                     <WrapPanel Margin="0,8,0,0">
@@ -127,12 +127,12 @@
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </local:PlainItems.ItemTemplate>
+                </local:PlainItems>
                 <!-- A group offered, someone added who can see the always-on device's address, someone
                      refused who still sees it, and an introduction wait above everything until answered. -->
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Waiting}" Margin="10,0,10,4">
-                    <ItemsControl.ItemTemplate>
+                <local:PlainItems DockPanel.Dock="Top" ItemsSource="{Binding Waiting}" Margin="10,0,10,4">
+                    <local:PlainItems.ItemTemplate>
                         <DataTemplate>
                             <Border CornerRadius="8" Padding="12,8" Margin="0,0,0,6" Background="#1A808080">
                                 <StackPanel>
@@ -145,13 +145,13 @@
                                     <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" Margin="0,3,0,0"
                                                Visibility="{Binding Note, Converter={StaticResource ShownIfAny}}" />
                                     <!-- Each answer the service takes, the one suggested first. -->
-                                    <ItemsControl ItemsSource="{Binding Answers}" Margin="0,8,0,0">
-                                        <ItemsControl.ItemsPanel>
+                                    <local:PlainItems ItemsSource="{Binding Answers}" Margin="0,8,0,0">
+                                        <local:PlainItems.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <WrapPanel />
                                             </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
+                                        </local:PlainItems.ItemsPanel>
+                                        <local:PlainItems.ItemTemplate>
                                             <DataTemplate>
                                                 <Button Content="{Binding Words}" Click="OnAnswerWaiting" MinWidth="80"
                                                         Margin="0,0,8,6"
@@ -169,13 +169,13 @@
                                                     </Button.Style>
                                                 </Button>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </local:PlainItems.ItemTemplate>
+                                    </local:PlainItems>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </local:PlainItems.ItemTemplate>
+                </local:PlainItems>
                 <StackPanel DockPanel.Dock="Bottom" Margin="8">
                     <ListBox x:Name="Places" SelectionChanged="OnPlace" BorderThickness="0" Background="Transparent">
                         <ListBoxItem Tag="Files" Content="Files" />
@@ -290,68 +290,71 @@
                                        TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" ScrollChanged="OnScrolled">
-                            <ItemsControl ItemsSource="{Binding Messages}" Margin="18"
+                            <local:PlainItems ItemsSource="{Binding Messages}" Margin="18"
                                           VerticalAlignment="Bottom">
-                                <ItemsControl.ItemTemplate>
+                                <local:PlainItems.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,0,0,12"
-                                                    HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
-                                            <!-- In a group, who wrote it. -->
-                                            <TextBlock Text="{Binding Writer}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3"
-                                                       Visibility="{Binding Writer, Converter={StaticResource ShownIfAny}}" />
-                                            <TextBlock Text="{Binding Quote}" Style="{StaticResource Small}" Margin="0,0,0,3"
-                                                       Visibility="{Binding Quote, Converter={StaticResource ShownIfAny}}"
-                                                       HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
-                                            <Border CornerRadius="10" Padding="13,8" MaxWidth="460" Background="#1A808080"
-                                                    HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
-                                                <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                                         BorderThickness="0" Background="Transparent" Padding="0"
-                                                         ContextMenu="{StaticResource MessageMenu}" />
-                                            </Border>
-                                            <ItemsControl ItemsSource="{Binding Files}" Margin="0,3,0,0"
-                                                          HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,2,0,0">
-                                                            <!-- A picture shows, once it is here; a click opens it. -->
-                                                            <Image Source="{Binding Picture}" MaxWidth="260" MaxHeight="220"
-                                                                   HorizontalAlignment="Left" Stretch="Uniform" Cursor="Hand"
-                                                                   MouseLeftButtonUp="OnPicture" Margin="0,0,0,4"
-                                                                   AutomationProperties.Name="{Binding Name}"
-                                                                   Visibility="{Binding Picture, Converter={StaticResource ShownIfAny}}" />
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                                <Button Content="Save" Click="OnSaveFile" Padding="8,1"
-                                                                        Visibility="{Binding Savable, Converter={StaticResource ShownIfAny}}" />
-                                                                <Button Content="Use as their picture" Click="OnUseAsPicture" Padding="8,1"
-                                                                        Margin="6,0,0,0"
-                                                                        Visibility="{Binding CanBeTheirPicture, Converter={StaticResource ShownIfAny}}" />
+                                        <!-- Heard as one message, by its line. -->
+                                        <local:Row AutomationProperties.Name="{Binding}">
+                                            <StackPanel Margin="0,0,0,12"
+                                                        HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                <!-- In a group, who wrote it. -->
+                                                <TextBlock Text="{Binding Writer}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3"
+                                                           Visibility="{Binding Writer, Converter={StaticResource ShownIfAny}}" />
+                                                <TextBlock Text="{Binding Quote}" Style="{StaticResource Small}" Margin="0,0,0,3"
+                                                           Visibility="{Binding Quote, Converter={StaticResource ShownIfAny}}"
+                                                           HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
+                                                <Border CornerRadius="10" Padding="13,8" MaxWidth="460" Background="#1A808080"
+                                                        HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                    <TextBox Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                             BorderThickness="0" Background="Transparent" Padding="0"
+                                                             ContextMenu="{StaticResource MessageMenu}" />
+                                                </Border>
+                                                <local:PlainItems ItemsSource="{Binding Files}" Margin="0,3,0,0"
+                                                              HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                    <local:PlainItems.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Margin="0,2,0,0">
+                                                                <!-- A picture shows, once it is here; a click opens it. -->
+                                                                <Image Source="{Binding Picture}" MaxWidth="260" MaxHeight="220"
+                                                                       HorizontalAlignment="Left" Stretch="Uniform" Cursor="Hand"
+                                                                       MouseLeftButtonUp="OnPicture" Margin="0,0,0,4"
+                                                                       AutomationProperties.Name="{Binding Name}"
+                                                                       Visibility="{Binding Picture, Converter={StaticResource ShownIfAny}}" />
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding Line}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                                    <Button Content="Save" Click="OnSaveFile" Padding="8,1"
+                                                                            Visibility="{Binding Savable, Converter={StaticResource ShownIfAny}}" />
+                                                                    <Button Content="Use as their picture" Click="OnUseAsPicture" Padding="8,1"
+                                                                            Margin="6,0,0,0"
+                                                                            Visibility="{Binding CanBeTheirPicture, Converter={StaticResource ShownIfAny}}" />
+                                                                </StackPanel>
                                                             </StackPanel>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <ItemsControl ItemsSource="{Binding Shown}" Margin="0,3,0,0"
-                                                          Visibility="{Binding HasReactions, Converter={StaticResource ShownIfAny}}"
-                                                          HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Orientation="Horizontal" />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <ToggleButton Content="{Binding Label}" IsChecked="{Binding Mine, Mode=OneWay}"
-                                                                      Click="OnReactionChip" Margin="0,0,4,0" Padding="6,1" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Margin="0,3,0,0"
-                                                       HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
-                                        </StackPanel>
+                                                        </DataTemplate>
+                                                    </local:PlainItems.ItemTemplate>
+                                                </local:PlainItems>
+                                                <local:PlainItems ItemsSource="{Binding Shown}" Margin="0,3,0,0"
+                                                              Visibility="{Binding HasReactions, Converter={StaticResource ShownIfAny}}"
+                                                              HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
+                                                    <local:PlainItems.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </local:PlainItems.ItemsPanel>
+                                                    <local:PlainItems.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <ToggleButton Content="{Binding Label}" IsChecked="{Binding Mine, Mode=OneWay}"
+                                                                          Click="OnReactionChip" Margin="0,0,4,0" Padding="6,1" />
+                                                        </DataTemplate>
+                                                    </local:PlainItems.ItemTemplate>
+                                                </local:PlainItems>
+                                                <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Margin="0,3,0,0"
+                                                           HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
+                                            </StackPanel>
+                                        </local:Row>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </local:PlainItems.ItemTemplate>
+                            </local:PlainItems>
                         </ScrollViewer>
                     </DockPanel>
                     <ScrollViewer Grid.Column="1" Width="320" VerticalScrollBarVisibility="Auto"
@@ -423,8 +426,8 @@
                                         <TextBlock Text="{Binding Current.TellWhereLine, FallbackValue=''}" TextWrapping="Wrap" />
                                     </local:Choice>
                                     <TextBlock Text="{x:Static core:Words.TellWhereWhy}" Style="{StaticResource Small}" Margin="0,0,0,6" />
-                                    <ItemsControl ItemsSource="{Binding Current.Reach.Named, FallbackValue={x:Null}}">
-                                        <ItemsControl.ItemTemplate>
+                                    <local:PlainItems ItemsSource="{Binding Current.Reach.Named, FallbackValue={x:Null}}">
+                                        <local:PlainItems.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,4,0,0">
                                                     <Button DockPanel.Dock="Right" Content="Take out" Click="OnTakeOut" Tag="{Binding}"
@@ -433,8 +436,8 @@
                                                     <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 </DockPanel>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </local:PlainItems.ItemTemplate>
+                                    </local:PlainItems>
                                     <TextBlock Text="{Binding Current.SaidNoLine, FallbackValue=''}" Style="{StaticResource Small}"
                                                Margin="0,6,0,0"
                                                Visibility="{Binding Current.SaidNoLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
@@ -548,8 +551,8 @@
                             <TextBox Text="{Binding MyName, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnMyNameKey"
                                      AutomationProperties.Name="Your name" />
                         </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Devices}">
-                            <ItemsControl.ItemTemplate>
+                        <local:PlainItems ItemsSource="{Binding Devices}">
+                            <local:PlainItems.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,6">
                                         <Button DockPanel.Dock="Right" Content="Rename" Click="OnRenameDevice" Margin="10,0,0,0"
@@ -563,8 +566,8 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </local:PlainItems.ItemTemplate>
+                        </local:PlainItems>
                         <TextBlock Text="Add a device" Style="{StaticResource Heading}" Margin="0,18,0,4" />
                         <TextBlock Text="Type the code shown on the new device" Style="{StaticResource Dim}" Margin="0,0,0,8" />
                         <DockPanel>
@@ -583,8 +586,8 @@
                             <TextBlock Text="{Binding GuardiansLine}" Style="{StaticResource Dim}" Margin="0,0,0,6" />
                             <TextBlock Text="{Binding ReadyLine}" Style="{StaticResource Dim}" Margin="0,0,0,6"
                                        Visibility="{Binding ReadyLine, Converter={StaticResource ShownIfAny}}" />
-                            <ItemsControl ItemsSource="{Binding OwnChanges}">
-                                <ItemsControl.ItemTemplate>
+                            <local:PlainItems ItemsSource="{Binding OwnChanges}">
+                                <local:PlainItems.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,4,0,4">
                                             <TextBlock Text="{Binding Line}" Style="{StaticResource Dim}" />
@@ -595,16 +598,16 @@
                                                     Visibility="{Binding CanObject, Converter={StaticResource ShownIfAny}}" />
                                         </StackPanel>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </local:PlainItems.ItemTemplate>
+                            </local:PlainItems>
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <Button Content="Ask someone to be a guardian…" Click="OnAskGuardians" Margin="0,0,8,0" />
                                 <Button Content="{Binding ChooseButton}" Click="OnChooseGuardians" />
                             </StackPanel>
                             <TextBlock Text="{Binding FrozenLine}" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,8,0,0"
                                        Visibility="{Binding FrozenLine, Converter={StaticResource ShownIfAny}}" />
-                            <ItemsControl ItemsSource="{Binding MyRecoveries}">
-                                <ItemsControl.ItemTemplate>
+                            <local:PlainItems ItemsSource="{Binding MyRecoveries}">
+                                <local:PlainItems.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,8,0,0">
                                             <TextBlock Text="{Binding Line}" TextWrapping="Wrap">
@@ -626,13 +629,13 @@
                                                     Visibility="{Binding CanObject, Converter={StaticResource ShownIfAny}}" />
                                         </StackPanel>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </local:PlainItems.ItemTemplate>
+                            </local:PlainItems>
 
                             <StackPanel Visibility="{Binding GuardsAnyone, Converter={StaticResource ShownIfAny}}">
                                 <TextBlock Text="People you guard" Style="{StaticResource Heading}" Margin="0,18,0,4" />
-                                <ItemsControl ItemsSource="{Binding GuardRequests}">
-                                    <ItemsControl.ItemTemplate>
+                                <local:PlainItems ItemsSource="{Binding GuardRequests}">
+                                    <local:PlainItems.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,6">
                                                 <Button DockPanel.Dock="Right" Content="Accept" Style="{StaticResource Accent}"
@@ -642,8 +645,8 @@
                                                 <TextBlock Text="{Binding Line}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </local:PlainItems.ItemTemplate>
+                                </local:PlainItems>
                                 <ItemsControl ItemsSource="{Binding AcceptedGuarding}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -651,8 +654,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <ItemsControl ItemsSource="{Binding Guarding}">
-                                    <ItemsControl.ItemTemplate>
+                                <local:PlainItems ItemsSource="{Binding Guarding}">
+                                    <local:PlainItems.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="0,6">
                                                 <DockPanel>
@@ -665,8 +668,8 @@
                                                 <StackPanel Margin="16,4,0,0">
                                                     <TextBlock Text="{Binding Copy}" Style="{StaticResource Small}" Margin="0,0,0,4"
                                                                Visibility="{Binding Copy, Converter={StaticResource ShownIfAny}}" />
-                                                    <ItemsControl ItemsSource="{Binding Recoveries}">
-                                                        <ItemsControl.ItemTemplate>
+                                                    <local:PlainItems ItemsSource="{Binding Recoveries}">
+                                                        <local:PlainItems.ItemTemplate>
                                                             <DataTemplate>
                                                                 <StackPanel Margin="0,6,0,0">
                                                                     <TextBlock Text="{Binding Shows}" Style="{StaticResource Dim}"
@@ -683,8 +686,8 @@
                                                                     </StackPanel>
                                                                 </StackPanel>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
+                                                        </local:PlainItems.ItemTemplate>
+                                                    </local:PlainItems>
                                                     <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" Foreground="#FFB3261E" Margin="0,6,0,0"
                                                                Visibility="{Binding Warning, Converter={StaticResource ShownIfAny}}" />
                                                     <ItemsControl ItemsSource="{Binding Never}">
@@ -694,8 +697,8 @@
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
-                                                    <ItemsControl ItemsSource="{Binding Changes}">
-                                                        <ItemsControl.ItemTemplate>
+                                                    <local:PlainItems ItemsSource="{Binding Changes}">
+                                                        <local:PlainItems.ItemTemplate>
                                                             <DataTemplate>
                                                                 <StackPanel Margin="0,6,0,0">
                                                                     <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
@@ -707,13 +710,13 @@
                                                                             Visibility="{Binding CanConfirm, Converter={StaticResource ShownIfAny}}" />
                                                                 </StackPanel>
                                                             </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
+                                                        </local:PlainItems.ItemTemplate>
+                                                    </local:PlainItems>
                                                 </StackPanel>
                                             </StackPanel>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </local:PlainItems.ItemTemplate>
+                                </local:PlainItems>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>

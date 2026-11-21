@@ -178,7 +178,7 @@ guardians confirmed; and last, from nothing, the VM as Ana's new device, recover
 page through Bo and Cy, strangers, with no host, to her new words and the device to pair again.
 Before them, groups that move on: the VM's person takes Ute out of Choir and lowers Sam to a
 reader by clicks, after the dialogs; lowered in Sam's Band, the window has no field and says how it
-moved on, with OK; taken out, Band has ended there. `DRIVE_ONLY=succession`, `guardians` or
+moved on, with OK; taken out, Band has ended there. `DRIVE_ONLY=writing`, `succession`, `guardians` or
 `recovering` drives a part alone. QEMU's network lets nothing reach the VM,
 so every connection starts from it: Sam's new device makes the invitation, which the window takes
 up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;

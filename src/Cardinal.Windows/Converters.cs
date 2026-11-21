@@ -159,12 +159,32 @@ public sealed class Not : IValueConverter
 /// <summary>
 /// A list whose rows a screen reader reaches as what is drawn in them: its
 /// automation peer is the plain one, whose children are the rows' own
-/// elements, not one peer per item. An ItemsControl's item peers, once the
-/// list is drawn anew, keep the row and lose what is in it, so its buttons
-/// could not be reached.
+/// elements, found anew each time, not one peer per item. An
+/// ItemsControl's item peers are kept by item; one that compares equal to
+/// an item drawn before (a record, once the list is drawn anew) kept the
+/// old row with nothing in it, so its buttons could not be reached. A row
+/// heard as one thing, such as a message, is a <see cref="Row"/>.
 /// </summary>
 public sealed class PlainItems : System.Windows.Controls.ItemsControl
 {
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);
+}
+
+/// <summary>
+/// A row of a <see cref="PlainItems"/> list heard as one item, by its
+/// AutomationProperties.Name, with what is drawn in it, its buttons among
+/// them, as its children.
+/// </summary>
+public sealed class Row : System.Windows.Controls.Border
+{
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new RowPeer(this);
+
+    private sealed class RowPeer(Row owner) : System.Windows.Automation.Peers.FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => "Row";
+
+        protected override System.Windows.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() =>
+            System.Windows.Automation.Peers.AutomationControlType.DataItem;
+    }
 }

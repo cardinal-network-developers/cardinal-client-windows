@@ -177,7 +177,11 @@ def writing(sam, them):
     end or scrolled back; Enter sends and Shift+Enter starts a line."""
     for i in range(1, 31):
         sam.cli("say", them, f"line {i}")
-    until(lambda: box_and_lowest()[1] == "line 30", "the last line at the bottom", 60)
+    try:
+        until(lambda: box_and_lowest()[1] == "line 30", "the last line at the bottom", 60)
+    except TimeoutError:
+        print("items:", [e for e in screen(boxes=True) if e[0] in ("DataItem", "Edit")][-12:], flush=True)
+        raise
     check("at the end of a conversation, its last message is just above the box", True)
     one, _ = box_and_lowest()
     click_on("Edit", "Your message")
@@ -1327,6 +1331,8 @@ def main():
         # DRIVE_ONLY=recovering, the recovery alone; DRIVE_ONLY=succession,
         # groups that move on alone.
         only = os.environ.get("DRIVE_ONLY")
+        if only == "writing":
+            writing(sam, them)
         if not only:
             writing(sam, them)
             names(sam, them, root)
