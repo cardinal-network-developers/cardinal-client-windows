@@ -3,7 +3,9 @@ drive the window: the base encoding (encoding.md), and requests and replies
 by the names in the spec's own tables, which the window carries
 (src/Cardinal.Core/LocalInterface.txt). A request is a dict that names
 itself in "cmd"; a reply comes back as the window holds one, by name, with
-bytes as their hex, and "ok", or "error" with why.
+bytes as their hex, and "ok", or "error" with why. Bytes come back as an
+Id, which is text, and a ref given an Id goes as those bytes: an id the
+service gave, and nothing else. Any other text goes as text.
 """
 import re
 import socket
@@ -131,7 +133,13 @@ def _fields(cell):
     return [(int(m[1]), m[2], _type(m[3])) for m in _FIELD.finditer(cell.strip())]
 
 
-REQUESTS, RECORDS = {}, {}
+class Id(str):
+    """The hex of bytes the service gave: a ref given one sends the bytes,
+    which name that id and nothing else. Text made from one (a slice, a
+    name) is text again."""
+
+
+REQUESTS, RECORDS, PROGRAM = {}, {}, {}
 for _line in TABLES.read_text().splitlines():
     _line = _line.strip()
     if not _line.startswith("|"):
@@ -142,11 +150,17 @@ for _line in TABLES.read_text().splitlines():
         REQUESTS[_name] = (int(_c[0]), _fields(_c[2]), _fields(_c[3]), "no longer answered" in _c[1])
     elif len(_c) == 2 and _c[0].startswith("*"):
         RECORDS[_c[0].strip("*")] = _fields(_c[1])
+    elif len(_c) == 2 and _c[0].startswith("`--"):
+        PROGRAM[_c[0].strip("`")] = _fields(_c[1])
+
+# What an error says after key 1: the sentence after the colon of its section.
+_said = TABLES.read_text().split("##### What an error says", 1)[1].split("\n\n")[1]
+ERROR_FIELDS = _fields(" ".join(_said.split()).split(": ", 1)[1].split(". ", 1)[0])
 
 
-def _held_id(s):
-    """Text this client holds for an id it was given: the hex of its bytes."""
-    return len(s) >= 32 and len(s) % 2 == 0 and re.fullmatch(r"[0-9a-f]+", s) is not None
+def _in_use(fields):
+    """Fields by name, of those in use: one no longer used may have had the name."""
+    return {f[1]: f for f in fields if f[2][0] != "gone"}
 
 
 def _to_wire(ty, v, at):
@@ -154,12 +168,12 @@ def _to_wire(ty, v, at):
     if k == "list":
         return [_to_wire(ty[1], x, f"{at}[{i}]") for i, x in enumerate(v)]
     if k == "record":
-        fields = {f[1]: f for f in RECORDS[ty[1]]}
+        fields = _in_use(RECORDS[ty[1]])
         return {fields[n][0]: _to_wire(fields[n][2], x, f"{at}.{n}") for n, x in v.items() if x is not None}
     if k == "bytes":
         return bytes.fromhex(v)
     if k == "ref":
-        return bytes.fromhex(v) if _held_id(v) else v
+        return bytes.fromhex(v) if isinstance(v, Id) else v
     if k == "kind":
         return v if isinstance(v, int) else bytes.fromhex(v)
     if k == "bool":
@@ -178,7 +192,7 @@ def _from_wire(ty, v):
     if k == "bool":
         return v == 1
     if isinstance(v, bytes):
-        return v.hex()
+        return Id(v.hex())
     return v
 
 
@@ -192,7 +206,7 @@ def encode_request(req):
     n, args, _, gone = REQUESTS[req["cmd"]]
     if gone:
         raise ValueError(f"{req['cmd']} is no longer answered")
-    by = {a[1]: a for a in args}
+    by = _in_use(args)
     r = {0: n}
     for k, v in req.items():
         if k == "cmd" or v is None:
@@ -205,14 +219,24 @@ def encode_request(req):
 
 def decode_reply(name, msg):
     """The reply by name, with "ok"; an error is {"ok": False, "error": why, ...}."""
-    r = decode(msg)
+    return _said(REQUESTS[name][2], decode(msg))
+
+
+def _said(fields, r):
     status = r.get(0)
     if status != 0:
         return {"ok": False, "error": r.get(1) or f"error {status}", "status": status,
-                "needs_words": status == NEEDS_WORDS, "needs_for": status == NEEDS_FOR}
-    out = _named(REQUESTS[name][2], r, 2)
+                "needs_words": status == NEEDS_WORDS, "needs_for": status == NEEDS_FOR,
+                **_named(ERROR_FIELDS, r, 2)}
+    out = _named(fields, r, 2)
     out["ok"] = True
     return out
+
+
+def decode_program(option, said):
+    """What the service's program wrote when asked `option` (--store,
+    --clear): one record, by name, as a reply is."""
+    return _said(PROGRAM[option], decode(said))
 
 
 def _paging(name):
@@ -223,27 +247,41 @@ def _paging(name):
 def ask_with(round_trip, req):
     """One request by name, through `round_trip` (bytes out, bytes back). A
     reply that comes in pages comes whole, unless the request asks for one
-    page itself, as the window asks."""
+    page itself, as the window asks. An item too large for a message on its
+    own (error 4, which says which) is left out, and counted in "left_out"."""
     name = req["cmd"]
-    reply = decode_reply(name, round_trip(encode_request(req)))
     cursor = _paging(name)
-    if not cursor or not reply["ok"] or any(k in req for k in ("after", "before", "limit")):
-        return reply
+    if not cursor or any(k in req for k in ("after", "before", "limit")):
+        return decode_reply(name, round_trip(encode_request(req)))
     lists = [f[1] for f in REQUESTS[name][2] if f[2][0] == "list"]
     if cursor == "before":
         lists = lists[:1]
-    while reply.get("more") and "next" in reply:
-        page = decode_reply(name, round_trip(encode_request({**req, cursor: reply["next"]})))
+    reply, at = None, None
+    for _ in range(10000):
+        page = decode_reply(name, round_trip(encode_request({**req, cursor: at} if at is not None else req)))
         if not page["ok"]:
-            return page
+            # One item too large for a message on its own: past it.
+            past = None
+            if page.get("status") == 4 and "at" in page:
+                past = page.get("id") if cursor == "before" else page["at"] + 1
+            if past is None:
+                return page
+            at, left_out = past, (reply or {}).get("left_out", 0) + 1
+            reply = reply or {"ok": True}
+            reply["left_out"] = left_out
+            continue
         grew = False
-        for l in lists:
-            got = page.get(l, [])
-            grew |= bool(got)
-            reply[l] = got + reply.get(l, []) if cursor == "before" else reply.get(l, []) + got
-        reply["more"], reply["next"] = page.get("more"), page.get("next")
-        if not grew:
+        if reply is None or not any(l in reply for l in lists):
+            reply = {**page, **({"left_out": reply["left_out"]} if reply else {})}
+            grew = True
+        else:
+            for l in lists:
+                got = page.get(l, [])
+                grew |= bool(got)
+                reply[l] = got + reply.get(l, []) if cursor == "before" else reply.get(l, []) + got
+        if not page.get("more") or "next" not in page or not grew:
             break
+        at = page["next"]
     reply.pop("more", None)
     reply.pop("next", None)
     return reply
