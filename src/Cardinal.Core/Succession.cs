@@ -6,16 +6,18 @@ namespace Cardinal.Core;
 /// <summary>
 /// What one move of a group changed, as the service names those it
 /// concerns (`moved`, `did_not_stand_changes`): who was taken out, and whose
-/// role changed. `By` and `At` only for `moved`: who moved it, by their clock,
-/// and `Device`, which of this person's own devices did, where one did.
+/// role changed. `By` and `At` only for `moved` and `to_confirm`: who moved
+/// it, by their clock, and `Device`, which of this person's own devices did,
+/// where one did; `Group` the group it left, and `To` the one it moved to.
 /// </summary>
 public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(string Name, string From, string To)> Roles,
-    string? By = null, long? At = null, string? Group = null, string? Device = null)
+    string? By = null, long? At = null, string? Group = null, string? Device = null, string? To = null)
 {
     public static GroupChange? From(JsonNode? c) => c is not JsonObject ? null : new GroupChange(
         Strings(c["taken_out"]),
         Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
-        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]), StrOrNull(c["device"]) is { Length: > 0 } d ? d : null);
+        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]), StrOrNull(c["device"]) is { Length: > 0 } d ? d : null,
+        StrOrNull(c["to"]));
 
     /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
     public string What
@@ -35,7 +37,7 @@ public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(
     }
 
     public bool Equals(GroupChange? o) => o is not null && TakenOut.SequenceEqual(o.TakenOut)
-        && Roles.SequenceEqual(o.Roles) && By == o.By && At == o.At && Group == o.Group && Device == o.Device;
+        && Roles.SequenceEqual(o.Roles) && By == o.By && At == o.At && Group == o.Group && Device == o.Device && To == o.To;
 
     public override int GetHashCode() => HashCode.Combine(TakenOut.Count, Roles.Count, By, At, Group, Device);
 }
@@ -159,29 +161,36 @@ public static class Succession
 
     /// <summary>
     /// That another of this person's devices moved a group on, asking for
-    /// their OK (`confirm`): "Your phone removed Cy from Garden club. OK?"
+    /// their OK: every move awaiting it (`to_confirm`), each with who made it,
+    /// on which device, and what it changed, "Your phone removed Cy from
+    /// Garden club. OK?"
     /// </summary>
-    public static string ConfirmLine(Group g)
+    public static string ConfirmLine(Group g) =>
+        string.Join(" ", g.ToConfirm.Select(m => MoveSaid(g.Name, m))) + " OK?";
+
+    /// <summary>One move awaiting the person's OK: "Your phone removed Cy from Garden club."</summary>
+    private static string MoveSaid(string group, GroupChange m)
     {
-        var m = g.Moved;
-        var who = m?.Device is { } d ? $"Your {d}" : "Another of your devices";
+        var device = m.Device is { } d ? $"your {d}" : "another of your devices";
+        var who = m.By is null or "You" ? device : $"{m.By}, on {device},";
+        who = char.ToUpperInvariant(who[0]) + who[1..];
         var parts = new List<string>();
-        if (m is { TakenOut.Count: > 0 })
+        if (m.TakenOut.Count > 0)
         {
-            parts.Add($"removed {AndList(m.TakenOut)} from {g.Name}");
+            parts.Add($"removed {AndList(m.TakenOut)} from {group}");
         }
         // The group is named once: where nobody was removed, after the first role.
-        foreach (var r in m?.Roles ?? [])
+        foreach (var r in m.Roles)
         {
             var whom = r.Name == "You" ? "you" : r.Name;
-            parts.Add($"made {whom} {ARole(r.To)}{(parts.Count == 0 ? $" in {g.Name}" : "")}");
+            parts.Add($"made {whom} {ARole(r.To)}{(parts.Count == 0 ? $" in {group}" : "")}");
         }
-        var did = parts.Count > 0 ? AndList(parts) : $"moved {g.Name} on";
-        return $"{who} {did}. OK?";
+        var did = parts.Count > 0 ? AndList(parts) : $"moved {group} on";
+        return $"{who} {did}.";
     }
 
-    /// <summary>Whether the line that it moved on asks for the person's OK to another of their devices' move.</summary>
-    public static bool AsksToConfirm(Group g) => g.Open && g.Moved != null && g.Confirm.Count > 0;
+    /// <summary>Whether the line that it moved on asks for the person's OK to another of their devices' moves.</summary>
+    public static bool AsksToConfirm(Group g) => g.Open && g.ToConfirm.Count > 0;
 
     /// <summary>Whether the line that it moved on is shown: `moved` while it lasts, or `was` from a service that has no `moved`.</summary>
     public static bool ShowsMoved(Group g) => g.Open && (g.Moved != null || (g.Was != null && !g.SaysMoved));
@@ -237,7 +246,11 @@ public static class Succession
         // that says only that it did.
         if (AsksToConfirm(g))
         {
-            notes.Add(new GroupNote(ConfirmLine(g), NoteAct.Confirm));
+            // The moves shown, by the groups they left: only these are confirmed.
+            notes.Add(new GroupNote(ConfirmLine(g), NoteAct.Confirm)
+            {
+                Moves = g.ToConfirm.Select(m => m.Group).OfType<string>().ToList(),
+            });
         }
         else if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
         {
@@ -278,6 +291,13 @@ public enum NoteAct
 /// <summary>A quiet line under a group's name, and what its button does.</summary>
 public sealed record GroupNote(string Words, NoteAct Act = NoteAct.None)
 {
+    /// <summary>For Confirm: the moves shown, by the earlier groups they left (`moves`).</summary>
+    public IReadOnlyList<string> Moves { get; init; } = [];
+
+    public bool Equals(GroupNote? o) => o is not null && Words == o.Words && Act == o.Act && Moves.SequenceEqual(o.Moves);
+
+    public override int GetHashCode() => HashCode.Combine(Words, Act, Moves.Count);
+
     public bool HasButton => Act != NoteAct.None;
 
     public string Button => Act switch

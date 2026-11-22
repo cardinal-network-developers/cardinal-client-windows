@@ -175,6 +175,8 @@ public sealed record Group(
     /// any, OK confirms the move (`group-confirm-move`).
     /// </summary>
     public IReadOnlyList<string> Confirm { get; init; } = [];
+    /// <summary>Each of those moves (`to_confirm`): who made it, on which device, what it changed, and from what group.</summary>
+    public IReadOnlyList<GroupChange> ToConfirm { get; init; } = [];
     public IReadOnlyList<string> DidNotStand { get; init; } = [];
     public IReadOnlyList<GroupChange> DidNotStandChanges { get; init; } = [];
     /// <summary>This person's role in it, where the service says (`role`); empty where it does not.</summary>
@@ -187,7 +189,7 @@ public sealed record Group(
         && Admin == o.Admin && Introductions == o.Introductions && Unread == o.Unread && Preview == o.Preview
         && Time == o.Time && Public == o.Public && Equals(Told, o.Told) && Was == o.Was && Ended == o.Ended
         && HeldBack == o.HeldBack && NotPosted == o.NotPosted && Equals(Moved, o.Moved) && SaysMoved == o.SaysMoved
-        && Confirm.SequenceEqual(o.Confirm)
+        && Confirm.SequenceEqual(o.Confirm) && ToConfirm.SequenceEqual(o.ToConfirm)
         && DidNotStand.SequenceEqual(o.DidNotStand) && DidNotStandChanges.SequenceEqual(o.DidNotStandChanges)
         && Role == o.Role;
 
@@ -244,6 +246,7 @@ public sealed record Group(
             Moved = GroupChange.From(g["moved"]),
             SaysMoved = (g as JsonObject)?.ContainsKey("moved") ?? false,
             Confirm = Guardians.Strings(g["confirm"]),
+            ToConfirm = Guardians.Each(g["to_confirm"]).Select(GroupChange.From).OfType<GroupChange>().ToList(),
             DidNotStand = Guardians.Strings(g["did_not_stand"]),
             Role = Guardians.Str(g["role"]),
             DidNotStandChanges = Guardians.Each(g["did_not_stand_changes"]).Select(GroupChange.From)

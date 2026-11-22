@@ -1670,7 +1670,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             NoteAct.Confirm => "group-confirm-move",
             _ => null,
         };
-        if (cmd != null)
+        if (note.Act == NoteAct.Confirm)
+        {
+            // Only the moves the person was shown: one that came after is asked again.
+            var moves = new JsonArray(note.Moves.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
+            await Do(() => service.AskAsync(Request.Make(cmd!, ("group", Interface.Id(g.Id)), ("moves", moves))));
+        }
+        else if (cmd != null)
         {
             await Do(() => service.AskAsync(Request.Make(cmd, ("group", Interface.Id(g.Id)))));
         }

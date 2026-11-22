@@ -693,6 +693,7 @@ def guardians(sam, sam_words, root):
         # recovery came: the day they were chosen by, not the warning.
         check(f"by guardians he had chosen by a day, not new to this device ({line[0][1][:90]}…)",
               " they had chosen by " in line[0][1] and "were new to this device" not in line[0][1])
+        check(f"with the guardians' wait from its own field ({line[0][1][:120]}…)", ", after " in line[0][1])
         shot("windows-guardians-7-recovered")
     finally:
         new.stop()

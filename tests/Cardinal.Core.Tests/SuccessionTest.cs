@@ -19,26 +19,43 @@ public class SuccessionTest
     {
         var club = G("""
             {"group":"bb","name":"Garden club","members":3,"was":"aa","confirm":["aa"],
-             "moved":{"by":"You","device":"phone","at":null,"taken_out":["Cy"],"roles":[]}}
+             "moved":{"by":"You","device":"phone","at":null,"taken_out":["Cy"],"roles":[]},
+             "to_confirm":[{"group":"aa","to":"bb","by":"You","device":"phone","taken_out":["Cy"],"roles":[]}]}
             """);
         var note = Assert.Single(Succession.Notes(club, "owner"));
         Assert.Equal("Your phone removed Cy from Garden club. OK?", note.Words);
         Assert.Equal(NoteAct.Confirm, note.Act);
         Assert.Equal("OK", note.Button);
-        Assert.Equal(["aa"], club.Confirm);
-        var roles = G("""
-            {"group":"bb","name":"Garden club","members":3,"confirm":["aa","a0"],
-             "moved":{"by":"You","device":"tablet","taken_out":[],"roles":[{"name":"Bo","from":"member","to":"reader"},
-              {"name":"Cy","from":"member","to":"admin"}]}}
+        // OK names the move shown, by the group it left.
+        Assert.Equal(["aa"], note.Moves);
+        Assert.Equal("bb", club.ToConfirm[0].To);
+        // Every move awaiting the OK is shown, each with its device and what it changed.
+        var two = G("""
+            {"group":"bb","name":"Garden club","members":3,"confirm":["a1","a0"],
+             "moved":{"by":"You","device":"tablet","taken_out":[],"roles":[]},
+             "to_confirm":[
+              {"group":"a1","to":"bb","by":"You","device":"tablet","taken_out":[],
+               "roles":[{"name":"Bo","from":"member","to":"reader"},{"name":"Cy","from":"member","to":"admin"}]},
+              {"group":"a0","to":"a1","by":"You","device":"phone","taken_out":["Di"],"roles":[]}]}
             """);
-        Assert.Equal("Your tablet made Bo a reader in Garden club and made Cy an admin. OK?",
-            Assert.Single(Succession.Notes(roles, "owner")).Words);
+        var both = Assert.Single(Succession.Notes(two, "owner"));
+        Assert.Equal("Your tablet made Bo a reader in Garden club and made Cy an admin. "
+            + "Your phone removed Di from Garden club. OK?", both.Words);
+        Assert.Equal(["a1", "a0"], both.Moves);
+        // A move that came after is another note: the one drawn names only its own.
+        var later = G("""
+            {"group":"bb","name":"Garden club","members":3,"confirm":["a1","a0"],
+             "to_confirm":[
+              {"group":"a1","to":"bb","by":"You","device":"tablet","taken_out":[],
+               "roles":[{"name":"Bo","from":"member","to":"reader"},{"name":"Cy","from":"member","to":"admin"}]}]}
+            """);
+        Assert.NotEqual(both, Assert.Single(Succession.Notes(later, "owner")));
         // No device named: another of theirs.
         Assert.StartsWith("Another of your devices removed Cy from Garden club",
-            Succession.ConfirmLine(G("""{"group":"bb","name":"Garden club","confirm":["aa"],"moved":{"taken_out":["Cy"]}}""")));
+            Succession.ConfirmLine(G("""{"group":"bb","name":"Garden club","to_confirm":[{"group":"aa","taken_out":["Cy"]}]}""")));
         // Once confirmed, nothing to confirm: OK is seen, as before.
         var seen = G("""
-            {"group":"bb","name":"Garden club","members":3,"confirm":[],
+            {"group":"bb","name":"Garden club","members":3,"confirm":[],"to_confirm":[],
              "moved":{"by":"You","device":"phone","taken_out":["Cy"],"roles":[]}}
             """);
         Assert.Equal(NoteAct.Seen, Assert.Single(Succession.Notes(seen, "owner")).Act);

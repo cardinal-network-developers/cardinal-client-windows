@@ -67,9 +67,12 @@ the person's own changes that did not take, each with what it would have
 done (`did_not_stand_changes`). A reader (`role`) sees, in place of the
 field, that they can read the group and not write in it. Where another of
 the person's own devices moved it on and nothing of theirs keeps that yet
-(`confirm`), the line says which device and asks: "Your phone removed Cy from
-Garden club. OK?", and OK sends `group-confirm-move`, which makes the move
-stand, in place of `group-moved-seen`.
+(`confirm`), the line says every such move (`to_confirm`), each with who
+made it, on which device, and what it changed, and asks: "Your phone removed
+Cy from Garden club. OK?". OK sends `group-confirm-move` with the moves shown
+(`moves`, by the groups they left), which makes them stand, in place of
+`group-moved-seen`; a move that came after the line was drawn is not
+confirmed by it, and is asked again.
 
 Adding a device on Your devices, "Let it manage your other devices" makes it
 an admin (`pair-type` `admin`); left unticked, it joins as a device. The new
@@ -124,9 +127,11 @@ there, in the service's words, until the person guards them again: "Ana no
 longer needs you as a guardian" (`no_longer_needed`). Someone whose guardians
 recovered them says so, quietly, under their name (`recovered`): by
 guardians they had chosen by the day this device first saw them chosen
-(`recovered_seen`, in the person's own time), or, where they were new to this
-device when the recovery came (`recovered_new_guardians`), that the person is
-to be checked with another way.
+(`recovered_seen`, in the person's own time; the day in `recovered` is
+UTC's), or, where they were new to this device when the recovery came
+(`recovered_new_guardians`), that the person is to be checked with another
+way. The guardians' wait is its own field (`recovered_delay`, in seconds),
+not read from the text.
 
 On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,
@@ -167,6 +172,10 @@ so it could not have been built, let alone checked, from Linux.
 ## Building
 
     cp ../node/target/x86_64-pc-windows-gnu/release/cardinald.exe src/Cardinal.Windows/
+
+`cardinald.exe` must be a node that speaks the same pairing as the devices it
+pairs with: since node a1564d2 the pairing's info message carries the
+sender's role, and pairing with an older node fails.
     dotnet publish src/Cardinal.Windows -c Release -r win-x64 --self-contained
 
 The installer, on Windows with WiX 5 (`dotnet tool install --global wix

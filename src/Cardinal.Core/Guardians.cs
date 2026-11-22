@@ -519,11 +519,12 @@ public static class Guardians
     /// Under a contact's name, where their guardians recovered them. Where
     /// the service says when this device first saw the guardians' policy
     /// (`recovered_seen`), they "had chosen" them "by" that day, here in the
-    /// person's own time; where the guardians were new to this device when
-    /// the recovery came (`recovered_new_guardians`), there is no day to give,
-    /// and the person is to be checked with another way. The delay is the
-    /// service's, in its words; a service that says neither is said as it
-    /// says it.
+    /// person's own time (the day in `recovered` is UTC's); where the
+    /// guardians were new to this device when the recovery came
+    /// (`recovered_new_guardians`), there is no day to give, and the person is
+    /// to be checked with another way. The guardians' wait is
+    /// `recovered_delay`, in seconds. A service that says neither is said as
+    /// it says it.
     /// </summary>
     public static string Recovered(string name, JsonNode? contact)
     {
@@ -537,8 +538,9 @@ public static class Guardians
         {
             return $"{name} {r}";
         }
-        var delay = System.Text.RegularExpressions.Regex.Match(r, @"\bafter ([^.]+)\.") is { Success: true } m
-            ? $", after {m.Groups[1].Value}" : "";
+        // The guardians' wait, from its own field (`recovered_delay`, in
+        // seconds); the text is not read for it.
+        var delay = Maybe(contact?["recovered_delay"]) is { } secs ? $", after {Wait(secs)}" : "";
         return isNew
             ? $"{name} was recovered by guardians{delay}. These guardians were new to this device when the recovery " +
               $"came. Check with {name} another way."

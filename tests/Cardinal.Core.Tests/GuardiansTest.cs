@@ -284,20 +284,20 @@ public class GuardiansTest
         var seen = new DateTimeOffset(2026, 3, 14, 12, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var chosen = JsonNode.Parse($$"""
             {"recovered":"was recovered by guardians they had chosen by 2026-03-14, after 7 days. If in doubt, check with them in person.",
-             "recovered_seen":{{seen}},"recovered_new_guardians":false}
+             "recovered_seen":{{seen}},"recovered_new_guardians":false,"recovered_delay":604800}
             """);
         Assert.Equal("Ana was recovered by guardians they had chosen by 14 March 2026, after 7 days. "
             + "If in doubt, check with them in person.", Guardians.Recovered("Ana", chosen));
         var fresh = JsonNode.Parse("""
-            {"recovered":"was recovered by guardians, after 2 days. These guardians were new to this device when the recovery came. Check with Ana another way.",
-             "recovered_seen":null,"recovered_new_guardians":true}
+            {"recovered":"was recovered by guardians, after 5 days. These guardians were new to this device when the recovery came. Check with Ana another way.",
+             "recovered_seen":null,"recovered_new_guardians":true,"recovered_delay":172800}
             """);
         Assert.Equal("Ana was recovered by guardians, after 2 days. These guardians were new to this device when the "
             + "recovery came. Check with Ana another way.", Guardians.Recovered("Ana", fresh));
-        // Without the delay in the service's words, none is given.
+        // The wait is its own field, not the text's: without it, none is given.
         Assert.Equal("Ana was recovered by guardians. These guardians were new to this device when the recovery came. "
             + "Check with Ana another way.", Guardians.Recovered("Ana", JsonNode.Parse(
-                """{"recovered":"was recovered.","recovered_new_guardians":true}""")));
+                """{"recovered":"was recovered by guardians, after 2 days.","recovered_new_guardians":true}""")));
     }
 }
 
