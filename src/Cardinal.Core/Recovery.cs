@@ -18,6 +18,40 @@ public sealed record PairAgain(string Name, string Key)
 }
 
 /// <summary>
+/// A group change another of the person's old devices made and one
+/// confirmed before the loss, which stands after the recovery (D84): what
+/// it changed, who and on which device, and what Undo does, in the
+/// service's words (`kept_changes`). `To`, the group it moved to, names it
+/// to `recover-undo` and `recover-kept-seen`; `Undone`, the group an undo
+/// made, once one did.
+/// </summary>
+public sealed record KeptChange(string Name, string To, string Undo, bool CanUndo, string? Undone, GroupChange? Change)
+{
+    /// <summary>"Your phone removed Cy from Garden club, on 3 November.", as a move awaiting an OK is said.</summary>
+    public string What
+    {
+        get
+        {
+            var c = Change;
+            var device = c?.Device is { } d ? $"your {d}" : "another of your old devices";
+            var who = c?.By is null or "You" ? device : $"{c.By}, on {device},";
+            who = char.ToUpperInvariant(who[0]) + who[1..];
+            var what = c is { What.Length: > 0 } ? $"moved {Name} on: {c.What}" : $"moved {Name} on";
+            var when = c?.At is { } at ? $", on {DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime():d MMMM}" : "";
+            return $"{who} {what}{when}.";
+        }
+    }
+
+    /// <summary>Undo is offered where it can put it right and has not yet.</summary>
+    public bool Undoable => CanUndo && Undone == null;
+
+    /// <summary>Said once undone, in place of the button.</summary>
+    public string UndoneLine => Undone == null ? "" : $"Undone: {Name} moved on again.";
+
+    public override string ToString() => What;
+}
+
+/// <summary>
 /// Recovery on a new device, from the welcome page (D77-D80), as the GTK
 /// window shows it: a guardian's invitation starts it, or one made here for a
 /// guardian who is there; the five words to read out and how far it has
@@ -157,6 +191,27 @@ public static class Recovery
             var name = StrOrNull(l?["name"]) ?? $"the device {Str(l?["key"])}";
             return $"{Long(l?["set_aside"])} things written with {name} are set aside, not kept, since they may not be yours.";
         }).ToList();
+
+    /// <summary>Above the kept group changes after a recovery (D84), as the spec words it.</summary>
+    public const string KeptHeading =
+        "These changes were confirmed by your old devices before you lost them. Undo any you don't recognise.";
+
+    /// <summary>The group changes kept after the recovery that the person has not dismissed (`kept_changes`).</summary>
+    public static List<KeptChange> Kept(JsonNode? v) =>
+        Each(v?["kept_changes"]).Where(k => Str(k?["to"]).Length > 0).Select(k => new KeptChange(
+            StrOrNull(k?["name"]) is { Length: > 0 } n ? n : "A group",
+            Str(k?["to"]),
+            Str(k?["undo"]),
+            True(k?["can_undo"]),
+            StrOrNull(k?["undone"]) is { Length: > 0 } u ? u : null,
+            GroupChange.From(k))).ToList();
+
+    /// <summary>Undo of one kept change, by the group it moved to (`recover-undo`).</summary>
+    public static JsonObject UndoKept(KeptChange k) => Request.Make("recover-undo", ("to", k.To));
+
+    /// <summary>Dismisses the kept changes shown, and only those (`recover-kept-seen`).</summary>
+    public static JsonObject KeptSeen(IEnumerable<KeptChange> shown) => Request.Make("recover-kept-seen",
+        ("to", new JsonArray(shown.Select(k => (JsonNode?)JsonValue.Create(k.To)).ToArray())));
 
     /// <summary>The finishing request: when the devices were lost, where asked, and whether without the account.</summary>
     public static JsonObject Finish(long? lostAt, bool withoutAccount)

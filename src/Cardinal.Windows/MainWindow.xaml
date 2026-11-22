@@ -77,7 +77,39 @@
 
             <!-- "Is this your network?", quietly above the page, where the service says to ask (D76).
                  It waits, and asks nothing of the person: unanswered is a no, as No is. -->
-            <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#14808080" Padding="16,6,10,6"
+            <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
+            <!-- After a recovery, the group changes the old devices confirmed before the loss (D84),
+                 above every page until dismissed: each with what Undo does, and Undo where it can. -->
+            <Border Background="#1A808080" Padding="16,8,10,8"
+                    Visibility="{Binding KeptChanges.Count, Converter={StaticResource ShownIfAny}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Dismiss" Click="OnDismissKept" MinWidth="80" Margin="6,0,0,0"
+                                VerticalAlignment="Top" AutomationProperties.Name="Dismiss these changes" />
+                        <TextBlock Text="{x:Static core:Recovery.KeptHeading}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   AutomationProperties.Name="{x:Static core:Recovery.KeptHeading}" />
+                    </DockPanel>
+                    <local:PlainItems ItemsSource="{Binding KeptChanges}" Margin="0,6,0,0">
+                        <local:PlainItems.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Undo" Click="OnUndoKept" MinWidth="80" Margin="6,0,0,0"
+                                            VerticalAlignment="Top" AutomationProperties.Name="{Binding Undo}"
+                                            Visibility="{Binding Undoable, Converter={StaticResource ShownIfAny}}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Undo}" Style="{StaticResource Small}" TextWrapping="Wrap"
+                                                   Visibility="{Binding Undo, Converter={StaticResource ShownIfAny}}" />
+                                        <TextBlock Text="{Binding UndoneLine}" Style="{StaticResource Small}" TextWrapping="Wrap"
+                                                   Visibility="{Binding UndoneLine, Converter={StaticResource ShownIfAny}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </local:PlainItems.ItemTemplate>
+                    </local:PlainItems>
+                </StackPanel>
+            </Border>
+            <Border Background="#14808080" Padding="16,6,10,6"
                     Visibility="{Binding AskingNetwork, Converter={StaticResource ShownIfAny}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Yes" Click="OnNetworkYes" MinWidth="64" Margin="6,0,0,0"
@@ -90,6 +122,7 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
+            </StackPanel>
 
             <DockPanel Grid.Row="1" Grid.Column="0" Background="#0A808080">
                 <StackPanel DockPanel.Dock="Top" Margin="14,12">
@@ -781,6 +814,62 @@
                                 <TextBlock Text="{x:Static core:Words.ReadMarkers}" TextWrapping="Wrap" />
                             </local:Choice>
                             <TextBlock Text="{x:Static core:Words.ReadMarkersOff}" Style="{StaticResource Small}" Margin="28,2,0,0" />
+                        </StackPanel>
+                        <!-- What history costs, space by space, how long it is kept, and Empty now (D85),
+                             where the service counts it. The window reaches only this device's service. -->
+                        <StackPanel Visibility="{Binding CountsHistory, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="Space used on this device" Style="{StaticResource Heading}" Margin="0,22,0,8" />
+                            <local:PlainItems ItemsSource="{Binding SpaceUsages}">
+                                <local:PlainItems.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button DockPanel.Dock="Right" Content="{x:Static core:HistoryCost.EmptyOne}" Click="OnEmptySpace"
+                                                    MinWidth="90" Margin="8,0,0,0" VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat=Empty the history of {0} now}" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Line}" Style="{StaticResource Dim}"
+                                                           AutomationProperties.Name="{Binding Line}" />
+                                                <TextBlock Text="{Binding Keeps}" Style="{StaticResource Small}"
+                                                           Visibility="{Binding Keeps, Converter={StaticResource ShownIfAny}}" />
+                                                <TextBlock Text="{Binding Holds}" Style="{StaticResource Small}"
+                                                           Visibility="{Binding Holds, Converter={StaticResource ShownIfAny}}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </local:PlainItems.ItemTemplate>
+                            </local:PlainItems>
+                            <TextBlock Text="{x:Static core:HistoryCost.Why}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                            <WrapPanel>
+                                <TextBlock Text="Keep history for" VerticalAlignment="Center" Margin="0,0,8,6" />
+                                <TextBox x:Name="KeepDays" Width="60" Margin="0,0,8,6" Text="30"
+                                         AutomationProperties.Name="Days to keep history for" />
+                                <TextBlock Text="days" VerticalAlignment="Center" Margin="0,0,8,6" />
+                                <Button Content="Keep" Click="OnKeepHistory" MinWidth="80" Margin="0,0,8,6"
+                                        AutomationProperties.Name="Keep history for these days" />
+                                <Button Content="Keep all history" Click="OnKeepAllHistory" MinWidth="80" Margin="0,0,8,6" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding KeepsHistory, StringFormat=Now: old versions are kept {0}.}" Style="{StaticResource Small}"
+                                       Visibility="{Binding KeepsHistory, Converter={StaticResource ShownIfAny}}" />
+                            <TextBlock Text="{x:Static core:HistoryCost.EmptyHow}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,10,0,6" />
+                            <Button Content="{x:Static core:HistoryCost.EmptyAll}" Click="OnEmptyAll" HorizontalAlignment="Left" Padding="10,2" />
+                            <!-- Asked in place, since it cannot be undone. -->
+                            <Border CornerRadius="8" Padding="12,8" Margin="0,8,0,0" Background="#1A808080"
+                                    Visibility="{Binding EmptyAsked, Converter={StaticResource ShownIfAny}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding EmptyAsked}" TextWrapping="Wrap"
+                                               AutomationProperties.Name="{Binding EmptyAsked}" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Content="{x:Static core:HistoryCost.YesEmpty}" Click="OnEmptyYes" Style="{StaticResource Accent}"
+                                                MinWidth="80" Margin="0,0,8,0" />
+                                        <Button Content="Cancel" Click="OnEmptyCancel" MinWidth="80"
+                                                AutomationProperties.Name="Do not empty it" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="{Binding HistorySaid}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       AutomationProperties.Name="{Binding HistorySaid}"
+                                       Visibility="{Binding HistorySaid, Converter={StaticResource ShownIfAny}}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

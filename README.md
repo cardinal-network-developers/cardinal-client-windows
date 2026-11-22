@@ -140,6 +140,26 @@ conversation (`unreadable`), such as "alpha speaks a Cardinal this one
 (0.1.19) cannot read: it runs another release. Update the older of the two
 to sync." It clears by itself once they sync.
 
+After a recovery by guardians, the group changes the person's old devices
+confirmed before the loss, which stand, are listed above every page (D84,
+`recover` `kept_changes`) under "These changes were confirmed by your old
+devices before you lost them. Undo any you don't recognise.": each says who
+moved which group on, on which device, what it changed, and, in the
+service's words, what Undo does. Undo (`recover-undo` `to`) is offered where
+it can put it right; a group handed on says plainly that only its new owner
+can hand it back. Dismiss (`recover-kept-seen`) sends the changes shown, and
+only those. OK to a move another of the person's devices made names where
+each went too (`group-confirm-move` `to`).
+
+Settings says what each space costs on this device (D85, `space-usage`):
+"Files X, history Y, log Z", and how long history is kept. Keep history for
+N days (30 offered) and Keep all history set `keep-old`, which the service
+holds for the whole device, so this window cannot keep 30 days for files and
+everything for conversations, as the spec suggests: it is one period for
+every space. Empty now (`history-empty`), for one space or all, is asked
+first, in place, and says "on this device": the window reaches only its own
+service.
+
 On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,
 makes one at once ("A guardian is here with me…"): their window, taking it

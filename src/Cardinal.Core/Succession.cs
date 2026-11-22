@@ -246,10 +246,13 @@ public static class Succession
         // that says only that it did.
         if (AsksToConfirm(g))
         {
-            // The moves shown, by the groups they left: only these are confirmed.
+            // The moves shown, by the groups they left and, beside each, the
+            // group it moved to: only these are confirmed.
+            var shown = g.ToConfirm.Where(m => m.Group != null).ToList();
             notes.Add(new GroupNote(ConfirmLine(g), NoteAct.Confirm)
             {
-                Moves = g.ToConfirm.Select(m => m.Group).OfType<string>().ToList(),
+                Moves = shown.Select(m => m.Group!).ToList(),
+                MovesTo = shown.All(m => m.To is { Length: > 0 }) ? shown.Select(m => m.To!).ToList() : [],
             });
         }
         else if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
@@ -294,7 +297,15 @@ public sealed record GroupNote(string Words, NoteAct Act = NoteAct.None)
     /// <summary>For Confirm: the moves shown, by the earlier groups they left (`moves`).</summary>
     public IReadOnlyList<string> Moves { get; init; } = [];
 
-    public bool Equals(GroupNote? o) => o is not null && Words == o.Words && Act == o.Act && Moves.SequenceEqual(o.Moves);
+    /// <summary>
+    /// For Confirm: the group each of those moved to, beside it (`to`), so
+    /// that a group moved to more than one place is confirmed where it was
+    /// shown going; empty where the service does not say.
+    /// </summary>
+    public IReadOnlyList<string> MovesTo { get; init; } = [];
+
+    public bool Equals(GroupNote? o) => o is not null && Words == o.Words && Act == o.Act && Moves.SequenceEqual(o.Moves)
+        && MovesTo.SequenceEqual(o.MovesTo);
 
     public override int GetHashCode() => HashCode.Combine(Words, Act, Moves.Count);
 

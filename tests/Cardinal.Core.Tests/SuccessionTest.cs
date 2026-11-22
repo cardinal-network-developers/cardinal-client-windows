@@ -28,6 +28,8 @@ public class SuccessionTest
         Assert.Equal("OK", note.Button);
         // OK names the move shown, by the group it left.
         Assert.Equal(["aa"], note.Moves);
+        // And where it went, beside it (`to`).
+        Assert.Equal(["bb"], note.MovesTo);
         Assert.Equal("bb", club.ToConfirm[0].To);
         // Every move awaiting the OK is shown, each with its device and what it changed.
         var two = G("""
@@ -42,6 +44,7 @@ public class SuccessionTest
         Assert.Equal("Your tablet made Bo a reader in Garden club and made Cy an admin. "
             + "Your phone removed Di from Garden club. OK?", both.Words);
         Assert.Equal(["a1", "a0"], both.Moves);
+        Assert.Equal(["bb", "a1"], both.MovesTo);
         // A move that came after is another note: the one drawn names only its own.
         var later = G("""
             {"group":"bb","name":"Garden club","members":3,"confirm":["a1","a0"],

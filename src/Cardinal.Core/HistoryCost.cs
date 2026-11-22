@@ -1,0 +1,96 @@
+using System.Text.Json.Nodes;
+using static Cardinal.Core.Guardians;
+
+namespace Cardinal.Core;
+
+/// <summary>
+/// What one space costs on this device (`space-usage`, D85): the bytes of
+/// what is current, of what only history keeps, and of its log, as the
+/// service counts what this device holds.
+/// </summary>
+public sealed record SpaceUsage(string Space, string Name, long Live, long History, long Log, bool Full, string Retention, long? Days)
+{
+    public static SpaceUsage From(JsonNode? u) => new(
+        Str(u?["space"]),
+        StrOrNull(u?["name"]) is { Length: > 0 } n ? n : "A space",
+        Long(u?["live_bytes"]), Long(u?["history_bytes"]), Long(u?["log_bytes"]),
+        True(u?["full"]), Str(u?["retention"]), Maybe(u?["history_days"]));
+
+    /// <summary>"Files 12 MB, history 3 MB, log 40 KB".</summary>
+    public string Line => $"Files {Words.Size(Live)}, history {Words.Size(History)}, log {Words.Size(Log)}";
+
+    /// <summary>How long this device keeps the space's history, as the service says.</summary>
+    public string Keeps => Retention switch
+    {
+        "history-days" when Days is { } d => $"History kept for {HistoryCost.Days(d)}",
+        "history" => "All history kept",
+        "full" => "No history kept",
+        "on-demand" => "Kept on demand: history is not kept",
+        _ => "",
+    };
+
+    /// <summary>Only what this device holds is counted unless it keeps the space in full.</summary>
+    public string Holds => Full ? "" : "Counted for what this device holds of it.";
+
+    public override string ToString() => $"{Name}: {Line}";
+}
+
+/// <summary>
+/// History and what it costs, on the Settings page: each space's figures,
+/// how long history is kept, and Empty now, for this device.
+/// </summary>
+public static class HistoryCost
+{
+    /// <summary>
+    /// What this app offers to keep history for, the first suggested: a
+    /// convention of this app's, not the service's.
+    /// </summary>
+    public const long Suggested = 30;
+
+    public const string Why =
+        "Old versions of files, and what was deleted, stay for a while so that they can be restored. After that " +
+        "they are dropped from this device. The same period holds for every space this device keeps.";
+
+    public const string EmptyHow =
+        "Empty now drops every old version this device keeps, at once. It cannot be undone. Your other devices and " +
+        "the people you share with keep their own copies.";
+
+    /// <summary>The window reaches only this device's service, so Empty now says where it reaches.</summary>
+    public const string EmptyAll = "Empty now, on this device";
+
+    public const string EmptyOne = "Empty now";
+
+    /// <summary>Asked before Empty now: "Empty all history on this device now? It cannot be undone."</summary>
+    public static string Asked(string? space) => space == null
+        ? "Empty all history on this device now? It cannot be undone."
+        : $"Empty the history of {space} on this device now? It cannot be undone.";
+
+    public const string YesEmpty = "Yes, empty it";
+
+    public static string Days(long n) => n == 1 ? "1 day" : $"{n} days";
+
+    /// <summary>What `keep-old` takes for the person's choice: a number of days, or forever.</summary>
+    public static string? Keep(string typed)
+    {
+        var t = typed.Trim().ToLowerInvariant();
+        if (t is "forever" or "always" or "all")
+        {
+            return "forever";
+        }
+        return long.TryParse(t, out var n) && n >= 0 ? $"{n}" : null;
+    }
+
+    /// <summary>"Dropped 3 old versions (12 MB) on this device."</summary>
+    public static string Emptied(JsonNode? r, string? space)
+    {
+        var (n, bytes) = (Long(r?["objects"]), Long(r?["bytes"]));
+        var where = space == null ? "on this device" : $"from {space} on this device";
+        return n == 0
+            ? $"Nothing to drop {where}."
+            : $"Dropped {Words.Size(bytes)} of history {where}.";
+    }
+
+    /// <summary>The figures for every space, following the pages the service gives them in.</summary>
+    public static List<SpaceUsage> All(IEnumerable<JsonNode?> pages) =>
+        pages.SelectMany(p => Each(p?["spaces"])).Select(SpaceUsage.From).Where(u => u.Space.Length > 0).ToList();
+}

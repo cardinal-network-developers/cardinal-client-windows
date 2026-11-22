@@ -889,6 +889,35 @@ public partial class MainWindow : Window
 
     private async void OnReadMarkers(object sender, RoutedEventArgs e) => await model.SetReadMarkersAsync(Ticked(sender));
 
+    private async void OnUndoKept(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: KeptChange k })
+        {
+            await model.UndoKeptAsync(k);
+        }
+    }
+
+    private async void OnDismissKept(object sender, RoutedEventArgs e) => await model.DismissKeptAsync();
+
+    private async void OnKeepHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync(KeepDays.Text);
+
+    private async void OnKeepAllHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync("forever");
+
+    /// <summary>Empty now cannot be undone: asked first, in place.</summary>
+    private void OnEmptySpace(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SpaceUsage u })
+        {
+            model.AskEmpty(u);
+        }
+    }
+
+    private void OnEmptyAll(object sender, RoutedEventArgs e) => model.AskEmpty(null);
+
+    private async void OnEmptyYes(object sender, RoutedEventArgs e) => await model.ConfirmEmptyAsync();
+
+    private void OnEmptyCancel(object sender, RoutedEventArgs e) => model.CancelEmpty();
+
     private async void OnTellWhere(object sender, RoutedEventArgs e) => await model.TellWhereAsync(Ticked(sender));
 
     private async void OnTakeOut(object sender, RoutedEventArgs e)

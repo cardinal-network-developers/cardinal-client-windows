@@ -830,6 +830,11 @@ def recovering(root):
         until(lambda: says("Add someone"), "the main window", 30)
         until(lambda: says("Bo") and says("Cy"), "her contacts back", 60)
         check("her contacts are back, from what her guardians held", True)
+        # Nothing of hers was moved on before the loss: no change is listed
+        # to undo (D84), and the window says nothing of one.
+        kept = win_ask({"cmd": "recover"}).get("kept_changes")
+        check(f"no kept change to undo, as the service says ({kept})",
+              not kept and not says("These changes were confirmed by your old devices"))
         shot("windows-recovering-7-back")
     finally:
         for p in (ana, bo, cy):
@@ -1288,6 +1293,71 @@ def fresh(build):
        r"-Action Allow -Direction Inbound -Profile Any | Out-Null }")
 
 
+def size(n):
+    """Bytes as the window says them (Words.Size)."""
+    if n < 1000:
+        return f"{n} bytes"
+    v, unit = n / 1000.0, 0
+    units = ["kB", "MB", "GB", "TB"]
+    while v >= 1000 and unit < len(units) - 1:
+        v /= 1000
+        unit += 1
+    return f"{v:.1f} {units[unit]}"
+
+
+def history():
+    """D85 in Settings, judged by the service: each space's files, history
+    and log as `space-usage` counts them; Keep history for N days and Keep
+    all history, as `status` `old` says; and Empty now, asked first in place,
+    on this device only."""
+    usage = win_ask({"cmd": "space-usage"})["spaces"]
+    check(f"the service on Windows counts what each space costs ({len(usage)} spaces)", len(usage) > 0)
+    act("invoke", "Settings")
+    until(lambda: says("Space used on this device"), "Space used on this device", 20)
+    lines = until(lambda: [n for k, n, v in screen() if re.match(r"Files .+, history .+, log .+$", n)],
+                  "the figures", 20)
+    check(f"each space says its files, history and log ({len(lines)} of {len(usage)})", len(lines) == len(usage))
+    # The figures as the service gave them, where nothing changed since.
+    biggest = usage[0]
+    said = f"Files {size(biggest['live_bytes'])}, history {size(biggest['history_bytes'])}"
+    check(f"in the service's figures ({said})", any(l.startswith(said) for l in lines))
+    keep = lambda: win_ask({"cmd": "status"}).get("old", {}).get("keep")
+    act("set", "Days to keep history for", "7")
+    act("invoke", "Keep history for these days")
+    until(lambda: keep() == "7 days", "kept for 7 days at the service", 20)
+    until(lambda: says("Now: old versions are kept 7 days."), "said as 7 days", 20)
+    check("Keep history for 7 days is the service's period, and said", True)
+    until(lambda: [u for u in win_ask({"cmd": "space-usage"})["spaces"] if u.get("history_days") == 7],
+          "the period in space-usage", 20)
+    act("invoke", "Keep all history")
+    until(lambda: keep() == "forever", "kept forever at the service", 20)
+    check("Keep all history keeps it forever", bool(until(lambda: says("All history is kept on this device."), "said", 20)))
+    act("set", "Days to keep history for", "30")
+    act("invoke", "Keep history for these days")
+    until(lambda: keep() == "30 days", "30 days again", 20)
+    shot("windows-history-1")
+    act("invoke", "Empty now, on this device")
+    until(lambda: says("Empty all history on this device now? It cannot be undone."), "asked first", 20)
+    check("Empty now asks first, and says it is for this device", True)
+    act("invoke", "Do not empty it")
+    # (Its words under the button say "It cannot be undone." too: the question is looked for whole.)
+    until(lambda: not says("Empty all history on this device now?"), "the question gone", 20)
+    act("invoke", "Empty now, on this device")
+    until(lambda: says("Empty all history on this device now?"), "asked again", 20)
+    shot("windows-history-2-asked")
+    act("invoke", "Yes, empty it")
+    done = until(lambda: [n for k, n, v in screen() if "on this device." in n and n.startswith(("Dropped", "Nothing"))],
+                 "what it emptied", 60)
+    check(f"Yes empties it here, and says what it dropped ({done[0]})", True)
+    name = usage[0].get("name") or "A space"
+    act("invoke", f"Empty the history of {name} now")
+    until(lambda: says(f"Empty the history of {name} on this device now?"), "one space asked", 20)
+    act("invoke", "Yes, empty it")
+    until(lambda: [n for k, n, v in screen() if f"from {name} on this device." in n or
+                   n == f"Nothing to drop from {name} on this device."], "one space emptied", 60)
+    check(f"one space's history emptied alone ({name})", True)
+
+
 def main():
     zip_path = sys.argv[1] if len(sys.argv) > 1 else None
     root = tempfile.mkdtemp(prefix="cw")
@@ -1349,6 +1419,8 @@ def main():
         only = os.environ.get("DRIVE_ONLY")
         if only == "writing":
             writing(sam, them)
+        if only == "history":
+            history()
         if not only:
             writing(sam, them)
             names(sam, them, root)
@@ -1358,6 +1430,7 @@ def main():
             tray_send_to()
             tray_at_login()
             settings(sam, them)
+            history()
             # Pairing needs the new device to reach this one afterwards, which
             # QEMU's own network does not allow: only with DRIVE_PAIRING set,
             # on a VM whose network is bridged to the machine's.

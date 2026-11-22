@@ -117,6 +117,27 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<Guarded> Guarding { get; } = [];
     /// <summary>A recovery on this device: how far it has come, the new words, and the devices to pair again.</summary>
     public ObservableCollection<RecoveryStep> RecoverySteps { get; } = [];
+
+    /// <summary>
+    /// The group changes kept after a recovery here (D84), until dismissed:
+    /// above every page, each with what Undo does.
+    /// </summary>
+    public ObservableCollection<KeptChange> KeptChanges { get; } = [];
+
+    /// <summary>What each space costs on this device, on the Settings page (D85).</summary>
+    public ObservableCollection<SpaceUsage> SpaceUsages { get; } = [];
+
+    /// <summary>How long this device keeps history, in the service's words (`old` `keep`).</summary>
+    public string KeepsHistory { get => keepsHistory; private set => Set(ref keepsHistory, value); }
+    private string keepsHistory = "";
+
+    /// <summary>What Empty now, or a new period, did.</summary>
+    public string HistorySaid { get => historySaid; private set => Set(ref historySaid, value); }
+    private string historySaid = "";
+
+    /// <summary>Whether the service counts what history costs (an older one does not).</summary>
+    public bool CountsHistory { get => countsHistory; private set => Set(ref countsHistory, value); }
+    private bool countsHistory;
     public ObservableCollection<string> NewWords { get; } = [];
     public ObservableCollection<PairAgain> PairList { get; } = [];
     public ObservableCollection<string> SetAside { get; } = [];
@@ -691,6 +712,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             }
             await LoadCallAsync();
             await LoadTalksAsync();
+            await LoadKeptAsync();
             switch (shownPage)
             {
                 case Page.Chat when Current != null:
@@ -713,6 +735,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     break;
                 case Page.Settings:
                     Routers = Routers.From(status["router"]);
+                    KeepsHistory = Guardians.Str(status["old"]?["keep"]);
+                    await LoadUsageAsync();
                     BluetoothTooOld = Guardians.True(status["bluetooth"]?["too_old"]);
                     // A service that cannot turn them off shows nothing to turn off.
                     try
@@ -744,6 +768,164 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             Note = e.Message;
         }
+    }
+
+    /// <summary>
+    /// The group changes kept after a recovery (`recover` `kept_changes`);
+    /// none from a service that has no recovery, or none to list.
+    /// </summary>
+    private async Task LoadKeptAsync()
+    {
+        // Not at every refresh: the list changes only as spaces arrive after
+        // a recovery, and when the person acts on it, which draws it at once.
+        var at = Environment.TickCount64;
+        if (keptAskedAt is { } was && at - was < 15_000)
+        {
+            return;
+        }
+        keptAskedAt = at;
+        JsonObject? now;
+        try
+        {
+            now = await service.AskAsync(Request.Make("recover"));
+        }
+        catch (ServiceError)
+        {
+            now = null;
+        }
+        Replace(KeptChanges, Recovery.Kept(now));
+    }
+
+    private long? keptAskedAt;
+
+    /// <summary>Undoes one kept change: the person, as the group's owner, moves it on again.</summary>
+    public async Task UndoKeptAsync(KeptChange k)
+    {
+        var (v, error) = await TryAsync(Recovery.UndoKept(k));
+        if (error != null)
+        {
+            Note = error;
+        }
+        else
+        {
+            Replace(KeptChanges, Recovery.Kept(v));
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Dismisses the kept changes shown; one that came after stays.</summary>
+    public async Task DismissKeptAsync()
+    {
+        var shown = KeptChanges.ToList();
+        if (shown.Count == 0)
+        {
+            return;
+        }
+        var (v, error) = await TryAsync(Recovery.KeptSeen(shown));
+        if (error != null)
+        {
+            Note = error;
+        }
+        else
+        {
+            Replace(KeptChanges, Recovery.Kept(v));
+        }
+    }
+
+    /// <summary>Each space's figures, page by page (`space-usage`); none from a service that cannot count them.</summary>
+    private async Task LoadUsageAsync()
+    {
+        var pages = new List<JsonNode?>();
+        try
+        {
+            long? after = null;
+            for (var i = 0; i < 100; i++)
+            {
+                var request = Request.Make("space-usage");
+                if (after is { } a)
+                {
+                    request["after"] = a;
+                }
+                var page = await service.AskAsync(request);
+                pages.Add(page);
+                if (!Guardians.True(page["more"]) || page["next"] is not JsonValue next)
+                {
+                    break;
+                }
+                after = next.GetValue<long>();
+            }
+        }
+        catch (ServiceError)
+        {
+            CountsHistory = false;
+            SpaceUsages.Clear();
+            return;
+        }
+        CountsHistory = true;
+        Replace(SpaceUsages, HistoryCost.All(pages));
+    }
+
+    /// <summary>Keeps history for the number of days typed, or forever (`keep-old`). False if it was not taken.</summary>
+    public async Task<bool> KeepHistoryAsync(string typed)
+    {
+        if (HistoryCost.Keep(typed) is not { } keep)
+        {
+            HistorySaid = "Give a number of days, like 30.";
+            return false;
+        }
+        var (v, error) = await TryAsync(Request.Make("keep-old", ("keep", keep)));
+        if (error != null)
+        {
+            HistorySaid = error;
+            return false;
+        }
+        KeepsHistory = Guardians.Str(v?["keep"]);
+        HistorySaid = keep == "forever" ? "All history is kept on this device." : $"History is kept for {KeepsHistory} on this device.";
+        await RefreshAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Empty now cannot be undone, so it is asked first, in place: what it
+    /// empties, until Yes or Cancel. Empty where nothing is asked.
+    /// </summary>
+    public string EmptyAsked { get => emptyAsked; private set => Set(ref emptyAsked, value); }
+    private string emptyAsked = "";
+    private SpaceUsage? emptying;
+
+    /// <summary>Asks before emptying one space's history, or every space's where none is given.</summary>
+    public void AskEmpty(SpaceUsage? one)
+    {
+        emptying = one;
+        HistorySaid = "";
+        EmptyAsked = HistoryCost.Asked(one?.Name);
+    }
+
+    public void CancelEmpty() => EmptyAsked = "";
+
+    /// <summary>The person's yes to what <see cref="EmptyAsked"/> asked.</summary>
+    public async Task ConfirmEmptyAsync()
+    {
+        if (EmptyAsked.Length == 0)
+        {
+            return;
+        }
+        EmptyAsked = "";
+        await EmptyHistoryAsync(emptying);
+    }
+
+    /// <summary>Empty now, on this device: for one space, or every space where none is given (`history-empty`).</summary>
+    private async Task EmptyHistoryAsync(SpaceUsage? one)
+    {
+        var request = Request.Make("history-empty");
+        if (one != null)
+        {
+            request["space"] = Interface.Id(one.Space);
+        }
+        HistorySaid = "Emptying…";
+        var (v, error) = await TryAsync(request);
+        HistorySaid = error ?? HistoryCost.Emptied(v, one?.Name);
+        await RefreshAsync();
     }
 
     private async Task LoadCallAsync()
@@ -1682,7 +1864,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             // Only the moves the person was shown: one that came after is asked again.
             var moves = new JsonArray(note.Moves.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
-            await Do(() => service.AskAsync(Request.Make(cmd!, ("group", Interface.Id(g.Id)), ("moves", moves))));
+            var request = Request.Make(cmd!, ("group", Interface.Id(g.Id)), ("moves", moves));
+            // And where each went, so that a group moved to two places is kept where it was shown going.
+            if (note.MovesTo.Count == note.Moves.Count && note.MovesTo.Count > 0)
+            {
+                request["to"] = new JsonArray(note.MovesTo.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
+            }
+            await Do(() => service.AskAsync(request));
         }
         else if (cmd != null)
         {
