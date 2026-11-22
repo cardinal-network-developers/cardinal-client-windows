@@ -133,6 +133,13 @@ UTC's), or, where they were new to this device when the recovery came
 way. The guardians' wait is its own field (`recovered_delay`, in seconds),
 not read from the text.
 
+A device, the person's own or a contact's, that speaks a Cardinal this one
+cannot read is said plainly, in red, in the service's sentence: under its
+name in Your devices (`unreadable` `says`) and under a contact's name in the
+conversation (`unreadable`), such as "alpha speaks a Cardinal this one
+(0.1.19) cannot read: it runs another release. Update the older of the two
+to sync." It clears by itself once they sync.
+
 On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,
 makes one at once ("A guardian is here with me…"): their window, taking it
@@ -181,7 +188,7 @@ sender's role, and pairing with an older node fails.
 The installer, on Windows with WiX 5 (`dotnet tool install --global wix
 --version 5.0.2`), from that published folder:
 
-    installer/build.ps1 -Publish <publish folder> -Version 0.1.18
+    installer/build.ps1 -Publish <publish folder> -Version 0.1.19
 
 `Cardinal.msi` installs for everyone on the computer: the window and the
 service in Program Files, a Start menu entry, and a firewall rule for the

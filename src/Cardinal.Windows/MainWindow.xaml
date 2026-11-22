@@ -245,6 +245,9 @@
                                 <!-- Their guardians recovered them: said quietly, in the service's words. -->
                                 <TextBlock Text="{Binding RecoveredLine}" Style="{StaticResource Small}"
                                            Visibility="{Binding RecoveredLine, Converter={StaticResource ShownIfAny}}" />
+                                <!-- Their device speaks a Cardinal this one cannot read: plainly, until they sync. -->
+                                <TextBlock Text="{Binding UnreadableLine}" TextWrapping="Wrap" Foreground="#FFB3261E"
+                                           Visibility="{Binding UnreadableLine, Converter={StaticResource ShownIfAny}}" />
                             </StackPanel>
                         </DockPanel>
                         <!-- A group that moved on, ended, or holds back what this person wrote:
@@ -563,6 +566,9 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" />
+                                            <!-- It speaks a Cardinal this one cannot read: plainly, until the two sync. -->
+                                            <TextBlock Text="{Binding Unreadable}" TextWrapping="Wrap" Foreground="#FFB3261E"
+                                                       Visibility="{Binding Unreadable, Converter={StaticResource ShownIfAny}}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>

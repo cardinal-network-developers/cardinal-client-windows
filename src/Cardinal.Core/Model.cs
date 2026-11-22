@@ -784,7 +784,8 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
     }
 }
 
-public sealed record Device(string Name, string Note, string Seen, string Key = "", bool This = false)
+public sealed record Device(string Name, string Note, string Seen, string Key = "", bool This = false,
+    string Unreadable = "")
 {
     public static Device From(JsonNode d)
     {
@@ -794,8 +795,10 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
             : power is "admin" or "root" ? "Manages your other devices"
             : "One of your devices";
         var online = self || (d["online"]?.GetValue<bool>() ?? false);
+        // It speaks a Cardinal this one cannot read: the service's sentence,
+        // plainly, until the two sync (`unreadable` `says`).
         return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline",
-            d["key"]?.GetValue<string>() ?? "", self);
+            d["key"]?.GetValue<string>() ?? "", self, Words.Unreadable(d["unreadable"]?["says"]));
     }
 }
 
@@ -805,6 +808,14 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
 /// </summary>
 public static class Words
 {
+    /// <summary>
+    /// That a device speaks a Cardinal this one cannot read, as the service
+    /// says it (a device's `unreadable` `says`, a contact's `unreadable`), or
+    /// nothing: it clears by itself once they sync.
+    /// </summary>
+    public static string Unreadable(JsonNode? said) =>
+        said is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
+
     /// <summary>Files that two devices changed apart, which are kept both ways.</summary>
     public static string TwoVersions(int n) => n switch
     {

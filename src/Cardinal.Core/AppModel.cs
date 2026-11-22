@@ -618,6 +618,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         LeftTheGroup = "";
         Met = "";
         RecoveredLine = "";
+        UnreadableLine = "";
         RefuseAsks = "";
         StopDoing();
         SendNoFiles();
@@ -1030,7 +1031,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // Their guardians gave them back who they are: said quietly, in the
         // service's words, under their name.
         RecoveredLine = Guardians.Recovered(Current?.Name ?? "", them);
+        // Their device speaks a Cardinal this one cannot read: the service's
+        // sentence, plainly, until they sync.
+        UnreadableLine = Words.Unreadable(them?["unreadable"]);
     }
+
+    /// <summary>Under the name of someone whose device this one cannot read, as the service says it (`unreadable`).</summary>
+    public string UnreadableLine { get => unreadableLine; private set => Set(ref unreadableLine, value); }
+    private string unreadableLine = "";
 
     /// <summary>Under the name of someone their guardians recovered, as the service says it (`recovered`).</summary>
     public string RecoveredLine { get => recoveredLine; private set => Set(ref recoveredLine, value); }

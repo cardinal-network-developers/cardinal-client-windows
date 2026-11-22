@@ -150,6 +150,22 @@ public class WordsTest
         Assert.Null(old.TheirNameLine);
         var d = Device.From(JsonNode.Parse("""{"name": "Desk", "key": "ab12", "this": true}""")!);
         Assert.Equal(("ab12", true), (d.Key, d.This));
+        Assert.Equal("", d.Unreadable);
+    }
+
+    [Fact]
+    public void ADeviceThisOneCannotReadIsSaidAsTheServiceSaysIt()
+    {
+        const string says = "alpha speaks a Cardinal this one (0.1.19) cannot read: it runs another release. " +
+            "Update the older of the two to sync.";
+        var d = Device.From(JsonNode.Parse($$"""
+            {"name": "alpha", "key": "ab12", "unreadable": {"says": "{{says}}", "theirs": true, "retry_in_s": 30} }
+            """)!);
+        Assert.Equal(says, d.Unreadable);
+        Assert.Equal(says, Words.Unreadable(JsonNode.Parse($$"""{"unreadable": "{{says}}"}""")!["unreadable"]));
+        // Cleared once they sync, or a service before 0.1.19: nothing said.
+        Assert.Equal("", Words.Unreadable(null));
+        Assert.Equal("", Words.Unreadable(JsonNode.Parse("""{"unreadable": {}}""")!["unreadable"]));
     }
 
     [Fact]

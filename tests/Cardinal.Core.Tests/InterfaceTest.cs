@@ -102,10 +102,10 @@ public class InterfaceTest
     public void AReplyIsReadByNameAndAnErrorByItsNumber()
     {
         var hello = Interface.Request("hello")!;
-        var reply = Interface.Decode(hello, new Value.Record().With(0, 0).With(2, 2).With(3, "0.1.18").With(99, "later").Encode());
+        var reply = Interface.Decode(hello, new Value.Record().With(0, 0).With(2, 2).With(3, "0.1.19").With(99, "later").Encode());
         Assert.Equal(2, reply["api"]!.GetValue<int>());
         Assert.Equal(2L, reply["api"]!.GetValue<long>());
-        Assert.Equal("0.1.18", reply["version"]!.GetValue<string>());
+        Assert.Equal("0.1.19", reply["version"]!.GetValue<string>());
         Assert.Equal(2, reply.Count);
 
         var recover = Interface.Request("recover")!;
