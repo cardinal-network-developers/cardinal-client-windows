@@ -111,12 +111,20 @@ public static class Interface
     public const int MaxMessage = 262_144;
 
     /// <summary>The frames of `call-media`, both ways: key 0, and their fields.</summary>
-    public const long Audio = 1, Frame = 2, Viewport = 3;
+    public const long Audio = 1, Frame = 2, Viewport = 3, Level = 4, Asked = 5, Key = 6;
 
-    public const ulong FrameData = 1, FrameFormat = 2, FrameFrom = 3;
+    /// <summary>A frame's fields; in a group a picture says its size (1 small, 2 large), as a key picture asked for does.</summary>
+    public const ulong FrameData = 1, FrameFormat = 2, FrameFrom = 3, FrameSize = 4;
 
     /// <summary>A viewport's width and height (basics/video.md); its `from` is <see cref="FrameFrom"/>.</summary>
     public const ulong ViewportWidth = 1, ViewportHeight = 2;
+
+    /// <summary>
+    /// In a group (basics/video.md, "Groups"): the level a window asks of the
+    /// sender `from` (0 none, 1 small, 2 large), and which sizes of its own
+    /// pictures are asked for.
+    /// </summary>
+    public const ulong LevelLevel = 1, AskedSmall = 1, AskedLarge = 2;
 
     /// <summary>The event of `watch`: something changed.</summary>
     public const long Changed = 1;

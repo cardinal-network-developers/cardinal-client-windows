@@ -1,5 +1,5 @@
 The numbers of the local interface, as spec/apps.md gives them ("The local
-interface", Numbers to Events and frames; core branch asks, 871b6d2),
+interface", Numbers to Events and frames; core branch asks, 4f229a8),
 copied as the spec writes them. The window and scripts/wire.py read the rows
 of these tables, and the fields an error carries, and nothing else here.
 
@@ -202,7 +202,7 @@ The records that replies hold. A record's fields are numbered from 1.
 | *attached log* | 1 `bytes` uint, 2 `entries` uint, 3 `id` bytes |
 | *attachment* | 1 `name` text, 2 `size` uint, 3 `type` text |
 | *bluetooth* | 1 `available` bool, 2 `channels_in` uint, 3 `error` text, 4 `mode` text, 5 `on` bool, 6 `psm` uint, 7 `radio` text, 8 `recognized` uint, 9 `seen` uint, 10 `why_not` text, 11 `windows` uint, 12 `too_old` bool |
-| *call* | 1 `frames` *frames*, 2 `group` bytes, 3 `id` bytes, 4 `linked` uint, 5 `name` text, 6 `offered` [bytes], 7 `people` uint, 8 `picture` text, 9 `seconds` uint, 10 `state` text, 11 `taken` [bytes], 12 `who` bytes |
+| *call* | 1 `frames` *frames*, 2 `group` bytes, 3 `id` bytes, 4 `linked` uint, 5 `name` text, 6 `offered` [bytes], 7 `people` uint, 8 `picture` text, 9 `seconds` uint, 10 `state` text, 11 `taken` [bytes], 12 `who` bytes, 13 `voices` [*voice*] |
 | *call ended* | 1 `group` bytes, 2 `how` text, 3 `id` bytes, 4 `name` text, 5 `who` bytes |
 | *conditions* | 1 `helps` bool, 2 `metered` bool, 3 `plugged_in` bool |
 | *conflict* | 1 `copies` [text], 2 `delete_conflict` bool, 3 `path` text, 4 `versions` [*version*] |
@@ -287,6 +287,7 @@ The records that replies hold. A record's fields are numbered from 1.
 | *value* | 1 `cut` bool, 2 `fields` [*value field*], 3 `data` bytes, 4 `inner` *value*, 5 `items` [*value*], 6 `len` uint, 7 `n` uint, 8 `shape` *shape*, 9 `t` text, 10 `v` int or text, 11 `what` text, 12 `withheld` text |
 | *value field* | 1 `k` uint, 2 `v` *value* |
 | *version* | 1 `current` bool, 2 `device` text, 3 `here` bool, 4 `size` uint, 5 `time` uint, 6 `version` uint |
+| *voice* | 1 `contact` bool, 2 `identity` bytes, 3 `name` text, 4 `picture` text, 5 `voice` bytes, 6 `you` bool |
 | *weighed op* | 1 `bytes` uint, 2 `kind` kind, 3 `op` kind, 4 `reach` bool |
 | *weight* | 1 `aead` uint, 2 `ciphertext` uint, 3 `fields` uint, 4 `header` uint, 5 `ops` [*weighed op*], 6 `sealed` uint, 7 `signature` uint, 8 `wraps` uint |
 
@@ -296,6 +297,9 @@ The records that replies hold. A record's fields are numbered from 1.
 |---|---|---|---|
 | `watch` | 1 | changed | 1 `seq` uint |
 | `call-media` | 1 | audio | 1 `audio` bytes, 3 `from` bytes |
-| `call-media` | 2 | frame | 1 `frame` bytes, 2 `format` bytes, 3 `from` bytes |
+| `call-media` | 2 | frame | 1 `frame` bytes, 2 `format` bytes, 3 `from` bytes, 4 `size` uint |
 | `call-media` | 3 | viewport | 1 `width` uint, 2 `height` uint, 3 `from` bytes |
+| `call-media` | 4 | level | 1 `level` uint, 3 `from` bytes |
+| `call-media` | 5 | asked | 1 `small` bool, 2 `large` bool |
+| `call-media` | 6 | key | 3 `from` bytes, 4 `size` uint |
 

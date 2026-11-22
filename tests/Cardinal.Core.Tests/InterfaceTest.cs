@@ -60,6 +60,19 @@ public class InterfaceTest
         Assert.Equal(Interface.FrameFrom, media["audio"].Fields.Single(f => f.Name == "from").N);
         Assert.Equal(Interface.FrameData, media["frame"].Fields.Single(f => f.Name == "frame").N);
         Assert.Equal(Interface.FrameFormat, media["frame"].Fields.Single(f => f.Name == "format").N);
+        // A group's pictures: their size, the level asked of a sender, the
+        // sizes asked of this window, and key pictures.
+        Assert.Equal(Interface.FrameSize, media["frame"].Fields.Single(f => f.Name == "size").N);
+        Assert.Equal((Interface.Level, Interface.LevelLevel, Interface.FrameFrom),
+            (media["level"].N, media["level"].Fields.Single(f => f.Name == "level").N, media["level"].Fields.Single(f => f.Name == "from").N));
+        Assert.Equal((Interface.Asked, Interface.AskedSmall, Interface.AskedLarge),
+            (media["asked"].N, media["asked"].Fields.Single(f => f.Name == "small").N, media["asked"].Fields.Single(f => f.Name == "large").N));
+        Assert.Equal((Interface.Key, Interface.FrameFrom, Interface.FrameSize),
+            (media["key"].N, media["key"].Fields.Single(f => f.Name == "from").N, media["key"].Fields.Single(f => f.Name == "size").N));
+        // Whose each voice of a group call is.
+        Assert.Equal(13UL, Interface.InUse(Interface.Record("call")!, "voices")!.N);
+        Assert.Equal(["contact", "identity", "name", "picture", "voice", "you"],
+            Interface.Record("voice")!.Select(f => f.Name));
         Assert.Equal(32, Formats.VideoName.Length);
     }
 
