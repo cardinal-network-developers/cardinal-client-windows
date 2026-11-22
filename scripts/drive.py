@@ -687,8 +687,12 @@ def guardians(sam, sam_words, root):
         shot("windows-guardians-6-back")
         new.ask({"cmd": "recover-finish"})
         act("invoke", "Sam")
-        shown("Sam was recovered by guardians they chose", 90, scroll=False)
+        line = shown("Sam was recovered by guardians", 90, scroll=False)
         check("under his name, quietly: his guardians recovered him", True)
+        # The window's device saw Sam choose it as a guardian before the
+        # recovery came: the day they were chosen by, not the warning.
+        check(f"by guardians he had chosen by a day, not new to this device ({line[0][1][:90]}…)",
+              " they had chosen by " in line[0][1] and "were new to this device" not in line[0][1])
         shot("windows-guardians-7-recovered")
     finally:
         new.stop()
@@ -1159,10 +1163,17 @@ def clipboard(root):
         until(lambda: says("The code shown on the new device"), "Your devices", 15)
         act("set", "The code shown on the new device", code)
         act("set", "Where the new device is", f"10.0.2.2:{port}")
+        # The typing side chooses the power: the laptop joins as an admin.
+        act("invoke", "Let it manage your other devices")
+        check("Let it manage your other devices is ticked before Add",
+              toggled("Let it manage your other devices") == "On")
         act("invoke", "Add")
         shower.wait(60)
         until(lambda: laptop.ask({"cmd": "status"}).get("identity"), "the laptop added", 60)
         check("a device is added from the window, by its code and where it is", True)
+        own = next((d for d in laptop.ask({"cmd": "status"}).get("devices", []) if d.get("this")), {})
+        check(f"ticked, it joins as an admin ({own.get('power')})", own.get("power") == "admin")
+        check("and the choice is clear again", toggled("Let it manage your other devices") == "Off")
 
         uia("toasts-clear")
         laptop.cli("clip", "copy", "the result: 42\nand more")
