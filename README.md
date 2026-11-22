@@ -99,8 +99,10 @@ understand" ticked and the five words typed as the person reads them.
 or a new device they lost; a second recovery is warned of in the service's
 words; a change of their guardians is confirmed the same way, without words,
 and one that names them says so (`named_in_change`, which the service lists
-apart from `accepted`). Someone whose guardians recovered them says so,
-quietly, under their name (`recovered`).
+apart from `accepted`). Someone whose guardians are now others is said so
+there, in the service's words, until the person guards them again: "Ana no
+longer needs you as a guardian" (`no_longer_needed`). Someone whose guardians
+recovered them says so, quietly, under their name (`recovered`).
 
 On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,
@@ -183,7 +185,8 @@ later; an always-on device that is new, offered to the groups once, and what
 is asked on refusing someone who still sees it; data another version wrote, refused in words and cleared only on
 the person's word; a whole recovery through two guardians who are strangers to each other, with no host, from asking
 and accepting to the new words, the device to pair again and "was recovered" under her name; a change of
-guardians confirmed after the warning, a recovery that is not hers objected to, and Never; and a group that
+guardians confirmed after the warning, a recovery that is not hers objected to, and Never, and the guardian left
+out told she no longer needs him; and a group that
 moves on, with three services: the owner takes someone out, the others follow by themselves and are told who
 moved it, the one taken out sees it ended, kept to read, and a role lowered to a reader leaves no field. The window runs on Windows 11, driven by `scripts/drive.py`.
 

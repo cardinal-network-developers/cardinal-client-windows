@@ -135,6 +135,22 @@ public class GuardiansTest
         Assert.Single(Guardians.Accepted(JsonNode.Parse("""{"accepted":["Cy"],"named_in_change":["Cy"]}""")));
     }
 
+    [Fact]
+    public void Who_no_longer_needs_the_guardian_is_said_in_the_services_words()
+    {
+        var theirs = JsonNode.Parse("""
+            {"guarding": [], "no_longer_needed": [
+              {"at_ms": 5, "id": "0a", "name": "Ana", "text": "Ana no longer needs you as a guardian"},
+              {"at_ms": 6, "id": "0b", "name": "Bo"}, {"at_ms": 7, "id": "0c"}]}
+            """);
+        Assert.Equal([
+            "Ana no longer needs you as a guardian",
+            "Bo no longer needs you as a guardian",
+            "Someone no longer needs you as a guardian",
+        ], Guardians.NoLongerNeeded(theirs));
+        Assert.Empty(Guardians.NoLongerNeeded(JsonNode.Parse("""{"guarding": []}""")));
+    }
+
     private static readonly JsonNode Reply = JsonNode.Parse("""
         {"now_ms": 1000000, "guarding": [{"name":"Ana","guardians":3,"threshold":2,"delay_text":"1 day",
           "account_copy":true,"warning":"Another recovery of Ana's waits.","never":["old old old old old"],

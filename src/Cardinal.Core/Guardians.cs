@@ -282,6 +282,16 @@ public static class Guardians
             : $"You accepted guarding {name}. They have not chosen you yet.").ToList();
     }
 
+    /// <summary>
+    /// Those whose guardian this person was, and whose guardians now are
+    /// others (`no_longer_needed`): "Ana no longer needs you as a guardian",
+    /// as the service says it. Each is said until this person guards them again.
+    /// </summary>
+    public static List<string> NoLongerNeeded(JsonNode? theirs) =>
+        Each(theirs?["no_longer_needed"]).Select(n => StrOrNull(n?["text"])
+            ?? $"{(StrOrNull(n?["name"]) is { Length: > 0 } name ? name : "Someone")} no longer needs you as a guardian")
+        .ToList();
+
     /// <summary>The people this person guards, from `guarding`, as of its `now_ms`.</summary>
     public static List<Guarded> Guarding(JsonNode? theirs)
     {

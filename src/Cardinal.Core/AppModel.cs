@@ -112,6 +112,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public ObservableCollection<OwnChange> OwnChanges { get; } = [];
     public ObservableCollection<GuardRequest> GuardRequests { get; } = [];
     public ObservableCollection<string> AcceptedGuarding { get; } = [];
+    /// <summary>"Ana no longer needs you as a guardian", for each who chose other guardians.</summary>
+    public ObservableCollection<string> NoLongerGuarding { get; } = [];
     public ObservableCollection<Guarded> Guarding { get; } = [];
     /// <summary>A recovery on this device: how far it has come, the new words, and the devices to pair again.</summary>
     public ObservableCollection<RecoveryStep> RecoverySteps { get; } = [];
@@ -1896,7 +1898,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string FrozenLine { get => frozenLine; private set => Set(ref frozenLine, value); }
     private string frozenLine = "";
 
-    /// <summary>Whether People you guard has anything: requests, those accepted, or people guarded.</summary>
+    /// <summary>Whether People you guard has anything: requests, those accepted, those who no longer need them, or people guarded.</summary>
     public bool GuardsAnyone { get => guardsAnyone; private set => Set(ref guardsAnyone, value); }
     private bool guardsAnyone;
 
@@ -1927,10 +1929,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var requests = Guardians.Asked(theirs);
         var accepted = Guardians.Accepted(theirs);
         var people = Guardians.Guarding(theirs);
+        var done = Guardians.NoLongerNeeded(theirs);
         Replace(GuardRequests, requests);
         Replace(AcceptedGuarding, accepted);
+        Replace(NoLongerGuarding, done);
         Replace(Guarding, people);
-        GuardsAnyone = requests.Count + accepted.Count + people.Count > 0;
+        GuardsAnyone = requests.Count + accepted.Count + done.Count + people.Count > 0;
         // A wait that ends offers what it held back, then.
         NextGuardianWait = Guardians.NextWait(theirs);
     }

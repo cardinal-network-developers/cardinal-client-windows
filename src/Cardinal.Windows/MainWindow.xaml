@@ -654,6 +654,13 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding NoLongerGuarding}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <local:PlainItems ItemsSource="{Binding Guarding}">
                                     <local:PlainItems.ItemTemplate>
                                         <DataTemplate>

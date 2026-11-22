@@ -1773,6 +1773,15 @@ public class LiveTest(ITestOutputHelper output)
             await ana.RefreshAsync();
             return ana.OwnChanges.Count == 0 && ana.GuardiansLine.Contains(Called("Di"));
         }, "her guardians are Bo and Di", 60);
+        // Cy, left out, is told so on his own page, and guards her no more.
+        cy.Show(Page.Devices);
+        await Until(async () =>
+        {
+            await cy.RefreshAsync();
+            return cy.NoLongerGuarding.Count == 1 && cy.Guarding.Count == 0;
+        }, "Cy is told she no longer needs him", 90);
+        Assert.Equal("Ana no longer needs you as a guardian", cy.NoLongerGuarding.Single());
+        Assert.True(cy.GuardsAnyone);
     }
 
     /// <summary>
