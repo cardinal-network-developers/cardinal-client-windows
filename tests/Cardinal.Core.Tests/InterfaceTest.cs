@@ -35,6 +35,16 @@ public class InterfaceTest
         Assert.Equal(Paging.After, Interface.Request("conversations")!.Paging);
         Assert.Equal(Paging.Whole, Interface.Request("say")!.Paging);
         Assert.Equal(["devices", "left_behind", "peers", "spaces"], Interface.Request("status")!.Lists.Select(l => l.Name));
+        // A field whose type changed keeps its number, no longer used, and its
+        // name is given again: the name means the one in use.
+        Assert.Equal((4UL, Ty.Of.Bytes), (Interface.Request("restore-from-host")!.Arg("key")!.N, Interface.Request("restore-from-host")!.Arg("key")!.Ty.Is));
+        Assert.Equal(4UL, Interface.InUse(Interface.Record("host")!, "key")!.N);
+        // What the program says, and what an error says besides why.
+        Assert.Equal(["holds", "refusal", "store", "written_by"], Interface.Program("--store")!.Select(f => f.Name));
+        Assert.Equal("data held", Interface.Program("--store")![0].Ty.Record);
+        Assert.Empty(Interface.Program("--clear")!);
+        Assert.Equal([(2UL, "at", Ty.Of.Uint), (3UL, "id", Ty.Of.Bytes)],
+            Interface.ErrorFields.Select(f => (f.N, f.Name, f.Ty.Is)));
     }
 
     [Fact]
@@ -58,12 +68,26 @@ public class InterfaceTest
     {
         var say = Interface.Encode(Request.Make("say", ("who", "Ana"), ("text", "hi")));
         Assert.Equal("{0: 35, 1: \"Ana\", 2: \"hi\"}", Value.Decode(say).Render());
-        // An id the window was given goes back as its bytes; a name, or the
-        // start of an id as a person types it, as text.
+        // An id the window was given goes back as its bytes, whole or as
+        // short as the service gave it; a name, or the start of an id as a
+        // person types it, as text, however much it looks like hex.
         var id = new string('a', 64);
-        var group = Value.Decode(Interface.Encode(Request.Make("group-members", ("group", id), ("limit", 5))));
+        var group = Value.Decode(Interface.Encode(Request.Make("group-members", ("group", Interface.Id(id)), ("limit", 5))));
         Assert.Equal($"{{0: 78, 1: h'{id}', 3: 5}}", group.Render());
+        Assert.Equal($"{{0: 78, 1: \"{id}\"}}", Value.Decode(Interface.Encode(Request.Make("group-members", ("group", id)))).Render());
         Assert.Equal("{0: 78, 1: \"ab12\"}", Value.Decode(Interface.Encode(Request.Make("group-members", ("group", "ab12")))).Render());
+        Assert.Equal("{0: 35, 1: h'0102030405060708', 2: \"hi\"}",
+            Value.Decode(Interface.Encode(Request.Make("say", ("who", Interface.Id("0102030405060708")), ("text", "hi")))).Render());
+        Assert.Equal("{0: 76, 1: \"Choir\", 2: [h'0a0b', \"Bo\"]}", Value.Decode(Interface.Encode(Request.Make("group-add", ("group", "Choir"),
+            ("people", new JsonArray(Interface.Id("0a0b"), "Bo"))))).Render());
+        Assert.Equal(id, Interface.Unmarked(Interface.Id(id)));
+        Assert.Equal(Interface.Id(id), Interface.Id(Interface.Id(id)));
+        Assert.Equal("", Interface.Id(""));
+        Assert.Throws<ServiceError>(() => Interface.Encode(Request.Make("say", ("who", Interface.Id("Bo")), ("text", "hi"))));
+        // A host's key is bytes, under its new number; the old one is never sent.
+        var key = new string('c', 64);
+        Assert.Equal($"{{0: 172, 1: \"w\", 2: \"10.0.0.1:7171\", 4: h'{key}'}}", Value.Decode(Interface.Encode(
+            Request.Make("restore-from-host", ("words", "w"), ("at", "10.0.0.1:7171"), ("key", key)))).Render());
         // Lists, bools, and bytes held as hex.
         var call = Interface.Encode(Request.Make("call-start", ("who", "Sam"), ("formats", new JsonArray(Formats.VideoHex))));
         Assert.Equal($"{{0: 101, 1: \"Sam\", 3: [h'{Formats.VideoHex}']}}", Value.Decode(call).Render());
@@ -101,6 +125,18 @@ public class InterfaceTest
         var whom = Assert.Throws<ServiceError>(() => Interface.Decode(recover, new Value.Record().With(0, Interface.NeedsFor).Encode()));
         Assert.True(whom.NeedsFor);
         Assert.Equal("needs for", whom.Message);
+        // Error 4 to a page says which item: by its place, and its id.
+        var conversations = Interface.Request("conversations")!;
+        var large = Assert.Throws<ServiceError>(() => Interface.Decode(conversations, new Value.Record()
+            .With(0, Interface.TooLarge).With(1, "item 3 is too large").With(2, 3).With(3, new byte[] { 0xab, 0xcd }).Encode()));
+        Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.Item, large.Message));
+        var failed = Assert.Throws<ServiceError>(() => Interface.Decode(hello, new Value.Record().With(0, Interface.Failed).With(1, "no").Encode()));
+        Assert.Equal((null, null), (failed.At, failed.Item));
+        // A host's key comes as bytes, in its new field; the old one is not read.
+        var sheet = Interface.Decode(Interface.Request("recovery-sheet")!, new Value.Record().With(0, 0).With(2, new Value.List([
+            new Value.Record().With(2, "OLD-TEXT").With(3, "nuc").With(4, new byte[] { 0xee, 0x01 })])).Encode());
+        Assert.Equal("ee01", sheet["hosts"]![0]!["key"]!.GetValue<string>());
+        Assert.Equal("nuc", sheet["hosts"]![0]!["name"]!.GetValue<string>());
         Assert.Throws<ServiceError>(() => Interface.Decode(hello, [0x08, 0x08]));
         Assert.Throws<ServiceError>(() => Interface.Decode(hello, new Value.Record().With(0, 0).With(2, "two").Encode()));
     }
@@ -112,6 +148,26 @@ public class InterfaceTest
 /// </summary>
 public class PagesTest
 {
+    /// <summary>What the service's program writes, read by the tables (apps.md, What the program says).</summary>
+    [Fact]
+    public void TheProgramSaysWhatIsThereInOneRecord()
+    {
+        var earlier = Store.Said(new Value.Record().With(0, 0)
+            .With(2, new Value.Record().With(1, 300).With(2, Value.Of(true)).With(3, 2).With(7, 4).With(9, 20))
+            .With(3, "An earlier version wrote this.").With(4, "other").With(5, "earlier").Encode());
+        Assert.Equal(new Store("other", "earlier", "An earlier version wrote this.", true, 4, 320, 2), earlier);
+        Assert.True(earlier.Earlier);
+        Assert.Equal(new Store("current"), Store.Said(new Value.Record().With(0, 0).With(4, "current").Encode()));
+        // What cannot be read refuses nothing: the service says for itself.
+        Assert.Equal(new Store(""), Store.Said(System.Text.Encoding.UTF8.GetBytes("""{"store": "other"}""")));
+        Assert.Equal(new Store(""), Store.Said([]));
+
+        Assert.Null(ServiceProgram.Cleared(new Value.Record().With(0, 0).Encode()));
+        Assert.Equal("Cardinal is running.", ServiceProgram.Cleared(new Value.Record().With(0, Interface.Failed).With(1, "Cardinal is running.").Encode()));
+        Assert.Equal("Cardinal's data could not be removed.", ServiceProgram.Cleared(null));
+        Assert.Equal("Cardinal's data could not be removed.", ServiceProgram.Cleared(System.Text.Encoding.UTF8.GetBytes("""{"ok": true}""")));
+    }
+
     private sealed class Fake : IAsyncDisposable
     {
         private readonly Socket listener = new(AddressFamily.Unix, SocketType.Seqpacket, ProtocolType.Unspecified);
@@ -213,5 +269,71 @@ public class PagesTest
         Assert.Null(reply["more"]);
         Assert.Equal(["{0: 34, 1: \"Ana\"}", $"{{0: 34, 1: \"Ana\", 3: h'{Convert.ToHexStringLower(ids[3])}'}}",
             $"{{0: 34, 1: \"Ana\", 3: h'{Convert.ToHexStringLower(ids[1])}'}}"], fake.Asked);
+    }
+
+    [SkippableFact]
+    public async Task AnItemTooLargeForAMessageIsLeftOutAndTheRestAskedForPastIt()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
+        // Five conversations, two to a page, and Cy too large for a message on her own.
+        string[] all = ["Ana", "Bo", "Cy", "Di", "Ed"];
+        await using var fake = new Fake(asked =>
+        {
+            var after = (int)(asked.Uint(1) ?? 0);
+            var page = all.Skip(after).TakeWhile(n => n != "Cy").Take(2).ToList();
+            if (page.Count == 0 && after < all.Length)
+            {
+                return new Value.Record().With(0, Interface.TooLarge).With(1, $"item {after} is too large").With(2, after);
+            }
+            var r = new Value.Record().With(0, 0).With(2, new Value.List([.. page.Select(Talk)]));
+            var more = after + page.Count < all.Length;
+            r.With(3, Value.Of(more));
+            if (more)
+            {
+                r.With(4, after + page.Count);
+            }
+            return r;
+        });
+        var link = ServiceLink.At(fake.Path);
+        var reply = await link.AskAsync(Request.Make("conversations"));
+        Assert.Equal(["Ana", "Bo", "Di", "Ed"], reply["conversations"]!.AsArray().Select(c => c!["name"]!.GetValue<string>()));
+        Assert.Equal(["{0: 33}", "{0: 33, 1: 2}", "{0: 33, 1: 3}"], fake.Asked);
+        Assert.Equal(1, link.LeftOut);
+        // Asked for one page, the error is the answer.
+        var one = await Assert.ThrowsAsync<ServiceError>(() => link.AskAsync(Request.Make("conversations", ("after", 2))));
+        Assert.Equal(2L, one.At);
+    }
+
+    [SkippableFact]
+    public async Task AMessageTooLargeIsLeftOutAndOlderOnesAskedForBeforeIt()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
+        // Messages 1 to 5, back from the newest, and 4 too large on its own.
+        var ids = Enumerable.Range(1, 5).Select(i => Enumerable.Repeat((byte)i, 16).ToArray()).ToList();
+        await using var fake = new Fake(asked =>
+        {
+            var before = asked[3] is Value.Bytes b ? b.B[0] : 6;
+            if (before == 5)
+            {
+                return new Value.Record().With(0, Interface.TooLarge).With(1, "item 3 is too large").With(2, 3).With(3, ids[3]);
+            }
+            var page = ids.Where(i => i[0] < before).TakeLast(before == 6 ? 1 : 2).ToList();
+            var r = new Value.Record().With(0, 0)
+                .With(3, new Value.List([.. page.Select(i => new Value.Record().With(4, i).With(11, $"m{i[0]}"))]));
+            var more = page[0][0] > 1;
+            r.With(5, Value.Of(more));
+            if (more)
+            {
+                r.With(6, page[0]);
+            }
+            return r;
+        });
+        var link = ServiceLink.At(fake.Path);
+        var reply = await link.AskAsync(Request.Make("messages", ("who", Interface.Id("0102030405060708"))));
+        Assert.Equal(["m1", "m2", "m3", "m5"], reply["messages"]!.AsArray().Select(m => m!["text"]!.GetValue<string>()));
+        Assert.Equal(1, link.LeftOut);
+        var hex = (int i) => Convert.ToHexStringLower(ids[i]);
+        Assert.Equal(["{0: 34, 1: h'0102030405060708'}", $"{{0: 34, 1: h'0102030405060708', 3: h'{hex(4)}'}}",
+            $"{{0: 34, 1: h'0102030405060708', 3: h'{hex(3)}'}}", $"{{0: 34, 1: h'0102030405060708', 3: h'{hex(1)}'}}"], fake.Asked);
     }
 }

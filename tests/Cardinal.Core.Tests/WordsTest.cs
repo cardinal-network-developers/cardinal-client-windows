@@ -285,7 +285,10 @@ public class WordsTest
         Assert.Equal("refused", still.Kind);
         Assert.Equal("Cy is in Choir, Club and can still see your always-on device's address there.", still.Text);
         Assert.Equal(["Stop sharing it there", "Keep sharing it"], still.Answers.Select(a => a.Words));
-        Assert.Equal(["cd34", "ef56"], still.Answers[0].Requests.Select(r => r["group"]!.GetValue<string>()));
+        Assert.Equal(["cd34", "ef56"], still.Answers[0].Requests.Select(r => Interface.Unmarked(r["group"]!.GetValue<string>())));
+        // The groups go as the ids the service gave, and nothing else.
+        Assert.All(still.Answers[0].Requests, r => Assert.IsType<Value.Bytes>(
+            Interface.Record(Interface.Encode(r), "group-reach")[Interface.Request("group-reach")!.Arg("group")!.N]));
         Assert.All(still.Answers[0].Requests, r => Assert.False(r["share"]!.GetValue<bool>()));
         Assert.All(still.Answers[0].Requests, r => Assert.Equal("group-reach", r["cmd"]!.GetValue<string>()));
         // Keep sharing it sends nothing.

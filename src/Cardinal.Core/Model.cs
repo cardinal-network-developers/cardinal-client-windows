@@ -413,17 +413,18 @@ public sealed record Asking(
     public static Asking Offer(JsonNode o)
     {
         var id = o["group"]!.GetValue<string>();
+        var group = Interface.Id(id);
         var name = o["name"]?.GetValue<string>() ?? "";
         var reach = Reach.From(o["reach"]);
-        var no = Answer.Of(Words.NoThanks, "group-decline", ("group", id));
+        var no = Answer.Of(Words.NoThanks, "group-decline", ("group", group));
         Answer[] answers = reach.Ask
             ?
             [
-                Answer.First(Words.JoinSharing, "group-join", ("group", id), ("reach", true)),
-                Answer.Of(Words.JoinNotSharing, "group-join", ("group", id), ("reach", false)),
+                Answer.First(Words.JoinSharing, "group-join", ("group", group), ("reach", true)),
+                Answer.Of(Words.JoinNotSharing, "group-join", ("group", group), ("reach", false)),
                 no,
             ]
-            : [Answer.First("Join", "group-join", ("group", id)), no];
+            : [Answer.First("Join", "group-join", ("group", group)), no];
         return new Asking(
             "offer",
             id,
@@ -447,7 +448,7 @@ public sealed record Asking(
         {
             return null;
         }
-        var stop = groups.Select(g => Request.Make("group-reach", ("group", g["group"]!.GetValue<string>()), ("share", false)));
+        var stop = groups.Select(g => Request.Make("group-reach", ("group", Interface.Id(g["group"]!.GetValue<string>())), ("share", false)));
         return new Asking(
             "refused",
             id,
@@ -470,8 +471,8 @@ public sealed record Asking(
         string.Join("\n", g.Reach.Added.Select(name => Words.WasAddedAndCanSee(name, g.Name))),
         null,
         [
-            Answer.First(Words.KeepSharing, "group-reach", ("group", g.Id), ("share", true)),
-            Answer.Of(Words.StopSharing, "group-reach", ("group", g.Id), ("share", false)),
+            Answer.First(Words.KeepSharing, "group-reach", ("group", Interface.Id(g.Id)), ("share", true)),
+            Answer.Of(Words.StopSharing, "group-reach", ("group", Interface.Id(g.Id)), ("share", false)),
         ]);
 
     public static Asking Introduction(JsonNode i)
@@ -479,12 +480,12 @@ public sealed record Asking(
         var (from, name) = (i["from"]?.GetValue<string>() ?? "", i["name"]?.GetValue<string>() ?? "");
         var note = i["note"]?.GetValue<string>();
         var id = i["id"]!.GetValue<string>();
-        var no = Answer.Of(Words.NoThanks, "introduction-decline", ("id", id));
+        var no = Answer.Of(Words.NoThanks, "introduction-decline", ("id", Interface.Id(id)));
         return i["kind"]?.GetValue<string>() == "introduced"
             ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note,
-                [Answer.First("Connect", "introduction-accept", ("id", id)), no])
+                [Answer.First("Connect", "introduction-accept", ("id", Interface.Id(id))), no])
             : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note,
-                [Answer.First("Meet", "introduction-accept", ("id", id)), no]);
+                [Answer.First("Meet", "introduction-accept", ("id", Interface.Id(id))), no]);
     }
 
     /// <summary>The same if it asks the same: the answers by what they say.</summary>
@@ -583,6 +584,23 @@ public sealed record Store(
     /// told is left alone.
     /// </summary>
     public bool Earlier => Kind == "other" && WrittenBy == "earlier";
+
+    /// <summary>
+    /// What `--store` wrote: one record, read by the tables. One that cannot
+    /// be read is taken as nothing to refuse, as one never written is: the
+    /// service says for itself when started.
+    /// </summary>
+    public static Store Said(byte[] said)
+    {
+        try
+        {
+            return From(Interface.DecodeProgram("--store", said));
+        }
+        catch (ServiceError)
+        {
+            return new Store("");
+        }
+    }
 
     public static Store From(JsonNode s)
     {

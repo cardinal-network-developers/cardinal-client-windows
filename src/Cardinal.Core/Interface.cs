@@ -16,7 +16,10 @@ public sealed record Ty(Ty.Of Is, Ty? Item = null, string? Record = null, bool G
         Uint,
         Int,
         Bool,
-        /// <summary>A name or the start of an id in hex, as text; or the bytes of an id.</summary>
+        /// <summary>
+        /// A name or the start of an id in hex, as text; or the bytes of an
+        /// id, which name that id and nothing else.
+        /// </summary>
         Ref,
         /// <summary>A small uint, or the 32 bytes that name a kind.</summary>
         Kind,
@@ -84,7 +87,8 @@ public sealed record RequestSpec(ulong N, string Name, IReadOnlyList<FieldSpec> 
     /// <summary>The reply's lists, in the order of their numbers: what a page holds some of.</summary>
     public IEnumerable<FieldSpec> Lists => Reply.Where(f => f.Ty.IsList && !f.Ty.Gone).OrderBy(f => f.N);
 
-    public FieldSpec? Arg(string name) => Args.FirstOrDefault(a => a.Name == name);
+    /// <summary>The argument in use of that name: one no longer used may have had the name before it.</summary>
+    public FieldSpec? Arg(string name) => Interface.InUse(Args, name);
 }
 
 /// <summary>
@@ -114,10 +118,21 @@ public static class Interface
     /// <summary>The event of `watch`: something changed.</summary>
     public const long Changed = 1;
 
+    /// <summary>
+    /// How a `ref` that is an id the window was given goes in a request
+    /// while the window holds it: this mark, then the id's hex. It goes as
+    /// the id's bytes, which name that id and nothing else; any other text
+    /// goes as text, a name or the start of an id as a person types them,
+    /// however much it looks like hex. The service marks one the same way.
+    /// </summary>
+    public const char Exact = '\0';
+
     private sealed record Tables(
         IReadOnlyDictionary<string, RequestSpec> ByName,
         IReadOnlyDictionary<string, IReadOnlyList<FieldSpec>> Records,
-        IReadOnlyList<(string Stream, long N, string Name, IReadOnlyList<FieldSpec> Fields)> Streams);
+        IReadOnlyList<(string Stream, long N, string Name, IReadOnlyList<FieldSpec> Fields)> Streams,
+        IReadOnlyDictionary<string, IReadOnlyList<FieldSpec>> Program,
+        IReadOnlyList<FieldSpec> ErrorFields);
 
     private static readonly Lazy<Tables> Loaded = new(() => Read(Text()));
 
@@ -141,6 +156,7 @@ public static class Interface
         var requests = new Dictionary<string, RequestSpec>();
         var records = new Dictionary<string, IReadOnlyList<FieldSpec>>();
         var streams = new List<(string, long, string, IReadOnlyList<FieldSpec>)>();
+        var program = new Dictionary<string, IReadOnlyList<FieldSpec>>();
         foreach (var line in text.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith('|')))
         {
             var cells = line.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
@@ -158,8 +174,30 @@ public static class Interface
             {
                 streams.Add((cells[0].Trim('`'), k, cells[2], Fields(cells[3])));
             }
+            else if (cells.Length == 2 && cells[0].StartsWith("`--", StringComparison.Ordinal))
+            {
+                program[cells[0].Trim('`')] = Fields(cells[1]);
+            }
         }
-        return new Tables(requests, records, streams);
+        return new Tables(requests, records, streams, program, ErrorFieldsIn(text));
+    }
+
+    /// <summary>
+    /// The fields an error may carry after key 1, as "What an error says"
+    /// lists them: in the sentence after its colon.
+    /// </summary>
+    private static IReadOnlyList<FieldSpec> ErrorFieldsIn(string text)
+    {
+        var at = text.IndexOf("##### What an error says", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return [];
+        }
+        var section = text[at..].Split("\n\n").Skip(1).FirstOrDefault() ?? "";
+        var said = string.Join(' ', section.Split('\n').Select(l => l.Trim()));
+        var colon = said.IndexOf(": ", StringComparison.Ordinal);
+        var end = colon < 0 ? -1 : said.IndexOf(". ", colon, StringComparison.Ordinal);
+        return colon < 0 ? [] : Fields(end < 0 ? said[(colon + 2)..].TrimEnd('.') : said[(colon + 2)..end]);
     }
 
     /// <summary>The request of that name, answered or no longer answered; null if there is none.</summary>
@@ -171,6 +209,22 @@ public static class Interface
     public static IReadOnlyList<FieldSpec>? Record(string name) => Loaded.Value.Records.GetValueOrDefault(name);
 
     public static IEnumerable<string> RecordNames => Loaded.Value.Records.Keys;
+
+    /// <summary>What the service's program writes when asked with an option (`--store`, `--clear`); null if it says nothing of it.</summary>
+    public static IReadOnlyList<FieldSpec>? Program(string option) => Loaded.Value.Program.GetValueOrDefault(option);
+
+    /// <summary>The fields an error's reply may carry after key 1 (`at`, `id`).</summary>
+    public static IReadOnlyList<FieldSpec> ErrorFields => Loaded.Value.ErrorFields;
+
+    /// <summary>The field in use of that name, of a request, a reply or a record.</summary>
+    public static FieldSpec? InUse(IReadOnlyList<FieldSpec> fields, string name) =>
+        fields.FirstOrDefault(f => f.Name == name && !f.Ty.Gone);
+
+    /// <summary>An id the window was given, as a `ref` it sends: that id and nothing else. Nothing given is no id.</summary>
+    public static string Id(string hex) => hex.Length == 0 || hex[0] == Exact ? hex : Exact + hex;
+
+    /// <summary>A `ref` as the window shows or compares it: an id without its mark, text as it is.</summary>
+    public static string Unmarked(string? r) => r is { Length: > 0 } && r[0] == Exact ? r[1..] : r ?? "";
 
     /// <summary>The events or frames of a stream: key 0, name and fields.</summary>
     public static IEnumerable<(long N, string Name, IReadOnlyList<FieldSpec> Fields)> Stream(string stream) =>
@@ -209,21 +263,36 @@ public static class Interface
     /// A reply off the wire, by name, from key 2 on. A reply that was not
     /// done throws <see cref="ServiceError"/> with why, in the service's words.
     /// </summary>
-    public static JsonObject Decode(RequestSpec spec, byte[] message)
+    public static JsonObject Decode(RequestSpec spec, byte[] message) =>
+        Said(spec.Reply, message, spec.Name);
+
+    /// <summary>
+    /// What the service's program wrote when asked with `option`: one
+    /// record, numbered as a reply is, by name. One that says it was not
+    /// done throws <see cref="ServiceError"/> with why, as a reply does.
+    /// </summary>
+    public static JsonObject DecodeProgram(string option, byte[] said) =>
+        Said(Program(option) ?? throw new ServiceError($"Cardinal's program has no option {option}."), said, option);
+
+    private static JsonObject Said(IReadOnlyList<FieldSpec> fields, byte[] message, string what)
     {
-        var r = Record(message, spec.Name);
-        var status = r.Uint(0) ?? throw new ServiceError($"The answer to {spec.Name} had no status.");
+        var r = Record(message, what);
+        var status = r.Uint(0) ?? throw new ServiceError($"The answer to {what} had no status.");
         if (status != Ok)
         {
             var why = (r[1] as Value.Text)?.S is { Length: > 0 } said ? said : StatusName(status);
+            // Which item, of error 4 to a page: by its place and its id.
+            var item = Named(ErrorFields, r, 2, what);
             throw new ServiceError(why)
             {
                 Status = status,
                 NeedsWords = status == NeedsWords,
                 NeedsFor = status == NeedsFor,
+                At = item["at"] is JsonValue a && a.TryGetValue<long>(out var n) ? n : null,
+                Item = item["id"]?.GetValue<string>(),
             };
         }
-        return Named(spec.Reply, r, 2, spec.Name);
+        return Named(fields, r, 2, what);
     }
 
     /// <summary>What a tool says of a status with no words of its own.</summary>
@@ -273,14 +342,6 @@ public static class Interface
         return o;
     }
 
-    /// <summary>
-    /// Whether text a client holds is an id it was given: the hex of bytes,
-    /// as this client holds them, long enough to be a key or an id. A name
-    /// or the start of an id that a person typed goes as text.
-    /// </summary>
-    public static bool IsHeldId(string s) =>
-        s.Length >= 32 && s.Length % 2 == 0 && s.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
-
     private static ServiceError Wrong(string at, string what) => new($"{at} should be {what}.");
 
     private static long Number(JsonNode v, string at)
@@ -314,11 +375,13 @@ public static class Interface
     private static string String(JsonNode v, string at) =>
         v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : throw Wrong(at, "text");
 
-    private static byte[] Hex(JsonNode v, string at)
+    private static byte[] Hex(JsonNode v, string at) => Hex(String(v, at), at);
+
+    private static byte[] Hex(string s, string at)
     {
         try
         {
-            return Convert.FromHexString(String(v, at));
+            return Convert.FromHexString(s);
         }
         catch (FormatException)
         {
@@ -354,7 +417,7 @@ public static class Interface
                 };
             case Ty.Of.Ref:
                 var s = String(v, at);
-                return IsHeldId(s) ? new Value.Bytes(Convert.FromHexString(s)) : new Value.Text(s);
+                return s.Length > 0 && s[0] == Exact ? new Value.Bytes(Hex(s[1..], at)) : new Value.Text(s);
             case Ty.Of.Kind:
                 return kind == JsonValueKind.Number ? new Value.Int(Number(v, at)) : new Value.Bytes(Hex(v, at));
             case Ty.Of.Scalar:
@@ -379,7 +442,7 @@ public static class Interface
                     {
                         continue;
                     }
-                    var f = fields.FirstOrDefault(f => f.Name == key) ?? throw new ServiceError($"{at} has no field “{key}”.");
+                    var f = InUse(fields, key) ?? throw new ServiceError($"{at} has no field “{key}”.");
                     r[f.N] = ToWire(f.Ty, x, $"{at}.{key}");
                 }
                 return r;

@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
@@ -16,6 +17,12 @@ public class ServiceError(string message) : Exception(message)
 
     /// <summary>An `accept` of a new device's recovery invitation needs whom it is for (error 6, needs for).</summary>
     public bool NeedsFor { get; init; }
+
+    /// <summary>Of error 4 to a page: the item too large for a message on its own, by its place as `after` counts.</summary>
+    public long? At { get; init; }
+
+    /// <summary>Of error 4 to a page: that item's id, in hex, where its records have one.</summary>
+    public string? Item { get; init; }
 }
 
 /// <summary>
@@ -205,51 +212,89 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     /// Asks the service something. Throws <see cref="ServiceError"/> if it
     /// says no. An answer that comes in pages comes whole, every page asked
     /// for in turn on one connection, unless the request asks for one page
-    /// itself (with a cursor or `limit`).
+    /// itself (with a cursor or `limit`). An item too large for a message on
+    /// its own (error 4, which says which) is left out, and the rest asked
+    /// for past it; <see cref="LeftOut"/> counts it.
     /// </summary>
     public async Task<JsonObject> AskAsync(JsonObject request, CancellationToken ct = default)
     {
         var spec = Interface.Of(request);
         await using var channel = await open(ct);
-        var reply = await channel.AskAsync(request, ct);
         if (spec.Paging == Paging.Whole || request.ContainsKey("after") || request.ContainsKey("before")
             || request.ContainsKey("limit"))
         {
-            return reply;
+            return await channel.AskAsync(request, ct);
         }
         // `messages` pages its one list back from the newest; the others,
         // every list in turn.
-        var lists = spec.Paging == Paging.Before ? spec.Lists.Take(1).ToList() : spec.Lists.ToList();
-        for (var pages = 1; True(reply["more"]) && reply["next"] is { } next && pages < MostPages; pages++)
+        var before = spec.Paging == Paging.Before;
+        var cursor = spec.Arg(before ? "before" : "after")!;
+        var lists = before ? spec.Lists.Take(1).ToList() : spec.Lists.ToList();
+        JsonObject? reply = null;
+        JsonNode? next = null;
+        for (var pages = 0; pages < MostPages; pages++)
         {
             var again = (JsonObject)request.DeepClone();
-            again[spec.Paging == Paging.Before ? "before" : "after"] = next.DeepClone();
-            var page = await channel.AskAsync(again, ct);
-            var grew = false;
-            foreach (var list in lists)
+            again[cursor.Name] = next?.DeepClone();
+            JsonObject page;
+            try
             {
-                if (page[list.Name] is not JsonArray more)
-                {
-                    continue;
-                }
-                grew |= more.Count > 0;
-                var had = reply[list.Name] as JsonArray ?? [];
-                var items = spec.Paging == Paging.Before
-                    ? more.Concat(had)
-                    : had.Concat(more);
-                reply[list.Name] = new JsonArray(items.Select(x => x?.DeepClone()).ToArray());
+                page = await channel.AskAsync(again, ct);
             }
-            reply["more"] = page["more"]?.DeepClone();
-            reply["next"] = page["next"]?.DeepClone();
-            if (!grew)
+            catch (ServiceError e) when (Past(e, before, cursor) is { } past)
+            {
+                LeftOut++;
+                next = past;
+                continue;
+            }
+            var grew = false;
+            if (reply == null)
+            {
+                reply = page;
+                grew = true;
+            }
+            else
+            {
+                foreach (var list in lists)
+                {
+                    if (page[list.Name] is not JsonArray more)
+                    {
+                        continue;
+                    }
+                    grew |= more.Count > 0;
+                    var had = reply[list.Name] as JsonArray ?? [];
+                    var items = before ? more.Concat(had) : had.Concat(more);
+                    reply[list.Name] = new JsonArray(items.Select(x => x?.DeepClone()).ToArray());
+                }
+            }
+            if (!True(page["more"]) || page["next"] is not { } n || !grew)
             {
                 break;
             }
+            // A cursor that is an id goes back as that id.
+            next = cursor.Ty.Is == Ty.Of.Ref && n.GetValueKind() == JsonValueKind.String
+                ? Interface.Id(n.GetValue<string>())
+                : n.DeepClone();
         }
+        reply ??= new JsonObject();
         reply.Remove("more");
         reply.Remove("next");
         return reply;
     }
+
+    /// <summary>
+    /// Where to ask from to go on past the item an error 4 names: the place
+    /// after it, or, back from the newest, the item itself, by its id.
+    /// Nothing for any other error, or one that does not say which item.
+    /// </summary>
+    private static JsonNode? Past(ServiceError e, bool before, FieldSpec cursor) =>
+        e.Status != Interface.TooLarge || e.At is not { } at ? null
+        : !before ? JsonValue.Create(at + 1)
+        : e.Item is { Length: > 0 } id && cursor.Ty.Is == Ty.Of.Ref ? JsonValue.Create(Interface.Id(id))
+        : null;
+
+    /// <summary>How many items, each too large for a message on its own, answers in pages have left out.</summary>
+    public int LeftOut { get; private set; }
 
     private static bool True(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 

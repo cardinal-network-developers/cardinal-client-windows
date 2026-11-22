@@ -938,7 +938,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         foreach (var (id, name, to) in changes)
         {
             await Do(async () => TellIfWaiting(
-                await service.AskAsync(Request.Make("group-reach", ("group", id), ("share", to))), name));
+                await service.AskAsync(Request.Make("group-reach", ("group", Interface.Id(id)), ("share", to))), name));
         }
         await RefreshAsync();
     }
@@ -958,7 +958,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     {
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
-        var reply = await service.AskAsync(Request.Make("messages", (key, id)));
+        var reply = await service.AskAsync(Request.Make("messages", (key, Interface.Id(id))));
         var now = DateTime.Now;
         var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
@@ -978,13 +978,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         if (talk.Unread > 0 && Looking)
         {
-            await service.AskAsync(Request.Make("mark-read", (key, id)));
+            await service.AskAsync(Request.Make("mark-read", (key, Interface.Id(id))));
         }
     }
 
     private async Task LoadMembersAsync(Group g)
     {
-        var reply = await service.AskAsync(Request.Make("group-members", ("group", g.Id)));
+        var reply = await service.AskAsync(Request.Make("group-members", ("group", Interface.Id(g.Id))));
         // The service goes on listing someone who has left, and says so of
         // them. They are not among its members, and are named beneath them.
         var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
@@ -1064,7 +1064,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         if (fetching.Add(here))
         {
             Directory.CreateDirectory(dir);
-            var request = Request.Make("save-attachment", Whose(talk), ("id", a.MessageId), ("index", a.Index), ("to", here));
+            var request = Request.Make("save-attachment", Whose(talk), ("id", Interface.Id(a.MessageId)), ("index", a.Index), ("to", here));
             _ = FetchPictureAsync(request, here);
         }
         return null;
@@ -1139,7 +1139,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public async Task ShareAsync(FileEntry entry, string who, string name, string text)
     {
         var paths = new JsonArray(JsonValue.Create(Words.Joined(Path, entry.Name)));
-        if (await Do(() => service.AskAsync(Request.Make("share", ("who", who), ("paths", paths), ("text", text.Trim())))))
+        if (await Do(() => service.AskAsync(Request.Make("share", ("who", Interface.Id(who)), ("paths", paths), ("text", text.Trim())))))
         {
             Note = $"Shared with {name}";
         }
@@ -1207,7 +1207,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         if (text.Length > 0)
         {
             var attach = new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray());
-            ok = await Do(() => service.AskAsync(Request.Make("say", ("who", who), ("text", text), ("attach", attach))));
+            ok = await Do(() => service.AskAsync(Request.Make("say", ("who", Interface.Id(who)), ("text", text), ("attach", attach))));
         }
         if (ok && copied.Count > 0)
         {
@@ -1266,7 +1266,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     }
 
     /// <summary>How a request names the conversation: `who` for a person, `group` for a group.</summary>
-    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, talk.Id);
+    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, Interface.Id(talk.Id));
 
     public async Task SendAsync(string text)
     {
@@ -1282,8 +1282,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         StopDoing();
         SendNoFiles();
         var request = changing != null
-            ? Request.Make("edit-message", whose, ("id", changing), ("text", text.Trim()))
-            : Request.Make("say", whose, ("text", text.Trim()), ("reply_to", to), ("attach", files));
+            ? Request.Make("edit-message", whose, ("id", Interface.Id(changing)), ("text", text.Trim()))
+            : Request.Make("say", whose, ("text", text.Trim()), ("reply_to", to == null ? null : Interface.Id(to)), ("attach", files));
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -1308,7 +1308,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        var request = Request.Make("save-attachment", Whose(Current), ("id", file.MessageId), ("index", file.Index), ("to", to));
+        var request = Request.Make("save-attachment", Whose(Current), ("id", Interface.Id(file.MessageId)), ("index", file.Index), ("to", to));
         if (await Do(() => service.AskAsync(request)))
         {
             Note = $"Saved {System.IO.Path.GetFileName(to)}";
@@ -1345,7 +1345,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var whose = Whose(Current);
-        await Do(() => service.AskAsync(Request.Make("react", whose, ("id", message), ("text", text))));
+        await Do(() => service.AskAsync(Request.Make("react", whose, ("id", Interface.Id(message)), ("text", text))));
         await RefreshAsync();
     }
 
@@ -1356,7 +1356,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var whose = Whose(Current);
-        await Do(() => service.AskAsync(Request.Make("delete-message", whose, ("id", message))));
+        await Do(() => service.AskAsync(Request.Make("delete-message", whose, ("id", Interface.Id(message)))));
         await RefreshAsync();
     }
 
@@ -1367,7 +1367,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var (who, name) = (p.Id, Naming);
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("name", name))));
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("name", name))));
         await RefreshAsync();
     }
 
@@ -1378,7 +1378,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", p.Id), ("name", ""))));
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(p.Id)), ("name", ""))));
         await RefreshAsync();
     }
 
@@ -1388,7 +1388,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// </summary>
     public async Task SetPictureAsync(string who, string path)
     {
-        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("picture", path)))))
+        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("picture", path)))))
         {
             Note = path.Length == 0 ? "" : "Picture set";
         }
@@ -1407,7 +1407,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         if (!File.Exists(here))
         {
             Directory.CreateDirectory(dir);
-            var request = Request.Make("save-attachment", Whose(p), ("id", a.MessageId), ("index", a.Index), ("to", here));
+            var request = Request.Make("save-attachment", Whose(p), ("id", Interface.Id(a.MessageId)), ("index", a.Index), ("to", here));
             if (!await Do(() => service.AskAsync(request)))
             {
                 return;
@@ -1434,7 +1434,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Renames one of the person's devices.</summary>
     public async Task RenameDeviceAsync(Device d, string name)
     {
-        var request = Request.Make("device-rename", ("device", d.Key), ("name", name.Trim()));
+        var request = Request.Make("device-rename", ("device", Interface.Id(d.Key)), ("name", name.Trim()));
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -1460,7 +1460,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var who = p.Id;
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", who), ("setting", setting))));
+        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("setting", setting))));
         await RefreshAsync();
     }
 
@@ -1513,7 +1513,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await Do(async () =>
         {
             var reply = await service.AskAsync(
-                Request.Make("contact", ("who", who), ("setting", yes ? "name-hosts" : "no-hosts")));
+                Request.Make("contact", ("who", Interface.Id(who)), ("setting", yes ? "name-hosts" : "no-hosts")));
             if (Words.NamedLine(reply["named"]?.GetValue<string>(), name) is { } line)
             {
                 Note = line;
@@ -1534,7 +1534,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await Do(async () =>
         {
             var reply = await service.AskAsync(
-                Request.Make("contact", ("who", who), ("setting", "no-host"), ("host", device)));
+                Request.Make("contact", ("who", Interface.Id(who)), ("setting", "no-host"), ("host", device)));
             if (Words.NamedLine(reply["named"]?.GetValue<string>(), name, device) is { } line)
             {
                 Note = line;
@@ -1564,7 +1564,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // The service names the groups where they still see the always-on
         // device's address, now and not again: it is asked about then.
         if (await Do(async () => stillSees = Asking.StillSees(
-            name, who, await service.AskAsync(Request.Make("contact", ("who", who), ("setting", "refuse"))))))
+            name, who, await service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("setting", "refuse"))))))
         {
             Show(Page.Nobody);
             Note = $"{name} refused. They are not told.";
@@ -1578,7 +1578,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
         string? made = null;
         await Do(async () =>
         {
@@ -1613,8 +1613,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
-        await Do(() => service.AskAsync(Request.Make("group-add", ("group", g.Id), ("people", ids))));
+        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
+        await Do(() => service.AskAsync(Request.Make("group-add", ("group", Interface.Id(g.Id)), ("people", ids))));
         await RefreshAsync();
     }
 
@@ -1625,7 +1625,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-remove", ("group", g.Id), ("who", m.Called)))))
+        if (await Do(() => service.AskAsync(Request.Make("group-remove", ("group", Interface.Id(g.Id)), ("who", m.Called)))))
         {
             Note = Succession.TakenOutLine(m.Name, g.Name);
         }
@@ -1639,7 +1639,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-role", ("group", g.Id), ("who", m.Called), ("role", role)))))
+        if (await Do(() => service.AskAsync(Request.Make("group-role", ("group", Interface.Id(g.Id)), ("who", m.Called), ("role", role)))))
         {
             Note = Succession.RoleChangedLine(m.Name, role, g.Name);
         }
@@ -1661,7 +1661,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         };
         if (cmd != null)
         {
-            await Do(() => service.AskAsync(Request.Make(cmd, ("group", g.Id))));
+            await Do(() => service.AskAsync(Request.Make(cmd, ("group", Interface.Id(g.Id)))));
         }
         await RefreshAsync();
     }
@@ -1678,7 +1678,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         await Do(async () => TellIfWaiting(
-            await service.AskAsync(Request.Make("group-reach", ("group", g.Id), ("share", share))), g.Name));
+            await service.AskAsync(Request.Make("group-reach", ("group", Interface.Id(g.Id)), ("share", share))), g.Name));
         await RefreshAsync();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
     }
@@ -1689,7 +1689,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-leave", ("group", g.Id)))))
+        if (await Do(() => service.AskAsync(Request.Make("group-leave", ("group", Interface.Id(g.Id))))))
         {
             Show(Page.Nobody);
         }
@@ -1706,7 +1706,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-connect", ("group", g.Id), ("who", m.Shown)))))
+        if (await Do(() => service.AskAsync(Request.Make("group-connect", ("group", Interface.Id(g.Id)), ("who", m.Shown)))))
         {
             askedToMeet.Add((g.Id, m.Shown));
         }
@@ -1727,7 +1727,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             return;
         }
-        var request = Request.Make("introduce", ("who", p.Id), ("to", to));
+        var request = Request.Make("introduce", ("who", Interface.Id(p.Id)), ("to", Interface.Id(to)));
         if (!string.IsNullOrWhiteSpace(note))
         {
             request["note"] = note.Trim();
@@ -1750,7 +1750,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var done = true;
         foreach (var request in answer.Requests)
         {
-            var group = request["group"]?.GetValue<string>();
+            var group = Interface.Unmarked(request["group"]?.GetValue<string>());
             done &= await Do(async () => TellIfWaiting(await service.AskAsync(request), GroupName(group)));
         }
         if (done && answer.Cmd == "group-join")

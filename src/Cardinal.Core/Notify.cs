@@ -353,7 +353,7 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
             {
                 try
                 {
-                    var reply = await service.AskAsync(Request.Make("messages", (talk.Key, talk.Id)));
+                    var reply = await service.AskAsync(Request.Make("messages", (talk.Key, Interface.Id(talk.Id))));
                     messages = reply["messages"]?.AsArray().Select(m => Said.Of(m!)).ToList() ?? [];
                 }
                 catch (ServiceError)
