@@ -13,6 +13,10 @@
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The node's vectors of the base encoding (vectors/encoding.json there). -->
+    <None Include="vectors/encoding.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Cardinal.Core\Cardinal.Core.csproj" />
   </ItemGroup>
 </Project>
