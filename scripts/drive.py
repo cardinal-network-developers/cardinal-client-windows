@@ -1335,6 +1335,20 @@ def history():
     act("set", "Days to keep history for", "30")
     act("invoke", "Keep history for these days")
     until(lambda: keep() == "30 days", "30 days again", 20)
+    # One space's own period, in place of the device's (`keep-old` `space`, node a935a2c).
+    one = usage[0]
+    one_name = one.get("name") or "A space"
+    days = lambda: {u["space"]: u.get("history_days") for u in win_ask({"cmd": "space-usage"})["spaces"]}
+    act("invoke", f"Keep history for {one_name}")
+    act("set", "Days to keep history for", "5")
+    act("invoke", "Keep history for these days")
+    until(lambda: days().get(one["space"]) == 5, f"{one_name} kept for 5 days at the service", 20)
+    until(lambda: says(f"History of {one_name} is kept for 5 days on this device."), "said for that space", 20)
+    until(lambda: says("History kept for 5 days"), "the space's own line", 20)
+    others = [d for s, d in days().items() if s != one["space"] and d is not None]
+    check(f"one space keeps its own period ({one_name}, 5 days); the device's stays 30 days ({others})",
+          keep() == "30 days" and all(d == 30 for d in others))
+    act("invoke", "Keep history for every space")
     shot("windows-history-1")
     act("invoke", "Empty now, on this device")
     until(lambda: says("Empty all history on this device now? It cannot be undone."), "asked first", 20)

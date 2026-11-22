@@ -1888,6 +1888,45 @@ public class LiveTest(ITestOutputHelper output)
         Assert.DoesNotContain(ana.Members, m => m.CanTakeOut || m.CanChangeRole);
     }
 
+    /// <summary>
+    /// One space keeps history for its own period, in place of the device's,
+    /// which the rest keep (D85, node a935a2c): `space-usage` says each one's.
+    /// </summary>
+    [SkippableFact]
+    public async Task OneSpaceKeepsHistoryForItsOwnPeriod()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        var ana = new AppModel(a.Link);
+        await SetUp(ana, a, "Ana");
+        ana.Show(Page.Settings);
+        await Until(async () => { await ana.RefreshAsync(); return ana.SpaceUsages.Count > 0; }, "the spaces counted");
+        Assert.True(await ana.KeepHistoryAsync("10"));
+        Assert.Equal("History is kept for 10 days on this device.", ana.HistorySaid);
+        var one = ana.SpaceUsages[0];
+        Assert.True(await ana.KeepHistoryAsync("forever", one));
+        Assert.Equal($"All history of {one.Name} is kept on this device.", ana.HistorySaid);
+        await Until(async () =>
+        {
+            await ana.RefreshAsync();
+            return ana.SpaceUsages.FirstOrDefault(u => u.Space == one.Space)?.Retention == "history";
+        }, "that space keeps all its history");
+        // The device's period is as it was, for every other space.
+        var status = await a.Link.AskAsync(Request.Make("status"));
+        Assert.Equal("10 days", status["old"]?["keep"]?.GetValue<string>());
+        Assert.Equal("10 days", ana.KeepsHistory);
+        Assert.All(ana.SpaceUsages.Where(u => u.Space != one.Space && u.Retention.StartsWith("history")),
+            u => Assert.Equal(10L, u.Days));
+        Assert.True(await ana.KeepHistoryAsync("3", one));
+        await Until(async () =>
+        {
+            await ana.RefreshAsync();
+            return ana.SpaceUsages.FirstOrDefault(u => u.Space == one.Space)?.Days == 3;
+        }, "that space's 3 days");
+        Assert.Equal("10 days", ana.KeepsHistory);
+    }
+
     private static double Strength(List<short> pcm, double hz)
     {
         var w = 2 * Math.PI * hz / CallLine.Rate;

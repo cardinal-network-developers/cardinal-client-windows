@@ -865,22 +865,36 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Replace(SpaceUsages, HistoryCost.All(pages));
     }
 
-    /// <summary>Keeps history for the number of days typed, or forever (`keep-old`). False if it was not taken.</summary>
-    public async Task<bool> KeepHistoryAsync(string typed)
+    /// <summary>
+    /// Keeps history for the number of days typed, or forever (`keep-old`):
+    /// for one space, in place of this device's period, or where none is
+    /// given, this device's, for every space not set otherwise (D85). False if
+    /// it was not taken.
+    /// </summary>
+    public async Task<bool> KeepHistoryAsync(string typed, SpaceUsage? one = null)
     {
         if (HistoryCost.Keep(typed) is not { } keep)
         {
             HistorySaid = "Give a number of days, like 30.";
             return false;
         }
-        var (v, error) = await TryAsync(Request.Make("keep-old", ("keep", keep)));
+        var request = Request.Make("keep-old", ("keep", keep));
+        if (one != null)
+        {
+            request["space"] = Interface.Id(one.Space);
+        }
+        var (v, error) = await TryAsync(request);
         if (error != null)
         {
             HistorySaid = error;
             return false;
         }
-        KeepsHistory = Guardians.Str(v?["keep"]);
-        HistorySaid = keep == "forever" ? "All history is kept on this device." : $"History is kept for {KeepsHistory} on this device.";
+        var kept = Guardians.Str(v?["keep"]);
+        if (one == null)
+        {
+            KeepsHistory = kept;
+        }
+        HistorySaid = HistoryCost.Kept(keep == "forever" ? null : kept, one?.Name);
         await RefreshAsync();
         return true;
     }

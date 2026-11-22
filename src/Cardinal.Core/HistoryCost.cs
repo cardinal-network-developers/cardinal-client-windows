@@ -49,7 +49,11 @@ public static class HistoryCost
 
     public const string Why =
         "Old versions of files, and what was deleted, stay for a while so that they can be restored. After that " +
-        "they are dropped from this device. The same period holds for every space this device keeps.";
+        "they are dropped from this device. One space can keep its own period, so that files go after 30 days and " +
+        "conversations stay; every other space keeps this device's.";
+
+    /// <summary>What the period is set for: this device's, for every space not set otherwise.</summary>
+    public const string EverySpace = "Every space";
 
     public const string EmptyHow =
         "Empty now drops every old version this device keeps, at once. It cannot be undone. Your other devices and " +
@@ -78,6 +82,13 @@ public static class HistoryCost
             return "forever";
         }
         return long.TryParse(t, out var n) && n >= 0 ? $"{n}" : null;
+    }
+
+    /// <summary>"History is kept for 30 days on this device.", or of one space, "All history of Files is kept on this device."</summary>
+    public static string Kept(string? period, string? space)
+    {
+        var of = space == null ? "" : $" of {space}";
+        return period == null ? $"All history{of} is kept on this device." : $"History{of} is kept for {period} on this device.";
     }
 
     /// <summary>"Dropped 3 old versions (12 MB) on this device."</summary>

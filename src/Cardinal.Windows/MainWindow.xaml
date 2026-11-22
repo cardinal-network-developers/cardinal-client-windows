@@ -840,6 +840,8 @@
                                 </local:PlainItems.ItemTemplate>
                             </local:PlainItems>
                             <TextBlock Text="{x:Static core:HistoryCost.Why}" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,8" />
+                            <!-- Which the period is for: this device's, or one space's in its place (D85). -->
+                            <WrapPanel x:Name="KeepFor" Margin="0,0,0,4" />
                             <WrapPanel>
                                 <TextBlock Text="Keep history for" VerticalAlignment="Center" Margin="0,0,8,6" />
                                 <TextBox x:Name="KeepDays" Width="60" Margin="0,0,8,6" Text="30"

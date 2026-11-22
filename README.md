@@ -153,10 +153,10 @@ each went too (`group-confirm-move` `to`).
 
 Settings says what each space costs on this device (D85, `space-usage`):
 "Files X, history Y, log Z", and how long history is kept. Keep history for
-N days (30 offered) and Keep all history set `keep-old`, which the service
-holds for the whole device, so this window cannot keep 30 days for files and
-everything for conversations, as the spec suggests: it is one period for
-every space. Empty now (`history-empty`), for one space or all, is asked
+N days (30 offered) and Keep all history set `keep-old`: for every space, the
+device's period, or, chosen above them, for one space in its place (`space`,
+node a935a2c), so files can go after 30 days while conversations stay; each
+space's line says its own, as `space-usage` gives it. Empty now (`history-empty`), for one space or all, is asked
 first, in place, and says "on this device": the window reaches only its own
 service.
 

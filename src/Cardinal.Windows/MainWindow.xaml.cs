@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -57,6 +58,8 @@ public partial class MainWindow : Window
         // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
         model.VideoHere = Vpx.Available;
         DataContext = model;
+        model.SpaceUsages.CollectionChanged += (_, _) => ShowKeepFor();
+        ShowKeepFor();
         windowOpen = new WindowOpen(service);
         // Hidden in the notification area it is not open: Bluetooth set to
         // "while Cardinal is open" goes off then.
@@ -899,9 +902,42 @@ public partial class MainWindow : Window
 
     private async void OnDismissKept(object sender, RoutedEventArgs e) => await model.DismissKeptAsync();
 
-    private async void OnKeepHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync(KeepDays.Text);
+    private async void OnKeepHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync(KeepDays.Text, KeptFor());
 
-    private async void OnKeepAllHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync("forever");
+    private async void OnKeepAllHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync("forever", KeptFor());
+
+    /// <summary>The space the period is for, by id; null for this device's, for every space.</summary>
+    private string? keepFor;
+
+    /// <summary>The space chosen, as the service last counted it; null for every space, or one gone.</summary>
+    private SpaceUsage? KeptFor() => model.SpaceUsages.FirstOrDefault(u => u.Space == keepFor);
+
+    /// <summary>"For: Every space, Files, Conversations", one chosen, as the spaces come and go.</summary>
+    private void ShowKeepFor()
+    {
+        var shown = KeepFor.Children.OfType<RadioButton>().Select(r => r.Tag as string ?? "").ToList();
+        var now = model.SpaceUsages.Select(u => u.Space).Prepend("").ToList();
+        if (KeptFor() == null)
+        {
+            keepFor = null;
+        }
+        if (!shown.SequenceEqual(now))
+        {
+            KeepFor.Children.Clear();
+            KeepFor.Children.Add(new TextBlock { Text = "For", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) });
+            foreach (var (space, name) in model.SpaceUsages.Select(u => (u.Space, u.Name)).Prepend(("", HistoryCost.EverySpace)))
+            {
+                var r = new RadioButton { Content = name, Tag = space, GroupName = "KeepFor", Margin = new Thickness(0, 0, 14, 6) };
+                AutomationProperties.SetName(r, space.Length == 0 ? "Keep history for every space" : $"Keep history for {name}");
+                r.Checked += (_, _) => keepFor = space.Length == 0 ? null : space;
+                KeepFor.Children.Add(r);
+            }
+        }
+        foreach (var r in KeepFor.Children.OfType<RadioButton>())
+        {
+            r.IsChecked = (r.Tag as string ?? "") == (keepFor ?? "");
+        }
+    }
 
     /// <summary>Empty now cannot be undone: asked first, in place.</summary>
     private void OnEmptySpace(object sender, RoutedEventArgs e)

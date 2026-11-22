@@ -103,6 +103,13 @@ public class KeptAndHistoryTest
         Assert.Null(HistoryCost.Keep("a month"));
         Assert.Null(HistoryCost.Keep("-3"));
         Assert.Equal("{0: 138, 1: \"30\"}", Value.Decode(Interface.Encode(Request.Make("keep-old", ("keep", "30")))).Render());
+        // For one space, in place of this device's period (D85).
+        Assert.Equal($"{{0: 138, 1: \"forever\", 2: h'{Old}'}}",
+            Value.Decode(Interface.Encode(Request.Make("keep-old", ("keep", "forever"), ("space", Interface.Id(Old))))).Render());
+        Assert.Equal("History is kept for 30 days on this device.", HistoryCost.Kept("30 days", null));
+        Assert.Equal("All history is kept on this device.", HistoryCost.Kept(null, null));
+        Assert.Equal("All history of Conversations is kept on this device.", HistoryCost.Kept(null, "Conversations"));
+        Assert.Equal("History of Files is kept for 7 days on this device.", HistoryCost.Kept("7 days", "Files"));
         // Empty now: one space, or every space where none is given.
         Assert.Equal($"{{0: 141, 1: h'{Old}'}}",
             Value.Decode(Interface.Encode(Request.Make("history-empty", ("space", Interface.Id(Old))))).Render());
