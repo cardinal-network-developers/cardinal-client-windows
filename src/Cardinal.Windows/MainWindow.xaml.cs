@@ -41,6 +41,10 @@ public partial class MainWindow : Window
     private DateTime theirsLast;
     /// <summary>Why the camera could not be used, for the rest of the call.</summary>
     private string? cameraTrouble;
+    /// <summary>Whether the person chose to see the whole of their picture, rather than have it fill its room.</summary>
+    private bool wholePicture;
+    /// <summary>The shape of their newest picture, as it came.</summary>
+    private (int W, int H)? theirShape;
 
     public MainWindow()
     {
@@ -60,6 +64,8 @@ public partial class MainWindow : Window
         DataContext = model;
         model.SpaceUsages.CollectionChanged += (_, _) => ShowKeepFor();
         ShowKeepFor();
+        // Their picture's room grows with the window, so the shape it says changes with it.
+        ((FrameworkElement)CallPage.Parent).SizeChanged += (_, e) => SizeVideoRoom(e.NewSize);
         windowOpen = new WindowOpen(service);
         // Hidden in the notification area it is not open: Bluetooth set to
         // "while Cardinal is open" goes off then.
@@ -289,6 +295,7 @@ public partial class MainWindow : Window
                 {
                     theirsLast = DateTime.MinValue;
                     drawing.Start();
+                    await SayViewportAsync();
                 }
             }
             catch (IOException)
@@ -312,6 +319,10 @@ public partial class MainWindow : Window
         TheirCameraOff.Visibility = Visibility.Visible;
         MyVideo.Source = null;
         MyVideoShown.Visibility = Visibility.Collapsed;
+        Reticle.Visibility = Visibility.Collapsed;
+        wholePicture = false;
+        TheirVideo.Stretch = Stretch.UniformToFill;
+        theirShape = null;
         if (sound != null)
         {
             await sound.DisposeAsync();
@@ -754,6 +765,21 @@ public partial class MainWindow : Window
         }
         if (video.TakeTheirs() is { } t)
         {
+            var shape = (t.Width, t.Height);
+            if (theirShape != shape)
+            {
+                theirShape = shape;
+                if (wholePicture)
+                {
+                    _ = SayViewportAsync();
+                }
+            }
+            if (!wholePicture)
+            {
+                // Filling the room: the middle kept, at the room's shape.
+                t = Pictures.Cut(t, Crop.For(t.Width, t.Height, (int)Math.Round(TheirVideoRoom.ActualWidth),
+                    (int)Math.Round(TheirVideoRoom.ActualHeight)).In(t.Width, t.Height));
+            }
             Draw(ref theirs, t);
             TheirVideo.Source = theirs;
             TheirVideo.Visibility = Visibility.Visible;
@@ -771,6 +797,7 @@ public partial class MainWindow : Window
         {
             Draw(ref mine, m);
             MyVideo.Source = mine;
+            ShowMine(m.Width, m.Height, video.Reticle);
             MyVideoShown.Visibility = model.Page == CorePage.Call ? Visibility.Visible : Visibility.Collapsed;
         }
         else if (!video.Camera)
@@ -782,6 +809,68 @@ public partial class MainWindow : Window
             CameraButton.IsChecked = false;
             cameraTrouble = trouble;
             CallTrouble.Text = sound.Trouble ?? trouble;
+        }
+    }
+
+    /// <summary>The corner's picture at its shape, rounded, and the reticle in it where there is one.</summary>
+    private void ShowMine(int width, int height, Crop? reticle)
+    {
+        if (MyVideo.Width != width || MyVideo.Height != height)
+        {
+            MyVideo.Width = width;
+            MyVideo.Height = height;
+            MyVideoClip.Clip = new RectangleGeometry(new Rect(0, 0, width, height), 10, 10);
+        }
+        if (reticle is { } r)
+        {
+            Reticle.Width = Math.Max(4, width * r.Width - 2);
+            Reticle.Height = Math.Max(4, height * r.Height - 2);
+            Reticle.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            Reticle.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>The room for their picture, as large as the page allows around the call's name and buttons.</summary>
+    private void SizeVideoRoom(Size page)
+    {
+        TheirVideoRoom.Width = Math.Clamp(page.Width - 96, 320, 1280);
+        TheirVideoRoom.Height = Math.Clamp(page.Height - 300, 180, 720);
+    }
+
+    private async void OnVideoRoomSized(object sender, SizeChangedEventArgs e)
+    {
+        TheirVideoClip.Clip = new RectangleGeometry(new Rect(e.NewSize), 8, 8);
+        await SayViewportAsync();
+    }
+
+    /// <summary>A click on their picture: the whole of it, or filling its room again.</summary>
+    private async void OnWholePicture(object sender, MouseButtonEventArgs e)
+    {
+        wholePicture = !wholePicture;
+        TheirVideo.Stretch = wholePicture ? Stretch.Uniform : Stretch.UniformToFill;
+        await SayViewportAsync();
+    }
+
+    /// <summary>
+    /// Says the shape their picture is shown in: the room's, or, showing the
+    /// whole picture, the picture's own, since then all of it is seen.
+    /// </summary>
+    private async Task SayViewportAsync()
+    {
+        if (sound?.Video is not { } video || !model.CallHasVideo)
+        {
+            return;
+        }
+        if (wholePicture && theirShape is { } s)
+        {
+            await video.SayViewportAsync(s.W, s.H);
+        }
+        else
+        {
+            await video.SayViewportAsync(TheirVideoRoom.ActualWidth, TheirVideoRoom.ActualHeight);
         }
     }
 

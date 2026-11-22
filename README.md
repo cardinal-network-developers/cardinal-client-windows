@@ -104,6 +104,21 @@ reply is. `watch` and `call-media` are answered before their events and
 frames, so a call's sound starts only once the service says a call is under
 way.
 
+A call with video (between two people; a group's call is voice) shows their
+picture in a room that grows with the window, filled: the middle kept at the
+room's shape (basics/video.md, viewports), with no bars. A click on it shows
+the whole picture, with the window's own background either side, and again
+fills. The window says the room's shape on `call-media` (`{0: 3, 1: width,
+2: height}`) when the video starts and whenever it changes; showing the
+whole picture, the picture's own shape. The corner's picture of this
+person's camera, rounded and shadowed, is what those who see it keep of it,
+all together (the union of their crops), the whole of it until one says;
+with two receivers or more a thin yellow line in it marks what everyone
+keeps (the intersection), which no Windows call has yet. A viewport not
+given again for twelve seconds is forgotten. The whole picture is still what
+is encoded: cutting it first would start a new encoder, and a key picture,
+each time a receiver turned or resized.
+
 Guardians are on Your devices (D77-D80), drawn from what the service says.
 A person asks contacts they trust to be guardians (`guardians-ask`); each
 accepts on their own device, under People you guard (`guarding-accept`). The

@@ -389,6 +389,11 @@ public sealed class CallLine : IAsyncDisposable
         WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
             .With(Interface.FrameFormat, Formats.VideoName), ct);
 
+    /// <summary>Says the shape of the area the window shows their video in, as width and height.</summary>
+    public Task SendViewportAsync(int width, int height, CancellationToken ct = default) =>
+        WriteAsync(new Value.Record().With(0, Interface.Viewport).With(Interface.ViewportWidth, width)
+            .With(Interface.ViewportHeight, height), ct);
+
     private async Task WriteAsync(Value.Record frame, CancellationToken ct)
     {
         await writing.WaitAsync(ct);
@@ -408,17 +413,20 @@ public sealed class CallLine : IAsyncDisposable
 
     /// <summary>
     /// Hands each 20 ms of sound heard to <paramref name="heard"/>, and each
-    /// packet of video (the video format's, and no other) to <paramref name="video"/>.
+    /// packet of video (the video format's, and no other) to <paramref name="video"/>,
+    /// and each receiver's viewport, with whose it is, to <paramref name="viewport"/>.
     /// </summary>
-    public Task ListenAsync(Action<short[]> play, Action<byte[]>? video, CancellationToken ct = default) =>
-        ListenAsync((_, pcm) => play(pcm), ct, video);
+    public Task ListenAsync(Action<short[]> play, Action<byte[]>? video, CancellationToken ct = default,
+        Action<string, long, long>? viewport = null) =>
+        ListenAsync((_, pcm) => play(pcm), ct, video, viewport);
 
     /// <summary>
     /// Hands each 20 ms of sound heard to <paramref name="heard"/> with whose
     /// voice it is, until the call goes: in a call between two people there is
     /// one voice, and it is "".
     /// </summary>
-    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null)
+    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null,
+        Action<string, long, long>? viewport = null)
     {
         while (await stream.ReceiveAsync(ct) is { } message)
         {
@@ -432,6 +440,15 @@ public sealed class CallLine : IAsyncDisposable
                 continue;
             }
             var kind = said.Uint(0);
+            if (kind == Interface.Viewport)
+            {
+                // A receiver's viewport: in a group, whose.
+                if (viewport != null && said[Interface.ViewportWidth] is Value.Int w && said[Interface.ViewportHeight] is Value.Int h)
+                {
+                    viewport(said[Interface.FrameFrom] is Value.Bytes v ? Convert.ToHexStringLower(v.B) : "", w.N, h.N);
+                }
+                continue;
+            }
             if (kind == Interface.Frame)
             {
                 if (video != null && said[Interface.FrameData] is Value.Bytes packet

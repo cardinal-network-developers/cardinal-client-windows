@@ -111,9 +111,12 @@ public static class Interface
     public const int MaxMessage = 262_144;
 
     /// <summary>The frames of `call-media`, both ways: key 0, and their fields.</summary>
-    public const long Audio = 1, Frame = 2;
+    public const long Audio = 1, Frame = 2, Viewport = 3;
 
     public const ulong FrameData = 1, FrameFormat = 2, FrameFrom = 3;
+
+    /// <summary>A viewport's width and height (basics/video.md); its `from` is <see cref="FrameFrom"/>.</summary>
+    public const ulong ViewportWidth = 1, ViewportHeight = 2;
 
     /// <summary>The event of `watch`: something changed.</summary>
     public const long Changed = 1;

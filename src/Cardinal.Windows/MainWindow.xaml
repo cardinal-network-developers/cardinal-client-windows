@@ -917,17 +917,23 @@
                 </ScrollViewer>
 
                 <!-- A call -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                <StackPanel x:Name="CallPage" HorizontalAlignment="Center" VerticalAlignment="Center"
                             Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Call}">
                     <!-- Their camera, while the call has video: its room is there from
-                         the start, so that their picture coming moves nothing. -->
-                    <Border Width="560" Height="315" CornerRadius="8" Background="#FF101010" Margin="0,0,0,16"
+                         the start, so that their picture coming moves nothing. It grows
+                         with the window, and their picture fills it, the middle kept
+                         (basics/video.md, viewports); a click shows the whole picture,
+                         with the window's own background either side, and again fills.
+                         Its size is set as the window's changes. -->
+                    <Border x:Name="TheirVideoRoom" Width="560" Height="315" Margin="0,0,0,16" Background="Transparent"
+                            Cursor="Hand" MouseLeftButtonUp="OnWholePicture" SizeChanged="OnVideoRoomSized"
+                            ToolTip="Click to see the whole picture, or to fill this again"
                             Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}">
-                        <Grid>
-                            <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Foreground="#B0FFFFFF"
+                        <Grid x:Name="TheirVideoClip">
+                            <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Style="{StaticResource Dim}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Image x:Name="TheirVideo" Stretch="Uniform" AutomationProperties.Name="Their camera"
-                                   Visibility="Collapsed" />
+                            <Image x:Name="TheirVideo" Stretch="UniformToFill" AutomationProperties.Name="Their camera"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding CallName}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
@@ -952,9 +958,19 @@
 
                 <!-- What this person's camera sends, small in a corner and over
                      the page, so that turning it on moves nothing under the pointer. -->
-                <Border x:Name="MyVideoShown" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"
-                        CornerRadius="6" Background="#FF101010" Visibility="Collapsed">
-                    <Image x:Name="MyVideo" Width="160" Height="90" Stretch="Uniform" AutomationProperties.Name="Your camera" />
+                <!-- Cut to what those who see it keep of it, all of them together;
+                     rounded, with a soft shadow, and in a group a yellow line
+                     around what everyone sees. -->
+                <Border x:Name="MyVideoShown" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,20"
+                        Visibility="Collapsed">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" ShadowDepth="3" Direction="270" Opacity="0.35" />
+                    </Border.Effect>
+                    <Grid x:Name="MyVideoClip">
+                        <Image x:Name="MyVideo" Width="160" Height="90" Stretch="Fill" AutomationProperties.Name="Your camera" />
+                        <Rectangle x:Name="Reticle" Stroke="#C8FFD23C" StrokeThickness="1.5" RadiusX="3" RadiusY="3"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                    </Grid>
                 </Border>
 
                 <!-- A note -->

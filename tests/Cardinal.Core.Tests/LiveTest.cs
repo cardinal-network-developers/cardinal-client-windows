@@ -1889,6 +1889,67 @@ public class LiveTest(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A window says the shape it shows their picture in; the other side's
+    /// is given it on its call's connection, again every five seconds, and as
+    /// soon as it changes (basics/video.md, viewports).
+    /// </summary>
+    [SkippableFact]
+    public async Task AViewportReachesTheOneSendingVideo()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Sam");
+        var ana = new AppModel(a.Link) { VideoHere = true };
+        var sam = new AppModel(b.Link) { VideoHere = true };
+        await SetUp(ana, a, "Ana");
+        await SetUp(sam, b, "Sam");
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await sam.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists sam");
+        await Until(async () =>
+        {
+            var c = await a.Link.AskAsync(Request.Make("contacts"));
+            return c["contacts"]![0]!["connected"]?.GetValue<bool>() == true;
+        }, "connected", 60);
+        ana.Show(Page.Chat, ana.People[0]);
+        await ana.CallAsync();
+        await Until(async () => { await sam.RefreshAsync(); return sam.Page == Page.Call; }, "it rings");
+        await sam.AnswerAsync();
+        await Until(async () => { await ana.RefreshAsync(); return ana.CallState == "live" && ana.CallHasVideo; }, "answered with video");
+
+        await using var lineA = await CallLine.OpenAsync(a.Link);
+        await using var lineS = await CallLine.OpenAsync(b.Link);
+        var seenA = new List<(string, long, long)>();
+        var seenS = new List<(string, long, long)>();
+        var stop = new CancellationTokenSource();
+        Task Listen(CallLine line, List<(string, long, long)> seen) => Task.Run(async () =>
+        {
+            try
+            {
+                await line.ListenAsync((_, _) => { }, stop.Token, _ => { }, (from, w, h) => { lock (seen) { seen.Add((from, w, h)); } });
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
+        var listening = new[] { Listen(lineA, seenA), Listen(lineS, seenS) };
+        await Task.Delay(200);
+        await lineS.SendViewportAsync(9, 16);
+        await Until(() => { lock (seenA) { return Task.FromResult(seenA.Count >= 2); } }, "said now and again", 15);
+        lock (seenA)
+        {
+            Assert.All(seenA, v => Assert.Equal(("", 9L, 16L), v));
+        }
+        await lineS.SendViewportAsync(16, 9);
+        await Until(() => { lock (seenA) { return Task.FromResult(seenA[^1] == ("", 16L, 9L)); } }, "the new shape", 5);
+        await stop.CancelAsync();
+        await Task.WhenAll(listening);
+        Assert.Empty(seenS);
+        await ana.EndCallAsync();
+    }
+
+    /// <summary>
     /// One space keeps history for its own period, in place of the device's,
     /// which the rest keep (D85, node a935a2c): `space-usage` says each one's.
     /// </summary>

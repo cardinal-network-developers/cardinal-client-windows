@@ -44,7 +44,7 @@ public sealed class Sound : IAsyncDisposable
         this.line = line;
         if (video)
         {
-            Video = new CallVideo(line.SendVideoAsync, Camera.Open);
+            Video = new CallVideo(line.SendVideoAsync, Camera.Open, line.SendViewportAsync);
         }
         // Either can fail without the other: a call with no speakers can
         // still be heard.
@@ -139,7 +139,8 @@ public sealed class Sound : IAsyncDisposable
     {
         try
         {
-            await line.ListenAsync(mixer.Add, stop.Token, Video == null ? null : Video.Heard);
+            await line.ListenAsync(mixer.Add, stop.Token, Video == null ? null : Video.Heard,
+                Video == null ? null : Video.HeardViewport);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException)
         {

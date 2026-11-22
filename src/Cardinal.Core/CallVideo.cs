@@ -86,8 +86,28 @@ public static class Pictures
         {
             ch = (int)((long)cw * height / width);
         }
-        var x0 = (p.Width - cw) / 2;
-        var y0 = (p.Height - ch) / 2;
+        return Scaled(p, ((p.Width - cw) / 2, (p.Height - ch) / 2, cw, ch), width, height);
+    }
+
+    /// <summary>The part <paramref name="kept"/> of a picture, as it is: what a receiver fills its viewport with.</summary>
+    public static Picture Cut(Picture p, (int X, int Y, int W, int H) kept)
+    {
+        if (kept is { X: 0, Y: 0 } && kept.W == p.Width && kept.H == p.Height)
+        {
+            return p;
+        }
+        var bgra = new byte[kept.W * kept.H * 4];
+        for (var y = 0; y < kept.H; y++)
+        {
+            Buffer.BlockCopy(p.Bgra, ((kept.Y + y) * p.Width + kept.X) * 4, bgra, y * kept.W * 4, kept.W * 4);
+        }
+        return new Picture(kept.W, kept.H, bgra);
+    }
+
+    /// <summary>The part <paramref name="kept"/> of a picture, scaled to <paramref name="width"/>x<paramref name="height"/>.</summary>
+    public static Picture Scaled(Picture p, (int X, int Y, int W, int H) kept, int width, int height)
+    {
+        var (x0, y0, cw, ch) = kept;
         var bgra = new byte[width * height * 4];
         for (var y = 0; y < height; y++)
         {
@@ -100,6 +120,15 @@ public static class Pictures
         }
         return new Picture(width, height, bgra);
     }
+
+    /// <summary>
+    /// The size, at most <paramref name="longest"/> each way, of a picture
+    /// shaped as <paramref name="width"/>x<paramref name="height"/>.
+    /// </summary>
+    public static (int W, int H) Within(int width, int height, int longest) =>
+        width >= height
+            ? (longest, Math.Max(1, (int)Math.Round((double)longest * height / width)))
+            : (Math.Max(1, (int)Math.Round((double)longest * width / height)), longest);
 
     /// <summary>BGRA to I420 (BT.601, limited range), each colour sample from the top left of its four.</summary>
     public static byte[] ToI420(Picture p)
@@ -139,14 +168,26 @@ public static class Pictures
 /// person's camera, while it is on, as VP8 in RTP at 640x360, 15 a second,
 /// 500 kbit/s, a key picture every two seconds; and their pictures, decoded,
 /// for the window to show. The window takes the newest of each as it draws.
+///
+/// Viewports (basics/video.md): the window says the shape it shows their
+/// picture in, and is told each receiver's. What this person sees of their
+/// own camera is the union of what the receivers keep, the whole picture
+/// until one says; the whole picture is still what is encoded, since
+/// cutting it first would mean a new encoder, and a key picture, each time a
+/// receiver turned or resized.
 /// </summary>
 public sealed class CallVideo : IAsyncDisposable
 {
     public const int Width = 640, Height = 360, Fps = 15, Kbps = 500, KeyEvery = 2 * Fps;
-    /// <summary>The corner's picture of what this person sends: a quarter of each side.</summary>
-    public const int MineWidth = Width / 4, MineHeight = Height / 4;
+    /// <summary>The corner's picture of what this person sends: at most a quarter of the picture's width, either way.</summary>
+    public const int MineLongest = Width / 4;
 
     private readonly Func<byte[], CancellationToken, Task> send;
+    private readonly Func<int, int, CancellationToken, Task>? say;
+    private readonly Viewports viewports;
+    private (int W, int H)? said;
+    /// <summary>A boxed <see cref="Crop"/>, or null: written as pictures are made, read as they are drawn.</summary>
+    private volatile object? reticle;
     private readonly Func<ICamera> openCamera;
     private readonly CancellationTokenSource stop = new();
     private readonly Task sending;
@@ -160,10 +201,14 @@ public sealed class CallVideo : IAsyncDisposable
 
     /// <param name="send">Sends one RTP packet as a `frame` line of the video format.</param>
     /// <param name="openCamera">Opens the camera, as this computer has it; throws if it cannot.</param>
-    public CallVideo(Func<byte[], CancellationToken, Task> send, Func<ICamera> openCamera)
+    /// <param name="say">Says the shape of the window's viewport on the call's connection.</param>
+    public CallVideo(Func<byte[], CancellationToken, Task> send, Func<ICamera> openCamera,
+        Func<int, int, CancellationToken, Task>? say = null, Viewports? viewports = null)
     {
         this.send = send;
         this.openCamera = openCamera;
+        this.say = say;
+        this.viewports = viewports ?? new Viewports();
         sending = Task.Run(SendAsync);
     }
 
@@ -180,6 +225,36 @@ public sealed class CallVideo : IAsyncDisposable
 
     /// <summary>This person's newest picture, small, once; null if none since last asked.</summary>
     public Picture? TakeMine() => Interlocked.Exchange(ref mine, null);
+
+    /// <summary>
+    /// Where the reticle goes on this person's picture, as a part of it: in a
+    /// group with two receivers or more, around what they all see. Null for none.
+    /// </summary>
+    public Crop? Reticle => reticle is Crop r ? r : null;
+
+    /// <summary>A receiver's viewport, as the service gives it: <paramref name="from"/> is "" between two people.</summary>
+    public void HeardViewport(string from, long width, long height) => viewports.Heard(from, width, height);
+
+    /// <summary>
+    /// Says the shape the window shows their picture in, when it starts to
+    /// and whenever it changes; the service says it again while the call lasts.
+    /// </summary>
+    public async Task SayViewportAsync(double width, double height)
+    {
+        if (say == null || Viewports.Shape(width, height) is not { } shape || shape == said)
+        {
+            return;
+        }
+        said = shape;
+        try
+        {
+            await say(shape.W, shape.H, stop.Token);
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            said = null;
+        }
+    }
 
     /// <summary>What went wrong with the camera, once.</summary>
     public string? TakeTrouble() => Interlocked.Exchange(ref trouble, null);
@@ -254,7 +329,8 @@ public sealed class CallVideo : IAsyncDisposable
                     continue;
                 }
                 var fitted = Pictures.Fit(picture, Width, Height);
-                Volatile.Write(ref mine, Pictures.Fit(fitted, MineWidth, MineHeight));
+                Volatile.Write(ref mine, Mine(fitted, viewports));
+                reticle = viewports.Reticle(Width, Height);
                 if (encoder!.Encode(Pictures.ToI420(fitted)) is not { } made)
                 {
                     continue;
@@ -276,6 +352,14 @@ public sealed class CallVideo : IAsyncDisposable
             cam?.Dispose();
             encoder?.Dispose();
         }
+    }
+
+    /// <summary>This person's picture as the corner shows it: the union of what is kept of it, small.</summary>
+    public static Picture Mine(Picture sent, Viewports viewports)
+    {
+        var kept = viewports.Union(sent.Width, sent.Height).In(sent.Width, sent.Height);
+        var (w, h) = Pictures.Within(kept.W, kept.H, MineLongest);
+        return Pictures.Scaled(sent, kept, w, h);
     }
 
     public async ValueTask DisposeAsync()

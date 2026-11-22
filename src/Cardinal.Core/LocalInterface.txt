@@ -1,5 +1,5 @@
 The numbers of the local interface, as spec/apps.md gives them ("The local
-interface", Numbers to Events and frames; core branch asks, 83a5ab7),
+interface", Numbers to Events and frames; core branch asks, 871b6d2),
 copied as the spec writes them. The window and scripts/wire.py read the rows
 of these tables, and the fields an error carries, and nothing else here.
 
@@ -297,4 +297,5 @@ The records that replies hold. A record's fields are numbered from 1.
 | `watch` | 1 | changed | 1 `seq` uint |
 | `call-media` | 1 | audio | 1 `audio` bytes, 3 `from` bytes |
 | `call-media` | 2 | frame | 1 `frame` bytes, 2 `format` bytes, 3 `from` bytes |
+| `call-media` | 3 | viewport | 1 `width` uint, 2 `height` uint, 3 `from` bytes |
 
