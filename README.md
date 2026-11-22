@@ -1,15 +1,16 @@
 # Cardinal for Windows
 
 A WPF window on the Cardinal service, with Windows 11's own look (the Fluent
-theme in .NET 9) and its dark mode. It speaks the same JSON interface as every
-other client (`apps.md#the-local-interface`), over a named pipe, and starts
-`cardinald.exe` if it is not running. There is no `cardinal` command on such a
-machine, so before starting it the window asks the program what data it would
-start on (`cardinald --store`). Where another version wrote it, nothing is
-started or changed, and the window says so in words. Of an earlier version's
-data it offers to start again, which says what will be removed, asks first,
-and clears it (`cardinald --clear`); of a later version's, or one it cannot
-tell, or data whose marker cannot be read at all, it offers nothing to clear.
+theme in .NET 9) and its dark mode. It speaks the local interface every
+client speaks (`apps.md#the-local-interface`, `hello` api 2), over a named
+pipe in message mode, and starts `cardinald.exe` if it is not running. There
+is no `cardinal` command on such a machine, so before starting it the window
+asks the program what data it would start on (`cardinald --store`). Where
+another version wrote it, nothing is started or changed, and the window says
+so in words. Of an earlier version's data it offers to start again, which
+says what will be removed, asks first, and clears it (`cardinald --clear`);
+of a later version's, or one it cannot tell, or data whose marker cannot be
+read at all, it offers nothing to clear.
 Where clearing is refused because a service holds the data, the window says
 Cardinal is already running. A second service that stops for the same reason
 says so only on its own error output, which the window does not read: it goes
@@ -66,6 +67,20 @@ the person's own changes that did not take, each with what it would have
 done (`did_not_stand_changes`). A reader (`role`) sees, in place of the
 field, that they can read the group and not write in it.
 
+The interface is one record in the base encoding to a message, with
+numbered fields. Its numbers are the spec's own tables, kept as the spec
+writes them in `src/Cardinal.Core/LocalInterface.txt`, which Cardinal.Core
+carries and `scripts/wire.py` reads too: `Interface.cs` turns a request,
+named by its fields, into a record, and a reply back into names, with keys,
+ids and hashes held as their hex inside the window (as the service holds
+them) and sent back as bytes. `Base.cs` is the encoding, checked against the
+node's vectors. A list that comes in pages (`conversations`, `groups`,
+`messages`, `files`, `status`, …) is asked for page after page on one
+connection, and shown whole, as before; `messages` pages back from the
+newest. `watch` and `call-media` are answered before their events and
+frames, so a call's sound starts only once the service says a call is under
+way.
+
 Guardians are on Your devices (D77-D80), drawn from what the service says.
 A person asks contacts they trust to be guardians (`guardians-ask`); each
 accepts on their own device, under People you guard (`guarding-accept`). The
@@ -91,8 +106,8 @@ On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,
 makes one at once ("A guardian is here with me…"): their window, taking it
 up under Add someone, asks whom it is for, of those they guard (`accept`,
-`for`, where the service says `needs_for`). Then it shows the five words to
-read out and how far it has come, as `recover` says: guardians in touch,
+`for`, where the service answers "needs for", error 6). Then it shows the
+five words to read out and how far it has come, as `recover` says: guardians in touch,
 asked, agreed, confirmed, in effect, and the account given back. Another
 guardian's invitation can be added, or, for one who is there, an invitation
 made on this device (`recover-invite`). Once it is in effect, it asks when
@@ -103,7 +118,7 @@ your other devices again", with the devices the account remembers. A
 recovery under way is taken up again when the window opens.
 
 While the window is on the desktop it holds a second watch that says
-`"window": true`, so that Bluetooth set to "while Cardinal is open" is on
+`window`, so that Bluetooth set to "while Cardinal is open" is on
 while it is; hidden in the notification area, it lets go of it. A service
 that does not know the field takes it as an ordinary watch.
 
@@ -151,6 +166,13 @@ under `TMPDIR`.
 
 The test services see no router unless a test names one
 (`CARDINAL_TEST_ROUTER_MAC`), and then ask one only on loopback.
+
+Without a daemon, the tests check the base encoding against the node's
+vectors (`tests/Cardinal.Core.Tests/vectors`, a copy of the node's
+`vectors/encoding.json`; `CARDINAL_VECTORS` names another directory), the
+spec's tables as read, requests and replies by number, and pages followed
+whole, against a service of the test's own on a Unix socket of type
+SOCK_SEQPACKET, as the service listens on Linux.
 
 This runs on Linux, and covers setup, an invitation, a conversation, read
 markers and a call with real Opus sound; with three people, a group made,

@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json.Nodes;
 using Concentus;
 using Concentus.Enums;
 using Concentus.Structs;
@@ -327,16 +325,16 @@ public sealed class CallLine : IAsyncDisposable
     public const int Rate = 48000;
     public const int FrameSamples = 960;
 
-    private readonly Stream stream;
+    private readonly Connection stream;
     private readonly bool group;
     private readonly IOpusEncoder encoder;
     private readonly Dictionary<string, Voice> voices = [];
     private readonly Speaking speaking = new();
-    /// <summary>Sound and video write on one connection, a whole line at a time.</summary>
+    /// <summary>Sound and video write on one connection, a whole frame at a time.</summary>
     private readonly SemaphoreSlim writing = new(1, 1);
     private uint seq;
 
-    private CallLine(Stream stream, bool group)
+    private CallLine(Connection stream, bool group)
     {
         this.stream = stream;
         this.group = group;
@@ -350,12 +348,9 @@ public sealed class CallLine : IAsyncDisposable
     /// <summary>The voices heard so far: one in a call between two people.</summary>
     public int Voices => voices.Count;
 
-    public static async Task<CallLine> OpenAsync(ServiceLink service, bool group = false, CancellationToken ct = default)
-    {
-        var stream = await service.OpenRawAsync(ct);
-        await ServiceLink.WriteLineAsync(stream, "{\"cmd\":\"call-media\"}", ct);
-        return new CallLine(stream, group);
-    }
+    /// <summary>The call's media, once the service says a call is under way; throws <see cref="ServiceError"/> if none is.</summary>
+    public static async Task<CallLine> OpenAsync(ServiceLink service, bool group = false, CancellationToken ct = default) =>
+        new(await service.StreamAsync(Request.Make("call-media"), ct), group);
 
     /// <summary>Sends 20 ms of sound; in a group call, only while the person is speaking.</summary>
     public async Task SendAsync(short[] samples, CancellationToken ct = default)
@@ -386,23 +381,20 @@ public sealed class CallLine : IAsyncDisposable
         frame[3] = (byte)seq;
         Array.Copy(packet, 0, frame, 4, n);
         seq += 1;
-        var line = new JsonObject { ["audio"] = Convert.ToHexStringLower(frame) };
-        await WriteAsync(line.ToJsonString(), ct);
+        await WriteAsync(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, frame), ct);
     }
 
-    /// <summary>Sends one RTP packet of video, as a `frame` line of the video format.</summary>
-    public Task SendVideoAsync(byte[] packet, CancellationToken ct = default)
-    {
-        var line = new JsonObject { ["frame"] = Convert.ToHexStringLower(packet), ["format"] = Formats.VideoHex };
-        return WriteAsync(line.ToJsonString(), ct);
-    }
+    /// <summary>Sends one RTP packet of video, as a frame of the video format.</summary>
+    public Task SendVideoAsync(byte[] packet, CancellationToken ct = default) =>
+        WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
+            .With(Interface.FrameFormat, Formats.VideoName), ct);
 
-    private async Task WriteAsync(string line, CancellationToken ct)
+    private async Task WriteAsync(Value.Record frame, CancellationToken ct)
     {
         await writing.WaitAsync(ct);
         try
         {
-            await ServiceLink.WriteLineAsync(stream, line, ct);
+            await stream.SendAsync(frame.Encode(), ct);
         }
         finally
         {
@@ -428,29 +420,38 @@ public sealed class CallLine : IAsyncDisposable
     /// </summary>
     public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null)
     {
-        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
-        while (await reader.ReadLineAsync(ct) is { } line)
+        while (await stream.ReceiveAsync(ct) is { } message)
         {
-            var said = JsonNode.Parse(line);
-            if (said?["frame"]?.GetValue<string>() is { } packet)
+            Value.Record said;
+            try
             {
-                if (video != null && said["format"]?.GetValue<string>() == Formats.VideoHex)
+                said = Value.Decode(message) as Value.Record ?? new Value.Record();
+            }
+            catch (Malformed)
+            {
+                continue;
+            }
+            var kind = said.Uint(0);
+            if (kind == Interface.Frame)
+            {
+                if (video != null && said[Interface.FrameData] is Value.Bytes packet
+                    && said[Interface.FrameFormat] is Value.Bytes format && format.B.AsSpan().SequenceEqual(Formats.VideoName))
                 {
-                    video(Convert.FromHexString(packet));
+                    video(packet.B);
                 }
                 continue;
             }
-            var hex = said?["audio"]?.GetValue<string>();
-            if (hex == null)
+            // A frame of a kind a later service sends is not sound.
+            if (kind != Interface.Audio || said[Interface.FrameData] is not Value.Bytes audio)
             {
                 continue;
             }
-            var frame = Convert.FromHexString(hex);
+            var frame = audio.B;
             if (frame.Length < 4)
             {
                 continue;
             }
-            var from = said?["from"]?.GetValue<string>() ?? "";
+            var from = said[Interface.FrameFrom] is Value.Bytes whose ? Convert.ToHexStringLower(whose.B) : "";
             if (!voices.TryGetValue(from, out var voice))
             {
                 // Only a voice in a group comes and goes; one alone is as it always was.

@@ -290,6 +290,10 @@ public partial class MainWindow : Window
             {
                 // The service went; the window says so on its own.
             }
+            catch (ServiceError)
+            {
+                // The call ended before its media began: no call is under way.
+            }
             return;
         }
         listening.Stop();

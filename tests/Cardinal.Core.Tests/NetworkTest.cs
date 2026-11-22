@@ -150,8 +150,7 @@ public class NetworkTest
     [Fact]
     public void AWindowSaysItIsOpenOnItsWatch()
     {
-        var watch = JsonNode.Parse(WindowOpen.Watch)!;
-        Assert.Equal("watch", watch["cmd"]!.GetValue<string>());
-        Assert.True(watch["window"]!.GetValue<bool>());
+        // {0: 3, 1: 1}: watch, with `window`.
+        Assert.Equal("1500180108", Convert.ToHexStringLower(Interface.Encode(WindowOpen.Watch)));
     }
 }

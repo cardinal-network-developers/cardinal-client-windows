@@ -11,4 +11,8 @@
     <PackageReference Include="Concentus" Version="2.2.2" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The numbers of the local interface, as apps.md writes them (Interface.cs). -->
+    <EmbeddedResource Include="LocalInterface.txt" LogicalName="LocalInterface.txt" />
+  </ItemGroup>
 </Project>

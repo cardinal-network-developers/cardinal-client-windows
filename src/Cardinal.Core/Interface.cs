@@ -1,0 +1,425 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Cardinal.Core;
+
+/// <summary>What a field of the local interface holds (apps.md, Types).</summary>
+public sealed record Ty(Ty.Of Is, Ty? Item = null, string? Record = null, bool Gone = false)
+{
+    public enum Of
+    {
+        Text,
+        Bytes,
+        Uint,
+        Int,
+        Bool,
+        /// <summary>A name or the start of an id in hex, as text; or the bytes of an id.</summary>
+        Ref,
+        /// <summary>A small uint, or the 32 bytes that name a kind.</summary>
+        Kind,
+        /// <summary>An int or text (`int or text`).</summary>
+        Scalar,
+        List,
+        Record,
+    }
+
+    public bool IsList => Is == Of.List;
+
+    /// <summary>A type as the tables write it: `uint`, `[text]`, `*device*`, `[*device*] (no longer used)`.</summary>
+    public static Ty Parse(string s)
+    {
+        s = s.Trim();
+        const string gone = "(no longer used)";
+        if (s.EndsWith(gone, StringComparison.Ordinal))
+        {
+            return Parse(s[..^gone.Length]) with { Gone = true };
+        }
+        if (s.StartsWith('[') && s.EndsWith(']'))
+        {
+            return new Ty(Of.List, Parse(s[1..^1]));
+        }
+        if (s.Length > 2 && s.StartsWith('*') && s.EndsWith('*'))
+        {
+            return new Ty(Of.Record, Record: s[1..^1]);
+        }
+        return new Ty(s switch
+        {
+            "text" => Of.Text,
+            "bytes" => Of.Bytes,
+            "uint" => Of.Uint,
+            "int" => Of.Int,
+            "bool" => Of.Bool,
+            "ref" => Of.Ref,
+            "kind" => Of.Kind,
+            "int or text" => Of.Scalar,
+            _ => throw new FormatException($"no type {s}"),
+        });
+    }
+}
+
+/// <summary>A numbered field: of a request, a reply, a record, an event or a frame.</summary>
+public sealed record FieldSpec(ulong N, string Name, Ty Ty);
+
+/// <summary>How a request's answer comes in pages (apps.md, Pages).</summary>
+public enum Paging
+{
+    /// <summary>Whole, in one reply.</summary>
+    Whole,
+    /// <summary>`after`, how many items came before the page, through the reply's lists in turn.</summary>
+    After,
+    /// <summary>`before`, back from the newest of the one list, oldest first in each page.</summary>
+    Before,
+}
+
+/// <summary>A request: its number, name, arguments and reply's fields, and how it pages.</summary>
+public sealed record RequestSpec(ulong N, string Name, IReadOnlyList<FieldSpec> Args, IReadOnlyList<FieldSpec> Reply, bool Gone)
+{
+    public Paging Paging => Args.Any(a => a.Name == "before") ? Paging.Before
+        : Args.Any(a => a.Name == "after") ? Paging.After
+        : Paging.Whole;
+
+    /// <summary>The reply's lists, in the order of their numbers: what a page holds some of.</summary>
+    public IEnumerable<FieldSpec> Lists => Reply.Where(f => f.Ty.IsList && !f.Ty.Gone).OrderBy(f => f.N);
+
+    public FieldSpec? Arg(string name) => Args.FirstOrDefault(a => a.Name == name);
+}
+
+/// <summary>
+/// The local interface (apps.md#the-local-interface): each message one
+/// record in the base encoding, with numbered fields. Inside the window, as
+/// inside the service, a request and its reply are trees with the tables'
+/// names (`cmd` names the request), and a key, an id or a hash is held as
+/// its hex; this turns one form into the other at the edge, from the
+/// spec's own tables (LocalInterface.txt).
+/// </summary>
+public static class Interface
+{
+    /// <summary>A reply's key 0, when the request was done.</summary>
+    public const long Ok = 0;
+
+    /// <summary>The errors a reply's key 0 may be (apps.md), by number.</summary>
+    public const long Failed = 1, MalformedRequest = 2, UnknownRequest = 3, TooLarge = 4, NeedsWords = 5, NeedsFor = 6;
+
+    /// <summary>A message is at most this long.</summary>
+    public const int MaxMessage = 262_144;
+
+    /// <summary>The frames of `call-media`, both ways: key 0, and their fields.</summary>
+    public const long Audio = 1, Frame = 2;
+
+    public const ulong FrameData = 1, FrameFormat = 2, FrameFrom = 3;
+
+    /// <summary>The event of `watch`: something changed.</summary>
+    public const long Changed = 1;
+
+    private sealed record Tables(
+        IReadOnlyDictionary<string, RequestSpec> ByName,
+        IReadOnlyDictionary<string, IReadOnlyList<FieldSpec>> Records,
+        IReadOnlyList<(string Stream, long N, string Name, IReadOnlyList<FieldSpec> Fields)> Streams);
+
+    private static readonly Lazy<Tables> Loaded = new(() => Read(Text()));
+
+    /// <summary>The tables as the spec writes them, carried in this assembly.</summary>
+    public static string Text()
+    {
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("LocalInterface.txt")
+            ?? throw new InvalidOperationException("LocalInterface.txt is not in the assembly");
+        return new StreamReader(s).ReadToEnd();
+    }
+
+    private static readonly Regex FieldRe = new(@"(\d+) `([^`]+)` ([^,]+?)\s*(?:,|$)", RegexOptions.Compiled);
+
+    public static IReadOnlyList<FieldSpec> Fields(string cell) =>
+        FieldRe.Matches(cell.Trim()).Select(m => new FieldSpec(
+            ulong.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m.Groups[2].Value, Ty.Parse(m.Groups[3].Value)))
+        .ToList();
+
+    private static Tables Read(string text)
+    {
+        var requests = new Dictionary<string, RequestSpec>();
+        var records = new Dictionary<string, IReadOnlyList<FieldSpec>>();
+        var streams = new List<(string, long, string, IReadOnlyList<FieldSpec>)>();
+        foreach (var line in text.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith('|')))
+        {
+            var cells = line.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+            if (cells.Length == 4 && long.TryParse(cells[0], out var n))
+            {
+                var name = Regex.Match(cells[1], "`([^`]+)`").Groups[1].Value;
+                requests[name] = new RequestSpec((ulong)n, name, Fields(cells[2]), Fields(cells[3]),
+                    cells[1].Contains("(no longer answered)", StringComparison.Ordinal));
+            }
+            else if (cells.Length == 2 && cells[0].StartsWith('*'))
+            {
+                records[cells[0].Trim('*')] = Fields(cells[1]);
+            }
+            else if (cells.Length == 4 && cells[0].StartsWith('`') && long.TryParse(cells[1], out var k))
+            {
+                streams.Add((cells[0].Trim('`'), k, cells[2], Fields(cells[3])));
+            }
+        }
+        return new Tables(requests, records, streams);
+    }
+
+    /// <summary>The request of that name, answered or no longer answered; null if there is none.</summary>
+    public static RequestSpec? Request(string name) => Loaded.Value.ByName.GetValueOrDefault(name);
+
+    public static IEnumerable<RequestSpec> Requests => Loaded.Value.ByName.Values;
+
+    /// <summary>A record's fields, by the name the tables give it.</summary>
+    public static IReadOnlyList<FieldSpec>? Record(string name) => Loaded.Value.Records.GetValueOrDefault(name);
+
+    public static IEnumerable<string> RecordNames => Loaded.Value.Records.Keys;
+
+    /// <summary>The events or frames of a stream: key 0, name and fields.</summary>
+    public static IEnumerable<(long N, string Name, IReadOnlyList<FieldSpec> Fields)> Stream(string stream) =>
+        Loaded.Value.Streams.Where(s => s.Stream == stream).Select(s => (s.N, s.Name, s.Fields));
+
+    /// <summary>The request a tree names in `cmd`. Throws if this interface has none such that is answered.</summary>
+    public static RequestSpec Of(JsonObject request)
+    {
+        var name = request["cmd"]?.GetValue<string>() ?? "";
+        var spec = Request(name);
+        if (spec == null || spec.Gone)
+        {
+            throw new ServiceError($"Cardinal has no request “{name}”.");
+        }
+        return spec;
+    }
+
+    /// <summary>A request as a message: `cmd` and its arguments by name.</summary>
+    public static byte[] Encode(JsonObject request)
+    {
+        var spec = Of(request);
+        var r = new Value.Record().With(0, (long)spec.N);
+        foreach (var (key, v) in request)
+        {
+            if (key == "cmd" || v == null)
+            {
+                continue;
+            }
+            var f = spec.Arg(key) ?? throw new ServiceError($"{spec.Name} has no argument “{key}”.");
+            r[f.N] = ToWire(f.Ty, v, $"{spec.Name}.{key}");
+        }
+        return r.Encode();
+    }
+
+    /// <summary>
+    /// A reply off the wire, by name, from key 2 on. A reply that was not
+    /// done throws <see cref="ServiceError"/> with why, in the service's words.
+    /// </summary>
+    public static JsonObject Decode(RequestSpec spec, byte[] message)
+    {
+        var r = Record(message, spec.Name);
+        var status = r.Uint(0) ?? throw new ServiceError($"The answer to {spec.Name} had no status.");
+        if (status != Ok)
+        {
+            var why = (r[1] as Value.Text)?.S is { Length: > 0 } said ? said : StatusName(status);
+            throw new ServiceError(why)
+            {
+                Status = status,
+                NeedsWords = status == NeedsWords,
+                NeedsFor = status == NeedsFor,
+            };
+        }
+        return Named(spec.Reply, r, 2, spec.Name);
+    }
+
+    /// <summary>What a tool says of a status with no words of its own.</summary>
+    public static string StatusName(long status) => status switch
+    {
+        Ok => "ok",
+        Failed => "failed",
+        MalformedRequest => "malformed",
+        UnknownRequest => "unknown request",
+        TooLarge => "too large",
+        NeedsWords => "needs words",
+        NeedsFor => "needs for",
+        _ => $"error {status}",
+    };
+
+    /// <summary>One message as a record. Throws <see cref="ServiceError"/> if it is not one.</summary>
+    public static Value.Record Record(byte[] message, string what)
+    {
+        try
+        {
+            return Value.Decode(message) as Value.Record
+                ?? throw new ServiceError($"The answer to {what} was not a record.");
+        }
+        catch (Malformed e)
+        {
+            throw new ServiceError($"The answer to {what} was not one record ({e.Rule}).");
+        }
+    }
+
+    /// <summary>A record's fields that the tables name, from key `first` on; others, and those no longer used, are left out.</summary>
+    public static JsonObject Named(IReadOnlyList<FieldSpec> fields, Value.Record r, ulong first, string at)
+    {
+        var o = new JsonObject();
+        foreach (var (key, v) in r.Fields)
+        {
+            if (key < first)
+            {
+                continue;
+            }
+            var f = fields.FirstOrDefault(x => x.N == key);
+            if (f == null || f.Ty.Gone)
+            {
+                continue;
+            }
+            o[f.Name] = FromWire(f.Ty, v, $"{at}.{f.Name}");
+        }
+        return o;
+    }
+
+    /// <summary>
+    /// Whether text a client holds is an id it was given: the hex of bytes,
+    /// as this client holds them, long enough to be a key or an id. A name
+    /// or the start of an id that a person typed goes as text.
+    /// </summary>
+    public static bool IsHeldId(string s) =>
+        s.Length >= 32 && s.Length % 2 == 0 && s.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    private static ServiceError Wrong(string at, string what) => new($"{at} should be {what}.");
+
+    private static long Number(JsonNode v, string at)
+    {
+        if (v is JsonValue x)
+        {
+            if (x.TryGetValue<long>(out var l))
+            {
+                return l;
+            }
+            if (x.TryGetValue<int>(out var i))
+            {
+                return i;
+            }
+            if (x.TryGetValue<uint>(out var u))
+            {
+                return u;
+            }
+            if (x.TryGetValue<ulong>(out var ul) && ul <= long.MaxValue)
+            {
+                return (long)ul;
+            }
+            if (x.TryGetValue<JsonElement>(out var e) && e.TryGetInt64(out var el))
+            {
+                return el;
+            }
+        }
+        throw Wrong(at, "a whole number");
+    }
+
+    private static string String(JsonNode v, string at) =>
+        v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : throw Wrong(at, "text");
+
+    private static byte[] Hex(JsonNode v, string at)
+    {
+        try
+        {
+            return Convert.FromHexString(String(v, at));
+        }
+        catch (FormatException)
+        {
+            throw Wrong(at, "the hex of bytes");
+        }
+    }
+
+    /// <summary>A value held by name, in its form on the wire.</summary>
+    public static Value ToWire(Ty ty, JsonNode v, string at)
+    {
+        if (ty.Gone)
+        {
+            throw new ServiceError($"{at} is no longer used.");
+        }
+        var kind = v.GetValueKind();
+        switch (ty.Is)
+        {
+            case Ty.Of.Text:
+                return new Value.Text(String(v, at));
+            case Ty.Of.Bytes:
+                return new Value.Bytes(Hex(v, at));
+            case Ty.Of.Uint:
+                var n = Number(v, at);
+                return n >= 0 ? new Value.Int(n) : throw Wrong(at, "an unsigned integer");
+            case Ty.Of.Int:
+                return new Value.Int(Number(v, at));
+            case Ty.Of.Bool:
+                return kind switch
+                {
+                    JsonValueKind.True => Value.Of(true),
+                    JsonValueKind.False => Value.Of(false),
+                    _ => throw Wrong(at, "true or false"),
+                };
+            case Ty.Of.Ref:
+                var s = String(v, at);
+                return IsHeldId(s) ? new Value.Bytes(Convert.FromHexString(s)) : new Value.Text(s);
+            case Ty.Of.Kind:
+                return kind == JsonValueKind.Number ? new Value.Int(Number(v, at)) : new Value.Bytes(Hex(v, at));
+            case Ty.Of.Scalar:
+                return kind == JsonValueKind.Number ? new Value.Int(Number(v, at)) : new Value.Text(String(v, at));
+            case Ty.Of.List:
+                if (v is not JsonArray items)
+                {
+                    throw Wrong(at, "a list");
+                }
+                return new Value.List(items.Select((x, i) =>
+                    ToWire(ty.Item!, x ?? throw Wrong($"{at}[{i}]", "a value"), $"{at}[{i}]")).ToList());
+            case Ty.Of.Record:
+                if (v is not JsonObject o)
+                {
+                    throw Wrong(at, "a record");
+                }
+                var fields = Record(ty.Record!) ?? throw new ServiceError($"There is no record {ty.Record}.");
+                var r = new Value.Record();
+                foreach (var (key, x) in o)
+                {
+                    if (x == null)
+                    {
+                        continue;
+                    }
+                    var f = fields.FirstOrDefault(f => f.Name == key) ?? throw new ServiceError($"{at} has no field “{key}”.");
+                    r[f.N] = ToWire(f.Ty, x, $"{at}.{key}");
+                }
+                return r;
+        }
+        throw Wrong(at, ty.Is.ToString());
+    }
+
+    /// <summary>
+    /// A number as the window has always read one: from any of .NET's
+    /// integer types, as a number read from text would be.
+    /// </summary>
+    private static JsonNode Num(long n) => JsonValue.Create(JsonSerializer.SerializeToElement(n))!;
+
+    /// <summary>A value off the wire, in the form held by name. Throws where it is not of its type.</summary>
+    public static JsonNode FromWire(Ty ty, Value v, string at)
+    {
+        switch (ty.Is, v)
+        {
+            case (Ty.Of.Text, Value.Text t):
+                return JsonValue.Create(t.S);
+            case (Ty.Of.Bytes, Value.Bytes b):
+                return JsonValue.Create(Convert.ToHexStringLower(b.B));
+            case (Ty.Of.Uint, Value.Int { N: >= 0 } u):
+                return Num(u.N);
+            case (Ty.Of.Int, Value.Int i):
+                return Num(i.N);
+            case (Ty.Of.Bool, Value.Int { N: 0 or 1 } i):
+                return JsonValue.Create(i.N == 1);
+            case (Ty.Of.Ref or Ty.Of.Kind, Value.Bytes b):
+                return JsonValue.Create(Convert.ToHexStringLower(b.B));
+            case (Ty.Of.Ref or Ty.Of.Scalar, Value.Text t):
+                return JsonValue.Create(t.S);
+            case (Ty.Of.Kind or Ty.Of.Scalar, Value.Int i):
+                return Num(i.N);
+            case (Ty.Of.List, Value.List l):
+                return new JsonArray(l.Items.Select((x, n) => (JsonNode?)FromWire(ty.Item!, x, $"{at}[{n}]")).ToArray());
+            case (Ty.Of.Record, Value.Record r):
+                var fields = Record(ty.Record!) ?? [];
+                return Named(fields, r, 1, at);
+        }
+        throw new ServiceError($"In the service's answer, {at} should be {ty.Is.ToString().ToLowerInvariant()}.");
+    }
+}

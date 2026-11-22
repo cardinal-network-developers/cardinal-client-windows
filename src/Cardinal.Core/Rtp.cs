@@ -6,9 +6,15 @@ public static class Formats
     public const string Voice = "voice 1";
     public const string Video = "video vp8 1";
 
-    /// <summary>A draft format's name until its document is published: BLAKE3("cardinal draft format: " + short name), as hex.</summary>
-    public static string Draft(string shortName) =>
-        Convert.ToHexStringLower(Blake3.Hash(System.Text.Encoding.UTF8.GetBytes("cardinal draft format: " + shortName)));
+    /// <summary>A draft format's name until its document is published: BLAKE3("cardinal draft format: " + short name).</summary>
+    public static byte[] DraftName(string shortName) =>
+        Blake3.Hash(System.Text.Encoding.UTF8.GetBytes("cardinal draft format: " + shortName));
+
+    /// <summary>A draft format's name as this client holds bytes: their hex.</summary>
+    public static string Draft(string shortName) => Convert.ToHexStringLower(DraftName(shortName));
+
+    /// <summary>The video format's 32-byte name, as frames carry it.</summary>
+    public static readonly byte[] VideoName = DraftName(Video);
 
     public static readonly string VideoHex = Draft(Video);
 }

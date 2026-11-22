@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json.Nodes;
 using Cardinal.Core;
 using Concentus;
 using Concentus.Enums;
@@ -8,34 +6,52 @@ using Xunit;
 namespace Cardinal.Core.Tests;
 
 /// <summary>A media connection in memory: what the service would say, and what was sent to it.</summary>
-internal sealed class Wire(string heard) : Stream
+internal sealed class Wire(IEnumerable<Value.Record> heard) : Connection
 {
-    private readonly MemoryStream incoming = new(Encoding.UTF8.GetBytes(heard));
-    private readonly MemoryStream sent = new();
+    private readonly Queue<byte[]> incoming = new(heard.Select(f => f.Encode()));
+    private readonly List<byte[]> sent = [];
+    private bool answered;
 
-    public ServiceLink Link => new(_ => Task.FromResult<Stream>(this));
+    public Wire() : this([])
+    {
+    }
+
+    public ServiceLink Link => new(_ => Task.FromResult<Connection>(this));
 
     /// <summary>The frames sent, each as its sequence number.</summary>
     public List<uint> Sent()
     {
-        var lines = Encoding.UTF8.GetString(sent.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        return lines.Select(l => JsonNode.Parse(l)?["audio"]?.GetValue<string>())
-            .OfType<string>()
-            .Select(Convert.FromHexString)
-            .Select(f => ((uint)f[0] << 24) | ((uint)f[1] << 16) | ((uint)f[2] << 8) | f[3])
-            .ToList();
+        lock (sent)
+        {
+            return sent.Select(m => Value.Decode(m) as Value.Record)
+                .Where(r => r?.Uint(0) == Interface.Audio)
+                .Select(r => ((Value.Bytes)r![Interface.FrameData]!).B)
+                .Select(f => ((uint)f[0] << 24) | ((uint)f[1] << 16) | ((uint)f[2] << 8) | f[3])
+                .ToList();
+        }
     }
 
-    public override bool CanRead => true;
-    public override bool CanSeek => false;
-    public override bool CanWrite => true;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-    public override void Flush() { }
-    public override int Read(byte[] buffer, int offset, int count) => incoming.Read(buffer, offset, count);
-    public override void Write(byte[] buffer, int offset, int count) => sent.Write(buffer, offset, count);
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
+    public override Task SendAsync(byte[] message, CancellationToken ct = default)
+    {
+        lock (sent)
+        {
+            sent.Add(message);
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>First the reply to `call-media`, then each frame, then the call is over.</summary>
+    public override Task<byte[]?> ReceiveAsync(CancellationToken ct = default)
+    {
+        if (!answered)
+        {
+            answered = true;
+            return Task.FromResult<byte[]?>(new Value.Record().With(0, Interface.Ok).Encode());
+        }
+        return Task.FromResult(incoming.TryDequeue(out var m) ? m : null);
+    }
+
+    public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
 /// <summary>A group call's sound: voices apart, mixed, and nothing sent in silence.</summary>
@@ -53,7 +69,7 @@ public class CallSoundTest
     }
 
     /// <summary>A frame as a window sends it: its number, then the Opus packet.</summary>
-    private static string Frame(Concentus.IOpusEncoder encoder, uint seq, short[] pcm)
+    private static byte[] Frame(Concentus.IOpusEncoder encoder, uint seq, short[] pcm)
     {
         var packet = new byte[400];
         var n = encoder.Encode(pcm, CallLine.FrameSamples, packet, packet.Length);
@@ -63,7 +79,7 @@ public class CallSoundTest
         frame[2] = (byte)(seq >> 8);
         frame[3] = (byte)seq;
         Array.Copy(packet, 0, frame, 4, n);
-        return Convert.ToHexStringLower(frame);
+        return frame;
     }
 
     [Fact]
@@ -72,14 +88,16 @@ public class CallSoundTest
         var (ana, ben) = ("aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb");
         var toAna = OpusCodecFactory.CreateEncoder(CallLine.Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
         var toBen = OpusCodecFactory.CreateEncoder(CallLine.Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
-        var said = new StringBuilder();
+        var said = new List<Value.Record>();
         for (var f = 0; f < 60; f++)
         {
             // Their frames come interleaved, as a group call's do.
-            said.Append(new JsonObject { ["audio"] = Frame(toAna, (uint)f, Tone(440, f)), ["from"] = ana }.ToJsonString()).Append('\n');
-            said.Append(new JsonObject { ["audio"] = Frame(toBen, (uint)f + 1000, Tone(660, f)), ["from"] = ben }.ToJsonString()).Append('\n');
+            said.Add(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, Frame(toAna, (uint)f, Tone(440, f)))
+                .With(Interface.FrameFrom, Convert.FromHexString(ana)));
+            said.Add(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, Frame(toBen, (uint)f + 1000, Tone(660, f)))
+                .With(Interface.FrameFrom, Convert.FromHexString(ben)));
         }
-        var wire = new Wire(said.ToString());
+        var wire = new Wire(said);
         await using var line = await CallLine.OpenAsync(wire.Link, group: true);
         var heard = new Dictionary<string, List<short[]>>();
         await line.ListenAsync((voice, pcm) =>
@@ -223,7 +241,7 @@ public class CallSoundTest
     [Fact]
     public async Task NothingIsSentInAGroupCallWhileThePersonIsSilent()
     {
-        var wire = new Wire("");
+        var wire = new Wire();
         await using var line = await CallLine.OpenAsync(wire.Link, group: true);
         var hush = new Random(1);
         for (var f = 0; f < 20; f++)
@@ -252,7 +270,7 @@ public class CallSoundTest
     [Fact]
     public async Task ACallBetweenTwoSendsEverything()
     {
-        var wire = new Wire("");
+        var wire = new Wire();
         await using var line = await CallLine.OpenAsync(wire.Link);
         for (var f = 0; f < 20; f++)
         {

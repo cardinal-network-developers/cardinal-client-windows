@@ -1,7 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
@@ -9,10 +8,13 @@ namespace Cardinal.Core;
 /// <summary>The service said no. The message is meant for the person.</summary>
 public class ServiceError(string message) : Exception(message)
 {
-    /// <summary>The recovery words would let the same request through (`needs_words`).</summary>
+    /// <summary>The reply's key 0, the error's number (apps.md), where the service gave one.</summary>
+    public long Status { get; init; } = Interface.Failed;
+
+    /// <summary>The recovery words would let the same request through (error 5, needs words).</summary>
     public bool NeedsWords { get; init; }
 
-    /// <summary>An `accept` of a new device's recovery invitation needs whom it is for (`needs_for`).</summary>
+    /// <summary>An `accept` of a new device's recovery invitation needs whom it is for (error 6, needs for).</summary>
     public bool NeedsFor { get; init; }
 }
 
@@ -28,18 +30,116 @@ public sealed class ChannelTaken(string says) : ServiceError(says)
 }
 
 /// <summary>
-/// The Cardinal service, as this client reaches it: one JSON request per line
-/// (apps.md#the-local-interface). A named pipe on Windows, a socket elsewhere,
-/// so that everything above this can be tested on any machine.
+/// A connection to the service: messages, each one record in the base
+/// encoding, whose ends the channel marks (apps.md#the-local-interface). On
+/// Windows a named pipe in message mode, elsewhere a Unix socket of type
+/// SOCK_SEQPACKET, so that everything above this can be tested on any machine.
 /// </summary>
-public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
+public abstract class Connection : IAsyncDisposable
 {
-    /// <summary>The interface this client was written for.</summary>
-    public const int Api = 1;
+    /// <summary>Sends one message, whole.</summary>
+    public abstract Task SendAsync(byte[] message, CancellationToken ct = default);
+
+    /// <summary>The next message, whole; null once the service closed the connection.</summary>
+    public abstract Task<byte[]?> ReceiveAsync(CancellationToken ct = default);
+
+    public abstract ValueTask DisposeAsync();
+
+    public static Connection Of(PipeStream pipe) => new Pipe(pipe);
+
+    public static Connection Of(Socket socket) => new Seqpacket(socket);
+
+    /// <summary>Sends a request, by name, and reads its reply. Throws <see cref="ServiceError"/> if it says no.</summary>
+    public async Task<JsonObject> AskAsync(JsonObject request, CancellationToken ct = default)
+    {
+        var spec = Interface.Of(request);
+        var message = Interface.Encode(request);
+        if (message.Length > Interface.MaxMessage)
+        {
+            throw new ServiceError("That is too much to send at once.");
+        }
+        await SendAsync(message, ct);
+        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
+        return Interface.Decode(spec, reply);
+    }
+
+    private static IOException TooLong() => new("The service sent a message larger than a message may be.");
+
+    private sealed class Pipe(PipeStream pipe) : Connection
+    {
+        private readonly byte[] buffer = new byte[64 * 1024];
+
+        public override async Task SendAsync(byte[] message, CancellationToken ct = default)
+        {
+            // In message mode one write is one message.
+            await pipe.WriteAsync(message, ct);
+            await pipe.FlushAsync(ct);
+        }
+
+        public override async Task<byte[]?> ReceiveAsync(CancellationToken ct = default)
+        {
+            using var all = new MemoryStream();
+            do
+            {
+                var n = await pipe.ReadAsync(buffer, ct);
+                if (n == 0)
+                {
+                    return null;
+                }
+                all.Write(buffer, 0, n);
+                if (all.Length > Interface.MaxMessage)
+                {
+                    throw TooLong();
+                }
+            }
+            while (!pipe.IsMessageComplete);
+            return all.ToArray();
+        }
+
+        public override ValueTask DisposeAsync() => pipe.DisposeAsync();
+    }
+
+    private sealed class Seqpacket(Socket socket) : Connection
+    {
+        // One more than a message may be, so that a longer one is seen, not cut.
+        private readonly byte[] buffer = new byte[Interface.MaxMessage + 1];
+
+        public override async Task SendAsync(byte[] message, CancellationToken ct = default) =>
+            await socket.SendAsync(message, SocketFlags.None, ct);
+
+        public override async Task<byte[]?> ReceiveAsync(CancellationToken ct = default)
+        {
+            var got = await socket.ReceiveAsync(buffer, SocketFlags.None, ct);
+            if (got == 0)
+            {
+                return null;
+            }
+            return got > Interface.MaxMessage ? throw TooLong() : buffer[..got];
+        }
+
+        public override ValueTask DisposeAsync()
+        {
+            socket.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>
+/// The Cardinal service, as this client reaches it: one request, one reply
+/// (apps.md#the-local-interface).
+/// </summary>
+public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
+{
+    /// <summary>The interface this client was written for, as `hello` says it.</summary>
+    public const int Api = 2;
+
+    /// <summary>The most pages one request is followed through, so that a list that keeps growing ends.</summary>
+    public const int MostPages = 10_000;
 
     public static ServiceLink At(string path) => new(ct => OpenAsync(path, ct));
 
-    public static async Task<Stream> OpenAsync(string path, CancellationToken ct)
+    public static async Task<Connection> OpenAsync(string path, CancellationToken ct)
     {
         if (path.StartsWith(@"\\.\pipe\", StringComparison.Ordinal))
         {
@@ -59,15 +159,24 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
             if (OperatingSystem.IsWindows())
             {
                 Ours(pipe);
+                pipe.ReadMode = PipeTransmissionMode.Message;
             }
-            return pipe;
+            return Connection.Of(pipe);
         }
-        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
-        return new NetworkStream(socket, ownsSocket: true);
+        var socket = new Socket(AddressFamily.Unix, SocketType.Seqpacket, ProtocolType.Unspecified);
+        try
+        {
+            // Linux refuses to send a message larger than the socket's buffer.
+            socket.SendBufferSize = Interface.MaxMessage + 4096;
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+        return Connection.Of(socket);
     }
-
-    public Task<Stream> OpenRawAsync(CancellationToken ct = default) => open(ct);
 
     /// <summary>
     /// The pipe is this person's service's, not one another account made by
@@ -92,79 +201,125 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
         }
     }
 
-    public static async Task WriteLineAsync(Stream to, string line, CancellationToken ct = default)
-    {
-        await to.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct);
-        await to.FlushAsync(ct);
-    }
-
-    /// <summary>Asks the service something. Throws <see cref="ServiceError"/> if it says no.</summary>
+    /// <summary>
+    /// Asks the service something. Throws <see cref="ServiceError"/> if it
+    /// says no. An answer that comes in pages comes whole, every page asked
+    /// for in turn on one connection, unless the request asks for one page
+    /// itself (with a cursor or `limit`).
+    /// </summary>
     public async Task<JsonObject> AskAsync(JsonObject request, CancellationToken ct = default)
     {
-        await using var stream = await open(ct);
-        await WriteLineAsync(stream, request.ToJsonString(), ct);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var line = await reader.ReadLineAsync(ct) ?? throw new ServiceError("no answer");
-        var reply = JsonNode.Parse(line)?.AsObject() ?? throw new ServiceError("no answer");
-        if (reply["ok"]?.GetValue<bool>() != true)
+        var spec = Interface.Of(request);
+        await using var channel = await open(ct);
+        var reply = await channel.AskAsync(request, ct);
+        if (spec.Paging == Paging.Whole || request.ContainsKey("after") || request.ContainsKey("before")
+            || request.ContainsKey("limit"))
         {
-            throw new ServiceError(reply["error"]?.GetValue<string>() ?? "no answer")
-            {
-                NeedsWords = reply["needs_words"] is JsonValue w && w.TryGetValue<bool>(out var words) && words,
-                NeedsFor = reply["needs_for"] is JsonValue f && f.TryGetValue<bool>(out var whom) && whom,
-            };
+            return reply;
         }
+        // `messages` pages its one list back from the newest; the others,
+        // every list in turn.
+        var lists = spec.Paging == Paging.Before ? spec.Lists.Take(1).ToList() : spec.Lists.ToList();
+        for (var pages = 1; True(reply["more"]) && reply["next"] is { } next && pages < MostPages; pages++)
+        {
+            var again = (JsonObject)request.DeepClone();
+            again[spec.Paging == Paging.Before ? "before" : "after"] = next.DeepClone();
+            var page = await channel.AskAsync(again, ct);
+            var grew = false;
+            foreach (var list in lists)
+            {
+                if (page[list.Name] is not JsonArray more)
+                {
+                    continue;
+                }
+                grew |= more.Count > 0;
+                var had = reply[list.Name] as JsonArray ?? [];
+                var items = spec.Paging == Paging.Before
+                    ? more.Concat(had)
+                    : had.Concat(more);
+                reply[list.Name] = new JsonArray(items.Select(x => x?.DeepClone()).ToArray());
+            }
+            reply["more"] = page["more"]?.DeepClone();
+            reply["next"] = page["next"]?.DeepClone();
+            if (!grew)
+            {
+                break;
+            }
+        }
+        reply.Remove("more");
+        reply.Remove("next");
         return reply;
     }
 
+    private static bool True(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
     /// <summary>Why, when last tried, the channel could not be used; null if it could.</summary>
     public string? Taken { get; private set; }
+
+    /// <summary>
+    /// Starts a stream: the request, and its reply, which says whether it
+    /// started. Then the connection carries the stream alone.
+    /// </summary>
+    public async Task<Connection> StreamAsync(JsonObject request, CancellationToken ct = default)
+    {
+        var channel = await open(ct);
+        try
+        {
+            await channel.AskAsync(request, ct);
+        }
+        catch
+        {
+            await channel.DisposeAsync();
+            throw;
+        }
+        return channel;
+    }
 
     /// <summary>Yields true each time something changed, and false when the service goes.</summary>
     public async IAsyncEnumerable<bool> NewsAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
         while (!ct.IsCancellationRequested)
         {
-            Stream? stream = null;
+            Connection? channel = null;
             try
             {
-                stream = await open(ct);
+                channel = await StreamAsync(Request.Make("watch"), ct);
                 Taken = null;
-                await WriteLineAsync(stream, "{\"cmd\":\"watch\"}", ct);
             }
             catch (ChannelTaken e)
             {
                 Taken = e.Message;
-                stream = null;
+                channel = null;
             }
             // A pipe that is not this person's service's is as good as none.
             catch (Exception e) when (e is IOException or SocketException or TimeoutException or ServiceError)
             {
                 // Not taken: gone, or not there yet, and to be started.
                 Taken = null;
-                stream = null;
+                channel = null;
             }
-            if (stream != null)
+            if (channel != null)
             {
-                using var reader = new StreamReader(stream, Encoding.UTF8);
                 while (true)
                 {
-                    string? line;
+                    byte[]? news;
                     try
                     {
-                        line = await reader.ReadLineAsync(ct);
+                        news = await channel.ReceiveAsync(ct);
                     }
-                    catch (IOException)
+                    catch (Exception e) when (e is IOException or SocketException)
                     {
-                        line = null;
+                        news = null;
                     }
-                    if (line == null)
+                    if (news == null)
                     {
                         break;
                     }
+                    // `changed` is the one event; another a later service
+                    // sends says no more than that something did.
                     yield return true;
                 }
-                await stream.DisposeAsync();
+                await channel.DisposeAsync();
             }
             yield return false;
             await Task.Delay(1000, ct);
@@ -174,14 +329,13 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Stream>> open)
 
 /// <summary>
 /// Tells the service a window is open, for as long as it is: a watch that
-/// says `window` (`{"cmd":"watch","window":true}`), held while the window is
-/// on the desktop. Bluetooth set to "while Cardinal is open" is on while one
-/// is. The news on it is not read for anything: the connection is what
-/// counts. A service that does not know the field takes it as a watch.
+/// says `window`, held while the window is on the desktop. Bluetooth set to
+/// "while Cardinal is open" is on while one is. The events on it are not read
+/// for anything: the connection is what counts.
 /// </summary>
 public sealed class WindowOpen(ServiceLink service)
 {
-    public const string Watch = "{\"cmd\":\"watch\",\"window\":true}";
+    public static JsonObject Watch => Request.Make("watch", ("window", true));
 
     private CancellationTokenSource? open;
 
@@ -208,14 +362,12 @@ public sealed class WindowOpen(ServiceLink service)
 
     private async Task HoldAsync(CancellationToken ct)
     {
-        var buffer = new byte[512];
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await using var stream = await service.OpenRawAsync(ct);
-                await ServiceLink.WriteLineAsync(stream, Watch, ct);
-                while (await stream.ReadAsync(buffer, ct) > 0)
+                await using var channel = await service.StreamAsync(Watch, ct);
+                while (await channel.ReceiveAsync(ct) != null)
                 {
                 }
             }

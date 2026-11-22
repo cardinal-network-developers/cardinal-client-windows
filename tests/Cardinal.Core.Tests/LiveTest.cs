@@ -255,12 +255,10 @@ public class LiveTest(ITestOutputHelper output)
         }, "read travels back once on", 30);
 
         // A watch that says a window is open is a watch: news comes on it.
-        await using var watch = await a.Link.OpenRawAsync();
-        await ServiceLink.WriteLineAsync(watch, WindowOpen.Watch);
-        using var reader = new StreamReader(watch);
-        var first = JsonNode.Parse((await reader.ReadLineAsync())!)!;
-        Assert.True(first["ok"]!.GetValue<bool>());
-        Assert.Equal("changed", first["event"]!.GetValue<string>());
+        await using var watch = await a.Link.StreamAsync(WindowOpen.Watch);
+        var first = (Value.Record)Value.Decode((await watch.ReceiveAsync())!);
+        Assert.Equal(Interface.Changed, first.Uint(0));
+        Assert.NotNull(first.Uint(1));
     }
 
     /// <summary>A call that meets someone on another call says so.</summary>
