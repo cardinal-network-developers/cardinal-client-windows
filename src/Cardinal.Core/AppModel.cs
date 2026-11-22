@@ -335,6 +335,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string PairingAt { get => pairingAt; private set => Set(ref pairingAt, value); }
     private string pairingAt = "";
     public string PairingCode { get => pairingCode; private set => Set(ref pairingCode, value); }
+    /// <summary>On the new device, while it joins: the power it will join at (`pairing` `power`), or nothing yet.</summary>
+    public string PairingPower { get => pairingPower; private set => Set(ref pairingPower, value); }
+    private string pairingPower = "";
+    /// <summary>This device's Bluetooth is too old to find people nearby (`bluetooth` `too_old`).</summary>
+    public bool BluetoothTooOld { get => bluetoothTooOld; private set => Set(ref bluetoothTooOld, value); }
+    private bool bluetoothTooOld;
     public string FirstAsked => asked.Length == 2 ? $"Word number {asked[0] + 1}" : "";
     public string SecondAsked => asked.Length == 2 ? $"Word number {asked[1] + 1}" : "";
     public string CallName { get => callName; private set => Set(ref callName, value); }
@@ -657,6 +663,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             if (status["identity"] == null)
             {
                 Page = Page.Setup;
+                // Joining: the power the other device gives this one, said before it signs.
+                PairingPower = Step == SetupStep.Pairing ? Words.JoinsAs(status["pairing"]?["power"]) : "";
                 // A recovery under way on this device goes on where it was.
                 if (Step == SetupStep.Start && await RecoverAsync() is { } now
                     && (Guardians.True(now["under_way"]) || Guardians.True(now["finished"])) && Step == SetupStep.Start)
@@ -704,6 +712,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     break;
                 case Page.Settings:
                     Routers = Routers.From(status["router"]);
+                    BluetoothTooOld = Guardians.True(status["bluetooth"]?["too_old"]);
                     // A service that cannot turn them off shows nothing to turn off.
                     try
                     {
@@ -1657,6 +1666,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             NoteAct.PostAgain => "group-post-again",
             NoteAct.Seen => "group-moved-seen",
+            // Another of the person's devices moved it on: their OK makes it stand.
+            NoteAct.Confirm => "group-confirm-move",
             _ => null,
         };
         if (cmd != null)
@@ -1822,9 +1833,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>
     /// Adds the device showing `code`; `at` is where it is (ip:port), for
-    /// when this one cannot find it by itself.
+    /// when this one cannot find it by itself. `admin` is the power it joins
+    /// at, which this side chooses: an admin, or a device.
     /// </summary>
-    public async Task AddDeviceAsync(string code, string at = "")
+    public async Task AddDeviceAsync(string code, string at = "", bool admin = false)
     {
         await Do(async () =>
         {
@@ -1832,6 +1844,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             if (at.Trim().Length > 0)
             {
                 request["at"] = at.Trim();
+            }
+            if (admin)
+            {
+                request["admin"] = true;
             }
             var reply = await service.AskAsync(request);
             Note = $"{reply["name"]?.GetValue<string>()} is added.";

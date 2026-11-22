@@ -1617,7 +1617,11 @@ public class LiveTest(ITestOutputHelper output)
                 return bo.RecoveredLine.Length > 0;
             }, "Bo's window says Ana was recovered", 60);
             output.WriteLine(bo.RecoveredLine);
-            Assert.StartsWith("Ana was recovered by guardians they chose", bo.RecoveredLine);
+            Assert.StartsWith("Ana was recovered by guardians", bo.RecoveredLine);
+            // Either Bo's device saw her guardians chosen, by a day, or they were new to it.
+            Assert.True(bo.RecoveredLine.Contains(" they had chosen by ")
+                || bo.RecoveredLine.Contains("These guardians were new to this device when the recovery came. Check with Ana another way."),
+                bo.RecoveredLine);
         }
         finally
         {

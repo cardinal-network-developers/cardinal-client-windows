@@ -318,17 +318,28 @@ public class WordsTest
         var copies = JsonNode.Parse("""
             {"copies": {"count": 1, "holders": [
               {"name": "laptop", "state": "passed"}, {"name": "nuc", "state": "copying"},
-              {"name": "phone", "state": "missing"}, {"name": "old", "state": "failed"},
+              {"name": "phone", "state": "missing"}, {"name": "old", "state": "unconfirmed", "missed": 3},
+              {"name": "quiet", "state": "unconfirmed"}, {"name": "napping", "state": "passed", "missed": 2},
               {"name": "away", "state": "stale"}, {"name": "new", "state": "unchecked"}]}}
             """)!;
         Assert.Equal(
-            ["nuc: still copying", "phone: missing pieces", "old: did not answer its last checks"],
+            ["nuc: still copying", "phone: missing pieces",
+             "old: did not answer its last 3 checks, so it is not counted for now",
+             "quiet: has not answered lately, so it is not counted for now"],
             Words.Holders(copies));
         Assert.Equal(
             "Your files older than an hour are on one device\nnuc: still copying\nphone: missing pieces\n"
-            + "old: did not answer its last checks",
+            + "old: did not answer its last 3 checks, so it is not counted for now\n"
+            + "quiet: has not answered lately, so it is not counted for now",
             Words.Copies(copies));
         Assert.Equal("No copies of your files have been checked yet", Words.Copies(JsonNode.Parse("{}")!));
+
+        // The power a device being added joins at, said on it before it signs.
+        Assert.Equal("This device will join as an admin: it can add and remove your other devices.",
+            Words.JoinsAs(JsonNode.Parse("\"admin\"")));
+        Assert.Equal("This device will join as one of your devices. It will not manage your others.",
+            Words.JoinsAs(JsonNode.Parse("\"device\"")));
+        Assert.Equal("", Words.JoinsAs(null));
 
         // Changes that could not be saved.
         Assert.Equal("", Words.NotSaved(JsonNode.Parse("{}")!));

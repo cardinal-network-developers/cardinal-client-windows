@@ -515,7 +515,35 @@ public static class Guardians
     public static string RecoveryFor(string name) =>
         $"That is {name}'s new device. Their recovery is under People you guard, on Your devices.";
 
-    /// <summary>Under a contact's name, where their guardians recovered them: the service's words.</summary>
-    public static string Recovered(string name, JsonNode? contact) =>
-        StrOrNull(contact?["recovered"]) is { } r ? $"{name} {r}" : "";
+    /// <summary>
+    /// Under a contact's name, where their guardians recovered them. Where
+    /// the service says when this device first saw the guardians' policy
+    /// (`recovered_seen`), they "had chosen" them "by" that day, here in the
+    /// person's own time; where the guardians were new to this device when
+    /// the recovery came (`recovered_new_guardians`), there is no day to give,
+    /// and the person is to be checked with another way. The delay is the
+    /// service's, in its words; a service that says neither is said as it
+    /// says it.
+    /// </summary>
+    public static string Recovered(string name, JsonNode? contact)
+    {
+        if (StrOrNull(contact?["recovered"]) is not { } r)
+        {
+            return "";
+        }
+        var seen = Maybe(contact?["recovered_seen"]);
+        var isNew = True(contact?["recovered_new_guardians"]);
+        if (seen == null && !isNew)
+        {
+            return $"{name} {r}";
+        }
+        var delay = System.Text.RegularExpressions.Regex.Match(r, @"\bafter ([^.]+)\.") is { Success: true } m
+            ? $", after {m.Groups[1].Value}" : "";
+        return isNew
+            ? $"{name} was recovered by guardians{delay}. These guardians were new to this device when the recovery " +
+              $"came. Check with {name} another way."
+            : $"{name} was recovered by guardians they had chosen by " +
+              $"{DateTimeOffset.FromUnixTimeMilliseconds(seen!.Value).ToLocalTime():d MMMM yyyy}{delay}. " +
+              "If in doubt, check with them in person.";
+    }
 }

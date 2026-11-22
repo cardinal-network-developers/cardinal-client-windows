@@ -15,6 +15,37 @@ public class SuccessionTest
             """;
 
     [Fact]
+    public void A_move_another_of_the_persons_devices_made_asks_for_their_OK()
+    {
+        var club = G("""
+            {"group":"bb","name":"Garden club","members":3,"was":"aa","confirm":["aa"],
+             "moved":{"by":"You","device":"phone","at":null,"taken_out":["Cy"],"roles":[]}}
+            """);
+        var note = Assert.Single(Succession.Notes(club, "owner"));
+        Assert.Equal("Your phone removed Cy from Garden club. OK?", note.Words);
+        Assert.Equal(NoteAct.Confirm, note.Act);
+        Assert.Equal("OK", note.Button);
+        Assert.Equal(["aa"], club.Confirm);
+        var roles = G("""
+            {"group":"bb","name":"Garden club","members":3,"confirm":["aa","a0"],
+             "moved":{"by":"You","device":"tablet","taken_out":[],"roles":[{"name":"Bo","from":"member","to":"reader"},
+              {"name":"Cy","from":"member","to":"admin"}]}}
+            """);
+        Assert.Equal("Your tablet made Bo a reader in Garden club and made Cy an admin. OK?",
+            Assert.Single(Succession.Notes(roles, "owner")).Words);
+        // No device named: another of theirs.
+        Assert.StartsWith("Another of your devices removed Cy from Garden club",
+            Succession.ConfirmLine(G("""{"group":"bb","name":"Garden club","confirm":["aa"],"moved":{"taken_out":["Cy"]}}""")));
+        // Once confirmed, nothing to confirm: OK is seen, as before.
+        var seen = G("""
+            {"group":"bb","name":"Garden club","members":3,"confirm":[],
+             "moved":{"by":"You","device":"phone","taken_out":["Cy"],"roles":[]}}
+            """);
+        Assert.Equal(NoteAct.Seen, Assert.Single(Succession.Notes(seen, "owner")).Act);
+        Assert.NotEqual(club, seen);
+    }
+
+    [Fact]
     public void A_group_says_how_it_moved_on_ended_or_holds_back()
     {
         var choir = G(Choir);

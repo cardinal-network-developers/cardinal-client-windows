@@ -169,6 +169,12 @@ public sealed record Group(
     public GroupChange? Moved { get; init; }
     /// <summary>The service says `moved` at all (one before it does not).</summary>
     public bool SaysMoved { get; init; }
+    /// <summary>
+    /// The earlier groups left by a move another of this person's devices
+    /// made, which nothing of theirs keeps yet (`confirm`): while there are
+    /// any, OK confirms the move (`group-confirm-move`).
+    /// </summary>
+    public IReadOnlyList<string> Confirm { get; init; } = [];
     public IReadOnlyList<string> DidNotStand { get; init; } = [];
     public IReadOnlyList<GroupChange> DidNotStandChanges { get; init; } = [];
     /// <summary>This person's role in it, where the service says (`role`); empty where it does not.</summary>
@@ -181,6 +187,7 @@ public sealed record Group(
         && Admin == o.Admin && Introductions == o.Introductions && Unread == o.Unread && Preview == o.Preview
         && Time == o.Time && Public == o.Public && Equals(Told, o.Told) && Was == o.Was && Ended == o.Ended
         && HeldBack == o.HeldBack && NotPosted == o.NotPosted && Equals(Moved, o.Moved) && SaysMoved == o.SaysMoved
+        && Confirm.SequenceEqual(o.Confirm)
         && DidNotStand.SequenceEqual(o.DidNotStand) && DidNotStandChanges.SequenceEqual(o.DidNotStandChanges)
         && Role == o.Role;
 
@@ -236,6 +243,7 @@ public sealed record Group(
             NotPosted = Guardians.Long(g["not_posted"]),
             Moved = GroupChange.From(g["moved"]),
             SaysMoved = (g as JsonObject)?.ContainsKey("moved") ?? false,
+            Confirm = Guardians.Strings(g["confirm"]),
             DidNotStand = Guardians.Strings(g["did_not_stand"]),
             Role = Guardians.Str(g["role"]),
             DidNotStandChanges = Guardians.Each(g["did_not_stand_changes"]).Select(GroupChange.From)
@@ -942,7 +950,9 @@ public static class Words
     /// What is said of each device meant to keep a copy of everything that
     /// does not count as one now: one that has never passed a check is still
     /// copying, one that passed and now does not is missing pieces, and one
-    /// that did not answer its last checks is said so.
+    /// that did not answer its last checks (`unconfirmed`, `missed` of them)
+    /// is not counted for now. Silence is never said to lose a copy: one that
+    /// passed lately still counts (`passed`) and is not named here.
     /// </summary>
     public static IEnumerable<string> Holders(JsonNode status)
     {
@@ -953,7 +963,12 @@ public static class Words
             {
                 "copying" => "still copying",
                 "missing" => "missing pieces",
-                "failed" => "did not answer its last checks",
+                "unconfirmed" => (h["missed"]?.GetValue<long>() ?? 0) switch
+                {
+                    0 => "has not answered lately, so it is not counted for now",
+                    1 => "did not answer its last check, so it is not counted for now",
+                    var n => $"did not answer its last {n} checks, so it is not counted for now",
+                },
                 _ => null,
             };
             if (what != null)
@@ -970,6 +985,24 @@ public static class Words
         "ringing" => "Is calling you",
         _ => $"{seconds / 60}:{seconds % 60:00}",
     };
+
+    /// <summary>On Your devices, beside Add: the power the new device joins at, chosen here.</summary>
+    public const string JoinAsAdmin = "Let it manage your other devices";
+
+    public const string JoinAsAdminWhy =
+        "An admin can add and remove your devices, as this one can. Leave it off for a device that only uses Cardinal.";
+
+    /// <summary>On a device being added, once the other has its code: the power it will join at.</summary>
+    public static string JoinsAs(JsonNode? power) => Guardians.StrOrNull(power) switch
+    {
+        "admin" => "This device will join as an admin: it can add and remove your other devices.",
+        "device" => "This device will join as one of your devices. It will not manage your others.",
+        _ => "",
+    };
+
+    /// <summary>In Settings, where this device's Bluetooth cannot find people nearby; it is not offered to turn on.</summary>
+    public const string BluetoothTooOld =
+        "This computer's Bluetooth is too old for Cardinal to find people nearby. Wi-Fi and the internet still work.";
 
     public static string CallsOff(string name) =>
         $"You reach {name} through always-on devices only, so calls are off. You can change that in About {name}.";

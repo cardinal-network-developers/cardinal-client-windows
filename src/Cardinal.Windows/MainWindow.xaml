@@ -578,6 +578,11 @@
                         <TextBlock Text="Where it is, if this one cannot find it (it says, under its code)"
                                    Style="{StaticResource Small}" Margin="0,8,0,4" />
                         <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
+                        <!-- The typing side chooses the power the new device joins at (`pair-type` `admin`). -->
+                        <CheckBox x:Name="DeviceAdmin" Content="{x:Static core:Words.JoinAsAdmin}" Margin="0,10,0,0"
+                                  AutomationProperties.Name="{x:Static core:Words.JoinAsAdmin}" />
+                        <TextBlock Text="{x:Static core:Words.JoinAsAdminWhy}" Style="{StaticResource Small}" Margin="28,2,0,0"
+                                   TextWrapping="Wrap" />
 
                         <!-- Guardians: this person's own, a change or a recovery of theirs under way, and
                              the people they guard, as the service says them (D77-D80). -->
@@ -757,6 +762,12 @@
                             <TextBlock Text="{x:Static core:Words.ThisDeviceAsks}" TextWrapping="Wrap" />
                         </local:Choice>
                         <TextBlock Text="{x:Static core:Words.ThisDeviceAsksWhy}" Style="{StaticResource Small}" Margin="28,2,0,0" />
+                        <!-- Bluetooth too old to find people nearby (`bluetooth` `too_old`): said, and nothing to turn on. -->
+                        <StackPanel Visibility="{Binding BluetoothTooOld, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="Bluetooth" Style="{StaticResource Heading}" Margin="0,22,0,8" />
+                            <TextBlock Text="{x:Static core:Words.BluetoothTooOld}" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                       AutomationProperties.Name="{x:Static core:Words.BluetoothTooOld}" />
+                        </StackPanel>
                         <StackPanel Visibility="{Binding ReadMarkersSaid, Converter={StaticResource ShownIfAny}}">
                             <TextBlock Text="Messages" Style="{StaticResource Heading}" Margin="0,22,0,8" />
                             <local:Choice Turned="OnReadMarkers" IsChecked="{Binding ReadMarkersOn, Mode=OneWay}"
@@ -937,6 +948,10 @@
                              AutomationProperties.Name="The code to type" />
                     <TextBlock Text="{Binding PairingAt}" Style="{StaticResource Small}" Margin="0,8,0,0"
                                Visibility="{Binding PairingAt, Converter={StaticResource ShownIfAny}}" />
+                    <!-- Once the other device has the code: the power it gives this one, before this one signs. -->
+                    <TextBlock Text="{Binding PairingPower}" TextWrapping="Wrap" Margin="0,12,0,0"
+                               AutomationProperties.Name="{Binding PairingPower}"
+                               Visibility="{Binding PairingPower, Converter={StaticResource ShownIfAny}}" />
                 </StackPanel>
 
                 <!-- Lost every device and the words: guardians give the person back. -->

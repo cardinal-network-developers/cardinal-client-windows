@@ -65,7 +65,21 @@ from it (`held_back`), with Post again (`group-post-again`); what was not
 posted again since the person's role no longer allows it (`not_posted`); and
 the person's own changes that did not take, each with what it would have
 done (`did_not_stand_changes`). A reader (`role`) sees, in place of the
-field, that they can read the group and not write in it.
+field, that they can read the group and not write in it. Where another of
+the person's own devices moved it on and nothing of theirs keeps that yet
+(`confirm`), the line says which device and asks: "Your phone removed Cy from
+Garden club. OK?", and OK sends `group-confirm-move`, which makes the move
+stand, in place of `group-moved-seen`.
+
+Adding a device on Your devices, "Let it manage your other devices" makes it
+an admin (`pair-type` `admin`); left unticked, it joins as a device. The new
+device says which, under its code, before it signs: "This device will join
+as an admin" (`pairing` `power`). How many devices keep a copy of the
+person's files says of one not counted now that it is still copying, missing
+pieces, or has not answered its last checks (`unconfirmed`, `missed` of
+them): silence never loses a copy, and one that passed within a week still
+counts. Settings says where this computer's Bluetooth is too old to find
+people nearby (`too_old`), with nothing to turn on.
 
 The interface is one record in the base encoding to a message, with
 numbered fields. Its numbers are the spec's own tables, kept as the spec
@@ -108,7 +122,11 @@ and one that names them says so (`named_in_change`, which the service lists
 apart from `accepted`). Someone whose guardians are now others is said so
 there, in the service's words, until the person guards them again: "Ana no
 longer needs you as a guardian" (`no_longer_needed`). Someone whose guardians
-recovered them says so, quietly, under their name (`recovered`).
+recovered them says so, quietly, under their name (`recovered`): by
+guardians they had chosen by the day this device first saw them chosen
+(`recovered_seen`, in the person's own time), or, where they were new to this
+device when the recovery came (`recovered_new_guardians`), that the person is
+to be checked with another way.
 
 On a new device, "I lost my devices, and my guardians can help" on the
 welcome page takes a guardian's invitation, or, for a guardian who is there,

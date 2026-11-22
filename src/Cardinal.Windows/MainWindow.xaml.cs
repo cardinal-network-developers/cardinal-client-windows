@@ -96,7 +96,9 @@ public partial class MainWindow : Window
         // Your devices is asked again while it is shown.
         devicesAgain.Tick += async (_, _) =>
         {
-            if (model.Page == Cardinal.Core.Page.Devices)
+            // So too while this device waits to join: the power it is given shows before it signs.
+            if (model.Page == Cardinal.Core.Page.Devices
+                || (model.Page == Cardinal.Core.Page.Setup && model.Step == Cardinal.Core.SetupStep.Pairing))
             {
                 await model.RefreshAsync();
             }
@@ -1023,9 +1025,10 @@ public partial class MainWindow : Window
 
     private async void OnAddDevice(object sender, RoutedEventArgs e)
     {
-        await model.AddDeviceAsync(DeviceCode.Text, DeviceAt.Text);
+        await model.AddDeviceAsync(DeviceCode.Text, DeviceAt.Text, DeviceAdmin.IsChecked == true);
         DeviceCode.Clear();
         DeviceAt.Clear();
+        DeviceAdmin.IsChecked = false;
     }
 
     private async void OnAskGuardians(object sender, RoutedEventArgs e)

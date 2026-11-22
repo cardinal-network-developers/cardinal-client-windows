@@ -6,15 +6,16 @@ namespace Cardinal.Core;
 /// <summary>
 /// What one move of a group changed, as the service names those it
 /// concerns (`moved`, `did_not_stand_changes`): who was taken out, and whose
-/// role changed. `By` and `At` only for `moved`: who moved it, by their clock.
+/// role changed. `By` and `At` only for `moved`: who moved it, by their clock,
+/// and `Device`, which of this person's own devices did, where one did.
 /// </summary>
 public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(string Name, string From, string To)> Roles,
-    string? By = null, long? At = null, string? Group = null)
+    string? By = null, long? At = null, string? Group = null, string? Device = null)
 {
     public static GroupChange? From(JsonNode? c) => c is not JsonObject ? null : new GroupChange(
         Strings(c["taken_out"]),
         Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
-        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]));
+        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]), StrOrNull(c["device"]) is { Length: > 0 } d ? d : null);
 
     /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
     public string What
@@ -34,9 +35,9 @@ public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(
     }
 
     public bool Equals(GroupChange? o) => o is not null && TakenOut.SequenceEqual(o.TakenOut)
-        && Roles.SequenceEqual(o.Roles) && By == o.By && At == o.At && Group == o.Group;
+        && Roles.SequenceEqual(o.Roles) && By == o.By && At == o.At && Group == o.Group && Device == o.Device;
 
-    public override int GetHashCode() => HashCode.Combine(TakenOut.Count, Roles.Count, By, At, Group);
+    public override int GetHashCode() => HashCode.Combine(TakenOut.Count, Roles.Count, By, At, Group, Device);
 }
 
 /// <summary>
@@ -156,6 +157,32 @@ public static class Succession
                "It carries on here with what it had.";
     }
 
+    /// <summary>
+    /// That another of this person's devices moved a group on, asking for
+    /// their OK (`confirm`): "Your phone removed Cy from Garden club. OK?"
+    /// </summary>
+    public static string ConfirmLine(Group g)
+    {
+        var m = g.Moved;
+        var who = m?.Device is { } d ? $"Your {d}" : "Another of your devices";
+        var parts = new List<string>();
+        if (m is { TakenOut.Count: > 0 })
+        {
+            parts.Add($"removed {AndList(m.TakenOut)} from {g.Name}");
+        }
+        // The group is named once: where nobody was removed, after the first role.
+        foreach (var r in m?.Roles ?? [])
+        {
+            var whom = r.Name == "You" ? "you" : r.Name;
+            parts.Add($"made {whom} {ARole(r.To)}{(parts.Count == 0 ? $" in {g.Name}" : "")}");
+        }
+        var did = parts.Count > 0 ? AndList(parts) : $"moved {g.Name} on";
+        return $"{who} {did}. OK?";
+    }
+
+    /// <summary>Whether the line that it moved on asks for the person's OK to another of their devices' move.</summary>
+    public static bool AsksToConfirm(Group g) => g.Open && g.Moved != null && g.Confirm.Count > 0;
+
     /// <summary>Whether the line that it moved on is shown: `moved` while it lasts, or `was` from a service that has no `moved`.</summary>
     public static bool ShowsMoved(Group g) => g.Open && (g.Moved != null || (g.Was != null && !g.SaysMoved));
 
@@ -208,7 +235,11 @@ public static class Succession
         }
         // Its owner moved it on, and needs no note of that from a service
         // that says only that it did.
-        if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
+        if (AsksToConfirm(g))
+        {
+            notes.Add(new GroupNote(ConfirmLine(g), NoteAct.Confirm));
+        }
+        else if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
         {
             notes.Add(new GroupNote(MovedLine(g), g.Moved != null ? NoteAct.Seen : NoteAct.None));
         }
@@ -241,6 +272,7 @@ public enum NoteAct
     None,
     PostAgain,
     Seen,
+    Confirm,
 }
 
 /// <summary>A quiet line under a group's name, and what its button does.</summary>
@@ -251,11 +283,16 @@ public sealed record GroupNote(string Words, NoteAct Act = NoteAct.None)
     public string Button => Act switch
     {
         NoteAct.PostAgain => Succession.PostAgain,
-        NoteAct.Seen => "OK",
+        NoteAct.Seen or NoteAct.Confirm => "OK",
         _ => "",
     };
 
-    public string ButtonName => Act == NoteAct.Seen ? "OK, seen that it moved on" : Button;
+    public string ButtonName => Act switch
+    {
+        NoteAct.Seen => "OK, seen that it moved on",
+        NoteAct.Confirm => "OK, keep how your device moved it on",
+        _ => Button,
+    };
 
     public override string ToString() => Words;
 }
