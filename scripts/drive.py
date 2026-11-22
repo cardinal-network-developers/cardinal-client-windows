@@ -25,6 +25,9 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wire  # noqa: E402
+
 HERE = Path(__file__).resolve().parent.parent
 BIN = os.environ.get("CARDINAL_BIN", str(HERE.parent / "node/target/debug/cardinal"))
 OUT = Path(os.environ.get("DRIVE_SHOTS", HERE / "shots"))
@@ -829,12 +832,16 @@ def recovering(root):
 
 
 def win_ask(req):
-    """One request to the service on the VM, over its pipe, as the window asks."""
+    """One request to the service on the VM, over its pipe, as the window asks:
+    each message crosses to ask.ps1 and back in base64."""
     import base64
-    b64 = base64.b64encode(json.dumps(req).encode()).decode()
-    out = ps(rf"powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cardinal\ask.ps1 -B64 {b64}")
-    line = next((l for l in reversed(out.lstrip("\ufeff").splitlines()) if l.strip().startswith("{")), "{}")
-    return json.loads(line)
+
+    def round_trip(msg):
+        out = ps(r"powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cardinal\ask.ps1 -B64 "
+                 + base64.b64encode(msg).decode())
+        said = next((l.strip() for l in reversed(out.lstrip("\ufeff").splitlines()) if l.strip()), "")
+        return base64.b64decode(said)
+    return wire.ask_with(round_trip, req)
 
 
 def toggled(name, kind="CheckBox"):
@@ -1219,13 +1226,7 @@ class Person:
 
     def ask(self, req):
         """One request on the service's own interface (apps.md), as a window asks."""
-        import json
-        s = socket.socket(socket.AF_UNIX)
-        s.connect(str(self.home / "control.sock"))
-        s.sendall((json.dumps(req) + "\n").encode())
-        reply = s.makefile().readline()
-        s.close()
-        return json.loads(reply)
+        return wire.ask(self.home / "control.sock", req)
 
     def said(self, who):
         """What was said in the conversation with `who`, as written."""
@@ -1254,6 +1255,9 @@ def fresh(build):
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
     uia("toasts-clear")
+    # The drive asks the VM's service through this one, whatever copy was there.
+    subprocess.run(["scp", "-q", "-P", "2222", str(HERE / "scripts" / "vm" / "ask.ps1"),
+                    "cardinal@127.0.0.1:C:/Users/cardinal/ask.ps1"], check=True, timeout=60)
     if build and build.endswith(".msi"):
         subprocess.run(["scp", "-q", "-P", "2222", build, "cardinal@127.0.0.1:C:/Users/cardinal/Cardinal.msi"],
                        check=True, timeout=300)

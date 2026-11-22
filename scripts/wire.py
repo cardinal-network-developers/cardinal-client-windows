@@ -1,0 +1,271 @@
+"""The local interface (apps.md#the-local-interface) for the scripts that
+drive the window: the base encoding (encoding.md), and requests and replies
+by the names in the spec's own tables, which the window carries
+(src/Cardinal.Core/LocalInterface.txt). A request is a dict that names
+itself in "cmd"; a reply comes back as the window holds one, by name, with
+bytes as their hex, and "ok", or "error" with why.
+"""
+import re
+import socket
+from pathlib import Path
+
+TABLES = Path(__file__).resolve().parent.parent / "src" / "Cardinal.Core" / "LocalInterface.txt"
+MAX = 262144
+DEPTH = 32
+NEEDS_WORDS, NEEDS_FOR = 5, 6
+
+
+class Malformed(ValueError):
+    pass
+
+
+# ---- the base encoding ----
+
+def _varint(n):
+    out = bytearray()
+    while n >= 0x80:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    out.append(n)
+    return bytes(out)
+
+
+def encode(v):
+    """int (bool as 0 or 1), bytes, str, list, or dict of int keys."""
+    if isinstance(v, bool):
+        v = int(v)
+    if isinstance(v, int):
+        return _varint(v << 3) if v >= 0 else _varint(((-1 - v) << 3) | 1)
+    if isinstance(v, (bytes, bytearray)):
+        return _varint(len(v) << 3 | 2) + bytes(v)
+    if isinstance(v, str):
+        b = v.encode()
+        return _varint(len(b) << 3 | 3) + b
+    if isinstance(v, list):
+        return _varint(len(v) << 3 | 4) + b"".join(encode(x) for x in v)
+    if isinstance(v, dict):
+        return _varint(len(v) << 3 | 5) + b"".join(_varint(k) + encode(v[k]) for k in sorted(v))
+    raise TypeError(f"no encoding for {type(v).__name__}")
+
+
+def _read_varint(b, at):
+    v = 0
+    for i in range(9):
+        if at >= len(b):
+            raise Malformed("unexpected_end")
+        x = b[at]
+        at += 1
+        v |= (x & 0x7F) << (7 * i)
+        if not x & 0x80:
+            if x == 0 and i > 0:
+                raise Malformed("non_minimal_varint")
+            return v, at
+    raise Malformed("varint_too_long")
+
+
+def _read(b, at, depth):
+    h, at = _read_varint(b, at)
+    t, n = h & 7, h >> 3
+    left = len(b) - at
+    if t == 0:
+        return n, at
+    if t == 1:
+        return -1 - n, at
+    if t in (2, 3):
+        if n > left:
+            raise Malformed("length_exceeds_input")
+        raw = b[at:at + n]
+        if t == 2:
+            return bytes(raw), at + n
+        try:
+            return raw.decode("utf-8"), at + n
+        except UnicodeDecodeError:
+            raise Malformed("invalid_utf8")
+    if t in (4, 5):
+        if depth >= DEPTH:
+            raise Malformed("too_deep")
+        if n > left:
+            raise Malformed("length_exceeds_input")
+        if t == 4:
+            items = []
+            for _ in range(n):
+                x, at = _read(b, at, depth + 1)
+                items.append(x)
+            return items, at
+        r, last = {}, None
+        for _ in range(n):
+            k, at = _read_varint(b, at)
+            if last is not None and k <= last:
+                raise Malformed("duplicate_key" if k == last else "unsorted_keys")
+            last = k
+            r[k], at = _read(b, at, depth + 1)
+        return r, at
+    raise Malformed("reserved_type")
+
+
+def decode(b):
+    """The one value `b` holds, with nothing after it."""
+    v, at = _read(b, 0, 0)
+    if at != len(b):
+        raise Malformed("trailing_bytes")
+    return v
+
+
+# ---- the tables ----
+
+_FIELD = re.compile(r"(\d+) `([^`]+)` ([^,]+?)\s*(?:,|$)")
+
+
+def _type(s):
+    s = s.strip()
+    if s.endswith("(no longer used)"):
+        return ("gone", _type(s[:-len("(no longer used)")]))
+    if s.startswith("[") and s.endswith("]"):
+        return ("list", _type(s[1:-1]))
+    if len(s) > 2 and s[0] == "*" and s[-1] == "*":
+        return ("record", s[1:-1])
+    return ({"int or text": "scalar"}.get(s, s),)
+
+
+def _fields(cell):
+    return [(int(m[1]), m[2], _type(m[3])) for m in _FIELD.finditer(cell.strip())]
+
+
+REQUESTS, RECORDS = {}, {}
+for _line in TABLES.read_text().splitlines():
+    _line = _line.strip()
+    if not _line.startswith("|"):
+        continue
+    _c = [x.strip() for x in _line.strip("|").split("|")]
+    if len(_c) == 4 and _c[0].isdigit():
+        _name = re.search(r"`([^`]+)`", _c[1])[1]
+        REQUESTS[_name] = (int(_c[0]), _fields(_c[2]), _fields(_c[3]), "no longer answered" in _c[1])
+    elif len(_c) == 2 and _c[0].startswith("*"):
+        RECORDS[_c[0].strip("*")] = _fields(_c[1])
+
+
+def _held_id(s):
+    """Text this client holds for an id it was given: the hex of its bytes."""
+    return len(s) >= 32 and len(s) % 2 == 0 and re.fullmatch(r"[0-9a-f]+", s) is not None
+
+
+def _to_wire(ty, v, at):
+    k = ty[0]
+    if k == "list":
+        return [_to_wire(ty[1], x, f"{at}[{i}]") for i, x in enumerate(v)]
+    if k == "record":
+        fields = {f[1]: f for f in RECORDS[ty[1]]}
+        return {fields[n][0]: _to_wire(fields[n][2], x, f"{at}.{n}") for n, x in v.items() if x is not None}
+    if k == "bytes":
+        return bytes.fromhex(v)
+    if k == "ref":
+        return bytes.fromhex(v) if _held_id(v) else v
+    if k == "kind":
+        return v if isinstance(v, int) else bytes.fromhex(v)
+    if k == "bool":
+        return int(bool(v))
+    if k in ("text", "uint", "int", "scalar"):
+        return v
+    raise ValueError(f"{at} is no longer used")
+
+
+def _from_wire(ty, v):
+    k = ty[0]
+    if k == "list":
+        return [_from_wire(ty[1], x) for x in v]
+    if k == "record":
+        return _named(RECORDS.get(ty[1], []), v, 1)
+    if k == "bool":
+        return v == 1
+    if isinstance(v, bytes):
+        return v.hex()
+    return v
+
+
+def _named(fields, r, first):
+    by = {f[0]: f for f in fields}
+    return {by[k][1]: _from_wire(by[k][2], v) for k, v in r.items()
+            if k >= first and k in by and by[k][2][0] != "gone"}
+
+
+def encode_request(req):
+    n, args, _, gone = REQUESTS[req["cmd"]]
+    if gone:
+        raise ValueError(f"{req['cmd']} is no longer answered")
+    by = {a[1]: a for a in args}
+    r = {0: n}
+    for k, v in req.items():
+        if k == "cmd" or v is None:
+            continue
+        if k not in by:
+            raise ValueError(f"{req['cmd']} has no argument {k}")
+        r[by[k][0]] = _to_wire(by[k][2], v, f"{req['cmd']}.{k}")
+    return encode(r)
+
+
+def decode_reply(name, msg):
+    """The reply by name, with "ok"; an error is {"ok": False, "error": why, ...}."""
+    r = decode(msg)
+    status = r.get(0)
+    if status != 0:
+        return {"ok": False, "error": r.get(1) or f"error {status}", "status": status,
+                "needs_words": status == NEEDS_WORDS, "needs_for": status == NEEDS_FOR}
+    out = _named(REQUESTS[name][2], r, 2)
+    out["ok"] = True
+    return out
+
+
+def _paging(name):
+    args = {a[1] for a in REQUESTS[name][1]}
+    return "before" if "before" in args else "after" if "after" in args else None
+
+
+def ask_with(round_trip, req):
+    """One request by name, through `round_trip` (bytes out, bytes back). A
+    reply that comes in pages comes whole, unless the request asks for one
+    page itself, as the window asks."""
+    name = req["cmd"]
+    reply = decode_reply(name, round_trip(encode_request(req)))
+    cursor = _paging(name)
+    if not cursor or not reply["ok"] or any(k in req for k in ("after", "before", "limit")):
+        return reply
+    lists = [f[1] for f in REQUESTS[name][2] if f[2][0] == "list"]
+    if cursor == "before":
+        lists = lists[:1]
+    while reply.get("more") and "next" in reply:
+        page = decode_reply(name, round_trip(encode_request({**req, cursor: reply["next"]})))
+        if not page["ok"]:
+            return page
+        grew = False
+        for l in lists:
+            got = page.get(l, [])
+            grew |= bool(got)
+            reply[l] = got + reply.get(l, []) if cursor == "before" else reply.get(l, []) + got
+        reply["more"], reply["next"] = page.get("more"), page.get("next")
+        if not grew:
+            break
+    reply.pop("more", None)
+    reply.pop("next", None)
+    return reply
+
+
+def ask(path, req):
+    """One request to the service whose socket (SOCK_SEQPACKET) is at `path`."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        s.connect(str(path))
+
+        def round_trip(msg):
+            s.send(msg)
+            return s.recv(MAX + 1)
+        return ask_with(round_trip, req)
+    finally:
+        s.close()
+
+
+def frame(kind, data, fmt=None):
+    """A call-media frame: audio (1), or a frame (2) of the format named."""
+    r = {0: kind, 1: data}
+    if fmt is not None:
+        r[2] = fmt
+    return encode(r)

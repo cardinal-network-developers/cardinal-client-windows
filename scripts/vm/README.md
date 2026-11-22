@@ -18,8 +18,10 @@ and gives PowerShell, and turns off sleep and the lock screen.
   signed-in session).
 - `insession.ps1 dump|invoke|set|edit|focus ...` runs `uia.ps1` there: the
   window as a screen reader sees it, and pressing, typing and choosing by name.
-- `ask.ps1 <cmd>` or `ask.ps1 -B64 <request>` asks the service on the VM one
-  thing over its pipe, as the window does; the drive judges by its answers.
+- `ask.ps1 -B64 <request>` asks the service on the VM one thing over its pipe
+  in message mode, as the window does: the request's message in base64 in,
+  the reply's out, which `scripts/wire.py` makes and reads. The drive judges
+  by its answers, and puts the repository's copy on the VM each run.
 - `vmtype.py 'text' [--enter]` or `--keys KEY_...`: the VM's keyboard, for
   what UI Automation cannot reach (UAC, the lock screen).
 - `virsh -c qemu:///session screenshot cardinal-win --file x.ppm`.

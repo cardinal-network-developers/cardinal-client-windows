@@ -11,7 +11,6 @@ camera is its test picture (CARDINAL_UI_CAMERA=test): no camera is opened.
 Needs gst-launch-1.0 here, and CARDINAL_BIN a service with formats (node
 branch video).
 """
-import json
 import os
 import re
 import shutil
@@ -25,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import drive
+import wire
 from drive import Person, act, check, ps, results, says, screen, shot, until
 
 VIDEO = "5f9a87a001479485126e0c7c2b6dd8f2efbd5ffafb72960cdd48f021f9142df4"
@@ -37,9 +37,12 @@ class Media:
     """Sam's call-media connection: GStreamer's packets out, the window's kept."""
 
     def __init__(self, sam, keep):
-        self.s = socket.socket(socket.AF_UNIX)
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.s.connect(str(sam.home / "control.sock"))
-        self.s.sendall(b'{"cmd":"call-media"}\n')
+        self.s.send(wire.encode_request({"cmd": "call-media"}))
+        said = wire.decode_reply("call-media", self.s.recv(wire.MAX + 1))
+        if not said["ok"]:
+            raise RuntimeError(f"call-media: {said['error']}")
         self.keep = open(keep, "wb")
         self.got = self.audio = self.sent = 0
         self.stop = False
@@ -48,17 +51,23 @@ class Media:
         self.gst = None
 
     def listen(self):
-        f = self.s.makefile("rb")
-        for line in f:
+        while True:
             try:
-                v = json.loads(line)
-            except ValueError:
+                msg = self.s.recv(wire.MAX + 1)
+            except OSError:
+                return
+            if not msg:
+                return
+            try:
+                v = wire.decode(msg)
+            except wire.Malformed:
                 continue
-            if "frame" in v and v.get("format") == VIDEO:
-                p = bytes.fromhex(v["frame"])
+            # {0: 2, 1: frame, 2: format}, or {0: 1, 1: audio}
+            if v.get(0) == 2 and v.get(2) == bytes.fromhex(VIDEO):
+                p = v[1]
                 self.keep.write(len(p).to_bytes(2, "big") + p)
                 self.got += 1
-            elif "audio" in v:
+            elif v.get(0) == 1:
                 self.audio += 1
 
     def send_video(self):
@@ -72,10 +81,9 @@ class Media:
             if len(head) < 2:
                 return
             p = out.read(int.from_bytes(head, "big"))
-            line = json.dumps({"frame": p.hex(), "format": VIDEO}) + "\n"
             with self.lock:
                 try:
-                    self.s.sendall(line.encode())
+                    self.s.send(wire.frame(2, p, bytes.fromhex(VIDEO)))
                 except OSError:
                     return
             self.sent += 1
