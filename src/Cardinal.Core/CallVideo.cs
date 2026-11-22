@@ -109,13 +109,21 @@ public static class Pictures
     {
         var (x0, y0, cw, ch) = kept;
         var bgra = new byte[width * height * 4];
+        // A pixel at a time, as whole words: a group's camera is cut and scaled twice a picture.
+        var from = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(p.Bgra.AsSpan());
+        var to = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(bgra.AsSpan());
+        var columns = new int[width];
+        for (var x = 0; x < width; x++)
+        {
+            columns[x] = x0 + (int)((long)x * cw / width);
+        }
         for (var y = 0; y < height; y++)
         {
-            var sy = y0 + (int)((long)y * ch / height);
+            var row = (y0 + (int)((long)y * ch / height)) * p.Width;
+            var o = y * width;
             for (var x = 0; x < width; x++)
             {
-                var sx = x0 + (int)((long)x * cw / width);
-                Buffer.BlockCopy(p.Bgra, (sy * p.Width + sx) * 4, bgra, (y * width + x) * 4, 4);
+                to[o + x] = from[row + columns[x]];
             }
         }
         return new Picture(width, height, bgra);
@@ -163,6 +171,15 @@ public static class Pictures
     }
 }
 
+/// <summary>How a window sends on a group call's connection: pictures by size, the level it asks of each sender, and key pictures.</summary>
+/// <param name="Picture">One RTP packet of a picture of a size, 1 small or 2 large.</param>
+/// <param name="Level">The level asked of a sender, by its voice as hex.</param>
+/// <param name="Key">A key picture of a size asked of a sender.</param>
+public sealed record GroupSend(
+    Func<byte[], int, CancellationToken, Task> Picture,
+    Func<string, int, CancellationToken, Task> Level,
+    Func<string, int, CancellationToken, Task> Key);
+
 /// <summary>
 /// A call's video between two people (core proposals/video.md): this
 /// person's camera, while it is on, as VP8 in RTP at 640x360, 15 a second,
@@ -175,15 +192,37 @@ public static class Pictures
 /// until one says; the whole picture is still what is encoded, since
 /// cutting it first would mean a new encoder, and a key picture, each time a
 /// receiver turned or resized.
+///
+/// In a group (basics/video.md, "Groups"), each size asked of this window is
+/// encoded apart: the camera taken at 960x540, cut to the union of the
+/// receivers' viewports, and scaled to about 320 wide for small and 960 for
+/// large, each its own RTP stream, with a key picture when one is asked for.
+/// Coming in, each sender's size has its own decoder; a key picture is asked
+/// when a size starts or a packet of it is lost, at most once a second; a
+/// smaller size shows in place of a larger only once the larger stopped.
+/// Those on the call are learned from their sound, viewports and pictures
+/// (<see cref="Faces"/>), and the level asked of each is said as the window's
+/// layout changes it.
 /// </summary>
 public sealed class CallVideo : IAsyncDisposable
 {
     public const int Width = 640, Height = 360, Fps = 15, Kbps = 500, KeyEvery = 2 * Fps;
     /// <summary>The corner's picture of what this person sends: at most a quarter of the picture's width, either way.</summary>
     public const int MineLongest = Width / 4;
+    /// <summary>In a group, the camera is taken at this size, and each size cut from it.</summary>
+    public const int GroupWidth = 960, GroupHeight = 540;
+    /// <summary>In a group, the rate of small and of large, in kbit/s.</summary>
+    public const int SmallKbps = 150, LargeKbps = 900;
+    /// <summary>A key picture is asked of a sender at most this often, for each size.</summary>
+    public static readonly TimeSpan KeyAskEvery = TimeSpan.FromSeconds(1);
+    /// <summary>A size of someone's that has not come for this long is let go.</summary>
+    public static readonly TimeSpan StreamGone = TimeSpan.FromSeconds(5);
+    /// <summary>A smaller size shows in place of a larger only once the larger has stopped this long.</summary>
+    public static readonly TimeSpan LargerFirst = TimeSpan.FromMilliseconds(500);
 
     private readonly Func<byte[], CancellationToken, Task> send;
     private readonly Func<int, int, CancellationToken, Task>? say;
+    private readonly GroupSend? group;
     private readonly Viewports viewports;
     private (int W, int H)? said;
     /// <summary>A boxed <see cref="Crop"/>, or null: written as pictures are made, read as they are drawn.</summary>
@@ -193,24 +232,55 @@ public sealed class CallVideo : IAsyncDisposable
     private readonly Task sending;
     private readonly Vp8Reassembler reassembler = new();
     private readonly object hearing = new();
+    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     private Vp8Decoder? decoder;
     private Picture? theirs, mine;
     private string? trouble;
     private volatile bool camera;
     private long sent, shown, pictures;
 
+    // A group's: those on it, the levels asked of them and said, the sizes
+    // asked of this window, key pictures wanted and to ask, and what came.
+    private readonly Faces faces = new();
+    private volatile IReadOnlyList<(string Voice, int Level)> levels = [];
+    private readonly Dictionary<string, int> levelsSaid = [];
+    private volatile bool askedSmall, askedLarge;
+    private readonly int[] keyWanted = new int[2];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Voice, int Size)> keysToAsk = new();
+    private readonly Dictionary<(string Voice, int Size), Incoming> incoming = [];
+    private readonly Dictionary<string, (int Size, TimeSpan At)> shownSize = [];
+    private readonly Dictionary<string, Picture> newest = [];
+    private readonly Dictionary<string, long[]> shownOf = [];
+    private bool decoderFailed;
+    private readonly long[] sentOf = new long[2];
+    private long keysAsked, keysMade;
+
+    private sealed class Incoming(Vp8Decoder decoder, TimeSpan now)
+    {
+        public readonly Vp8Decoder Decoder = decoder;
+        public readonly Vp8Reassembler Reassembler = new();
+        public ushort? Seq;
+        public TimeSpan? KeyAsked;
+        public TimeSpan Came = now;
+    }
+
     /// <param name="send">Sends one RTP packet as a `frame` line of the video format.</param>
     /// <param name="openCamera">Opens the camera, as this computer has it; throws if it cannot.</param>
     /// <param name="say">Says the shape of the window's viewport on the call's connection.</param>
+    /// <param name="group">On a group call, how its pictures, levels and key pictures are sent.</param>
     public CallVideo(Func<byte[], CancellationToken, Task> send, Func<ICamera> openCamera,
-        Func<int, int, CancellationToken, Task>? say = null, Viewports? viewports = null)
+        Func<int, int, CancellationToken, Task>? say = null, Viewports? viewports = null, GroupSend? group = null)
     {
         this.send = send;
         this.openCamera = openCamera;
         this.say = say;
+        this.group = group;
         this.viewports = viewports ?? new Viewports();
         sending = Task.Run(SendAsync);
     }
+
+    /// <summary>Whether it is a group call's.</summary>
+    public bool Group => group != null;
 
     /// <summary>Whether this person's camera is on, and sent.</summary>
     public bool Camera { get => camera; set => camera = value; }
@@ -220,11 +290,40 @@ public sealed class CallVideo : IAsyncDisposable
     public long Shown => Interlocked.Read(ref shown);
     public long Encoded => Interlocked.Read(ref pictures);
 
+    /// <summary>In a group: packets sent of small and of large, key pictures asked of others and made of this person's.</summary>
+    public long SentSmall => Interlocked.Read(ref sentOf[0]);
+    public long SentLarge => Interlocked.Read(ref sentOf[1]);
+    public long KeysAsked => Interlocked.Read(ref keysAsked);
+    public long KeysMade => Interlocked.Read(ref keysMade);
+
+    /// <summary>In a group: whether small and large of this person's are asked for.</summary>
+    public (bool Small, bool Large) Asked => (askedSmall, askedLarge);
+
+    /// <summary>In a group: the pictures shown of a voice, small and large.</summary>
+    public (long Small, long Large) ShownOf(string voice)
+    {
+        lock (hearing)
+        {
+            return shownOf.TryGetValue(voice, out var n) ? (n[0], n[1]) : (0, 0);
+        }
+    }
+
     /// <summary>Their newest picture, once: null if none came since last asked.</summary>
     public Picture? TakeTheirs() => Interlocked.Exchange(ref theirs, null);
 
     /// <summary>This person's newest picture, small, once; null if none since last asked.</summary>
     public Picture? TakeMine() => Interlocked.Exchange(ref mine, null);
+
+    /// <summary>In a group: the newest picture of each sender since last asked.</summary>
+    public Dictionary<string, Picture> TakePictures()
+    {
+        lock (newest)
+        {
+            var now = new Dictionary<string, Picture>(newest);
+            newest.Clear();
+            return now;
+        }
+    }
 
     /// <summary>
     /// Where the reticle goes on this person's picture, as a part of it: in a
@@ -233,7 +332,54 @@ public sealed class CallVideo : IAsyncDisposable
     public Crop? Reticle => reticle is Crop r ? r : null;
 
     /// <summary>A receiver's viewport, as the service gives it: <paramref name="from"/> is "" between two people.</summary>
-    public void HeardViewport(string from, long width, long height) => viewports.Heard(from, width, height);
+    public void HeardViewport(string from, long width, long height)
+    {
+        viewports.Heard(from, width, height);
+        if (group != null && from.Length > 0)
+        {
+            faces.Heard(from, clock.Elapsed);
+        }
+    }
+
+    /// <summary>In a group, 20 ms of <paramref name="voice"/>'s sound: sound comes only while someone speaks.</summary>
+    public void Spoke(string voice)
+    {
+        if (group != null && voice.Length > 0)
+        {
+            faces.Spoke(voice, 0.02, clock.Elapsed);
+        }
+    }
+
+    /// <summary>In a group, which sizes of this person's pictures are asked for, as the service says.</summary>
+    public void HeardAsked(bool small, bool large)
+    {
+        askedSmall = small;
+        askedLarge = large;
+    }
+
+    /// <summary>In a group, a key picture of this size is wanted of this person's.</summary>
+    public void HeardKey(int size)
+    {
+        if (size is Faces.Small or Faces.Large)
+        {
+            Volatile.Write(ref keyWanted[size - 1], 1);
+        }
+    }
+
+    /// <summary>Pins a face, or lets it go: a pinned face is large.</summary>
+    public void Pin(string voice) => faces.Pin(voice);
+
+    /// <summary>
+    /// In a group, the faces in a room <paramref name="width"/> by
+    /// <paramref name="height"/>: at most <paramref name="most"/>, small at most
+    /// on a <paramref name="metered"/> link. The levels it asks are said from it.
+    /// </summary>
+    public FacesLayout Lay(double width, double height, int most, bool metered)
+    {
+        var layout = faces.Layout(width, height, most, metered ? Faces.Small : Faces.Large, clock.Elapsed);
+        levels = layout.Levels();
+        return layout;
+    }
 
     /// <summary>
     /// Says the shape the window shows their picture in, when it starts to
@@ -287,23 +433,136 @@ public sealed class CallVideo : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Takes one RTP packet as the call's connection gives it: between two
+    /// people (no voice, no size) theirs; in a group, a picture of
+    /// <paramref name="from"/>'s at <paramref name="size"/>.
+    /// </summary>
+    public void Heard(string from, int size, byte[] packet)
+    {
+        if (group == null)
+        {
+            Heard(packet);
+        }
+        else if (from.Length > 0 && size is Faces.Small or Faces.Large)
+        {
+            HeardPicture(from, size, packet);
+        }
+    }
+
+    private void HeardPicture(string from, int size, byte[] packet)
+    {
+        lock (hearing)
+        {
+            if (stop.IsCancellationRequested)
+            {
+                return;
+            }
+            var now = clock.Elapsed;
+            faces.Heard(from, now);
+            foreach (var gone in incoming.Where(kv => now - kv.Value.Came >= StreamGone).Select(kv => kv.Key).ToList())
+            {
+                incoming[gone].Decoder.Dispose();
+                incoming.Remove(gone);
+            }
+            if (!incoming.TryGetValue((from, size), out var stream))
+            {
+                if (decoderFailed)
+                {
+                    return;
+                }
+                try
+                {
+                    stream = new Incoming(new Vp8Decoder(), now);
+                }
+                catch (Exception e) when (e is InvalidOperationException or DllNotFoundException)
+                {
+                    decoderFailed = true;
+                    return;
+                }
+                incoming[(from, size)] = stream;
+            }
+            stream.Came = now;
+            ushort? seq = packet.Length >= 12 ? (ushort)((packet[2] << 8) | packet[3]) : null;
+            var lost = stream.Seq is not { } last || (seq is { } q && Faces.LostBetween(last, q));
+            if (seq != null)
+            {
+                stream.Seq = seq;
+            }
+            if (lost && (stream.KeyAsked is not { } asked || now - asked >= KeyAskEvery))
+            {
+                stream.KeyAsked = now;
+                keysToAsk.Enqueue((from, size));
+            }
+            foreach (var frame in stream.Reassembler.Push(packet))
+            {
+                if (stream.Decoder.Decode(frame.Data) is not { } p)
+                {
+                    continue;
+                }
+                // A smaller size takes over from a larger one only once that stopped.
+                if (shownSize.TryGetValue(from, out var had) && size < had.Size && now - had.At < LargerFirst)
+                {
+                    continue;
+                }
+                shownSize[from] = (size, now);
+                lock (newest)
+                {
+                    newest[from] = p;
+                }
+                if (!shownOf.TryGetValue(from, out var n))
+                {
+                    shownOf[from] = n = new long[2];
+                }
+                n[size - 1] += 1;
+                Interlocked.Increment(ref shown);
+            }
+        }
+    }
+
+    /// <summary>In a group, the levels as they changed and key pictures to ask, said on the call's connection.</summary>
+    private async Task SayGroupWordsAsync()
+    {
+        foreach (var (voice, level) in Faces.ToSay(levelsSaid, levels))
+        {
+            await group!.Level(voice, level, stop.Token);
+        }
+        while (keysToAsk.TryDequeue(out var k))
+        {
+            await group!.Key(k.Voice, k.Size, stop.Token);
+            Interlocked.Increment(ref keysAsked);
+        }
+    }
+
     private async Task SendAsync()
     {
         ICamera? cam = null;
         Vp8Encoder? encoder = null;
         var packetizer = new Vp8Packetizer((uint)Random.Shared.Next());
-        var clock = Stopwatch.StartNew();
+        // In a group, each size its own stream, with its own numbers.
+        var encoders = new Vp8Encoder?[2];
+        var packetizers = new[] { new Vp8Packetizer((uint)Random.Shared.Next()), new Vp8Packetizer((uint)Random.Shared.Next()) };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / Fps));
         try
         {
             while (await tick.WaitForNextTickAsync(stop.Token))
             {
+                if (group != null)
+                {
+                    await SayGroupWordsAsync();
+                }
                 if (!camera)
                 {
                     cam?.Dispose();
                     cam = null;
                     encoder?.Dispose();
                     encoder = null;
+                    for (var i = 0; i < 2; i++)
+                    {
+                        encoders[i]?.Dispose();
+                        encoders[i] = null;
+                    }
                     Volatile.Write(ref mine, null);
                     continue;
                 }
@@ -313,7 +572,7 @@ public sealed class CallVideo : IAsyncDisposable
                     {
                         cam = openCamera();
                         // A new encoder begins with a key picture.
-                        encoder = new Vp8Encoder(Width, Height, Fps, Kbps, KeyEvery);
+                        encoder = group == null ? new Vp8Encoder(Width, Height, Fps, Kbps, KeyEvery) : null;
                     }
                     catch (Exception e) when (e is not OperationCanceledException)
                     {
@@ -328,6 +587,12 @@ public sealed class CallVideo : IAsyncDisposable
                 {
                     continue;
                 }
+                var stamp = (uint)(clock.Elapsed.TotalSeconds * Vp8Packetizer.ClockRate);
+                if (group != null)
+                {
+                    await SendPicturesAsync(picture, encoders, packetizers, stamp);
+                    continue;
+                }
                 var fitted = Pictures.Fit(picture, Width, Height);
                 Volatile.Write(ref mine, Mine(fitted, viewports));
                 reticle = viewports.Reticle(Width, Height);
@@ -336,7 +601,6 @@ public sealed class CallVideo : IAsyncDisposable
                     continue;
                 }
                 Interlocked.Increment(ref pictures);
-                var stamp = (uint)(clock.Elapsed.TotalSeconds * Vp8Packetizer.ClockRate);
                 foreach (var p in packetizer.Packets(made.Frame, stamp))
                 {
                     await send(p, stop.Token);
@@ -351,6 +615,65 @@ public sealed class CallVideo : IAsyncDisposable
         {
             cam?.Dispose();
             encoder?.Dispose();
+            foreach (var e in encoders)
+            {
+                e?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// In a group, one picture of the camera: each size asked for, cut to the
+    /// union of what its receivers keep, at its own size and in its own stream.
+    /// A stream started, or at a new shape, begins with a key picture of its own.
+    /// </summary>
+    private async Task SendPicturesAsync(Picture picture, Vp8Encoder?[] encoders, Vp8Packetizer[] packetizers, uint stamp)
+    {
+        var fitted = Pictures.Fit(picture, GroupWidth, GroupHeight);
+        Volatile.Write(ref mine, Mine(fitted, viewports));
+        reticle = viewports.Reticle(GroupWidth, GroupHeight);
+        var union = viewports.Union(GroupWidth, GroupHeight).In(GroupWidth, GroupHeight);
+        for (var i = 0; i < 2; i++)
+        {
+            var size = i + 1;
+            if (!(size == Faces.Small ? askedSmall : askedLarge))
+            {
+                encoders[i]?.Dispose();
+                encoders[i] = null;
+                continue;
+            }
+            var (w, h) = Faces.EncodedSize(size, union.W, union.H);
+            if (encoders[i] is not { } e || e.Width != w || e.Height != h)
+            {
+                encoders[i]?.Dispose();
+                encoders[i] = null;
+                try
+                {
+                    encoders[i] = new Vp8Encoder(w, h, Fps, size == Faces.Large ? LargeKbps : SmallKbps, KeyEvery);
+                }
+                catch (InvalidOperationException)
+                {
+                    Volatile.Write(ref trouble, Words.NoCamera);
+                    continue;
+                }
+                Volatile.Write(ref keyWanted[i], 0);
+            }
+            var key = Interlocked.Exchange(ref keyWanted[i], 0) == 1;
+            if (encoders[i]!.Encode(Pictures.ToI420(Pictures.Scaled(fitted, union, w, h)), key) is not { } made)
+            {
+                continue;
+            }
+            if (key)
+            {
+                Interlocked.Increment(ref keysMade);
+            }
+            Interlocked.Increment(ref pictures);
+            foreach (var p in packetizers[i].Packets(made.Frame, stamp))
+            {
+                await group!.Picture(p, size, stop.Token);
+                Interlocked.Increment(ref sent);
+                Interlocked.Increment(ref sentOf[i]);
+            }
         }
     }
 
@@ -370,6 +693,11 @@ public sealed class CallVideo : IAsyncDisposable
         {
             decoder?.Dispose();
             decoder = null;
+            foreach (var s in incoming.Values)
+            {
+                s.Decoder.Dispose();
+            }
+            incoming.Clear();
         }
     }
 }

@@ -208,6 +208,22 @@ def main():
               abs(tall[2] / tall[3] - 9 / 16) < 0.05)
         time.sleep(4)
         shot("video-3-both")
+        theirs = lambda: [e[3] for e in screen(boxes=True) if e[1] == "Their camera"][0]
+        on_corner = lambda pic, own: (abs(own[0] + own[2] + 14 - (pic[0] + pic[2])) <= 3
+                                      and abs(own[1] + own[3] + 14 - (pic[1] + pic[3])) <= 3)
+        check(f"the corner sits on the lower right corner of Sam's picture ({mine()} on {theirs()})",
+              on_corner(theirs(), mine()))
+        # Shown whole, Sam's picture has bars beside it: the corner moves onto the picture's own corner.
+        room = theirs()
+        drive.click(room[0] + room[2] // 2, room[1] + room[3] // 2)
+        whole = until(lambda: [b for b in [theirs()] if abs(b[2] / b[3] - 16 / 9) < 0.03 and b != room],
+                      "Sam's picture shown whole", 15)[0]
+        time.sleep(1)
+        check(f"shown whole, the corner sits on the picture's corner, inside the bars ({mine()} on {whole})",
+              on_corner(whole, mine()))
+        shot("video-4-whole")
+        drive.click(room[0] + room[2] // 2, room[1] + room[3] // 2)
+        until(lambda: theirs() == room, "Sam's picture filling the room again", 15)
         got = media.got
         act("invoke", "Camera")
         time.sleep(2)

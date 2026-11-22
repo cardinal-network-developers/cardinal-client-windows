@@ -45,6 +45,8 @@ public partial class MainWindow : Window
     private bool wholePicture;
     /// <summary>The shape of their newest picture, as it came.</summary>
     private (int W, int H)? theirShape;
+    /// <summary>The size of this person's newest corner picture, while their camera is on.</summary>
+    private (int W, int H)? mineSize;
 
     public MainWindow()
     {
@@ -293,6 +295,10 @@ public partial class MainWindow : Window
                 listening.Start();
                 if (sound.Video != null)
                 {
+                    // In a group, the faces take the clicks, each its own.
+                    FacesRoom.Visibility = sound.Video.Group ? Visibility.Visible : Visibility.Collapsed;
+                    TheirCameraOff.Text = sound.Video.Group ? "Nobody's camera is on" : "Their camera is off";
+                    TheirVideoRoom.ToolTip = sound.Video.Group ? null : "Click to see the whole picture, or to fill this again";
                     theirsLast = DateTime.MinValue;
                     drawing.Start();
                     await SayViewportAsync();
@@ -320,6 +326,8 @@ public partial class MainWindow : Window
         MyVideo.Source = null;
         MyVideoShown.Visibility = Visibility.Collapsed;
         Reticle.Visibility = Visibility.Collapsed;
+        ClearFaces();
+        mineSize = null;
         wholePicture = false;
         TheirVideo.Stretch = Stretch.UniformToFill;
         theirShape = null;
@@ -756,13 +764,57 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Their newest picture in place, this person's in the corner, and what went wrong.</summary>
+    /// <summary>
+    /// Their newest picture in place, or in a group each face; this person's
+    /// on the corner of the picture as drawn; and what went wrong.
+    /// </summary>
     private void DrawVideo()
     {
         if (sound?.Video is not { } video)
         {
             return;
         }
+        var room = new Box(0, 0, TheirVideoRoom.ActualWidth, TheirVideoRoom.ActualHeight);
+        Box on;
+        if (video.Group)
+        {
+            on = DrawFaces(video) ?? room;
+        }
+        else
+        {
+            DrawTheirs(video);
+            // Shown whole, their picture takes the part of the room its shape
+            // fills, with the window's own background either side.
+            on = wholePicture && TheirVideo.Visibility == Visibility.Visible && theirShape is { } s
+                ? Faces.Contained(s.W, s.H, room.W, room.H)
+                : room;
+        }
+        if (video.TakeMine() is { } m)
+        {
+            Draw(ref mine, m);
+            MyVideo.Source = mine;
+            mineSize = (m.Width, m.Height);
+            MyVideoShown.Visibility = model.Page == CorePage.Call ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else if (!video.Camera)
+        {
+            MyVideoShown.Visibility = Visibility.Collapsed;
+        }
+        if (mineSize is { } size)
+        {
+            ShowMine(size.W, size.H, video.Reticle, on);
+        }
+        if (video.TakeTrouble() is { } trouble)
+        {
+            CameraButton.IsChecked = false;
+            cameraTrouble = trouble;
+            CallTrouble.Text = sound.Trouble ?? trouble;
+        }
+    }
+
+    /// <summary>Between two, their newest picture, filling the room or whole.</summary>
+    private void DrawTheirs(CallVideo video)
+    {
         if (video.TakeTheirs() is { } t)
         {
             var shape = (t.Width, t.Height);
@@ -793,38 +845,33 @@ public partial class MainWindow : Window
             TheirVideo.Visibility = Visibility.Collapsed;
             TheirCameraOff.Visibility = Visibility.Visible;
         }
-        if (video.TakeMine() is { } m)
-        {
-            Draw(ref mine, m);
-            MyVideo.Source = mine;
-            ShowMine(m.Width, m.Height, video.Reticle);
-            MyVideoShown.Visibility = model.Page == CorePage.Call ? Visibility.Visible : Visibility.Collapsed;
-        }
-        else if (!video.Camera)
-        {
-            MyVideoShown.Visibility = Visibility.Collapsed;
-        }
-        if (video.TakeTrouble() is { } trouble)
-        {
-            CameraButton.IsChecked = false;
-            cameraTrouble = trouble;
-            CallTrouble.Text = sound.Trouble ?? trouble;
-        }
     }
 
-    /// <summary>The corner's picture at its shape, rounded, and the reticle in it where there is one.</summary>
-    private void ShowMine(int width, int height, Crop? reticle)
+    /// <summary>
+    /// The self-view: the corner's picture at its shape, at most a third of the
+    /// picture it sits on each way, rounded, on that picture's lower right
+    /// corner, and the reticle in it where there is one.
+    /// </summary>
+    private void ShowMine(int width, int height, Crop? reticle, Box on)
     {
-        if (MyVideo.Width != width || MyVideo.Height != height)
+        var scale = Math.Min(1, Math.Min(on.W / 3 / width, on.H / 3 / height));
+        double w = Math.Max(16, Math.Round(width * scale)), h = Math.Max(9, Math.Round(height * scale));
+        if (MyVideo.Width != w || MyVideo.Height != h)
         {
-            MyVideo.Width = width;
-            MyVideo.Height = height;
-            MyVideoClip.Clip = new RectangleGeometry(new Rect(0, 0, width, height), 10, 10);
+            MyVideo.Width = w;
+            MyVideo.Height = h;
+            MyVideoClip.Clip = new RectangleGeometry(new Rect(0, 0, w, h), 10, 10);
+        }
+        var (x, y) = Faces.SelfViewAt(on, w, h);
+        var at = new Thickness(Math.Round(x), Math.Round(y), 0, 0);
+        if (MyVideoShown.Margin != at)
+        {
+            MyVideoShown.Margin = at;
         }
         if (reticle is { } r)
         {
-            Reticle.Width = Math.Max(4, width * r.Width - 2);
-            Reticle.Height = Math.Max(4, height * r.Height - 2);
+            Reticle.Width = Math.Max(4, w * r.Width - 2);
+            Reticle.Height = Math.Max(4, h * r.Height - 2);
             Reticle.Visibility = Visibility.Visible;
         }
         else
@@ -849,6 +896,11 @@ public partial class MainWindow : Window
     /// <summary>A click on their picture: the whole of it, or filling its room again.</summary>
     private async void OnWholePicture(object sender, MouseButtonEventArgs e)
     {
+        // In a group, a click is a face's.
+        if (sound?.Video is { Group: true })
+        {
+            return;
+        }
         wholePicture = !wholePicture;
         TheirVideo.Stretch = wholePicture ? Stretch.Uniform : Stretch.UniformToFill;
         await SayViewportAsync();
@@ -860,7 +912,8 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task SayViewportAsync()
     {
-        if (sound?.Video is not { } video || !model.CallHasVideo)
+        // In a group, the shape said is the largest face's, as the faces are drawn.
+        if (sound?.Video is not { } video || !model.CallHasVideo || video.Group)
         {
             return;
         }

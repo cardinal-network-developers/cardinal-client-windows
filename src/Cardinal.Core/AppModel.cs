@@ -385,13 +385,27 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>
     /// Whether this computer can do video calls (VP8 here): its calls then
-    /// offer and take video as well as voice. Calls in a group are voice only.
+    /// offer and take video as well as voice; on a group's call, every window
+    /// that can show video does (basics/video.md, "Groups").
     /// </summary>
     public bool VideoHere { get; set; }
 
-    /// <summary>Whether the call, live, carries video: both ends took it (core proposals/video.md).</summary>
+    /// <summary>
+    /// Whether the call, live, carries video: between two, both ends took it
+    /// (core proposals/video.md); in a group, wherever this computer can.
+    /// </summary>
     public bool CallHasVideo { get => callHasVideo; private set => Set(ref callHasVideo, value); }
     private bool callHasVideo;
+
+    /// <summary>
+    /// On a group call, whose each voice heard on it is, by the voice as hex
+    /// (`call`'s `voices`): only a voice whose device the service found in a
+    /// member's log is named.
+    /// </summary>
+    public IReadOnlyDictionary<string, CallVoice> CallVoices { get; private set; } = new Dictionary<string, CallVoice>();
+
+    /// <summary>Whether the service says this device's link is metered: a group's faces are then asked for small at most.</summary>
+    public bool Metered { get; private set; }
     public bool Looking { get => looking; set => looking = value; }
 
     /// <summary>Whose service this is, as of the last look.</summary>
@@ -705,6 +719,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             Sync = Words.Sync(status);
             NotSaved = Words.NotSaved(status);
             Network = Network.From(status["network"]);
+            Metered = Guardians.True(status["conditions"]?["metered"]);
             await LookForNewDevicesAsync(status);
             if (Page is Page.Away or Page.Setup or Page.Refused)
             {
@@ -986,8 +1001,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // Said before the call goes live, so that its sound starts as a group's.
         CallInGroup = call["group"] != null;
         // And whether it has video, so that its video starts with its sound.
-        CallHasVideo = state == "live" && !CallInGroup
-            && call["taken"] is JsonArray taken && taken.Any(f => f?.GetValue<string>() == Formats.VideoHex);
+        CallHasVideo = state == "live" && (CallInGroup
+            ? VideoHere
+            : call["taken"] is JsonArray taken && taken.Any(f => f?.GetValue<string>() == Formats.VideoHex));
+        CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
         // The service counts the devices this one links with; this person is on it too.

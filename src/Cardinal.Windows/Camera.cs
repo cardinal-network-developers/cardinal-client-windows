@@ -28,12 +28,16 @@ public sealed class Camera : ICamera
 
     public static bool Test => Environment.GetEnvironmentVariable("CARDINAL_UI_CAMERA") == "test";
 
-    /// <summary>Opens the camera; throws if there is none, or Windows' privacy settings keep it.</summary>
-    public static ICamera Open()
+    /// <summary>
+    /// Opens the camera; throws if there is none, or Windows' privacy settings
+    /// keep it. The test picture is made at the size given: a group's call
+    /// takes its camera larger, to cut two sizes from.
+    /// </summary>
+    public static ICamera Open(int width = CallVideo.Width, int height = CallVideo.Height)
     {
         if (Test)
         {
-            return new TestCamera();
+            return new TestCamera(width, height);
         }
         // On the call's sending thread, which waits for it.
         return OpenAsync().GetAwaiter().GetResult();

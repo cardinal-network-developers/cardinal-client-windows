@@ -104,20 +104,44 @@ reply is. `watch` and `call-media` are answered before their events and
 frames, so a call's sound starts only once the service says a call is under
 way.
 
-A call with video (between two people; a group's call is voice) shows their
-picture in a room that grows with the window, filled: the middle kept at the
-room's shape (basics/video.md, viewports), with no bars. A click on it shows
-the whole picture, with the window's own background either side, and again
-fills. The window says the room's shape on `call-media` (`{0: 3, 1: width,
-2: height}`) when the video starts and whenever it changes; showing the
-whole picture, the picture's own shape. The corner's picture of this
-person's camera, rounded and shadowed, is what those who see it keep of it,
-all together (the union of their crops), the whole of it until one says;
-with two receivers or more a thin yellow line in it marks what everyone
-keeps (the intersection), which no Windows call has yet. A viewport not
-given again for twelve seconds is forgotten. The whole picture is still what
-is encoded: cutting it first would start a new encoder, and a key picture,
-each time a receiver turned or resized.
+A call with video between two people shows their picture in a room that
+grows with the window, filled: the middle kept at the room's shape
+(basics/video.md, viewports), with no bars. A click on it shows the whole
+picture, with the window's own background either side, and again fills. The
+window says the room's shape on `call-media` (`{0: 3, 1: width, 2: height}`)
+when the video starts and whenever it changes; showing the whole picture,
+the picture's own shape. The corner's picture of this person's camera,
+rounded and shadowed, sits on the lower right corner of the picture as it is
+drawn (the room, or shown whole, the picture inside its bars), and is what
+those who see it keep of it, all together (the union of their crops), the
+whole of it until one says. A viewport not given again for twelve seconds is
+forgotten. The whole picture is still what is encoded: cutting it first
+would start a new encoder, and a key picture, each time a receiver turned or
+resized.
+
+On a group's call, every window that can show video does (basics/video.md,
+"Groups"). Those on the call are learned from their sound, viewports and
+pictures, and each face is named as the service names its voice (`call`'s
+`voices`), with their picture as a contact, or their initial, until theirs
+comes; a voice the service has not named is "Someone on the call". The one
+speaking most of late is large, asked for large; the others small along the
+bottom, asked for small, the latest to speak first; when nobody has the
+floor, a grid, each face asked for large when drawn at least 480 wide. A
+click on a face pins it, always large, until clicked again. The window shows
+up to six (`CARDINAL_UI_FACES` for tests); the rest, and those not heard from
+for fifteen seconds, are asked for none; where the service says the link is
+metered, small at most. Levels are said as they change (`{0: 4, 1: level, 3:
+from}`), none to one asked before, and the viewport said is the largest
+face's shape. Each size asked of this window (`{0: 5, 1: small, 2: large}`)
+is encoded apart, each its own RTP stream: the camera taken at 960x540, cut
+to the union of the receivers' viewports, and scaled to about 320 wide for
+small and 960 for large; a key picture asked for (`{0: 6, 4: size}`) is made
+next. Coming in, each sender's size has its own decoder; a key picture is
+asked (`{0: 6, 3: from, 4: size}`) when a size starts or a packet of it is
+lost, at most once a second; a smaller size shows in place of a larger only
+once the larger stopped. The self-view sits on the large face's corner, or
+in a grid the lowest right one, with a thin yellow line around what all its
+receivers keep (the intersection) where there are two or more.
 
 Guardians are on Your devices (D77-D80), drawn from what the service says.
 A person asks contacts they trust to be guardians (`guardians-ask`); each
@@ -283,5 +307,12 @@ moved on, with OK; taken out, Band has ended there. `DRIVE_ONLY=writing`, `succe
 so every connection starts from it: Sam's new device makes the invitation, which the window takes
 up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;
 the window's own invitation for a guardian there is checked as shown. Given `Cardinal.msi`, it installs that and drives the installed one.
+`scripts/video.py` drives a call with video with Sam, whose side is his
+service's `call-media` sending GStreamer's test picture; `scripts/group_video.py`
+a group's call with Ana, Bo and Cy, each sending test pictures at both sizes
+and a test tone as their voice, and saying which faces the window asks large
+or small, the self-view on the large face's corner with the reticle, a face
+pinned, and a grid again. The window's camera is its test picture
+(`CARDINAL_UI_CAMERA=test`): no camera or microphone is opened.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.

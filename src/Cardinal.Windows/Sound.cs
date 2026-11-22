@@ -44,7 +44,11 @@ public sealed class Sound : IAsyncDisposable
         this.line = line;
         if (video)
         {
-            Video = new CallVideo(line.SendVideoAsync, Camera.Open, line.SendViewportAsync);
+            // In a group, each size asked of this window is its own stream (basics/video.md, "Groups").
+            Video = group
+                ? new CallVideo(line.SendVideoAsync, () => Camera.Open(CallVideo.GroupWidth, CallVideo.GroupHeight),
+                    line.SendViewportAsync, group: new GroupSend(line.SendPictureAsync, line.SendLevelAsync, line.SendKeyAsync))
+                : new CallVideo(line.SendVideoAsync, () => Camera.Open(), line.SendViewportAsync);
         }
         // Either can fail without the other: a call with no speakers can
         // still be heard.
@@ -139,8 +143,20 @@ public sealed class Sound : IAsyncDisposable
     {
         try
         {
-            await line.ListenAsync(mixer.Add, stop.Token, Video == null ? null : Video.Heard,
-                Video == null ? null : Video.HeardViewport);
+            var video = Video;
+            await line.ListenAsync(new MediaHeard
+            {
+                // In a group, sound comes only while someone speaks: who speaks most is shown large.
+                Sound = video == null ? mixer.Add : (from, pcm) =>
+                {
+                    mixer.Add(from, pcm);
+                    video.Spoke(from);
+                },
+                Video = video == null ? null : video.Heard,
+                Viewport = video == null ? null : video.HeardViewport,
+                Asked = video == null ? null : video.HeardAsked,
+                Key = video == null ? null : video.HeardKey,
+            }, stop.Token);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException)
         {

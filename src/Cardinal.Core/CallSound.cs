@@ -312,6 +312,21 @@ public sealed class Mixer
     }
 }
 
+/// <summary>What a window is handed of a call's connection (<see cref="CallLine.ListenAsync(MediaHeard, CancellationToken)"/>).</summary>
+public sealed class MediaHeard
+{
+    /// <summary>20 ms of sound, with whose voice it is: "" between two people.</summary>
+    public Action<string, short[]>? Sound { get; init; }
+    /// <summary>An RTP packet of the video format, with whose and its size: 0 between two people, else 1 small or 2 large.</summary>
+    public Action<string, int, byte[]>? Video { get; init; }
+    /// <summary>A receiver's viewport, with whose it is.</summary>
+    public Action<string, long, long>? Viewport { get; init; }
+    /// <summary>In a group, whether small and large of this window's pictures are asked for.</summary>
+    public Action<bool, bool>? Asked { get; init; }
+    /// <summary>In a group, a key picture of that size is wanted of this window's pictures.</summary>
+    public Action<int>? Key { get; init; }
+}
+
 /// <summary>
 /// A call's sound on the wire, the same as every client: a four-byte sequence
 /// number and an Opus packet of 20 ms at 48 kHz, mono. Sound devices are left
@@ -389,6 +404,21 @@ public sealed class CallLine : IAsyncDisposable
         WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
             .With(Interface.FrameFormat, Formats.VideoName), ct);
 
+    /// <summary>In a group, one RTP packet of a picture of this <paramref name="size"/> (1 small, 2 large).</summary>
+    public Task SendPictureAsync(byte[] packet, int size, CancellationToken ct = default) =>
+        WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
+            .With(Interface.FrameFormat, Formats.VideoName).With(Interface.FrameSize, size), ct);
+
+    /// <summary>In a group, the level asked of a sender, by its voice as hex: 0 none, 1 small, 2 large.</summary>
+    public Task SendLevelAsync(string voice, int level, CancellationToken ct = default) =>
+        WriteAsync(new Value.Record().With(0, Interface.Level).With(Interface.LevelLevel, level)
+            .With(Interface.FrameFrom, Convert.FromHexString(voice)), ct);
+
+    /// <summary>In a group, a key picture of that size asked of a sender.</summary>
+    public Task SendKeyAsync(string voice, int size, CancellationToken ct = default) =>
+        WriteAsync(new Value.Record().With(0, Interface.Key).With(Interface.FrameFrom, Convert.FromHexString(voice))
+            .With(Interface.FrameSize, size), ct);
+
     /// <summary>Says the shape of the area the window shows their video in, as width and height.</summary>
     public Task SendViewportAsync(int width, int height, CancellationToken ct = default) =>
         WriteAsync(new Value.Record().With(0, Interface.Viewport).With(Interface.ViewportWidth, width)
@@ -425,9 +455,26 @@ public sealed class CallLine : IAsyncDisposable
     /// voice it is, until the call goes: in a call between two people there is
     /// one voice, and it is "".
     /// </summary>
-    public async Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null,
-        Action<string, long, long>? viewport = null)
+    public Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null,
+        Action<string, long, long>? viewport = null) =>
+        ListenAsync(new MediaHeard
+        {
+            Sound = heard,
+            Video = video == null ? null : (_, _, packet) => video(packet),
+            Viewport = viewport,
+        }, ct);
+
+    /// <summary>
+    /// Hands what comes on the call's connection to <paramref name="to"/>, until
+    /// the call goes: sound with whose voice it is, pictures with whose and their
+    /// size (0 between two people), viewports, and in a group the sizes asked of
+    /// this window and key pictures asked of it.
+    /// </summary>
+    public async Task ListenAsync(MediaHeard to, CancellationToken ct = default)
     {
+        var heard = to.Sound ?? ((_, _) => { });
+        var video = to.Video;
+        var viewport = to.Viewport;
         while (await stream.ReceiveAsync(ct) is { } message)
         {
             Value.Record said;
@@ -454,7 +501,22 @@ public sealed class CallLine : IAsyncDisposable
                 if (video != null && said[Interface.FrameData] is Value.Bytes packet
                     && said[Interface.FrameFormat] is Value.Bytes format && format.B.AsSpan().SequenceEqual(Formats.VideoName))
                 {
-                    video(packet.B);
+                    var size = said[Interface.FrameSize] is Value.Int { N: >= 0 and <= 2 } z ? (int)z.N : 0;
+                    video(said[Interface.FrameFrom] is Value.Bytes v ? Convert.ToHexStringLower(v.B) : "", size, packet.B);
+                }
+                continue;
+            }
+            if (kind == Interface.Asked)
+            {
+                to.Asked?.Invoke(said[Interface.AskedSmall] is Value.Int { N: 1 }, said[Interface.AskedLarge] is Value.Int { N: 1 });
+                continue;
+            }
+            if (kind == Interface.Key)
+            {
+                // Without `from`, a key picture asked of this window's own.
+                if (said[Interface.FrameFrom] == null && said[Interface.FrameSize] is Value.Int { N: 1 or 2 } k)
+                {
+                    to.Key?.Invoke((int)k.N);
                 }
                 continue;
             }
