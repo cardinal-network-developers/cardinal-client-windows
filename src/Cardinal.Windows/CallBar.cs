@@ -181,12 +181,24 @@ public partial class MainWindow
         return barOut ? new Box(x, rowTop, CallBar.ActualWidth, CallBar.ActualHeight) : null;
     }
 
-    private async void OnAnswerWithVoice(object sender, RoutedEventArgs e) => await model.AnswerAsync(video: false);
-
-    /// <summary>Show video, Show on the quiet line, or Hide video: the others' video, as the person chose.</summary>
+    /// <summary>
+    /// Show video, Show on the quiet line, or Hide video: the others' video,
+    /// as the person chose. Between two the window answers again, so that
+    /// theirs is sent here or stops; if the service does not take that, it
+    /// stays as it was and says why.
+    /// </summary>
     private async void OnShowVideo(object sender, RoutedEventArgs e)
     {
-        videoShown = !videoShown || sender == SharingShow;
+        var show = !videoShown || sender == SharingShow;
+        if (show == videoShown)
+        {
+            return;
+        }
+        if (sound?.Video is { Group: false } && !await model.TakeVideoAsync(show))
+        {
+            return;
+        }
+        videoShown = show;
         VideoButton.Content = videoShown ? Words.HideVideo : Words.ShowVideo;
         VideoButton.ToolTip = videoShown ? "Stop showing the others' video" : "See the others' video on this call";
         if (sound?.Video is { } video)
@@ -216,18 +228,22 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The quiet line, while video is not shown: who is sharing theirs, as
-    /// pictures of theirs come; on a group's call with nobody known to, that
-    /// video on it is not shown. Gone once shown.
+    /// The quiet line, while video is not shown: between two, that theirs is
+    /// hidden, since nothing of it comes to say whether their camera is on;
+    /// in a group, who is sharing theirs, as pictures of theirs come, or with
+    /// nobody known to, that video on it is not shown. Gone once shown.
     /// </summary>
     private void ShowSharing(CallVideo video)
     {
         var text = "";
-        if (!video.Showing)
+        if (!video.Showing && !video.Group)
         {
-            var names = video.SharingUnseen()
-                .Select(v => v.Length == 0 ? model.CallName : CallVoice.NameOf(model.CallVoices, v)).ToList();
-            text = names.Count > 0 ? Words.SharingVideo(names) : video.Group ? Words.GroupVideoNotShown : "";
+            text = Words.VideoHidden(model.CallName);
+        }
+        else if (!video.Showing)
+        {
+            var names = video.SharingUnseen().Select(v => CallVoice.NameOf(model.CallVoices, v)).ToList();
+            text = names.Count > 0 ? Words.SharingVideo(names) : Words.GroupVideoNotShown;
         }
         if (SharingText.Text != text)
         {

@@ -295,7 +295,7 @@ public class Vp8Test
             Interlocked.Increment(ref packets);
             other!.Heard(p);
             return Task.CompletedTask;
-        }, () => new TestCamera());
+        }, () => new TestCamera()) { TheyTake = true };
         other = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"))
         {
             // The person said yes to seeing it.
@@ -448,15 +448,11 @@ public class FormatsAskedTest
         new(new ServiceLink(_ => throw new IOException("no service"))) { VideoHere = video };
 
     [Fact]
-    public void A_call_answered_or_started_with_video_here_names_voice_and_video()
+    public void A_call_started_with_video_here_offers_voice_and_video()
     {
-        // An answer that names nothing takes voice only (node 69f8738), so the
-        // answer names both as the start does.
-        foreach (var cmd in new[] { "call-start", "call-answer" })
-        {
-            var r = App(true).WithFormats(Request.Make(cmd), group: false);
-            Assert.Equal("""["voice 1","video vp8 1"]""", r["format_names"]!.ToJsonString());
-        }
+        // Answered, it takes voice alone (ConsentTest), until Show video.
+        var r = App(true).WithFormats(Request.Make("call-start"), group: false);
+        Assert.Equal("""["voice 1","video vp8 1"]""", r["format_names"]!.ToJsonString());
     }
 
     [Fact]

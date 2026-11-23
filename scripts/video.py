@@ -9,10 +9,15 @@ Viewports (basics/video.md): the window says the shape of the room it shows
 Sam's picture in, and fills it, cropped, with no bars; told Sam's (a phone
 held upright, 9:16), its corner picture is cut to it.
 
-Seeing video is the person's choice each call: the call rings as video,
-answered it shows nothing of Sam's until Show, with a quiet line saying Sam
-is sharing; Hide video goes back; Answer with voice takes voice alone. The
-buttons are one compact row on the picture, fading after four seconds.
+Seeing video is the person's choice each call (basics/video.md, "Turning it
+off"): the call rings as video, and Answer takes voice alone, so Sam's
+service sends the window none of Sam's video, which is measured on both
+services (contact-status bytes, Sam's sent and the window's received) before
+Show; Show on the quiet line "Video from Sam is hidden. Show?" answers again
+taking video, and it comes; Hide video answers again with voice, and it
+stops. The window's own camera, turned on, goes to Sam only once Sam's side
+takes video (they_take). The buttons are one compact row on the picture,
+fading after four seconds.
 
 The aspect check: Sam sends a white circle on a picture 208x360, as a phone
 cropping its camera does, and the circle is measured on the VM's screen, in
@@ -44,6 +49,10 @@ import wire
 from drive import Person, act, check, ps, results, says, screen, shot, until
 
 VIDEO = "5f9a87a001479485126e0c7c2b6dd8f2efbd5ffafb72960cdd48f021f9142df4"
+# Noise, for the consent check: as many bytes as the rate allows.
+SNOW = ("videotestsrc is-live=true pattern=snow ! video/x-raw,width=640,height=360,framerate=15/1 ! "
+        "vp8enc deadline=1 cpu-used=8 target-bitrate=500000 keyframe-max-dist=30 ! "
+        "rtpvp8pay mtu=1000 pt=96 ! rtpstreampay ! fdsink fd=1")
 SEND = ("videotestsrc is-live=true pattern=smpte ! video/x-raw,width=640,height=360,framerate=15/1 ! "
         "vp8enc deadline=1 cpu-used=8 target-bitrate=500000 keyframe-max-dist=30 ! "
         "rtpvp8pay mtu=1000 pt=96 ! rtpstreampay ! fdsink fd=1")
@@ -253,6 +262,7 @@ def circle_on_screen(name, what, skip_mine=True):
 
 
 RATIOS = []
+CONSENT = {}
 # A point of the desktop off the window, wide or tall.
 AWAY = (1255, 420)
 WIDE, TALL = ("1120x720", "80,20"), ("720x750", "280,0")
@@ -260,9 +270,23 @@ WIDE, TALL = ("1120x720", "80,20"), ("720x750", "280,0")
 
 def show_if_asked():
     """Show on the quiet line, where the window asks (a window from before consent shows at once)."""
-    if drive.says("Show video") or drive.says("is sharing video"):
-        until(lambda: drive.says("is sharing video"), "the quiet line", 20)
+    if drive.says("Show video") or drive.says("is sharing video") or drive.says("is hidden"):
+        until(lambda: drive.says("is sharing video") or drive.says("is hidden"), "the quiet line", 20)
         act("invoke", "Show")
+
+
+def session_bytes(ask, who, key):
+    """What a service's sessions with `who` carried, `bytes_sent` or `bytes_received`, all devices together."""
+    return sum(d.get(key) or 0 for d in ask({"cmd": "contact-status", "who": who}).get("devices") or [])
+
+
+def rates(sam, them, me, secs=6):
+    """Bytes a second, measured on the services: what Sam's sends the window,
+    and what the window's receives from Sam."""
+    t0, a0, b0 = time.time(), session_bytes(sam.ask, them, "bytes_sent"), session_bytes(drive.win_ask, me, "bytes_received")
+    time.sleep(secs)
+    t1, a1, b1 = time.time(), session_bytes(sam.ask, them, "bytes_sent"), session_bytes(drive.win_ask, me, "bytes_received")
+    return (a1 - a0) / (t1 - t0), (b1 - b0) / (t1 - t0)
 
 
 def circle_round():
@@ -333,55 +357,55 @@ def main():
             print("ratios:", RATIOS, flush=True)
             return finish()
 
-        # Answered with voice: voice alone, no picture either way.
+        # Strict consent: Answer takes voice alone, so none of Sam's video is sent to the window.
         sam.ask({"cmd": "call-start", "who": them, "format_names": ["voice 1", "video vp8 1"]})
-        until(lambda: says("Answer with voice"), "the window rings with video", 30)
-        check("a video call rings as one, with Answer with voice beside Answer",
-              bool(says("Is calling you with video")) and bool(says("Answer")))
-        act("invoke", "Answer with voice")
-        until(lambda: call().get("state") == "live", "live at Sam's", 30)
-        c = call()
-        check(f"answered with voice, the call takes voice only ({len(c.get('taken') or [])} of "
-              f"{len(c.get('offered') or [])})", VIDEO not in (c.get("taken") or []) and c.get("taken"))
-        media = Media(sam, Path(root) / "voice-only.rtp")
-        media.send_video()
-        time.sleep(5)
-        check("with voice only there is no Camera, nothing shown and nothing asked",
-              not says("Camera") and not says("is sharing video") and not element("Their camera"))
-        media.close()
-        media = None
-        sam.ask({"cmd": "call-end"})
-        until(lambda: not says("End call"), "the voice call gone", 20)
-
-        sam.ask({"cmd": "call-start", "who": them, "format_names": ["voice 1", "video vp8 1"]})
-        until(lambda: says("Answer with voice"), "the window rings", 30)
+        until(lambda: says("Is calling you with video"), "the window rings with video", 30)
+        check("a video call rings as one, with Answer and no Answer with voice",
+              bool(says("Answer")) and not says("Answer with voice"))
         act("invoke", "Answer")
         until(lambda: call().get("state") == "live", "live at Sam's", 30)
         c = call()
-        check(f"the window's answer takes voice and video ({len(c.get('taken') or [])})",
-              c.get("taken") == c.get("offered") and VIDEO in (c.get("taken") or []))
+        check(f"answered, the window takes voice only (Sam's they_take {len(c.get('they_take') or [])} of "
+              f"{len(c.get('offered') or [])}, taken {len(c.get('taken') or [])})",
+              c.get("they_take") and VIDEO not in c["they_take"] and VIDEO not in (c.get("taken") or []))
         until(lambda: says("Camera"), "the Camera button", 15)
         check("the call shows a Camera button, Show video, and room for their picture",
-              bool(says("Camera")) and bool(says("Show video")) and bool(says("Their camera is off")))
+              bool(says("Camera")) and bool(says("Show video")) and bool(says("Video is not shown")))
         cam = next((v for k, n, v in screen() if n == "Camera" and k == "Button"), None)
         check(f"answered, the window's own camera is off ({cam})", cam == "Off")
-        shot("video-1-live")
+        me = next(c["name"] for c in drive.win_ask({"cmd": "contacts"})["contacts"])
 
         keep = Path(root) / "from-windows.rtp"
         media = Media(sam, keep)
-        # Sam's picture: a phone's, cropped to 208x360, a white circle on dark blue.
-        media.send_video(CIRCLE.format(png=png))
-        line = until(lambda: says("Sam is sharing video. Show?"), "the quiet line", 30)
+        media.send_video(SNOW)
+        line = until(lambda: says("Video from Sam is hidden. Show?"), "the quiet line", 30)
         time.sleep(3)
-        check(f"Sam sharing, the window asks quietly and shows nothing ({line[0][1]})",
+        shot("video-1-live")
+        before = rates(sam, them, me)
+        print(f"consent: before Show video, Sam's service sends {before[0]:.0f} B/s, the window's receives "
+              f"{before[1]:.0f} B/s; Sam's camera {media.sent} packets", flush=True)
+        check(f"before Show video, no video goes: Sam's service sends {before[0]:.0f} B/s and the window's "
+              f"receives {before[1]:.0f} B/s of Sam's {media.sent} packets",
+              media.sent > 100 and before[0] < 8000 and before[1] < 8000)
+        check(f"the window asks quietly and shows nothing ({line[0][1]})",
               not element("Their camera", "Image") and bool(says("Video is not shown")))
         check(f"nor does it say a viewport before yes ({media.viewports})", not media.viewports)
         shot("video-2-asked")
         act("invoke", "Show")
+        until(lambda: VIDEO in (call().get("they_take") or []), "Sam's side told the window takes video", 20)
+        check("Show answers again: Sam's side is told the window takes video", True)
         until(lambda: element("Their camera", "Image"), "their picture shown", 30)
+        after = rates(sam, them, me)
+        print(f"consent: after Show video, Sam's service sends {after[0]:.0f} B/s, the window's receives "
+              f"{after[1]:.0f} B/s", flush=True)
+        check(f"after Show video it comes: {after[0]:.0f} B/s sent, {after[1]:.0f} B/s received",
+              after[0] > 25000 and after[1] > 25000 and after[0] > 5 * before[0] and after[1] > 5 * before[1])
+        CONSENT.update(before=[round(x) for x in before], after=[round(x) for x in after])
         check(f"Show, and Sam's picture is shown ({media.sent} packets sent)",
-              not says("is sharing video") and bool(says("Hide video")))
-        time.sleep(3)
+              not says("is hidden") and bool(says("Hide video")))
+        # Sam's picture: a phone's, cropped to 208x360, a white circle on dark blue.
+        media.send_video(CIRCLE.format(png=png))
+        time.sleep(5)
         shot("video-3-sams-picture")
         check("no video comes from the window while its camera is off", media.got == 0)
         vp = until(lambda: media.viewports, "the window's viewport at Sam's", 20)[-1]
@@ -426,11 +450,15 @@ def main():
         # The aspect check: a phone's cropped 208x360, its circle round however drawn.
         circle_round()
 
+        # The window's camera on, Sam taking voice alone: shown in its corner, not sent.
         act("invoke", "Camera")
-        until(lambda: media.got > 50, "the window's camera at Sam's", 30)
-        check("the window's camera goes out once turned on", True)
         until(lambda: says("Your camera"), "the preview", 10)
-        check("the window shows what it sends, in a corner", True)
+        time.sleep(4)
+        check(f"turned on while Sam takes no video, the camera shows in a corner and goes nowhere "
+              f"({media.got} packets at Sam's)", media.got == 0)
+        sam.ask({"cmd": "call-answer", "format_names": ["voice 1", "video vp8 1"]})
+        until(lambda: media.got > 50, "the window's camera at Sam's", 30)
+        check("Sam's side takes video: the window's camera goes out", True)
         mine = lambda: element("Your camera")
         wide = mine()
         check(f"with no viewport from Sam, the corner shows the whole picture ({wide[2]}x{wide[3]})",
@@ -460,9 +488,16 @@ def main():
 
         # Hidden again: nothing of Sam's shown, and the quiet line back.
         act("invoke", "Hide video")
-        until(lambda: says("Sam is sharing video. Show?"), "the quiet line again", 15)
-        check("Hide video: Sam's picture is gone and the window asks again",
+        until(lambda: says("Video from Sam is hidden. Show?"), "the quiet line again", 15)
+        until(lambda: VIDEO not in (call().get("they_take") or [VIDEO]), "Sam's side told voice only", 20)
+        check("Hide video: Sam's picture is gone, the window asks again, and answers taking voice only",
               not element("Their camera", "Image") and bool(says("Show video")))
+        hidden = rates(sam, them, me)
+        print(f"consent: after Hide video, Sam's service sends {hidden[0]:.0f} B/s, the window's receives "
+              f"{hidden[1]:.0f} B/s", flush=True)
+        check(f"hidden, Sam's video stops going ({hidden[0]:.0f} B/s sent, {hidden[1]:.0f} received)",
+              hidden[0] < 8000 and hidden[1] < 8000)
+        CONSENT.update(hidden=[round(x) for x in hidden])
         act("invoke", "Show video")
         until(lambda: element("Their camera", "Image"), "shown again", 20)
 
@@ -486,6 +521,7 @@ def main():
         until(lambda: not says("Camera"), "the call gone", 20)
         check("the call ends", True)
         print("ratios:", RATIOS, flush=True)
+        print("consent bytes/s (Sam's sent, the window's received):", CONSENT, flush=True)
     except (TimeoutError, RuntimeError) as e:
         check(f"stopped: {e}", False)
         shot("video-stopped")

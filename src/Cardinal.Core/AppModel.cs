@@ -391,17 +391,26 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public bool VideoHere { get; set; }
 
     /// <summary>
-    /// Whether the call, live, carries video: between two, both ends took it
-    /// (core proposals/video.md); in a group, wherever this computer can.
+    /// Whether the call, live, can carry video: between two, the ring offered
+    /// it and this computer can do it, whatever either side takes now, since
+    /// either may answer again to take it (basics/video.md); in a group,
+    /// wherever this computer can.
     /// </summary>
     public bool CallHasVideo { get => callHasVideo; private set => Set(ref callHasVideo, value); }
     private bool callHasVideo;
 
     /// <summary>
+    /// Between two, whether the other side takes video now (the call's
+    /// they_take; from a service without it, what the answer took): this
+    /// person's camera is sent only while it does.
+    /// </summary>
+    public bool CallTheyTakeVideo { get => callTheyTakeVideo; private set => Set(ref callTheyTakeVideo, value); }
+    private bool callTheyTakeVideo;
+
+    /// <summary>
     /// Whether the call ringing here is a video call between two that this
-    /// computer can take: it rings as one, and offers to answer with voice
-    /// only. Answered either way, their picture shows only once the person
-    /// says yes.
+    /// computer can take: it rings as one. Answered, it takes voice alone;
+    /// their picture comes only once the person says yes (Show video).
     /// </summary>
     public bool CallRingsWithVideo { get => callRingsWithVideo; private set => Set(ref callRingsWithVideo, value); }
     private bool callRingsWithVideo;
@@ -995,6 +1004,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallState = "";
             CallCount = "";
             CallHasVideo = false;
+            CallTheyTakeVideo = false;
             CallRingsWithVideo = false;
             if (Page == Page.Call)
             {
@@ -1011,11 +1021,11 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // Said before the call goes live, so that its sound starts as a group's.
         CallInGroup = call["group"] != null;
         // And whether it has video, so that its video starts with its sound.
-        CallHasVideo = state == "live" && (CallInGroup
-            ? VideoHere
-            : call["taken"] is JsonArray taken && taken.Any(f => f?.GetValue<string>() == Formats.VideoHex));
-        CallRingsWithVideo = state == "ringing" && !CallInGroup && VideoHere
-            && call["offered"] is JsonArray offered && offered.Any(f => f?.GetValue<string>() == Formats.VideoHex);
+        static bool Names(JsonNode? list) => list is JsonArray l && l.Any(f => f?.GetValue<string>() == Formats.VideoHex);
+        var offersVideo = VideoHere && Names(call["offered"]);
+        CallHasVideo = state == "live" && (CallInGroup ? VideoHere : offersVideo);
+        CallTheyTakeVideo = state == "live" && !CallInGroup && Names(call["they_take"] ?? call["taken"]);
+        CallRingsWithVideo = state == "ringing" && !CallInGroup && offersVideo;
         CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0, CallRingsWithVideo);
@@ -2618,17 +2628,36 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     }
 
     /// <summary>
-    /// Answers the call ringing here. Answered with <paramref name="video"/>,
-    /// a call between two takes video too, so that either may turn a camera
-    /// on, though nothing of theirs shows until the person says yes; with
-    /// voice only, it takes voice alone, and no picture is sent either way.
-    /// This person's camera is off, either way, until they turn it on.
+    /// Answers the call ringing here. Between two it takes voice alone: no
+    /// picture of theirs is sent here until the person says yes
+    /// (<see cref="TakeVideoAsync"/>). This person's camera is off until they
+    /// turn it on, and is sent only once the other side takes video.
     /// </summary>
-    public async Task AnswerAsync(bool video = true)
+    public async Task AnswerAsync()
     {
         var group = LastCall?["call"]?["group"] != null;
-        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group, video)));
+        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group, video: false)));
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Between two, on the live call: answers again, taking video too
+    /// (<paramref name="take"/>, Show video) or voice alone (Hide video), so
+    /// that the other side sends theirs or stops (basics/video.md, "Turning
+    /// it off"). Asked only when the person changes it: software from before
+    /// ends a call on an answer it was not waiting for. False, with the
+    /// service's words in <see cref="Note"/>, if it was not taken.
+    /// </summary>
+    public async Task<bool> TakeVideoAsync(bool take)
+    {
+        var request = Request.Make("call-answer");
+        request["format_names"] = take ? new JsonArray(Formats.Voice, Formats.Video) : new JsonArray(Formats.Voice);
+        var done = await Do(() => service.AskAsync(request));
+        if (done)
+        {
+            await RefreshAsync();
+        }
+        return done;
     }
 
     /// <summary>

@@ -71,6 +71,7 @@ public class InterfaceTest
             (media["key"].N, media["key"].Fields.Single(f => f.Name == "from").N, media["key"].Fields.Single(f => f.Name == "size").N));
         // Whose each voice of a group call is.
         Assert.Equal(13UL, Interface.InUse(Interface.Record("call")!, "voices")!.N);
+        Assert.Equal(14UL, Interface.InUse(Interface.Record("call")!, "they_take")!.N);
         Assert.Equal(["contact", "identity", "name", "picture", "voice", "you"],
             Interface.Record("voice")!.Select(f => f.Name));
         Assert.Equal(32, Formats.VideoName.Length);

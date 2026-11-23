@@ -212,9 +212,13 @@ public sealed record GroupSend(
 /// layout changes it.
 ///
 /// Receiving video is the person's choice, each call (<see cref="Showing"/>):
-/// until they say yes nothing of theirs is decoded or shown, and in a group
-/// every sender is asked for none. What comes meanwhile says only who is
-/// sharing (<see cref="SharingUnseen"/>).
+/// until they say yes nothing of theirs is decoded or shown. Between two the
+/// window answers again to take it or not (basics/video.md, "Turning it
+/// off"), so nothing of theirs is sent here meanwhile; in a group every
+/// sender is asked for none, and what comes all the same says only who is
+/// sharing (<see cref="SharingUnseen"/>). Sending is the other side's choice
+/// in turn: between two this person's camera is encoded and sent only while
+/// the other takes video (<see cref="TheyTake"/>).
 /// </summary>
 public sealed class CallVideo : IAsyncDisposable
 {
@@ -248,14 +252,14 @@ public sealed class CallVideo : IAsyncDisposable
     private Vp8Decoder? decoder;
     private Picture? theirs, mine;
     private string? trouble;
-    private volatile bool camera;
+    private volatile bool camera, theyTake;
     /// <summary>Whether the person said yes to seeing video; set to yes, what comes starts again from a key picture.</summary>
     private volatile bool showing, restart;
     /// <summary>When something of each sender's last came while not shown: "" between two.</summary>
     private readonly Dictionary<string, TimeSpan> unseen = [];
     /// <summary>A sender whose pictures have not come for this long, while not shown, is no longer sharing.</summary>
     public static readonly TimeSpan SharingGone = TimeSpan.FromSeconds(2);
-    private long sent, shown, pictures;
+    private long sent, shown, pictures, cameHidden;
 
     // A group's: those on it, the levels asked of them and said, the sizes
     // asked of this window, key pictures wanted and to ask, and what came.
@@ -300,8 +304,23 @@ public sealed class CallVideo : IAsyncDisposable
     /// <summary>Whether it is a group call's.</summary>
     public bool Group => group != null;
 
-    /// <summary>Whether this person's camera is on, and sent.</summary>
+    /// <summary>Whether this person's camera is on: shown in the corner, and sent where it is taken.</summary>
     public bool Camera { get => camera; set => camera = value; }
+
+    /// <summary>
+    /// Between two, whether the other side takes video (the call's
+    /// they_take): until it does, this person's camera is shown here but
+    /// neither encoded nor sent; once it does, sending starts again from a
+    /// key picture.
+    /// </summary>
+    public bool TheyTake { get => theyTake; set => theyTake = value; }
+
+    /// <summary>
+    /// Between two, packets of theirs that came while not shown: none, since
+    /// the window takes no video until yes and the service sends it none. For
+    /// tests.
+    /// </summary>
+    public long CameHidden => Interlocked.Read(ref cameHidden);
 
     /// <summary>
     /// Whether the person said yes to seeing the others' video on this call:
@@ -322,9 +341,9 @@ public sealed class CallVideo : IAsyncDisposable
     }
 
     /// <summary>
-    /// Who is sending video that is not shown, as it comes: between two, ""
-    /// for them; in a group, their voices. Not one whose pictures stopped two
-    /// seconds ago.
+    /// In a group, who is sending video that is not shown, as it comes, by
+    /// voice; not one whose pictures stopped two seconds ago. Between two,
+    /// nobody: nothing of theirs is sent until yes.
     /// </summary>
     public List<string> SharingUnseen()
     {
@@ -490,10 +509,17 @@ public sealed class CallVideo : IAsyncDisposable
     {
         lock (hearing)
         {
-            if (stop.IsCancellationRequested || !TakeIn(""))
+            if (stop.IsCancellationRequested)
             {
                 return;
             }
+            if (!showing)
+            {
+                // Not taken, so not expected: neither decoded nor shown.
+                Interlocked.Increment(ref cameHidden);
+                return;
+            }
+            TakeIn("");
             foreach (var frame in reassembler.Push(packet))
             {
                 try
@@ -655,8 +681,6 @@ public sealed class CallVideo : IAsyncDisposable
                     try
                     {
                         cam = openCamera();
-                        // A new encoder begins with a key picture.
-                        encoder = group == null ? new Vp8Encoder(Width, Height, Fps, Kbps, KeyEvery) : null;
                     }
                     catch (Exception e) when (e is not OperationCanceledException)
                     {
@@ -680,7 +704,16 @@ public sealed class CallVideo : IAsyncDisposable
                 var fitted = Pictures.Fit(picture, Width, Height);
                 Volatile.Write(ref mine, Mine(fitted, viewports));
                 reticle = viewports.Reticle(Width, Height);
-                if (encoder!.Encode(Pictures.ToI420(fitted)) is not { } made)
+                if (!theyTake)
+                {
+                    // Shown here, not sent: they take no video.
+                    encoder?.Dispose();
+                    encoder = null;
+                    continue;
+                }
+                // A new encoder begins with a key picture.
+                encoder ??= new Vp8Encoder(Width, Height, Fps, Kbps, KeyEvery);
+                if (encoder.Encode(Pictures.ToI420(fitted)) is not { } made)
                 {
                     continue;
                 }

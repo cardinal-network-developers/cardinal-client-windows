@@ -1916,7 +1916,11 @@ public class LiveTest(ITestOutputHelper output)
         await ana.CallAsync();
         await Until(async () => { await sam.RefreshAsync(); return sam.Page == Page.Call; }, "it rings");
         await sam.AnswerAsync();
-        await Until(async () => { await ana.RefreshAsync(); return ana.CallState == "live" && ana.CallHasVideo; }, "answered with video");
+        await Until(async () => { await ana.RefreshAsync(); return ana.CallState == "live" && ana.CallHasVideo; }, "answered");
+        // Answered with voice alone; Sam's Show video takes video too, and Ana is told.
+        Assert.False(ana.CallTheyTakeVideo);
+        Assert.True(await sam.TakeVideoAsync(true));
+        await Until(async () => { await ana.RefreshAsync(); return ana.CallTheyTakeVideo; }, "sam takes video");
 
         await using var lineA = await CallLine.OpenAsync(a.Link);
         await using var lineS = await CallLine.OpenAsync(b.Link);

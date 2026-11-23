@@ -144,18 +144,21 @@ in a grid the lowest right one, with a thin yellow line around what all its
 receivers keep (the intersection) where there are two or more.
 
 Receiving video is the person's choice, each call. A video call between two
-rings as one ("Is calling you with video"), with Answer with voice beside
-Answer: that takes voice alone (`format_names` voice only), and no picture
-goes either way. Answer takes video too, so that either may turn a camera
-on, but shows nothing of theirs: until the person presses Show video, or Show
-on the quiet line "Sam is sharing video. Show?" that appears while their
-pictures come, nothing of theirs is decoded or drawn and no viewport is said.
-On a group's call each sender is asked for none (level 0) until then, and the
-faces are names and initials; one Show video covers everyone, and Hide video
-goes back. This person's camera is off when they answer, and when they start
-a call, until they turn it on. The service at 283fd88 has no second answer,
-so a call between two answered with video still carries their pictures, which
-the window drops undecoded until yes.
+rings as one ("Is calling you with video"); Answer takes voice alone
+(`format_names` voice only), so nothing of theirs is sent here. Show video,
+or Show on the quiet line "Video from Sam is hidden. Show?", answers again on the live call taking video too, and the
+other side starts sending it; Hide video answers again with voice alone, and
+it stops (basics/video.md, "Turning it off", node 1b27acb). The window
+answers again only when the person presses one of these: software from
+before ends a call on an answer it was not waiting for. A service that does
+not take a second answer says so, and nothing changes. Sending is the other
+side's choice in turn: this person's camera, once turned on, shows in the
+corner, but is encoded and sent only while the call's `they_take` names
+video. On a group's call each sender is asked for none (level 0) until Show
+video, and the faces are names and initials; one Show video covers
+everyone, and Hide video goes back. This person's camera is off when they
+answer, and when they start a call, until they turn it on; one who starts a
+video call sees the other's only after Show video too.
 
 On a live call with video the buttons (Mute, Camera, Show or Hide video, End
 call) are one compact row on the bottom of the picture, slimmer in a window

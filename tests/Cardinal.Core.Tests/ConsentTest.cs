@@ -7,9 +7,11 @@ namespace Cardinal.Core.Tests;
 
 /// <summary>
 /// Receiving video is the person's choice, each call: nothing of theirs is
-/// decoded or shown until yes, a group's senders are each asked for none, and
-/// what comes meanwhile says only who is sharing. Answering with voice takes
-/// voice alone.
+/// decoded or shown until yes. Between two, answering takes voice alone, and
+/// the window answers again to take video (Show video) or not (Hide video),
+/// so nothing of theirs is sent until yes; this person's camera goes out
+/// only while the other side takes video. A group's senders are each asked
+/// for none, and what comes meanwhile says only who is sharing.
 /// </summary>
 public class ConsentTest
 {
@@ -17,7 +19,7 @@ public class ConsentTest
         new(new ServiceLink(_ => throw new IOException("no service"))) { VideoHere = true };
 
     [Fact]
-    public void Answered_with_voice_a_call_takes_voice_only()
+    public void Answering_takes_voice_only()
     {
         var r = App().WithFormats(Request.Make("call-answer"), group: false, video: false);
         Assert.Equal("""["voice 1"]""", r["format_names"]!.ToJsonString());
@@ -32,8 +34,11 @@ public class ConsentTest
     }
 
     [Fact]
-    public void The_quiet_line_names_who_is_sharing()
+    public void The_quiet_line_says_what_is_hidden()
     {
+        // Between two nothing comes until yes, so nothing says whether their camera is on.
+        Assert.Equal("Video from Sam is hidden. Show?", Words.VideoHidden("Sam"));
+        // In a group, who is sharing.
         Assert.Equal("", Words.SharingVideo([]));
         Assert.Equal("Sam is sharing video. Show?", Words.SharingVideo(["Sam"]));
         Assert.Equal("Ana and Bo are sharing video. Show?", Words.SharingVideo(["Ana", "Bo"]));
@@ -41,8 +46,17 @@ public class ConsentTest
         Assert.Equal("Ana, Bo and 2 others are sharing video. Show?", Words.SharingVideo(["Ana", "Bo", "Cy", "Di"]));
     }
 
+    private static async Task Until(Func<bool> done, double secs = 10)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!done() && clock.Elapsed < TimeSpan.FromSeconds(secs))
+        {
+            await Task.Delay(50);
+        }
+    }
+
     [SkippableFact]
-    public async Task Between_two_nothing_of_theirs_is_shown_until_yes()
+    public async Task Between_two_the_camera_goes_only_to_a_side_that_takes_video()
     {
         Skip.IfNot(Vpx.Available, "no cardinal_vpx here (CARDINAL_VPX)");
         CallVideo? other = null;
@@ -52,30 +66,58 @@ public class ConsentTest
             return Task.CompletedTask;
         }, () => new TestCamera());
         other = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"));
-        Assert.False(other.Showing);
-        mine.Camera = true;
-        var clock = Stopwatch.StartNew();
-        while (other.SharingUnseen().Count == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
-        {
-            await Task.Delay(50);
-        }
-        await Task.Delay(500);
-        // Coming, but neither decoded nor shown: only who is sharing.
-        Assert.Equal([""], other.SharingUnseen());
-        Assert.Equal(0, other.Shown);
-        Assert.Null(other.TakeTheirs());
         other.Showing = true;
-        Assert.Empty(other.SharingUnseen());
-        clock.Restart();
-        while (other.Shown < 10 && clock.Elapsed < TimeSpan.FromSeconds(10))
-        {
-            await Task.Delay(50);
-        }
-        // From the next key picture on, whole.
+        // The camera on, the other taking voice alone: shown here, never encoded nor sent.
+        mine.Camera = true;
+        await Until(() => mine.TakeMine() != null);
+        await Task.Delay(700);
+        Assert.Equal(0, mine.Encoded);
+        Assert.Equal(0, mine.Sent);
+        Assert.Equal(0, other.Shown);
+        // They take video: it goes, from a key picture, so it shows at once.
+        mine.TheyTake = true;
+        await Until(() => other.Shown >= 10);
         Assert.True(other.Shown >= 10, $"shown {other.Shown}");
-        await Task.Delay(200);
         var theirs = other.TakeTheirs();
         Assert.Equal((640, 360), (theirs!.Width, theirs.Height));
+        // They stop taking it: nothing more goes.
+        mine.TheyTake = false;
+        await Task.Delay(300);
+        var sent = mine.Sent;
+        await Task.Delay(700);
+        Assert.Equal(sent, mine.Sent);
+        // And again: a new stream, its key picture first, shown again.
+        var shown = other.Shown;
+        mine.TheyTake = true;
+        await Until(() => other.Shown >= shown + 5);
+        Assert.True(other.Shown >= shown + 5, $"shown {other.Shown - shown} more");
+        await other.DisposeAsync();
+    }
+
+    [SkippableFact]
+    public async Task Between_two_nothing_of_theirs_is_decoded_until_yes()
+    {
+        Skip.IfNot(Vpx.Available, "no cardinal_vpx here (CARDINAL_VPX)");
+        CallVideo? other = null;
+        await using var mine = new CallVideo((p, _) =>
+        {
+            other!.Heard(p);
+            return Task.CompletedTask;
+        }, () => new TestCamera()) { TheyTake = true };
+        other = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"));
+        Assert.False(other.Showing);
+        // Were anything to come while not shown (the service sends none), it is
+        // counted, neither decoded nor shown, and says nobody is sharing.
+        mine.Camera = true;
+        await Until(() => other.CameHidden > 5);
+        Assert.True(other.CameHidden > 5);
+        Assert.Equal(0, other.Shown);
+        Assert.Null(other.TakeTheirs());
+        Assert.Empty(other.SharingUnseen());
+        other.Showing = true;
+        await Until(() => other.Shown >= 10);
+        // From the next key picture on, whole.
+        Assert.True(other.Shown >= 10, $"shown {other.Shown}");
         // Hidden again: nothing more is shown.
         other.Showing = false;
         await Task.Delay(200);
@@ -83,9 +125,6 @@ public class ConsentTest
         await Task.Delay(500);
         Assert.Equal(shown, other.Shown);
         mine.Camera = false;
-        // Their camera off, nobody is sharing.
-        await Task.Delay(CallVideo.SharingGone + TimeSpan.FromMilliseconds(500));
-        Assert.Empty(other.SharingUnseen());
         await other.DisposeAsync();
     }
 

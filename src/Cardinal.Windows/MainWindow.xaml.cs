@@ -299,6 +299,7 @@ public partial class MainWindow : Window
                 if (sound.Video != null)
                 {
                     sound.Video.Showing = videoShown;
+                    sound.Video.TheyTake = model.CallTheyTakeVideo;
                     // In a group, the faces take the clicks, each its own.
                     FacesRoom.Visibility = sound.Video.Group ? Visibility.Visible : Visibility.Collapsed;
                     TheirCameraOff.Text = sound.Video.Group ? "Nobody's camera is on" : "Their camera is off";
@@ -779,6 +780,8 @@ public partial class MainWindow : Window
         {
             return;
         }
+        // Between two, this person's camera goes only to a side that takes video.
+        video.TheyTake = model.CallTheyTakeVideo;
         var room = new Box(0, 0, TheirVideoRoom.ActualWidth, TheirVideoRoom.ActualHeight);
         Box on;
         if (video.Group)
@@ -853,7 +856,7 @@ public partial class MainWindow : Window
             TheirCameraOff.Visibility = Visibility.Visible;
         }
         // Not shown, their picture coming is said, not drawn.
-        var off = !video.Showing && video.SharingUnseen().Count > 0 ? Words.VideoNotShown : "Their camera is off";
+        var off = !video.Showing ? Words.VideoNotShown : "Their camera is off";
         if (TheirCameraOff.Text != off)
         {
             TheirCameraOff.Text = off;

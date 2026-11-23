@@ -1000,9 +1000,6 @@ public static class Words
         _ => $"{seconds / 60}:{seconds % 60:00}",
     };
 
-    /// <summary>Beside Answer, on a video call ringing: answered so, no picture goes either way.</summary>
-    public const string AnswerWithVoice = "Answer with voice";
-
     /// <summary>On a call with video: seeing the others' video is the person's choice, each call.</summary>
     public const string ShowVideo = "Show video";
 
@@ -1013,6 +1010,13 @@ public static class Words
 
     /// <summary>Where their picture would be, while the person has not said yes to seeing it.</summary>
     public const string VideoNotShown = "Video is not shown";
+
+    /// <summary>
+    /// Between two, while the person has not said yes to seeing video: what
+    /// they would see, though nothing of it comes, so nothing says whether
+    /// the other's camera is on.
+    /// </summary>
+    public static string VideoHidden(string name) => $"Video from {name} is hidden. Show?";
 
     /// <summary>A group's call, while the person has not said yes to seeing video and nobody is known to share any.</summary>
     public const string GroupVideoNotShown = "Video on this call is not shown. Show?";

@@ -982,9 +982,6 @@
                         <StackPanel x:Name="CallButtons" Orientation="Horizontal" HorizontalAlignment="Center">
                             <Button Content="Answer" Style="{StaticResource Accent}" MinWidth="120" Click="OnAnswer" Margin="0,0,12,0"
                                     Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
-                            <Button Content="Answer with voice" MinWidth="120" Click="OnAnswerWithVoice" Margin="0,0,12,0"
-                                    ToolTip="Answer without video: no picture goes either way"
-                                    Visibility="{Binding CallRingsWithVideo, Converter={StaticResource ShownIfAny}}" />
                             <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
                             <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
