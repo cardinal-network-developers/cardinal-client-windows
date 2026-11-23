@@ -12,6 +12,7 @@
 #   uia.ps1 getclip | setclip <text>   this person's clipboard
 #   uia.ps1 press <name>         press a button of that name anywhere on the desktop
 #   uia.ps1 where <name> [type]  where the first element of that name (and type, such as Button) on the desktop is: x,y,w,h
+#   uia.ps1 resize <w>x<h> <x>,<y>   the window moved to x,y and made w by h, as dragging its edges does
 # The answer is written to C:\Users\cardinal\uia-out.txt.
 param([string]$Cmd = "dump", [string]$Name = "", [string]$Text = "")
 $ErrorActionPreference = "Stop"
@@ -205,6 +206,16 @@ try {
       $step = if ($Text -like "up*") { [System.Windows.Automation.ScrollAmount]::SmallDecrement } else { [System.Windows.Automation.ScrollAmount]::SmallIncrement }
       $n = [int]($Text -replace "[^0-9]", "")
       for ($i = 0; $i -lt $n; $i++) { $pat.ScrollVertical($step) }
+      Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "resize" {
+      # The window itself (not a dialog of it), through its Transform pattern.
+      $w = @($wins | Where-Object { $_.Current.Name -eq "Cardinal" })[0]
+      $t = $w.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+      $size = $Name -split "x"
+      $at = $Text -split ","
+      if ($at.Count -eq 2) { $t.Move([double]$at[0], [double]$at[1]) }
+      $t.Resize([double]$size[0], [double]$size[1])
       Set-Content -Path $out -Value "OK" -Encoding utf8
     }
     "close" {

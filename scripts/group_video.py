@@ -8,7 +8,9 @@ its voice, Opus, only while it "speaks": no camera and no microphone is
 opened anywhere. The window's camera is its test picture
 (CARDINAL_UI_CAMERA=test).
 
-Everyone speaking alike, the window shows the three in a grid, each named
+Seeing video is the person's choice: answered, the window shows the three by
+name and initial, asks nobody for any picture, and says so on a quiet line,
+until Show video. Then, everyone speaking alike, the window shows the three in a grid, each named
 as its service names the voice (`call`'s `voices`). Bo and Cy fall silent:
 Ana is large and asked for large, Bo and Cy small along the bottom, asked
 for small, as each one's service says to it (`asked`). The window's camera
@@ -16,7 +18,9 @@ goes on, Ana asking it for large and Bo for small, each keeping a shape of
 their own: each gets that size, and the window's self-view sits on the
 corner of Ana's face with the yellow reticle around what both see. Cy,
 clicked, is pinned: large though silent, and the self-view moves to her
-corner. Let go, everyone speaking, a grid again.
+corner. Let go, everyone speaking, a grid again. Hide video: nobody is asked
+for anything again. Throughout, a face's name tag is never under the call's
+buttons, which are one compact row on the bottom of the faces.
 
     scripts/group_video.py [Cardinal.msi | cardinal-win.zip]
 
@@ -179,6 +183,17 @@ def mine():
     return next((b for k, n, _, b in screen(boxes=True) if n == "Your camera" and b[2] > 0), None)
 
 
+def tags_under_buttons():
+    """The faces whose name tags a button of the call's row covers: their names."""
+    s = screen(boxes=True)
+    names = {n for n in faces()}
+    tags = [(n, b) for k, n, _, b in s if k == "Text" and n in names and b[2] > 0]
+    buttons = [b for k, n, _, b in s if k == "Button" and n in ("Mute", "Camera", "Hide video", "Show video",
+                                                                "Leave call") and b[2] > 0]
+    meet = lambda a, b: a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+    return [n for n, t in tags if any(meet(t, b) for b in buttons)]
+
+
 def on_corner(face_box, own):
     """The self-view on the face's lower right corner, 14 in from its edges."""
     x, y, w, h = face_box
@@ -240,10 +255,24 @@ def main():
         until(lambda: all((p.ask({"cmd": "call"})["call"] or {}).get("state") == "live" for p in people),
               "four are live", 30)
         until(lambda: drive.says("Camera"), "the Camera button", 20)
-        check("a group's call in the window shows a Camera button and room for faces",
-              bool(drive.says("Camera")) and bool(drive.says("Nobody's camera is on")))
+        check("a group's call in the window shows a Camera button, Show video and room for faces",
+              bool(drive.says("Camera")) and bool(drive.says("Show video")))
         media = [Media(ana, 0, 440), Media(bo, 18, 550), Media(cy, 24, 660)]
         ma, mb, mc = media
+
+        # Before yes: faces by name, none shown, nobody asked for a picture.
+        f = until(lambda: (lambda f: f if {"Ana", "Bo", "Cy"} <= set(f) else None)(faces()),
+                  "three faces, named, before yes", 60)
+        time.sleep(5)
+        f = faces()
+        check(f"before yes, each face is named and not shown ({sorted(v[0] for v in f.values())})",
+              all(level(f, n) == "not shown" for n in ("Ana", "Bo", "Cy")))
+        check(f"before yes, nobody is asked for a picture ({[m.asked for m in media]})",
+              all(m.asked in (None, (False, False)) for m in media))
+        check("the window says quietly that video on the call is not shown",
+              bool(drive.says("Video on this call is not shown. Show?")))
+        shot("gv-0-before-yes")
+        act("invoke", "Show video")
 
         # Everyone speaking alike: a grid of three, each named from `voices`.
         f = until(lambda: (lambda f: f if {"Ana", "Bo", "Cy"} <= set(f) else None)(faces()),
@@ -259,8 +288,15 @@ def main():
         check("all speaking alike, the three are a grid, alike in size",
               len({(b[2], b[3]) for b in boxes}) == 1)
         until(lambda: all(m.asked and any(m.asked) for m in media), "each asked for a size", 20)
-        check(f"each of them is asked for a picture by the window ({[m.asked for m in media]})", True)
+        check(f"Show video, and each of them is asked for a picture by the window ({[m.asked for m in media]})", True)
+        check("no quiet line once shown", not drive.says("is not shown. Show?"))
+        f = faces()
+        drive.move(f["Ana"][1][0] + 20, f["Ana"][1][1] + 20)
+        time.sleep(1)
+        # Looked at once, while the buttons are out: faded, they cover nothing.
+        under = tags_under_buttons()
         shot("gv-1-grid")
+        check(f"the call's buttons cover no face's name tag ({under})", not under)
 
         # Bo and Cy fall silent: Ana has the floor.
         mb.speaking = mc.speaking = False
@@ -326,6 +362,16 @@ def main():
         low = max(f.values(), key=lambda v: (v[1][1] + v[1][3], v[1][0] + v[1][2]))[1]
         check(f"let go, a grid again, the self-view on its lowest right face ({own} on {low})", on_corner(low, own))
         shot("gv-4-grid-camera")
+
+        drive.move(low[0] + 20, low[1] + 20)
+        time.sleep(1)
+        under = tags_under_buttons()
+        check(f"in the grid too, the buttons cover no name tag ({under})", not under)
+        act("invoke", "Hide video")
+        until(lambda: all(m.asked in (None, (False, False)) for m in media), "nobody asked after Hide", 20)
+        f = faces()
+        check(f"Hide video: nobody is asked for a picture, no face is shown ({[m.asked for m in media]})",
+              all(level(f, n) == "not shown" for n in ("Ana", "Bo", "Cy")))
 
         sound = (win_ask({"cmd": "call"}).get("call") or {}).get("frames") or {}
         check(f"the call's frames came on beside it ({sound})", (sound.get("in") or 0) > 0)

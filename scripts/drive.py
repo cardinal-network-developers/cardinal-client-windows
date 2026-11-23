@@ -124,6 +124,16 @@ def click(x, y, button="left"):
     time.sleep(0.3)
 
 
+def move(x, y):
+    """The pointer moved to a point of the VM's screen, through its tablet, with no click."""
+    cmd = {"execute": "input-send-event", "arguments": {"events": [
+        {"type": "abs", "data": {"axis": "x", "value": x * 32767 // SCREEN[0]}},
+        {"type": "abs", "data": {"axis": "y", "value": y * 32767 // SCREEN[1]}}]}}
+    subprocess.run(["virsh", "-c", "qemu:///session", "qemu-monitor-command", DOMAIN, json.dumps(cmd)],
+                   capture_output=True, timeout=10, check=True)
+    time.sleep(0.2)
+
+
 def click_on(kind, name):
     """Clicks the middle of the first element of that kind whose name is, or
     starts with, `name`."""
@@ -1272,9 +1282,10 @@ def fresh(build):
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
     uia("toasts-clear")
-    # The drive asks the VM's service through this one, whatever copy was there.
-    subprocess.run(["scp", "-q", "-P", "2222", str(HERE / "scripts" / "vm" / "ask.ps1"),
-                    "cardinal@127.0.0.1:C:/Users/cardinal/ask.ps1"], check=True, timeout=60)
+    # The drive asks the VM's service, and looks at the window, through these, whatever copies were there.
+    for script in ("ask.ps1", "uia.ps1"):
+        subprocess.run(["scp", "-q", "-P", "2222", str(HERE / "scripts" / "vm" / script),
+                        f"cardinal@127.0.0.1:C:/Users/cardinal/{script}"], check=True, timeout=60)
     if build and build.endswith(".msi"):
         subprocess.run(["scp", "-q", "-P", "2222", build, "cardinal@127.0.0.1:C:/Users/cardinal/Cardinal.msi"],
                        check=True, timeout=300)
