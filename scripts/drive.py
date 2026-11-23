@@ -1023,14 +1023,22 @@ def hosting(sam, them):
     Sam's service can be reached (`cardinal host`) and offers to host the
     window's person; the window shows the offer with what his devices see,
     and Accept there makes it stand. About Sam says he hosts them, and End,
-    asked first, ends it for both. Then, where the VM's own device can host
-    (Settings made it an always-on device), Host Sam… offers him its device
-    with a quota typed in, which his service hears; where it cannot, the page
-    says why in the service's words. How Sam is reached now (D86) is said
-    plainly on his page."""
+    asked first, ends it for both. Each device hosting them is shown with
+    what it gives: Sam's, reachable from outside, a mailbox, introductions
+    and relay. Then, where the VM's own device can host (Settings made it an
+    always-on device; reachable from outside or only through its own
+    sessions, as its service says),
+    Host Sam… shows it with how it is reached, what it gives and sees, and
+    offers him its device with a quota typed in, which his service hears, and
+    the window says what Sam is told it sees; where it cannot, the page says
+    why in the service's words. How Sam is reached now (D86) is said plainly
+    on his page."""
     sam.ask({"cmd": "conditions", "plugged_in": True, "metered": False})
     sam.cli("host", "--address", f"10.0.2.2:{sam.port}")
-    until(lambda: sam.ask({"cmd": "hosting"}).get("can"), "Sam's device can host", 30)
+    until(lambda: sam.ask({"cmd": "hosting"}).get("devices"), "Sam's device can host", 30)
+    sams = sam.ask({"cmd": "hosting"})["devices"]
+    check("Sam's device can be reached from outside, with a mailbox, introductions and relay",
+          [(d.get("outside"), d.get("services")) for d in sams] == [(True, ["mailbox", "rendezvous", "relay"])])
     standing = lambda p: [h for h in (p.get("hosting") or []) if not h.get("ended")]
     offered = sam.ask({"cmd": "host-offer", "who": them})
     check(f"Sam's service offers to host the window's person ({offered.get('devices')})", offered.get("ok"))
@@ -1051,6 +1059,8 @@ def hosting(sam, them):
         act("invoke", "About")
     shown("Sam hosts you.", 30)
     check("About Sam says he hosts them", True)
+    check("with his device, reachable from outside, giving a mailbox, introductions and relay",
+          bool(says(": reachable from outside; gives a mailbox, introductions and relay.")))
     reach = ("Reachable now", "Looking for them now", "Last seen", "Not reachable now", "Not reached yet")
     check("and says plainly whether he can be reached now",
           any(any(n.startswith(r) for r in reach) for _, n, _ in screen()))
@@ -1063,17 +1073,31 @@ def hosting(sam, them):
     check("End, asked first, ends it for both", True)
 
     mine = win_ask({"cmd": "hosting"})
-    if mine.get("can"):
+    if mine.get("devices"):
+        here = mine["devices"][0]
         press("Host Sam")
         until(lambda: says("Which of your devices host Sam:"), "the offer dialog", 15)
         check("Host Sam… names this device as one that can host",
-              bool(says(mine["can"][0])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
+              bool(says(here["name"])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
+        about = ("Reachable from outside. Gives a mailbox, introductions and relay." if here.get("outside")
+                 else "Only through its own sessions. Gives introductions and relay.")
+        check(f"with how it is reached and what it gives ({about})", bool(says(about)))
+        check("and what it sees, in the service's words", bool(says(here["sees"])))
         act("set", "Envelopes waiting, at most", "120")
         shot("windows-hosting-3-host")
         act("invoke", "Offer")
+        # The note says it for a few seconds: read at once, judged once the offer stands.
+        end = time.time() + 10
+        note = []
+        while not note and time.time() < end:
+            note = [n for _, n, _ in says("Sam is told: ")]
+            time.sleep(0.3)
         until(lambda: [(h.get("mine"), h.get("envelopes")) for h in standing(sam.ask({"cmd": "hosting"}))]
               == [(False, 120)], "the offer at Sam's", 60)
         check("Offer offers Sam this device, with the quota typed", True)
+        told = [h for h in standing(win_ask({"cmd": "hosting"})) if h.get("mine")]
+        check("and the window says what Sam is told the device sees",
+              bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
         shown("You offered to host Sam", 30)
         check("and About Sam says it is offered", True)
         sam.ask({"cmd": "host-end", "who": them})

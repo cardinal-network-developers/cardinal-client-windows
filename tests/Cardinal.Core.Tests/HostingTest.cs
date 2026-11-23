@@ -19,7 +19,8 @@ public class HostingTest
     public void HostingIsReadAndSaidEachWay()
     {
         var said = $$"""
-            {"can": ["Saint Joseph"], "hosting": [
+            {"can": ["Saint Joseph"], "devices": [{"name": "Saint Joseph", "outside": true, "sees": "{{Sees}}",
+              "services": ["mailbox", "rendezvous", "relay"]}], "hosting": [
               {"accepted": true, "devices": ["Saint Joseph", "Den"], "ended": false, "envelopes": 256, "mine": true,
                "name": "Grandma", "relay_bytes": 50000000, "sees": "{{Sees}}", "waiting": 3, "who": "aa"},
               {"accepted": false, "devices": [], "ended": false, "envelopes": 100, "mine": false,
@@ -86,7 +87,42 @@ public class HostingTest
         Assert.StartsWith("None of your devices", ListOf("{}").Cannot);
         Assert.Equal("Host Grandma…", Hosting.HostButton("Grandma"));
         Assert.Equal("Grandma's trusted contacts will learn where these devices are.", Hosting.Tells("Grandma"));
-        Assert.Equal("Den and Hall can host someone now.", ListOf("""{"can": ["Den", "Hall"]}""").CanLine);
+        Assert.Equal("Den and Hall can host someone now.",
+            ListOf("""{"can": ["Den", "Hall"], "devices": [{"name": "Den"}, {"name": "Hall"}]}""").CanLine);
+        // Greyed only where no device can give anything: `can` alone does not count.
+        Assert.Equal("None.", ListOf("""{"can": ["Den"], "devices": [], "why_not": "None."}""").Cannot);
+    }
+
+    [Fact]
+    public void EachDeviceSaysWhatItCanGive()
+    {
+        const string noMail = "It keeps no mail for you, and introduces and relays you only among those in touch with it.";
+        var list = ListOf($$"""
+            {"can": ["Saint Joseph", "Den"], "devices": [
+              {"name": "Saint Joseph", "outside": true, "sees": "It keeps a mailbox for you.",
+               "services": ["mailbox", "rendezvous", "relay"]},
+              {"name": "Den", "outside": false, "sees": "{{noMail}}", "services": ["rendezvous", "relay"]}],
+             "hosting": [{"accepted": true, "devices": ["Den"], "mine": true, "name": "Grandma", "who": "aa",
+               "serving": [{"name": "Den", "outside": false, "sees": "{{noMail}}", "services": ["rendezvous", "relay"]}]}]}
+            """);
+        Assert.Equal("", list.Cannot);
+        Assert.Equal("Saint Joseph and Den can host someone now.", list.CanLine);
+        var (outside, den) = (list.Devices[0], list.Devices[1]);
+        Assert.Equal("Reachable from outside", outside.ReachLine);
+        Assert.Equal("Reachable from outside. Gives a mailbox, introductions and relay.", outside.About);
+        Assert.Equal("Only through its own sessions", den.ReachLine);
+        Assert.Equal("Only through its own sessions. Gives introductions and relay.", den.About);
+        Assert.Equal(noMail, den.Sees);
+        var g = list.Hosts("aa")!;
+        Assert.Equal(["Den: only through its own sessions; gives introductions and relay."], g.Serves.Select(d => d.Line));
+        Assert.Equal("Hall: only through its own sessions.", new Hostable("Hall", false, "", []).Line);
+        Assert.Equal($"Grandma is told: {noMail}", Hosting.OfferedSees("Grandma", noMail));
+        // Read again, the same; a device that gives otherwise is a change.
+        Assert.Equal(list.All, ListOf($$"""
+            {"hosting": [{"accepted": true, "devices": ["Den"], "mine": true, "name": "Grandma", "who": "aa",
+               "serving": [{"name": "Den", "outside": false, "sees": "{{noMail}}", "services": ["rendezvous", "relay"]}]}]}
+            """).All);
+        Assert.NotEqual(g, g with { Serving = [den with { Outside = true }] });
     }
 
     [Fact]

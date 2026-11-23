@@ -16,8 +16,12 @@ public sealed record Hosting(
     long? Envelopes,
     long? RelayBytes,
     long? Waiting,
-    string Sees)
+    string Sees,
+    IReadOnlyList<Hostable>? Serving = null)
 {
+    /// <summary>Each device that hosts them, with what it gives.</summary>
+    public IReadOnlyList<Hostable> Serves => Serving ?? [];
+
     /// <summary>What a host gives, unless it says otherwise (the service's own).</summary>
     public const long DefaultEnvelopes = 256;
     public const long DefaultRelayMb = 50;
@@ -31,12 +35,13 @@ public sealed record Hosting(
         Num(h["envelopes"]),
         Num(h["relay_bytes"]),
         Num(h["waiting"]),
-        Str(h["sees"]));
+        Str(h["sees"]),
+        Hostable.All(h["serving"]));
 
     // The same hosting, said the same, is equal: the window draws it again only when it changes.
     public bool Equals(Hosting? o) => o is not null && Who == o.Who && Name == o.Name && Mine == o.Mine
         && Accepted == o.Accepted && Devices.SequenceEqual(o.Devices) && Envelopes == o.Envelopes
-        && RelayBytes == o.RelayBytes && Waiting == o.Waiting && Sees == o.Sees;
+        && RelayBytes == o.RelayBytes && Waiting == o.Waiting && Sees == o.Sees && Serves.SequenceEqual(o.Serves);
 
     public override int GetHashCode() => HashCode.Combine(Who, Mine, Accepted, Envelopes, RelayBytes, Waiting);
 
@@ -154,6 +159,9 @@ public sealed record Hosting(
 
     public static string On(string name) => $"Which of your devices host {name}:";
 
+    /// <summary>Said once an offer is made: what the person offered is told the devices see, in the service's words.</summary>
+    public static string OfferedSees(string name, string sees) => $"{name} is told: {sees}";
+
     public static string Offered(string name, IReadOnlyList<string> on, bool changing)
     {
         var where = on.Count == 0 ? "" : $" on {Guardians.AndList(on)}";
@@ -168,15 +176,78 @@ public sealed record Hosting(
 }
 
 /// <summary>
-/// What `hosting` says: this person's devices that can host someone now, or
-/// why none can, and every hosting that stands with its offer.
+/// A device that can host someone, or hosts them, as `hosting` and
+/// `host-offer` give it (D87): whether it can be reached from outside its
+/// network, the services it gives, and what it sees.
 /// </summary>
-public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hosting> All, string WhyNot)
+public sealed record Hostable(string Name, bool Outside, string Sees, IReadOnlyList<string> Services)
 {
+    public const string FromOutside = "Reachable from outside";
+    public const string SessionsOnly = "Only through its own sessions";
+
+    public static Hostable From(JsonNode d) => new(
+        Hosting.Str(d["name"]),
+        Hosting.True(d["outside"]),
+        Hosting.Str(d["sees"]),
+        d["services"]?.AsArray().Select(s => Hosting.Str(s)).Where(s => s.Length > 0).ToList() ?? []);
+
+    public static List<Hostable> All(JsonNode? list) =>
+        list?.AsArray().Where(d => d != null).Select(d => From(d!)).ToList() ?? [];
+
+    public bool Equals(Hostable? o) => o is not null && Name == o.Name && Outside == o.Outside && Sees == o.Sees
+        && Services.SequenceEqual(o.Services);
+
+    public override int GetHashCode() => HashCode.Combine(Name, Outside, Sees);
+
+    /// <summary>"Reachable from outside", or "Only through its own sessions".</summary>
+    public string ReachLine => Outside ? FromOutside : SessionsOnly;
+
+    /// <summary>"Gives a mailbox, introductions and relay."</summary>
+    public string ServicesLine
+    {
+        get
+        {
+            var named = Services.Select(s => s switch
+            {
+                "mailbox" => "a mailbox",
+                "rendezvous" => "introductions",
+                _ => s,
+            }).ToList();
+            return named.Count == 0 ? "" : $"Gives {Guardians.AndList(named)}.";
+        }
+    }
+
+    /// <summary>In the offer, under its name: "Only through its own sessions. Gives introductions and relay."</summary>
+    public string About => ServicesLine.Length == 0 ? ReachLine : $"{ReachLine}. {ServicesLine}";
+
+    /// <summary>In the Hosting list: "Den: only through its own sessions; gives introductions and relay."</summary>
+    public string Line
+    {
+        get
+        {
+            var reach = ReachLine.ToLowerInvariant();
+            var gives = ServicesLine;
+            return gives.Length == 0 ? $"{Name}: {reach}." : $"{Name}: {reach}; {char.ToLowerInvariant(gives[0])}{gives[1..]}";
+        }
+    }
+}
+
+/// <summary>
+/// What `hosting` says: this person's devices that can host someone now,
+/// each with what it can give, or why none can, and every hosting that
+/// stands with its offer.
+/// </summary>
+public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hosting> All, string WhyNot,
+    IReadOnlyList<Hostable>? Able = null)
+{
+    /// <summary>The devices that can host someone now, each with what it can give.</summary>
+    public IReadOnlyList<Hostable> Devices => Able ?? [];
+
     public static HostingList From(JsonNode reply) => new(
         reply["can"]?.AsArray().Select(d => Hosting.Str(d)).Where(d => d.Length > 0).ToList() ?? [],
         reply["hosting"]?.AsArray().Where(h => h != null && !Hosting.True(h["ended"])).Select(h => Hosting.From(h!)).ToList() ?? [],
-        Hosting.Str(reply["why_not"]).Trim());
+        Hosting.Str(reply["why_not"]).Trim(),
+        Hostable.All(reply["devices"]));
 
     /// <summary>This person hosts them, or offered to.</summary>
     public Hosting? Hosts(string who) => All.FirstOrDefault(h => h.Mine && h.Is(who));
@@ -186,12 +257,13 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
 
     public IEnumerable<Hosting> Offers => All.Where(h => h.IsOffer);
 
-    /// <summary>Why this person cannot host anyone now, where none of their devices can.</summary>
-    public string Cannot => Can.Count > 0 ? ""
-        : WhyNot.Length > 0 ? WhyNot : "None of your devices can be reached from outside its network now.";
+    /// <summary>Why this person cannot host anyone now, where none of their devices can give anything.</summary>
+    public string Cannot => Devices.Count > 0 ? ""
+        : WhyNot.Length > 0 ? WhyNot : "None of your devices can host anyone now.";
 
     /// <summary>Under the list in Settings: which devices can host now, or why none can.</summary>
-    public string CanLine => Can.Count > 0 ? $"{Guardians.AndList(Can)} can host someone now." : Cannot;
+    public string CanLine => Devices.Count > 0
+        ? $"{Guardians.AndList(Devices.Select(d => d.Name).ToList())} can host someone now." : Cannot;
 }
 
 /// <summary>Whether a contact can be reached now, as `contact-status` says (D86), the same words as every other client.</summary>

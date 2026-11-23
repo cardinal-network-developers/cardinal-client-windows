@@ -1145,7 +1145,7 @@ public partial class MainWindow : Window
 
     private async Task OfferHost(string who, string name, HostingList list, Hosting? standing)
     {
-        var w = new HostWindow(name, list.Can, standing) { Owner = this };
+        var w = new HostWindow(name, list.Devices, standing) { Owner = this };
         while (w.ShowDialog() == true)
         {
             if (await model.OfferHostAsync(who, name, w.Chosen, w.Envelopes, w.RelayMb, standing != null))
@@ -1153,7 +1153,7 @@ public partial class MainWindow : Window
                 return;
             }
             // What was typed will not do: asked again, as it was, with why.
-            w = new HostWindow(name, list.Can, standing, w, model.Note) { Owner = this };
+            w = new HostWindow(name, list.Devices, standing, w, model.Note) { Owner = this };
         }
     }
 

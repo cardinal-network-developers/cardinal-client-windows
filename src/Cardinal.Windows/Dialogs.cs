@@ -222,7 +222,8 @@ public sealed class GroupChangeWindow : Window
 /// <summary>
 /// Offers to host a trusted contact, or changes what stands (D87): which of
 /// this person's devices that can host do so (all of them, at first; those
-/// already hosting stay), the envelopes that may wait for them and what is
+/// already hosting stay), each with whether it can be reached from outside,
+/// what it gives and what it sees, the envelopes that may wait for them and what is
 /// relayed for them a day; and, before it is offered, that their trusted
 /// contacts will learn where these devices are.
 /// </summary>
@@ -236,7 +237,7 @@ public sealed class HostWindow : Window
     public string Envelopes => envelopes.Text;
     public string RelayMb => relay.Text;
 
-    public HostWindow(string name, IReadOnlyList<string> can, Cardinal.Core.Hosting? standing,
+    public HostWindow(string name, IReadOnlyList<Cardinal.Core.Hostable> can, Cardinal.Core.Hosting? standing,
         HostWindow? again = null, string wrong = "")
     {
         var title = $"Host {name}";
@@ -248,8 +249,9 @@ public sealed class HostWindow : Window
         var col = new StackPanel { Margin = new Thickness(16) };
         col.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         col.Children.Add(new TextBlock { Text = Cardinal.Core.Hosting.On(name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-        foreach (var device in can)
+        foreach (var dv in can)
         {
+            var device = dv.Name;
             var serving = standing?.Devices.Contains(device) == true;
             var was = again?.boxes.FirstOrDefault(b => b.Device == device).Box?.IsChecked;
             var box = new CheckBox
@@ -261,6 +263,18 @@ public sealed class HostWindow : Window
             };
             boxes.Add((box, device));
             col.Children.Add(box);
+            // Whether it can be reached from outside, what it gives and sees.
+            foreach (var line in new[] { dv.About, dv.Sees }.Where(l => l.Length > 0))
+            {
+                col.Children.Add(new TextBlock
+                {
+                    Text = line,
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 11,
+                    Foreground = System.Windows.SystemColors.GrayTextBrush,
+                    Margin = new Thickness(22, 0, 0, 4),
+                });
+            }
         }
         var (n, mb) = standing?.Quota ?? (Cardinal.Core.Hosting.DefaultEnvelopes, Cardinal.Core.Hosting.DefaultRelayMb);
         envelopes.Text = again?.Envelopes ?? n.ToString(System.Globalization.CultureInfo.InvariantCulture);

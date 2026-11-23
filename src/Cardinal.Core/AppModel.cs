@@ -1379,7 +1379,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Replace(HostingOfCurrent, new[] { theirs, mine }.OfType<Hosting>().ToList());
         ShowsHosting = p.Trusted || mine != null || theirs != null;
         OffersHost = p.Trusted && mine == null;
-        CanHost = list.Can.Count > 0;
+        CanHost = list.Devices.Count > 0;
         HostButtonLine = Hosting.HostButton(p.Name);
         HostUnder = CanHost ? Hosting.Tells(p.Name) : list.Cannot;
     }
@@ -1407,7 +1407,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             var reply = await service.AskAsync(request);
             var said = reply["devices"]?.AsArray().Select(d => Hosting.Str(d)).ToList() ?? [];
-            Note = Hosting.Offered(name, said, changing);
+            var sees = Hosting.Str(reply["sees"]);
+            // What the person offered is told the devices see.
+            Note = sees.Length > 0 ? $"{Hosting.Offered(name, said, changing)} {Hosting.OfferedSees(name, sees)}"
+                : Hosting.Offered(name, said, changing);
         });
         await RefreshAsync();
         return done;

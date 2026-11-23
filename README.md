@@ -52,18 +52,22 @@ through an always-on device), Looking for them now, or when they were last
 seen; and, where one of their devices is a neighbour of this one's, that it
 keeps in touch with them so that news reaches both.
 
-A trusted contact can be hosted on the person's devices that can be reached
-from outside their network (D87, `hosting`). About them ends with Hosting:
-Host them… asks which of those devices host them (all, at first), the
-envelopes that may wait and the MB relayed a day, and says before offering
-that their trusted contacts will learn where these devices are
-(`host-offer`); where none can host, it is greyed, with the service's
-`why_not` beneath it. An offer to the person waits above the list of people,
-and on the host's page, with what the host's devices see (`sees`), and
-Accept (`host-accept`) or Decline. Settings ends with Hosting: whom the
-person hosts and who hosts them, on which devices, the quota and what waits
-on this device; Change… offers again with new numbers, and End, asked
-first, ends it either way (`host-end`). The service gives the quota, not
+A trusted contact can be hosted on the person's devices that can host, each
+for what it can give (D87, `hosting`'s `devices`). About them ends with
+Hosting: Host them… asks which of those devices host them (all, at first),
+each with whether it is reachable from outside or only through its own
+sessions, the services it gives (a mailbox, introductions, relay) and what
+it sees; the envelopes that may wait and the MB relayed a day; and says
+before offering that their trusted contacts will learn where these devices
+are (`host-offer`). Once offered, the window says what the person offered
+is told the devices see (the reply's `sees`). Only where no device can give
+anything is it greyed, with the service's `why_not` beneath it. An offer to
+the person waits above the list of people, and on the host's page, with
+what the host's devices see (`sees`), and Accept (`host-accept`) or
+Decline. Settings ends with Hosting: whom the person hosts and who hosts
+them, on which devices, each device serving with what it gives
+(`serving`), the quota and what waits on this device; Change… offers again
+with new numbers, and End, asked first, ends it either way (`host-end`). The service gives the quota, not
 what was relayed, so the list says only the quota.
 
 Nobody is taken out of a group in place: its owner moves it on, to one that

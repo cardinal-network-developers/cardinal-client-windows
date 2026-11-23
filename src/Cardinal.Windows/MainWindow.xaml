@@ -46,6 +46,15 @@
                            Visibility="{Binding WaitingLine, Converter={StaticResource ShownIfAny}}" />
                 <TextBlock Text="{Binding SeesLine}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.Name="{Binding SeesLine}"
                            Visibility="{Binding SeesLine, Converter={StaticResource ShownIfAny}}" />
+                <!-- Each device that hosts them, with what it gives. -->
+                <ItemsControl ItemsSource="{Binding Serves}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap" Style="{StaticResource Small}"
+                                       AutomationProperties.Name="{Binding Line}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <WrapPanel Margin="0,6,0,0">
                     <Button Content="{x:Static core:Hosting.Accept}" Click="OnHostAccept" Tag="{Binding}" Style="{StaticResource Accent}"
                             MinWidth="80" Margin="0,0,8,0" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfAny}}"
