@@ -164,6 +164,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SideButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsHosts)));
             DrawGroupState();
+            DrawHosting();
         }
     }
 
@@ -1057,12 +1058,23 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
         var waiting = (await service.AskAsync(Request.Make("introductions")))["introductions"]?.AsArray();
         var introductions = waiting?.Select(i => Asking.Introduction(i!)) ?? [];
+        // A service that cannot host anyone says nothing of it.
+        HostingList? hostingNow = null;
+        try
+        {
+            hostingNow = HostingList.From(await service.AskAsync(Request.Make("hosting")));
+        }
+        catch (ServiceError)
+        {
+        }
+        var hostOffers = hostingNow?.Offers.Select(Asking.HostOffer) ?? [];
         var now = Talk.Merged(people, groups, DateTimeOffset.Now.ToUnixTimeMilliseconds());
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
         Asking[] refusing = stillSees == null ? [] : [stillSees];
-        Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(introductions).ToList());
+        Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(hostOffers).Concat(introductions).ToList());
+        HostingNow = hostingNow;
         // An always-on device that is new is offered to the groups as they are now.
         Replace(NewDevices, NewDevices.Select(d => d with { Groups = Ticks(d, groups) }).ToList());
         if (Current != null)
@@ -1220,6 +1232,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         else
         {
             await LoadMetAsync(id);
+            await LoadReachNowAsync(id, name);
         }
         if (talk.Unread > 0 && Looking)
         {
@@ -1269,6 +1282,155 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // Their device speaks a Cardinal this one cannot read: the service's
         // sentence, plainly, until they sync.
         UnreadableLine = Words.Unreadable(them?["unreadable"]);
+    }
+
+    /// <summary>Whether the person shown can be reached now, and whether this device keeps in touch with them (D86).</summary>
+    private async Task LoadReachNowAsync(string id, string name)
+    {
+        try
+        {
+            var status = await service.AskAsync(Request.Make("contact-status", ("who", Interface.Id(id))));
+            ReachNowLine = ReachNow.Line(status);
+            NeighbourLine = ReachNow.Neighbour(status, name);
+        }
+        catch (ServiceError)
+        {
+            ReachNowLine = "";
+            NeighbourLine = "";
+        }
+    }
+
+    /// <summary>Under "How your devices reach them": Reachable now, Looking for them now, Last seen….</summary>
+    public string ReachNowLine { get => reachNowLine; private set => Set(ref reachNowLine, value); }
+    private string reachNowLine = "";
+
+    /// <summary>That this device keeps in touch with them, as a neighbour, where it does.</summary>
+    public string NeighbourLine { get => neighbourLine; private set => Set(ref neighbourLine, value); }
+    private string neighbourLine = "";
+
+    // ---- Hosting a trusted contact (D87) ----
+
+    private HostingList? hostingNow;
+
+    /// <summary>Whom this person hosts and who hosts them, as last listed; none from a service that cannot say.</summary>
+    public HostingList? HostingNow
+    {
+        get => hostingNow;
+        private set
+        {
+            Set(ref hostingNow, value);
+            DrawHosting();
+        }
+    }
+
+    /// <summary>On the page of the person shown: hosting them, or being hosted by them.</summary>
+    public ObservableCollection<Hosting> HostingOfCurrent { get; } = [];
+
+    /// <summary>In Settings: every hosting that stands, either way.</summary>
+    public ObservableCollection<Hosting> Hostings { get; } = [];
+
+    /// <summary>The Hosting part of About a person: a trusted contact, or one a hosting stands with.</summary>
+    public bool ShowsHosting { get => showsHosting; private set => Set(ref showsHosting, value); }
+    private bool showsHosting;
+
+    /// <summary>Host them…: shown for a trusted contact this person does not host yet.</summary>
+    public bool OffersHost { get => offersHost; private set => Set(ref offersHost, value); }
+    private bool offersHost;
+
+    /// <summary>Whether one of this person's devices can host someone now; greyed otherwise.</summary>
+    public bool CanHost { get => canHost; private set => Set(ref canHost, value); }
+    private bool canHost;
+
+    public string HostButtonLine { get => hostButtonLine; private set => Set(ref hostButtonLine, value); }
+    private string hostButtonLine = "";
+
+    /// <summary>Under it: why none can host, in the service's words; or that their contacts will learn where.</summary>
+    public string HostUnder { get => hostUnder; private set => Set(ref hostUnder, value); }
+    private string hostUnder = "";
+
+    /// <summary>Settings shows Hosting only where the service can say.</summary>
+    public bool ShowsHostingList { get => showsHostingList; private set => Set(ref showsHostingList, value); }
+    private bool showsHostingList;
+
+    /// <summary>Under the list: the devices that can host someone now, or why none can.</summary>
+    public string HostingCanLine { get => hostingCanLine; private set => Set(ref hostingCanLine, value); }
+    private string hostingCanLine = "";
+
+    /// <summary>In Settings, where nothing stands.</summary>
+    public string HostingNone { get => hostingNone; private set => Set(ref hostingNone, value); }
+    private string hostingNone = "";
+
+    private void DrawHosting()
+    {
+        var list = hostingNow;
+        ShowsHostingList = list != null;
+        Replace(Hostings, list?.All ?? []);
+        HostingNone = list is { All.Count: 0 } ? Hosting.NoneHosted : "";
+        HostingCanLine = list?.CanLine ?? "";
+        if (list == null || Current is not Person p)
+        {
+            ShowsHosting = false;
+            OffersHost = false;
+            Replace(HostingOfCurrent, []);
+            return;
+        }
+        var mine = list.Hosts(p.Id);
+        var theirs = list.HostedBy(p.Id);
+        Replace(HostingOfCurrent, new[] { theirs, mine }.OfType<Hosting>().ToList());
+        ShowsHosting = p.Trusted || mine != null || theirs != null;
+        OffersHost = p.Trusted && mine == null;
+        CanHost = list.Can.Count > 0;
+        HostButtonLine = Hosting.HostButton(p.Name);
+        HostUnder = CanHost ? Hosting.Tells(p.Name) : list.Cannot;
+    }
+
+    /// <summary>
+    /// Offers to host someone on the devices chosen, with the quota typed;
+    /// or, where it stands, adds devices and sets the quota. False, with
+    /// why, where what was typed will not do.
+    /// </summary>
+    public async Task<bool> OfferHostAsync(string who, string name, IReadOnlyList<string> devices, string envelopes, string relayMb, bool changing)
+    {
+        if (Hosting.Typed(envelopes) is not { } n || Hosting.Typed(relayMb) is not { } mb)
+        {
+            Note = Hosting.Numbers;
+            return false;
+        }
+        if (devices.Count == 0)
+        {
+            Note = Hosting.PickOne;
+            return false;
+        }
+        var on = new JsonArray(devices.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray());
+        var request = Request.Make("host-offer", ("who", Interface.Id(who)), ("devices", on), ("envelopes", n), ("relay_mb", mb));
+        var done = await Do(async () =>
+        {
+            var reply = await service.AskAsync(request);
+            var said = reply["devices"]?.AsArray().Select(d => Hosting.Str(d)).ToList() ?? [];
+            Note = Hosting.Offered(name, said, changing);
+        });
+        await RefreshAsync();
+        return done;
+    }
+
+    /// <summary>This person says yes to a contact's offer to host them.</summary>
+    public async Task AcceptHostAsync(Hosting h)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("host-accept", ("who", Interface.Id(h.Who))))))
+        {
+            Note = Hosting.AcceptedLine(h.Name);
+        }
+        await RefreshAsync();
+    }
+
+    /// <summary>Ends a hosting either way, or declines an offer; nothing undoes it.</summary>
+    public async Task EndHostAsync(Hosting h)
+    {
+        if (await Do(() => service.AskAsync(Request.Make("host-end", ("who", Interface.Id(h.Who))))))
+        {
+            Note = h.IsOffer ? Hosting.Declined(h.Name) : Hosting.Ended(h.Name);
+        }
+        await RefreshAsync();
     }
 
     /// <summary>Under the name of someone whose device this one cannot read, as the service says it (`unreadable`).</summary>

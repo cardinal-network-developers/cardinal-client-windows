@@ -34,6 +34,34 @@
             <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <!-- One hosting (D87), on a person's page and in Settings: what it is, its quota and what
+             waits; for an offer to this person, what the host's devices see, with Accept and
+             Decline; for this person's own, Change… and End; and End for one accepted. -->
+        <DataTemplate x:Key="HostingCard">
+            <StackPanel Margin="0,0,0,10">
+                <TextBlock Text="{Binding Line}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Line}" />
+                <TextBlock Text="{Binding QuotaLine}" Style="{StaticResource Small}" AutomationProperties.Name="{Binding QuotaLine}"
+                           Visibility="{Binding QuotaLine, Converter={StaticResource ShownIfAny}}" />
+                <TextBlock Text="{Binding WaitingLine}" Style="{StaticResource Small}" AutomationProperties.Name="{Binding WaitingLine}"
+                           Visibility="{Binding WaitingLine, Converter={StaticResource ShownIfAny}}" />
+                <TextBlock Text="{Binding SeesLine}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.Name="{Binding SeesLine}"
+                           Visibility="{Binding SeesLine, Converter={StaticResource ShownIfAny}}" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button Content="{x:Static core:Hosting.Accept}" Click="OnHostAccept" Tag="{Binding}" Style="{StaticResource Accent}"
+                            MinWidth="80" Margin="0,0,8,0" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfAny}}"
+                            AutomationProperties.Name="{Binding AcceptName}" />
+                    <Button Content="{x:Static core:Hosting.Decline}" Click="OnHostDecline" Tag="{Binding}"
+                            MinWidth="80" Margin="0,0,8,0" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfAny}}"
+                            AutomationProperties.Name="{Binding DeclineName}" />
+                    <Button Content="{x:Static core:Hosting.Change}" Click="OnHostChange" Tag="{Binding}"
+                            MinWidth="80" Margin="0,0,8,0" Visibility="{Binding CanChange, Converter={StaticResource ShownIfAny}}"
+                            AutomationProperties.Name="{Binding ChangeName}" />
+                    <Button Content="{x:Static core:Hosting.End}" Click="OnHostEnd" Tag="{Binding}"
+                            MinWidth="80" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfNone}}"
+                            AutomationProperties.Name="{Binding EndName}" />
+                </WrapPanel>
+            </StackPanel>
+        </DataTemplate>
         <!-- Their picture, as this person sees them; the initial until there is one. -->
         <DataTemplate x:Key="Picture">
             <Grid Width="40" Height="40">
@@ -427,6 +455,13 @@
                                 <TextBlock Text="Only your own devices see the name and picture you choose."
                                            Style="{StaticResource Small}" Margin="0,0,0,14" />
                                 <TextBlock Text="How your devices reach them" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                <!-- Whether they can be reached now, as the service says (D86). -->
+                                <TextBlock Text="{Binding ReachNowLine}" TextWrapping="Wrap" Margin="0,0,0,2"
+                                           AutomationProperties.Name="{Binding ReachNowLine}"
+                                           Visibility="{Binding ReachNowLine, Converter={StaticResource ShownIfAny}}" />
+                                <TextBlock Text="{Binding NeighbourLine}" Style="{StaticResource Small}" Margin="0,0,0,8"
+                                           AutomationProperties.Name="{Binding NeighbourLine}"
+                                           Visibility="{Binding NeighbourLine, Converter={StaticResource ShownIfAny}}" />
                                 <RadioButton x:Name="Direct" GroupName="Reach" Click="OnDirect" Margin="0,0,0,8"
                                              IsChecked="{Binding Current.Trusted, Mode=OneWay}">
                                     <TextBlock Text="Directly, if they trust you too" TextWrapping="Wrap" />
@@ -477,6 +512,20 @@
                                     <TextBlock Text="{Binding Current.SaidNoLine, FallbackValue=''}" Style="{StaticResource Small}"
                                                Margin="0,6,0,0"
                                                Visibility="{Binding Current.SaidNoLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                </StackPanel>
+                                <!-- Hosting them, or being hosted by them (D87), last for the same reason: a
+                                     trusted contact, where the service can say. -->
+                                <StackPanel Margin="0,22,0,0" Visibility="{Binding ShowsHosting, Converter={StaticResource ShownIfAny}}">
+                                    <TextBlock Text="Hosting" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                                    <local:PlainItems ItemsSource="{Binding HostingOfCurrent}" ItemTemplate="{StaticResource HostingCard}" />
+                                    <StackPanel Visibility="{Binding OffersHost, Converter={StaticResource ShownIfAny}}">
+                                        <Button Click="OnHost" HorizontalAlignment="Left" Padding="10,2"
+                                                IsEnabled="{Binding CanHost}" AutomationProperties.Name="{Binding HostButtonLine}">
+                                            <TextBlock Text="{Binding HostButtonLine}" />
+                                        </Button>
+                                        <TextBlock Text="{Binding HostUnder}" Style="{StaticResource Small}" Margin="0,4,0,0"
+                                                   AutomationProperties.Name="{Binding HostUnder}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                             <!-- The members of a group -->
@@ -872,6 +921,17 @@
                             <TextBlock Text="{Binding HistorySaid}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        AutomationProperties.Name="{Binding HistorySaid}"
                                        Visibility="{Binding HistorySaid, Converter={StaticResource ShownIfAny}}" />
+                        </StackPanel>
+                        <!-- Whom this person hosts and who hosts them (D87), where the service can say. -->
+                        <StackPanel Visibility="{Binding ShowsHostingList, Converter={StaticResource ShownIfAny}}">
+                            <TextBlock Text="Hosting" Style="{StaticResource Heading}" Margin="0,22,0,4" />
+                            <TextBlock Text="{x:Static core:Hosting.HostingWhy}" Style="{StaticResource Small}" Margin="0,0,0,8" />
+                            <TextBlock Text="{Binding HostingNone}" Style="{StaticResource Dim}" Margin="0,0,0,8"
+                                       AutomationProperties.Name="{Binding HostingNone}"
+                                       Visibility="{Binding HostingNone, Converter={StaticResource ShownIfAny}}" />
+                            <local:PlainItems ItemsSource="{Binding Hostings}" ItemTemplate="{StaticResource HostingCard}" />
+                            <TextBlock Text="{Binding HostingCanLine}" Style="{StaticResource Small}"
+                                       AutomationProperties.Name="{Binding HostingCanLine}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

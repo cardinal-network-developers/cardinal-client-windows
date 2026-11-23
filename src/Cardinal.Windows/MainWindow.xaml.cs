@@ -1126,6 +1126,63 @@ public partial class MainWindow : Window
 
     private async void OnHostsOnly(object sender, RoutedEventArgs e) => await model.RegardAsync("hosts-only");
 
+    /// <summary>Host them…: which devices, the quota, and that their contacts will learn where (D87).</summary>
+    private async void OnHost(object sender, RoutedEventArgs e)
+    {
+        if (model.Current is Person p && model.HostingNow is { } list)
+        {
+            await OfferHost(p.Id, p.Name, list, null);
+        }
+    }
+
+    private async void OnHostChange(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Hosting h && model.HostingNow is { } list)
+        {
+            await OfferHost(h.Who, h.Name, list, h);
+        }
+    }
+
+    private async Task OfferHost(string who, string name, HostingList list, Hosting? standing)
+    {
+        var w = new HostWindow(name, list.Can, standing) { Owner = this };
+        while (w.ShowDialog() == true)
+        {
+            if (await model.OfferHostAsync(who, name, w.Chosen, w.Envelopes, w.RelayMb, standing != null))
+            {
+                return;
+            }
+            // What was typed will not do: asked again, as it was, with why.
+            w = new HostWindow(name, list.Can, standing, w, model.Note) { Owner = this };
+        }
+    }
+
+    private async void OnHostAccept(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Hosting h)
+        {
+            await model.AcceptHostAsync(h);
+        }
+    }
+
+    private async void OnHostDecline(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Hosting h)
+        {
+            await model.EndHostAsync(h);
+        }
+    }
+
+    /// <summary>End, asked first: nothing undoes it.</summary>
+    private async void OnHostEnd(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Hosting h
+            && new GroupChangeWindow(h.EndTitle, h.EndSays, Hosting.End) { Owner = this }.ShowDialog() == true)
+        {
+            await model.EndHostAsync(h);
+        }
+    }
+
     private void OnAskRefuse(object sender, RoutedEventArgs e) => model.AskToRefuse();
 
     private void OnCancelRefuse(object sender, RoutedEventArgs e) => model.CancelRefuse();

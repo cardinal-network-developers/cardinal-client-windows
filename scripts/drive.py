@@ -1018,6 +1018,71 @@ def settings(sam, them):
         test_router(False)
 
 
+def hosting(sam, them):
+    """Hosting a trusted contact (D87) in the window, judged by the services.
+    Sam's service can be reached (`cardinal host`) and offers to host the
+    window's person; the window shows the offer with what his devices see,
+    and Accept there makes it stand. About Sam says he hosts them, and End,
+    asked first, ends it for both. Then, where the VM's own device can host
+    (Settings made it an always-on device), Host Sam… offers him its device
+    with a quota typed in, which his service hears; where it cannot, the page
+    says why in the service's words. How Sam is reached now (D86) is said
+    plainly on his page."""
+    sam.ask({"cmd": "conditions", "plugged_in": True, "metered": False})
+    sam.cli("host", "--address", f"10.0.2.2:{sam.port}")
+    until(lambda: sam.ask({"cmd": "hosting"}).get("can"), "Sam's device can host", 30)
+    standing = lambda p: [h for h in (p.get("hosting") or []) if not h.get("ended")]
+    offered = sam.ask({"cmd": "host-offer", "who": them})
+    check(f"Sam's service offers to host the window's person ({offered.get('devices')})", offered.get("ok"))
+    until(lambda: standing(win_ask({"cmd": "hosting"})), "the offer at the VM's service", 60)
+    sees = standing(win_ask({"cmd": "hosting"}))[0]["sees"]
+    shown(sees, 40, scroll=False)
+    check("the window shows Sam's offer above the list, with what his devices see",
+          bool(says("Sam offers to host you")))
+    shot("windows-hosting-1-offer")
+    act("invoke", "Accept")
+    until(lambda: [h.get("accepted") for h in standing(sam.ask({"cmd": "hosting"}))] == [True],
+          "accepted at Sam's", 60)
+    check("Accept in the window: Sam hosts them", True)
+
+    click_on("ListItem", "Sam")
+    until(lambda: says("Your message"), "the conversation with Sam", 20)
+    if toggled("About", "Button") != "On":
+        act("invoke", "About")
+    shown("Sam hosts you.", 30)
+    check("About Sam says he hosts them", True)
+    reach = ("Reachable now", "Looking for them now", "Last seen", "Not reachable now", "Not reached yet")
+    check("and says plainly whether he can be reached now",
+          any(any(n.startswith(r) for r in reach) for _, n, _ in screen()))
+    shot("windows-hosting-2-about")
+    press("End hosting with Sam")
+    until(lambda: says("Stop being hosted by Sam?"), "End asks first", 15)
+    act("invoke", "End")
+    until(lambda: not standing(sam.ask({"cmd": "hosting"})) and not standing(win_ask({"cmd": "hosting"})),
+          "ended at both", 60)
+    check("End, asked first, ends it for both", True)
+
+    mine = win_ask({"cmd": "hosting"})
+    if mine.get("can"):
+        press("Host Sam")
+        until(lambda: says("Which of your devices host Sam:"), "the offer dialog", 15)
+        check("Host Sam… names this device as one that can host",
+              bool(says(mine["can"][0])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
+        act("set", "Envelopes waiting, at most", "120")
+        shot("windows-hosting-3-host")
+        act("invoke", "Offer")
+        until(lambda: [(h.get("mine"), h.get("envelopes")) for h in standing(sam.ask({"cmd": "hosting"}))]
+              == [(False, 120)], "the offer at Sam's", 60)
+        check("Offer offers Sam this device, with the quota typed", True)
+        shown("You offered to host Sam", 30)
+        check("and About Sam says it is offered", True)
+        sam.ask({"cmd": "host-end", "who": them})
+        until(lambda: not standing(win_ask({"cmd": "hosting"})), "declined at the VM", 60)
+    else:
+        shown(mine.get("why_not") or "None of your devices", 30)
+        check("none of this computer's devices can host: the page says why, in the service's words", True)
+
+
 def running():
     """How many Cardinal windows' programs run, and whether a window of theirs
     is on the desktop (1) or not (0), as UI Automation sees it: a hidden one
@@ -1446,6 +1511,8 @@ def main():
             writing(sam, them)
         if only == "history":
             history()
+        if only == "hosting":
+            hosting(sam, them)
         if not only:
             writing(sam, them)
             names(sam, them, root)
@@ -1455,6 +1522,7 @@ def main():
             tray_send_to()
             tray_at_login()
             settings(sam, them)
+            hosting(sam, them)
             history()
             # Pairing needs the new device to reach this one afterwards, which
             # QEMU's own network does not allow: only with DRIVE_PAIRING set,

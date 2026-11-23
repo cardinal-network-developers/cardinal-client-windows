@@ -46,6 +46,26 @@ with whether to tell them, each one named to them with Take out, and the no
 the person gave (D75); the service answers what became of it (`named`),
 which the window says in words.
 
+Under "How your devices reach them", About a person says plainly whether
+they can be reached now, as `contact-status` says (D86): Reachable now (or
+through an always-on device), Looking for them now, or when they were last
+seen; and, where one of their devices is a neighbour of this one's, that it
+keeps in touch with them so that news reaches both.
+
+A trusted contact can be hosted on the person's devices that can be reached
+from outside their network (D87, `hosting`). About them ends with Hosting:
+Host them… asks which of those devices host them (all, at first), the
+envelopes that may wait and the MB relayed a day, and says before offering
+that their trusted contacts will learn where these devices are
+(`host-offer`); where none can host, it is greyed, with the service's
+`why_not` beneath it. An offer to the person waits above the list of people,
+and on the host's page, with what the host's devices see (`sees`), and
+Accept (`host-accept`) or Decline. Settings ends with Hosting: whom the
+person hosts and who hosts them, on which devices, the quota and what waits
+on this device; Change… offers again with new numbers, and End, asked
+first, ends it either way (`host-end`). The service gives the quota, not
+what was relayed, so the list says only the quota.
+
 Nobody is taken out of a group in place: its owner moves it on, to one that
 carries on without them, and everyone else's devices follow by themselves.
 In About a group, beside each member, Take out of the group… (for its owner)
@@ -325,7 +345,10 @@ real clicks and keys: setup, an invitation, messages, writing, names and
 pictures, notifications with their buttons, and Settings: the network
 question (with a test router named in the person's environment), routers and
 read markers, each judged by the VM's own service (`scripts/vm/ask.ps1`), and
-About someone's always-on devices once the VM is made one; guardians, with the
+About someone's always-on devices once the VM is made one; hosting (Sam's
+offer accepted in the window with its sees sentence, About Sam saying he
+hosts them and End after the dialog, then Host Sam… offering him the VM's
+device with a quota typed in; `DRIVE_ONLY=hosting` alone); guardians, with the
 VM's person guarding Sam, who is recovered on a new device of his (Agree… and Confirm… after the
 warning, other words refused, his objection, "was recovered" under his name), and Tess's change of
 guardians confirmed; and last, from nothing, the VM as Ana's new device, recovered from the welcome

@@ -447,6 +447,21 @@ public sealed record Asking(
     }
 
     /// <summary>
+    /// A contact's offer to host this person (D87), with what the host's
+    /// devices see: Accept, or Decline, which ends it.
+    /// </summary>
+    public static Asking HostOffer(Hosting h) => new(
+        "host",
+        h.Who,
+        Hosting.OfferLine(h.Name),
+        null,
+        [
+            Answer.First(Hosting.Accept, "host-accept", ("who", Interface.Id(h.Who))),
+            Answer.Of(Hosting.Decline, "host-end", ("who", Interface.Id(h.Who))),
+        ],
+        Question: h.Sees);
+
+    /// <summary>
     /// What is asked as part of refusing someone who is in groups where this
     /// person's always-on device is shared, from the service's answer to the
     /// refusal: once, then, and not again. Nothing where there is no such

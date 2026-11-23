@@ -1,0 +1,247 @@
+using System.Text.Json.Nodes;
+
+namespace Cardinal.Core;
+
+/// <summary>
+/// One hosting, as `hosting` lists it (D87): whom this person hosts
+/// (<see cref="Mine"/>), or who hosts them, offered or accepted; the same
+/// words as every other client.
+/// </summary>
+public sealed record Hosting(
+    string Who,
+    string Name,
+    bool Mine,
+    bool Accepted,
+    IReadOnlyList<string> Devices,
+    long? Envelopes,
+    long? RelayBytes,
+    long? Waiting,
+    string Sees)
+{
+    /// <summary>What a host gives, unless it says otherwise (the service's own).</summary>
+    public const long DefaultEnvelopes = 256;
+    public const long DefaultRelayMb = 50;
+
+    public static Hosting From(JsonNode h) => new(
+        Str(h["who"]),
+        Str(h["name"]),
+        True(h["mine"]),
+        True(h["accepted"]),
+        h["devices"]?.AsArray().Select(d => Str(d)).Where(d => d.Length > 0).ToList() ?? [],
+        Num(h["envelopes"]),
+        Num(h["relay_bytes"]),
+        Num(h["waiting"]),
+        Str(h["sees"]));
+
+    // The same hosting, said the same, is equal: the window draws it again only when it changes.
+    public bool Equals(Hosting? o) => o is not null && Who == o.Who && Name == o.Name && Mine == o.Mine
+        && Accepted == o.Accepted && Devices.SequenceEqual(o.Devices) && Envelopes == o.Envelopes
+        && RelayBytes == o.RelayBytes && Waiting == o.Waiting && Sees == o.Sees;
+
+    public override int GetHashCode() => HashCode.Combine(Who, Mine, Accepted, Envelopes, RelayBytes, Waiting);
+
+    /// <summary>Whether it is with <paramref name="who"/>: their whole id, or its start, as the list of people gives it.</summary>
+    public bool Is(string who) => who.Length > 0 && Who.Length > 0
+        && (Who.StartsWith(who, StringComparison.OrdinalIgnoreCase) || who.StartsWith(Who, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>An offer to this person not yet answered.</summary>
+    public bool IsOffer => !Mine && !Accepted;
+
+    /// <summary>"You host Grandma on Saint Joseph."</summary>
+    public string Line
+    {
+        get
+        {
+            var on = Devices.Count == 0 ? "" : $" on {Guardians.AndList(Devices)}";
+            return (Mine, Accepted) switch
+            {
+                (true, true) => $"You host {Name}{on}.",
+                (true, false) => $"You offered to host {Name}{on}. They have not answered yet.",
+                (false, true) => $"{Name} hosts you.",
+                (false, false) => $"{Name} offers to host you.",
+            };
+        }
+    }
+
+    /// <summary>"Up to 256 envelopes waiting, and 50 MB relayed a day."</summary>
+    public string QuotaLine
+    {
+        get
+        {
+            var envelopes = Envelopes is { } n ? $"{n} envelope{(n == 1 ? "" : "s")} waiting" : null;
+            var relay = RelayBytes is { } b ? $"{Megabytes(b)} relayed a day" : null;
+            return (envelopes, relay) switch
+            {
+                ({ } e, { } r) => $"Up to {e}, and {r}.",
+                ({ } e, null) => $"Up to {e}.",
+                (null, { } r) => $"Up to {r}.",
+                _ => "",
+            };
+        }
+    }
+
+    /// <summary>What waits for them on this device, where it hosts them.</summary>
+    public string WaitingLine => Waiting switch
+    {
+        null => "",
+        0 => $"Nothing waits for {Name} on this device.",
+        1 => $"1 envelope waits for {Name} on this device.",
+        { } n => $"{n} envelopes wait for {Name} on this device.",
+    };
+
+    /// <summary>What is shown to the person offered: what the host's devices see.</summary>
+    public string SeesLine => IsOffer ? Sees : "";
+
+    public bool CanChange => Mine;
+
+    /// <summary>What each button is called to a screen reader, and to a drive.</summary>
+    public string AcceptName => $"Accept {Name}'s offer to host you";
+    public string DeclineName => $"Decline {Name}'s offer to host you";
+    public string ChangeName => $"Change hosting {Name}";
+    public string EndName => $"End hosting with {Name}";
+
+    /// <summary>The quota to offer again with: what stands, or the service's own.</summary>
+    public (long Envelopes, long RelayMb) Quota =>
+        (Envelopes ?? DefaultEnvelopes, RelayBytes is { } b ? (b + 999_999) / 1_000_000 : DefaultRelayMb);
+
+    public string EndTitle => Mine ? $"Stop hosting {Name}?" : $"Stop being hosted by {Name}?";
+
+    public string EndSays => Mine
+        ? $"Your devices stop keeping messages for {Name} and passing them on. What waits for {Name} stays a week. "
+          + $"To host {Name} again, you offer again."
+        : $"{Name}'s devices stop keeping messages for you and passing them on. To be hosted by {Name} again, "
+          + "they offer again.";
+
+    /// <summary>"50 MB", "1.5 GB".</summary>
+    public static string Megabytes(long bytes)
+    {
+        var mb = bytes / 1_000_000.0;
+        return mb >= 1000
+            ? $"{Math.Round(mb / 1000, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} GB"
+            : $"{Math.Round(mb)} MB";
+    }
+
+    /// <summary>A number the person typed for a quota, if it is a whole one above nothing.</summary>
+    public static long? Typed(string text) =>
+        long.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+        && n > 0 ? n : null;
+
+    internal static string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+
+    internal static bool True(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    internal static long? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : null;
+
+    public const string HostingWhy = "A trusted contact you host can be reached through your devices that can always be "
+        + "reached, while theirs cannot: messages wait there for them.";
+    public const string NoneHosted = "You host nobody, and nobody hosts you.";
+    public const string Accept = "Accept";
+    public const string Decline = "Decline";
+    public const string Change = "Change…";
+    public const string End = "End";
+    public const string Offer = "Offer";
+    public const string Save = "Save";
+    public const string EnvelopesField = "Envelopes waiting, at most";
+    public const string RelayField = "MB relayed a day, at most";
+    public const string Numbers = "Give both as whole numbers above 0.";
+    public const string PickOne = "Choose at least one device.";
+
+    public static string HostButton(string name) => $"Host {name}…";
+
+    public static string Tells(string name) => $"{name}'s trusted contacts will learn where these devices are.";
+
+    public static string OfferLine(string name) => $"{name} offers to host you, on their devices that can always be reached.";
+
+    public static string On(string name) => $"Which of your devices host {name}:";
+
+    public static string Offered(string name, IReadOnlyList<string> on, bool changing)
+    {
+        var where = on.Count == 0 ? "" : $" on {Guardians.AndList(on)}";
+        return changing ? $"Hosting {name}{where}, as changed." : $"Offered to host {name}{where}.";
+    }
+
+    public static string AcceptedLine(string name) => $"{name} hosts you now.";
+
+    public static string Declined(string name) => $"Declined {name}'s offer.";
+
+    public static string Ended(string name) => $"Hosting with {name} ended.";
+}
+
+/// <summary>
+/// What `hosting` says: this person's devices that can host someone now, or
+/// why none can, and every hosting that stands with its offer.
+/// </summary>
+public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hosting> All, string WhyNot)
+{
+    public static HostingList From(JsonNode reply) => new(
+        reply["can"]?.AsArray().Select(d => Hosting.Str(d)).Where(d => d.Length > 0).ToList() ?? [],
+        reply["hosting"]?.AsArray().Where(h => h != null && !Hosting.True(h["ended"])).Select(h => Hosting.From(h!)).ToList() ?? [],
+        Hosting.Str(reply["why_not"]).Trim());
+
+    /// <summary>This person hosts them, or offered to.</summary>
+    public Hosting? Hosts(string who) => All.FirstOrDefault(h => h.Mine && h.Is(who));
+
+    /// <summary>They host this person, or offered to.</summary>
+    public Hosting? HostedBy(string who) => All.FirstOrDefault(h => !h.Mine && h.Is(who));
+
+    public IEnumerable<Hosting> Offers => All.Where(h => h.IsOffer);
+
+    /// <summary>Why this person cannot host anyone now, where none of their devices can.</summary>
+    public string Cannot => Can.Count > 0 ? ""
+        : WhyNot.Length > 0 ? WhyNot : "None of your devices can be reached from outside its network now.";
+
+    /// <summary>Under the list in Settings: which devices can host now, or why none can.</summary>
+    public string CanLine => Can.Count > 0 ? $"{Guardians.AndList(Can)} can host someone now." : Cannot;
+}
+
+/// <summary>Whether a contact can be reached now, as `contact-status` says (D86), the same words as every other client.</summary>
+public static class ReachNow
+{
+    public const string Reachable = "Reachable now";
+
+    /// <summary>
+    /// Reachable now where a session is open; otherwise whether this device
+    /// is looking for them, and when a path to them last worked
+    /// (`hosts.md#known-paths`).
+    /// </summary>
+    public static string Line(JsonNode? status)
+    {
+        var devices = status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).ToList() ?? [];
+        var online = devices.Where(d => Hosting.True(d["online"])).ToList();
+        if (online.Count > 0)
+        {
+            return online.Any(d => Hosting.Str(d["route"]) != "relay") ? Reachable : $"{Reachable}, through an always-on device";
+        }
+        var paths = devices.Select(d => d["path"]).OfType<JsonObject>().ToList();
+        var seen = paths.Select(p => Hosting.Num(p["confirmed_s_ago"])).Where(s => s != null).Min();
+        var looking = Hosting.True(status?["looking"]) || paths.Any(p => Hosting.True(p["checking"]));
+        var last = seen is { } s ? $"last seen {Ago(s)}" : null;
+        return (looking, last) switch
+        {
+            (true, { } l) => $"Looking for them now, {l}",
+            (true, null) => "Looking for them now",
+            (false, { } l) => char.ToUpperInvariant(l[0]) + l[1..],
+            _ when devices.Count == 0 => "Not reached yet",
+            _ => "Not reachable now",
+        };
+    }
+
+    /// <summary>Where one of their devices is one this device keeps in touch with, so that news travels.</summary>
+    public static string Neighbour(JsonNode? status, string name) =>
+        status?["devices"]?.AsArray().Any(d => Hosting.True(d?["neighbour"])) == true
+            ? $"This device keeps in touch with {name}'s, so that news reaches you both."
+            : "";
+
+    /// <summary>"just now", "5 minutes ago".</summary>
+    public static string Ago(long secs)
+    {
+        var (n, unit) = secs switch
+        {
+            < 60 => (0L, ""),
+            < 3600 => (secs / 60, "minute"),
+            < 86_400 => (secs / 3600, "hour"),
+            _ => (secs / 86_400, "day"),
+        };
+        return n == 0 ? "just now" : $"{n} {unit}{(n == 1 ? "" : "s")} ago";
+    }
+}

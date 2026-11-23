@@ -218,3 +218,93 @@ public sealed class GroupChangeWindow : Window
         Loaded += (_, _) => Keyboard.Focus(cancel);
     }
 }
+
+/// <summary>
+/// Offers to host a trusted contact, or changes what stands (D87): which of
+/// this person's devices that can host do so (all of them, at first; those
+/// already hosting stay), the envelopes that may wait for them and what is
+/// relayed for them a day; and, before it is offered, that their trusted
+/// contacts will learn where these devices are.
+/// </summary>
+public sealed class HostWindow : Window
+{
+    private readonly List<(CheckBox Box, string Device)> boxes = [];
+    private readonly TextBox envelopes = new() { Width = 90 };
+    private readonly TextBox relay = new() { Width = 90 };
+
+    public List<string> Chosen => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Device).ToList();
+    public string Envelopes => envelopes.Text;
+    public string RelayMb => relay.Text;
+
+    public HostWindow(string name, IReadOnlyList<string> can, Cardinal.Core.Hosting? standing,
+        HostWindow? again = null, string wrong = "")
+    {
+        var title = $"Host {name}";
+        Title = title;
+        Width = 420;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var col = new StackPanel { Margin = new Thickness(16) };
+        col.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        col.Children.Add(new TextBlock { Text = Cardinal.Core.Hosting.On(name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        foreach (var device in can)
+        {
+            var serving = standing?.Devices.Contains(device) == true;
+            var was = again?.boxes.FirstOrDefault(b => b.Device == device).Box?.IsChecked;
+            var box = new CheckBox
+            {
+                Content = device,
+                IsChecked = was ?? (standing == null || serving),
+                IsEnabled = !serving,
+                Margin = new Thickness(0, 3, 0, 3),
+            };
+            boxes.Add((box, device));
+            col.Children.Add(box);
+        }
+        var (n, mb) = standing?.Quota ?? (Cardinal.Core.Hosting.DefaultEnvelopes, Cardinal.Core.Hosting.DefaultRelayMb);
+        envelopes.Text = again?.Envelopes ?? n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        relay.Text = again?.RelayMb ?? mb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        System.Windows.Automation.AutomationProperties.SetName(envelopes, Cardinal.Core.Hosting.EnvelopesField);
+        System.Windows.Automation.AutomationProperties.SetName(relay, Cardinal.Core.Hosting.RelayField);
+        var quota = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+        quota.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        quota.ColumnDefinitions.Add(new ColumnDefinition());
+        quota.RowDefinitions.Add(new RowDefinition());
+        quota.RowDefinitions.Add(new RowDefinition());
+        void Row(int r, string words, TextBox box)
+        {
+            var l = new TextBlock { Text = words, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) };
+            Grid.SetRow(l, r);
+            Grid.SetRow(box, r);
+            Grid.SetColumn(box, 1);
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Margin = new Thickness(0, 0, 0, 6);
+            quota.Children.Add(l);
+            quota.Children.Add(box);
+        }
+        Row(0, Cardinal.Core.Hosting.EnvelopesField, envelopes);
+        Row(1, Cardinal.Core.Hosting.RelayField, relay);
+        col.Children.Add(quota);
+        col.Children.Add(new TextBlock { Text = Cardinal.Core.Hosting.Tells(name), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        if (wrong.Length > 0)
+        {
+            col.Children.Add(new TextBlock { Text = wrong, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.IndianRed, Margin = new Thickness(0, 8, 0, 0) });
+        }
+        var ok = new Button
+        {
+            Content = standing == null ? Cardinal.Core.Hosting.Offer : Cardinal.Core.Hosting.Save,
+            IsDefault = true,
+            MinWidth = 90,
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        ok.Click += (_, _) => DialogResult = true;
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+        col.Children.Add(buttons);
+        Content = col;
+        Loaded += (_, _) => Keyboard.Focus(envelopes);
+    }
+}
