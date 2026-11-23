@@ -12,7 +12,9 @@ public interface ICamera : IDisposable
 /// <summary>
 /// A moving picture in place of a camera (CARDINAL_UI_CAMERA=test), for
 /// computers without one and for tests, which never open a real camera:
-/// coloured bars sliding sideways and a white square going round.
+/// coloured bars sliding sideways and an orange circle going round, which
+/// stays round however the picture is cut, and is stretched if it is drawn
+/// at any other shape than its own.
 /// </summary>
 public sealed class TestCamera : ICamera
 {
@@ -27,6 +29,9 @@ public sealed class TestCamera : ICamera
 
     public Picture? Latest() => At(clock.Elapsed.TotalSeconds);
 
+    /// <summary>Whether a colour, as it comes back, is the circle's: orange, which no bar is.</summary>
+    public static bool IsCircle(int r, int g, int b) => r > 200 && g > 90 && g < 190 && b < 80;
+
     public Picture At(double seconds)
     {
         var bgra = new byte[width * height * 4];
@@ -37,7 +42,8 @@ public sealed class TestCamera : ICamera
             (255, 0, 255), (0, 0, 255), (255, 0, 0), (40, 40, 40),
         ];
         var bar = Math.Max(1, width / bars.Length);
-        var size = height / 4;
+        var size = Math.Min(width, height) / 4;
+        var r = size / 2.0;
         var angle = seconds * 1.5;
         var cx = (int)(width / 2 + Math.Cos(angle) * width / 3) - size / 2;
         var cy = (int)(height / 2 + Math.Sin(angle) * height / 3) - size / 2;
@@ -47,10 +53,11 @@ public sealed class TestCamera : ICamera
             for (var x = 0; x < width; x++)
             {
                 var c = bars[((x + shift) / bar) % bars.Length];
-                var inside = x >= cx && x < cx + size && y >= cy && y < cy + size;
+                double dx = x - cx - r + 0.5, dy = y - cy - r + 0.5;
+                var inside = dx * dx + dy * dy <= r * r;
                 var o = row + x * 4;
-                bgra[o] = inside ? (byte)255 : c.B;
-                bgra[o + 1] = inside ? (byte)255 : c.G;
+                bgra[o] = inside ? (byte)0 : c.B;
+                bgra[o + 1] = inside ? (byte)140 : c.G;
                 bgra[o + 2] = inside ? (byte)255 : c.R;
                 bgra[o + 3] = 255;
             }
@@ -203,6 +210,11 @@ public sealed record GroupSend(
 /// Those on the call are learned from their sound, viewports and pictures
 /// (<see cref="Faces"/>), and the level asked of each is said as the window's
 /// layout changes it.
+///
+/// Receiving video is the person's choice, each call (<see cref="Showing"/>):
+/// until they say yes nothing of theirs is decoded or shown, and in a group
+/// every sender is asked for none. What comes meanwhile says only who is
+/// sharing (<see cref="SharingUnseen"/>).
 /// </summary>
 public sealed class CallVideo : IAsyncDisposable
 {
@@ -230,13 +242,19 @@ public sealed class CallVideo : IAsyncDisposable
     private readonly Func<ICamera> openCamera;
     private readonly CancellationTokenSource stop = new();
     private readonly Task sending;
-    private readonly Vp8Reassembler reassembler = new();
+    private Vp8Reassembler reassembler = new();
     private readonly object hearing = new();
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     private Vp8Decoder? decoder;
     private Picture? theirs, mine;
     private string? trouble;
     private volatile bool camera;
+    /// <summary>Whether the person said yes to seeing video; set to yes, what comes starts again from a key picture.</summary>
+    private volatile bool showing, restart;
+    /// <summary>When something of each sender's last came while not shown: "" between two.</summary>
+    private readonly Dictionary<string, TimeSpan> unseen = [];
+    /// <summary>A sender whose pictures have not come for this long, while not shown, is no longer sharing.</summary>
+    public static readonly TimeSpan SharingGone = TimeSpan.FromSeconds(2);
     private long sent, shown, pictures;
 
     // A group's: those on it, the levels asked of them and said, the sizes
@@ -284,6 +302,67 @@ public sealed class CallVideo : IAsyncDisposable
 
     /// <summary>Whether this person's camera is on, and sent.</summary>
     public bool Camera { get => camera; set => camera = value; }
+
+    /// <summary>
+    /// Whether the person said yes to seeing the others' video on this call:
+    /// until then theirs is neither decoded nor shown, and in a group each
+    /// sender is asked for none. Off again, it goes back to that.
+    /// </summary>
+    public bool Showing
+    {
+        get => showing;
+        set
+        {
+            if (value && !showing)
+            {
+                restart = true;
+            }
+            showing = value;
+        }
+    }
+
+    /// <summary>
+    /// Who is sending video that is not shown, as it comes: between two, ""
+    /// for them; in a group, their voices. Not one whose pictures stopped two
+    /// seconds ago.
+    /// </summary>
+    public List<string> SharingUnseen()
+    {
+        lock (hearing)
+        {
+            var now = clock.Elapsed;
+            return showing ? [] : unseen.Where(kv => now - kv.Value < SharingGone).Select(kv => kv.Key).Order().ToList();
+        }
+    }
+
+    /// <summary>
+    /// Before a picture is taken in: what came while not shown is noted, and
+    /// on yes, what is decoded starts again from the next key picture. Under
+    /// the lock of hearing; false while not shown.
+    /// </summary>
+    private bool TakeIn(string from)
+    {
+        if (!showing)
+        {
+            unseen[from] = clock.Elapsed;
+            return false;
+        }
+        if (restart)
+        {
+            restart = false;
+            unseen.Clear();
+            reassembler = new Vp8Reassembler();
+            decoder?.Dispose();
+            decoder = null;
+            foreach (var s in incoming.Values)
+            {
+                s.Decoder.Dispose();
+            }
+            incoming.Clear();
+            shownSize.Clear();
+        }
+        return true;
+    }
 
     /// <summary>Packets of this person's sent, pictures of theirs shown, and pictures of this person's encoded.</summary>
     public long Sent => Interlocked.Read(ref sent);
@@ -372,12 +451,13 @@ public sealed class CallVideo : IAsyncDisposable
     /// <summary>
     /// In a group, the faces in a room <paramref name="width"/> by
     /// <paramref name="height"/>: at most <paramref name="most"/>, small at most
-    /// on a <paramref name="metered"/> link. The levels it asks are said from it.
+    /// on a <paramref name="metered"/> link. The levels it asks are said from it:
+    /// none of anyone while the person has not said yes to seeing video.
     /// </summary>
     public FacesLayout Lay(double width, double height, int most, bool metered)
     {
         var layout = faces.Layout(width, height, most, metered ? Faces.Small : Faces.Large, clock.Elapsed);
-        levels = layout.Levels();
+        levels = showing ? layout.Levels() : layout.Levels().Select(l => (l.Voice, Faces.None)).ToList();
         return layout;
     }
 
@@ -410,7 +490,7 @@ public sealed class CallVideo : IAsyncDisposable
     {
         lock (hearing)
         {
-            if (stop.IsCancellationRequested)
+            if (stop.IsCancellationRequested || !TakeIn(""))
             {
                 return;
             }
@@ -460,6 +540,10 @@ public sealed class CallVideo : IAsyncDisposable
             }
             var now = clock.Elapsed;
             faces.Heard(from, now);
+            if (!TakeIn(from))
+            {
+                return;
+            }
             foreach (var gone in incoming.Where(kv => now - kv.Value.Came >= StreamGone).Select(kv => kv.Key).ToList())
             {
                 incoming[gone].Decoder.Dispose();

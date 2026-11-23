@@ -296,7 +296,11 @@ public class Vp8Test
             other!.Heard(p);
             return Task.CompletedTask;
         }, () => new TestCamera());
-        other = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"));
+        other = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"))
+        {
+            // The person said yes to seeing it.
+            Showing = true,
+        };
         await Task.Delay(300);
         Assert.Equal(0, packets);
         mine.Camera = true;

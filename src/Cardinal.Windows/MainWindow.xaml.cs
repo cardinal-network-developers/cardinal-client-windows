@@ -123,6 +123,7 @@ public partial class MainWindow : Window
         model.Opening += OnOpening;
         listening.Tick += (_, _) => CallTrouble.Text = sound?.Trouble ?? cameraTrouble ?? "";
         drawing.Tick += (_, _) => DrawVideo();
+        SetUpCallBar();
         Activated += (_, _) =>
         {
             model.Looking = true;
@@ -291,10 +292,13 @@ public partial class MainWindow : Window
         {
             try
             {
+                // Nothing of theirs is shown until the person says yes, and their own camera is off.
+                ResetVideoShown();
                 sound = await Sound.StartAsync(service, model.CallInGroup, model.CallHasVideo);
                 listening.Start();
                 if (sound.Video != null)
                 {
+                    sound.Video.Showing = videoShown;
                     // In a group, the faces take the clicks, each its own.
                     FacesRoom.Visibility = sound.Video.Group ? Visibility.Visible : Visibility.Collapsed;
                     TheirCameraOff.Text = sound.Video.Group ? "Nobody's camera is on" : "Their camera is off";
@@ -327,6 +331,7 @@ public partial class MainWindow : Window
         MyVideoShown.Visibility = Visibility.Collapsed;
         Reticle.Visibility = Visibility.Collapsed;
         ClearFaces();
+        ResetVideoShown();
         mineSize = null;
         wholePicture = false;
         TheirVideo.Stretch = Stretch.UniformToFill;
@@ -804,6 +809,8 @@ public partial class MainWindow : Window
         {
             ShowMine(size.W, size.H, video.Reticle, on);
         }
+        ShowSharing(video);
+        LiftNameTags(PlaceRow(room));
         if (video.TakeTrouble() is { } trouble)
         {
             CameraButton.IsChecked = false;
@@ -845,6 +852,12 @@ public partial class MainWindow : Window
             TheirVideo.Visibility = Visibility.Collapsed;
             TheirCameraOff.Visibility = Visibility.Visible;
         }
+        // Not shown, their picture coming is said, not drawn.
+        var off = !video.Showing && video.SharingUnseen().Count > 0 ? Words.VideoNotShown : "Their camera is off";
+        if (TheirCameraOff.Text != off)
+        {
+            TheirCameraOff.Text = off;
+        }
     }
 
     /// <summary>
@@ -883,8 +896,9 @@ public partial class MainWindow : Window
     /// <summary>The room for their picture, as large as the page allows around the call's name and buttons.</summary>
     private void SizeVideoRoom(Size page)
     {
-        TheirVideoRoom.Width = Math.Clamp(page.Width - 96, 320, 1280);
-        TheirVideoRoom.Height = Math.Clamp(page.Height - 300, 180, 720);
+        // With the buttons on the picture, it takes their room too.
+        TheirVideoRoom.Width = Math.Clamp(page.Width - 96, 240, 1280);
+        TheirVideoRoom.Height = Math.Clamp(page.Height - (barCompact ? 190 : 300), 180, 800);
     }
 
     private async void OnVideoRoomSized(object sender, SizeChangedEventArgs e)
@@ -913,7 +927,8 @@ public partial class MainWindow : Window
     private async Task SayViewportAsync()
     {
         // In a group, the shape said is the largest face's, as the faces are drawn.
-        if (sound?.Video is not { } video || !model.CallHasVideo || video.Group)
+        // Nor before the person says yes to seeing theirs: nothing is shown.
+        if (sound?.Video is not { } video || !model.CallHasVideo || video.Group || !video.Showing)
         {
             return;
         }

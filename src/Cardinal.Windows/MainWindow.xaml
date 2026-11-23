@@ -929,7 +929,7 @@
                             Cursor="Hand" MouseLeftButtonUp="OnWholePicture" SizeChanged="OnVideoRoomSized"
                             ToolTip="Click to see the whole picture, or to fill this again"
                             Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}">
-                        <Grid>
+                        <Grid x:Name="TheirVideoStage">
                             <Grid x:Name="TheirVideoClip">
                                 <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Style="{StaticResource Dim}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -957,23 +957,45 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                                 </Grid>
                             </Border>
+                            <!-- While video is not shown: a quiet line at the top saying who
+                                 is sharing theirs, and asking. Nothing of theirs is shown or
+                                 asked for until yes. -->
+                            <Border x:Name="SharingLine" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0"
+                                    Padding="12,4,6,4" CornerRadius="14" Background="#B0202020" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="SharingText" Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button x:Name="SharingShow" Content="Show" Click="OnShowVideo" Padding="10,1" FontSize="12" />
+                                </StackPanel>
+                            </Border>
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding CallName}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
                     <TextBlock Text="{Binding CallStanding}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                     <TextBlock Text="{Binding CallCount}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,2,0,0"
                                Visibility="{Binding CallCount, Converter={StaticResource ShownIfAny}}" />
-                    <Border Height="18" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Content="Answer" Style="{StaticResource Accent}" MinWidth="120" Click="OnAnswer" Margin="0,0,12,0"
-                                Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
-                        <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
-                                      Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                        <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
-                                      ToolTip="Show them your camera" AutomationProperties.Name="Camera"
-                                      Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                        <Button Content="{Binding EndButton}" MinWidth="120" Click="OnEndCall" />
-                    </StackPanel>
+                    <Border x:Name="CallBarGap" Height="18" />
+                    <!-- The call's buttons. On a call with video they sit in one compact
+                         row on the bottom of the picture, slimmer in a tall window, and
+                         fade out after four seconds without the mouse, the keyboard or a
+                         touch; any of those brings them back. -->
+                    <Border x:Name="CallBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" CornerRadius="20">
+                        <StackPanel x:Name="CallButtons" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button Content="Answer" Style="{StaticResource Accent}" MinWidth="120" Click="OnAnswer" Margin="0,0,12,0"
+                                    Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
+                            <Button Content="Answer with voice" MinWidth="120" Click="OnAnswerWithVoice" Margin="0,0,12,0"
+                                    ToolTip="Answer without video: no picture goes either way"
+                                    Visibility="{Binding CallRingsWithVideo, Converter={StaticResource ShownIfAny}}" />
+                            <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
+                                          Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
+                            <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
+                                          ToolTip="Show them your camera" AutomationProperties.Name="Camera"
+                                          Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
+                            <Button x:Name="VideoButton" Content="Show video" MinWidth="120" Click="OnShowVideo" Margin="0,0,12,0"
+                                    ToolTip="See the others' video on this call"
+                                    Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
+                            <Button Content="{Binding EndButton}" MinWidth="120" Click="OnEndCall" />
+                        </StackPanel>
+                    </Border>
                     <!-- Its room is kept, so that nothing moves under the pointer when it speaks. -->
                     <TextBlock x:Name="CallTrouble" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
                                MinHeight="40" Margin="0,14,0,0" HorizontalAlignment="Center" />

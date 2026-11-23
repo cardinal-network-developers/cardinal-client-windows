@@ -33,6 +33,7 @@ public partial class MainWindow
         public required Image WaitingPicture;
         public required TextBlock Initial;
         public required TextBlock Name;
+        public required Border NameBar;
         public required Border Pinned;
         public Box? At;
         public Picture? Last;
@@ -117,6 +118,7 @@ public partial class MainWindow
             WaitingPicture = waitingPicture,
             Initial = initial,
             Name = name,
+            NameBar = nameBar,
             Pinned = pinned,
         };
     }
@@ -134,7 +136,8 @@ public partial class MainWindow
             return null;
         }
         var layout = video.Lay(vw, vh, FacesMost, model.Metered);
-        if (layout.Largest() is { } big)
+        // Said once the person shows video: a window not showing any keeps nothing of anyone's.
+        if (video.Showing && layout.Largest() is { } big)
         {
             _ = video.SayViewportAsync(big.Box.W, big.Box.H);
         }
@@ -165,6 +168,12 @@ public partial class MainWindow
                 t.At = box;
             }
             var came = fresh.Remove(tile.Voice, out var p);
+            // Not shown until the person says yes: their initial, or their picture as a contact.
+            if (!video.Showing)
+            {
+                came = false;
+                t.Last = null;
+            }
             if (came)
             {
                 t.Last = p;
@@ -177,14 +186,15 @@ public partial class MainWindow
                 t.Picture.Source = t.Bitmap;
                 t.Waiting.Visibility = Visibility.Collapsed;
             }
-            ShowWhose(t, tile);
+            ShowWhose(t, tile, video.Showing);
         }
+        TheirCameraOff.Text = video.Showing ? "Nobody's camera is on" : Words.VideoNotShown;
         TheirCameraOff.Visibility = layout.Tiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         return layout.Corner() is { } on && faceTiles.TryGetValue(on.Voice, out var c) ? c.At : null;
     }
 
     /// <summary>A face's name, as the service names the voice; their picture as a contact until theirs comes; pinned or not.</summary>
-    private void ShowWhose(FaceTile t, Tile tile)
+    private void ShowWhose(FaceTile t, Tile tile, bool showing)
     {
         var whose = model.CallVoices.GetValueOrDefault(t.Voice);
         var name = CallVoice.NameOf(model.CallVoices, t.Voice);
@@ -219,7 +229,8 @@ public partial class MainWindow
             }
         }
         // What a screen reader hears of the face: whose, how large it is asked for, and pinned.
-        var said = $"{name}: camera, {(tile.Level == Faces.Large ? "large" : tile.Level == Faces.Small ? "small" : "not shown")}"
+        var level = showing ? tile.Level : Faces.None;
+        var said = $"{name}: camera, {(level == Faces.Large ? "large" : level == Faces.Small ? "small" : "not shown")}"
             + (tile.Pinned ? ", pinned" : "");
         if (t.Said != said)
         {
@@ -227,6 +238,28 @@ public partial class MainWindow
             AutomationProperties.SetName(t.Picture, said);
             t.Pinned.Visibility = tile.Pinned ? Visibility.Visible : Visibility.Collapsed;
             t.Root.ToolTip = tile.Pinned ? "Click to let them go" : "Click to keep them large";
+        }
+    }
+
+    /// <summary>
+    /// Each face's name tag lifted just clear of the call's buttons where they
+    /// would cover it, and back down when they fade.
+    /// </summary>
+    private void LiftNameTags(Box? row)
+    {
+        const double margin = 8;
+        foreach (var t in faceTiles.Values)
+        {
+            if (t.At is not { } at)
+            {
+                continue;
+            }
+            var lift = Math.Round(CallControls.TagLift(at, t.NameBar.ActualWidth, t.NameBar.ActualHeight, margin, row));
+            var m = new Thickness(margin, margin, margin, margin + lift);
+            if (t.NameBar.Margin != m)
+            {
+                t.NameBar.Margin = m;
+            }
         }
     }
 

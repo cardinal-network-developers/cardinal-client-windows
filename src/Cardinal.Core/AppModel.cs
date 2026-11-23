@@ -398,6 +398,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private bool callHasVideo;
 
     /// <summary>
+    /// Whether the call ringing here is a video call between two that this
+    /// computer can take: it rings as one, and offers to answer with voice
+    /// only. Answered either way, their picture shows only once the person
+    /// says yes.
+    /// </summary>
+    public bool CallRingsWithVideo { get => callRingsWithVideo; private set => Set(ref callRingsWithVideo, value); }
+    private bool callRingsWithVideo;
+
+    /// <summary>
     /// On a group call, whose each voice heard on it is, by the voice as hex
     /// (`call`'s `voices`): only a voice whose device the service found in a
     /// member's log is named.
@@ -986,6 +995,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallState = "";
             CallCount = "";
             CallHasVideo = false;
+            CallRingsWithVideo = false;
             if (Page == Page.Call)
             {
                 Page = shownPage;
@@ -1004,9 +1014,11 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         CallHasVideo = state == "live" && (CallInGroup
             ? VideoHere
             : call["taken"] is JsonArray taken && taken.Any(f => f?.GetValue<string>() == Formats.VideoHex));
+        CallRingsWithVideo = state == "ringing" && !CallInGroup && VideoHere
+            && call["offered"] is JsonArray offered && offered.Any(f => f?.GetValue<string>() == Formats.VideoHex);
         CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
-        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
+        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0, CallRingsWithVideo);
         // The service counts the devices this one links with; this person is on it too.
         // How many the service can tell are on it; an older one says only
         // how many this device is linked with.
@@ -2605,23 +2617,31 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await RefreshAsync();
     }
 
-    public async Task AnswerAsync()
+    /// <summary>
+    /// Answers the call ringing here. Answered with <paramref name="video"/>,
+    /// a call between two takes video too, so that either may turn a camera
+    /// on, though nothing of theirs shows until the person says yes; with
+    /// voice only, it takes voice alone, and no picture is sent either way.
+    /// This person's camera is off, either way, until they turn it on.
+    /// </summary>
+    public async Task AnswerAsync(bool video = true)
     {
         var group = LastCall?["call"]?["group"] != null;
-        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group)));
+        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group, video)));
         await RefreshAsync();
     }
 
     /// <summary>
     /// A call started or answered offers or takes voice and video where this
-    /// computer can do video; a group's call, and one from a computer that
-    /// cannot, says nothing of formats, and is voice as calls always were.
+    /// computer can do video, or voice alone when <paramref name="video"/> is
+    /// false; a group's call, and one from a computer that cannot, says
+    /// nothing of formats, and is voice as calls always were.
     /// </summary>
-    public JsonObject WithFormats(JsonObject request, bool group)
+    public JsonObject WithFormats(JsonObject request, bool group, bool video = true)
     {
         if (VideoHere && !group)
         {
-            request["format_names"] = new JsonArray(Formats.Voice, Formats.Video);
+            request["format_names"] = video ? new JsonArray(Formats.Voice, Formats.Video) : new JsonArray(Formats.Voice);
         }
         return request;
     }

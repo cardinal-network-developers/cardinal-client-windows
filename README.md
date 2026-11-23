@@ -143,6 +143,33 @@ once the larger stopped. The self-view sits on the large face's corner, or
 in a grid the lowest right one, with a thin yellow line around what all its
 receivers keep (the intersection) where there are two or more.
 
+Receiving video is the person's choice, each call. A video call between two
+rings as one ("Is calling you with video"), with Answer with voice beside
+Answer: that takes voice alone (`format_names` voice only), and no picture
+goes either way. Answer takes video too, so that either may turn a camera
+on, but shows nothing of theirs: until the person presses Show video, or Show
+on the quiet line "Sam is sharing video. Show?" that appears while their
+pictures come, nothing of theirs is decoded or drawn and no viewport is said.
+On a group's call each sender is asked for none (level 0) until then, and the
+faces are names and initials; one Show video covers everyone, and Hide video
+goes back. This person's camera is off when they answer, and when they start
+a call, until they turn it on. The service at 283fd88 has no second answer,
+so a call between two answered with video still carries their pictures, which
+the window drops undecoded until yes.
+
+On a live call with video the buttons (Mute, Camera, Show or Hide video, End
+call) are one compact row on the bottom of the picture, slimmer in a window
+taller than it is wide. They fade out after four seconds without the mouse,
+the keyboard or a touch, and come back with any of those; faded, a click is
+the picture's. The row moves left of the self-view where there is room, and
+a face's name tag under it is lifted just clear of it, and back down when it
+fades.
+
+A picture keeps its shape: each one is drawn at the size it was decoded at,
+whatever a sender cut its camera to (a phone sends 208x360 and the like),
+cut to its room's shape, never stretched. The test camera's circle and
+`scripts/video.py`'s circle check it.
+
 Guardians are on Your devices (D77-D80), drawn from what the service says.
 A person asks contacts they trust to be guardians (`guardians-ask`); each
 accepts on their own device, under People you guard (`guarding-accept`). The
@@ -307,12 +334,19 @@ moved on, with OK; taken out, Band has ended there. `DRIVE_ONLY=writing`, `succe
 so every connection starts from it: Sam's new device makes the invitation, which the window takes
 up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;
 the window's own invitation for a guardian there is checked as shown. Given `Cardinal.msi`, it installs that and drives the installed one.
-`scripts/video.py` drives a call with video with Sam, whose side is his
-service's `call-media` sending GStreamer's test picture; `scripts/group_video.py`
-a group's call with Ana, Bo and Cy, each sending test pictures at both sizes
-and a test tone as their voice, and saying which faces the window asks large
+`scripts/video.py` drives calls with video with Sam, whose side is his
+service's `call-media` sending GStreamer pictures: answered with voice, then
+with video, shown only on Show, hidden and shown again, the compact row and
+its fading, wide and tall; and the aspect check, a white circle on a 208x360
+picture measured on the VM's screen in a wide window and a tall one, filled
+and shown whole, and the window's own circle as Sam's GStreamer decodes it
+(`--circle-only` measures only Sam's, with any window, for a before and
+after). `scripts/group_video.py` a group's call with Ana, Bo and Cy, each
+sending test pictures at both sizes and a test tone as their voice: nobody
+asked for a picture before Show video, then which faces the window asks large
 or small, the self-view on the large face's corner with the reticle, a face
-pinned, and a grid again. The window's camera is its test picture
-(`CARDINAL_UI_CAMERA=test`): no camera or microphone is opened.
+pinned, a grid again, no name tag under the buttons, and Hide video. The
+window's camera is its test picture (`CARDINAL_UI_CAMERA=test`): no camera
+or microphone is opened.
 
 There is no file mount on Windows yet, so Files lists what is there and no more.

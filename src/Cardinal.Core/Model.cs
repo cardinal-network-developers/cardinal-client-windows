@@ -993,11 +993,40 @@ public static class Words
         }
     }
 
-    public static string CallLine(string state, long seconds) => state switch
+    public static string CallLine(string state, long seconds, bool video = false) => state switch
     {
         "calling" => "Ringing",
-        "ringing" => "Is calling you",
+        "ringing" => video ? "Is calling you with video" : "Is calling you",
         _ => $"{seconds / 60}:{seconds % 60:00}",
+    };
+
+    /// <summary>Beside Answer, on a video call ringing: answered so, no picture goes either way.</summary>
+    public const string AnswerWithVoice = "Answer with voice";
+
+    /// <summary>On a call with video: seeing the others' video is the person's choice, each call.</summary>
+    public const string ShowVideo = "Show video";
+
+    public const string HideVideo = "Hide video";
+
+    /// <summary>The short button on the quiet line that says who is sharing video.</summary>
+    public const string Show = "Show";
+
+    /// <summary>Where their picture would be, while the person has not said yes to seeing it.</summary>
+    public const string VideoNotShown = "Video is not shown";
+
+    /// <summary>A group's call, while the person has not said yes to seeing video and nobody is known to share any.</summary>
+    public const string GroupVideoNotShown = "Video on this call is not shown. Show?";
+
+    /// <summary>
+    /// The quiet line, while video is not shown: who is sharing theirs, and
+    /// the question. Nothing is shown or asked for until yes.
+    /// </summary>
+    public static string SharingVideo(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "",
+        1 => $"{names[0]} is sharing video. Show?",
+        2 => $"{names[0]} and {names[1]} are sharing video. Show?",
+        _ => $"{names[0]}, {names[1]} and {(names.Count == 3 ? "1 other" : $"{names.Count - 2} others")} are sharing video. Show?",
     };
 
     /// <summary>On Your devices, beside Add: the power the new device joins at, chosen here.</summary>

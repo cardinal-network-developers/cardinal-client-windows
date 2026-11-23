@@ -291,6 +291,8 @@ public class FacesTest
                     return Task.CompletedTask;
                 }));
         Assert.True(mine.Group);
+        // The person said yes to seeing video.
+        other.Showing = true;
         mine.Camera = true;
         // Nothing asked of it: nothing encoded.
         await Task.Delay(400);
