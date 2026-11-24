@@ -45,6 +45,8 @@ public static class ActionMenu
                 words.Children.Add(new TextBlock
                 {
                     Text = item.Glyph,
+                    // An empty glyph keeps its room, so that a tick lines the words up.
+                    MinWidth = 16,
                     FontFamily = (FontFamily)Application.Current.FindResource("Icons"),
                     Margin = new Thickness(0, 0, 10, 0),
                     VerticalAlignment = VerticalAlignment.Center,

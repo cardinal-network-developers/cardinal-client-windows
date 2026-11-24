@@ -1236,30 +1236,77 @@
                     <Border x:Name="CallBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" CornerRadius="20">
                         <StackPanel x:Name="CallButtons" Orientation="Horizontal" HorizontalAlignment="Center">
                             <StackPanel.Resources>
-                                <!-- Round-ended buttons, each with its icon beside its words; the words are its name. -->
-                                <CornerRadius x:Key="ControlCornerRadius">20</CornerRadius>
-                                <DataTemplate x:Key="CallButtonContent">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=ButtonBase}}" FontFamily="{StaticResource Icons}"
-                                                   VerticalAlignment="Center" Margin="0,0,8,0" AutomationProperties.Name="" />
-                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                <!-- Round buttons, each its icon in a circle with its word under it; the word is its name.
+                                     The circle's size is CallLook.Size. On video the row gives its own colours (CallBar.cs). -->
+                                <ControlTemplate x:Key="RoundCall" TargetType="ButtonBase">
+                                    <StackPanel Background="Transparent" Margin="{TemplateBinding Padding}">
+                                        <Grid HorizontalAlignment="Center"
+                                              Width="{Binding (local:CallLook.Size), RelativeSource={RelativeSource TemplatedParent}}"
+                                              Height="{Binding (local:CallLook.Size), RelativeSource={RelativeSource TemplatedParent}}">
+                                            <Border x:Name="Circle" CornerRadius="1000" Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" />
+                                            <Border x:Name="Shade" CornerRadius="1000" Background="#000000" Opacity="0" />
+                                            <TextBlock x:Name="Glyph" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                                       FontFamily="{StaticResource Icons}" FontSize="20" Foreground="{TemplateBinding Foreground}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="" />
+                                        </Grid>
+                                        <TextBlock Text="{TemplateBinding Content}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                                   FontSize="{TemplateBinding FontSize}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                   TextWrapping="NoWrap" AutomationProperties.Name="" />
                                     </StackPanel>
-                                </DataTemplate>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Shade" Property="Opacity" Value="0.08" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Shade" Property="Opacity" Value="0.18" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.45" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                                <Style x:Key="CallRound" TargetType="ButtonBase">
+                                    <Setter Property="Template" Value="{StaticResource RoundCall}" />
+                                    <Setter Property="local:CallLook.Size" Value="56" />
+                                    <Setter Property="MinWidth" Value="76" />
+                                    <Setter Property="Padding" Value="4,0" />
+                                    <Setter Property="FontSize" Value="{DynamicResource CaptionSize}" />
+                                    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                    <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}" />
+                                    <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                                </Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource CallRound}" />
+                                <!-- On (muted, or the camera on): the circle filled, as Windows' own call buttons. -->
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource CallRound}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
                             </StackPanel.Resources>
-                            <Button Content="Answer" Tag="&#xE717;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnAnswer" Margin="0,0,12,0"
+                            <Button Content="Answer" Tag="&#xE717;" Click="OnAnswer"
                                     Background="{DynamicResource CallAnswerBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="Answer" Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
-                            <ToggleButton x:Name="Mute" Content="Mute" Tag="&#xE720;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnMute" Margin="0,0,12,0"
+                            <ToggleButton x:Name="Mute" Content="Mute" Tag="&#xE720;" Click="OnMute"
                                           ToolTip="Mute (Ctrl+Shift+M)"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                            <ToggleButton x:Name="CameraButton" Content="Camera" Tag="&#xE714;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
+                            <ToggleButton x:Name="CameraButton" Content="Camera" Tag="&#xE714;" Checked="OnCamera" Unchecked="OnCamera"
                                           ToolTip="Show them your camera (Ctrl+Shift+O)" AutomationProperties.Name="Camera"
-                                          Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                            <Button x:Name="VideoButton" Content="Show video" Tag="&#xE7B3;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnShowVideo" Margin="0,0,12,0"
+                                          IsEnabled="{Binding CallHasVideo}"
+                                          Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
+                            <Button x:Name="SpeakerButton" Content="Speaker" Tag="&#xE767;" Click="OnSpeaker"
+                                    ToolTip="Where you hear the call" AutomationProperties.HelpText="Choose where you hear the call"
+                                    Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
+                            <Button x:Name="VideoButton" Content="Show video" Tag="&#xE7B3;" Click="OnShowVideo"
                                     ToolTip="See the others' video on this call"
                                     Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                            <Button x:Name="EndCallButton" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" ContentTemplate="{StaticResource CallButtonContent}" MinHeight="48"
-                                    MinWidth="120" Click="OnEndCall" Margin="12,0,0,0"
+                            <Button x:Name="EndCallButton" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" Click="OnEndCall"
                                     Background="{DynamicResource CallEndBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="End call (Ctrl+Shift+H)" />
                         </StackPanel>

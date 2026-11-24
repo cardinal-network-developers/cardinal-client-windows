@@ -58,6 +58,10 @@ public partial class MainWindow
         {
             if (e.PropertyName is nameof(AppModel.CallHasVideo) or nameof(AppModel.CallState))
             {
+                // On a voice call Camera stays, disabled, saying why.
+                var why = model.CallHasVideo ? "" : Words.VoiceOnlyCamera;
+                CameraButton.ToolTip = why.Length > 0 ? why : "Show them your camera (Ctrl+Shift+O)";
+                System.Windows.Automation.AutomationProperties.SetHelpText(CameraButton, why);
                 PlaceCallBar();
             }
         };
@@ -94,25 +98,39 @@ public partial class MainWindow
         CallBar.Padding = compact ? new Thickness(portrait ? 4 : 6) : new Thickness(0);
         CallBar.Margin = compact ? new Thickness(0, 0, 0, CallControls.Gap) : new Thickness(0);
         CallBar.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        // On the picture the row is dark whatever the theme: its words white, its circles light on it.
+        var r = CallButtons.Resources;
+        foreach (var (key, light) in OnVideo)
+        {
+            if (compact)
+            {
+                r[key] = new SolidColorBrush(light);
+            }
+            else
+            {
+                r.Remove(key);
+            }
+        }
         var shown = CallButtons.Children.OfType<Control>().ToList();
         foreach (var b in shown)
         {
             if (compact)
             {
-                b.MinWidth = 0;
-                b.FontSize = portrait ? 11.5 : 12.5;
-                b.Padding = portrait ? new Thickness(8, 2, 8, 3) : new Thickness(12, 4, 12, 5);
-                b.Margin = new Thickness(0, 0, b == shown[^1] ? 0 : portrait ? 4 : 6, 0);
-                b.ClearValue(MinHeightProperty);
+                // Smaller circles, the same words under them; slimmer still in a tall window.
+                CallLook.SetSize(b, portrait ? 40 : 44);
+                b.MinWidth = portrait ? 56 : 64;
+                b.FontSize = portrait ? 11 : 12;
+                b.Padding = new Thickness(2, 0, 2, 0);
+                b.Margin = new Thickness(0);
             }
             else
             {
-                b.MinWidth = 120;
-                b.MinHeight = 48;
+                b.ClearValue(CallLook.SizeProperty);
+                b.ClearValue(MinWidthProperty);
                 b.ClearValue(FontSizeProperty);
                 b.ClearValue(PaddingProperty);
                 // End call set apart from the rest.
-                b.Margin = b == EndCallButton ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, b == shown[^1] ? 0 : 12, 0);
+                b.Margin = b == EndCallButton ? new Thickness(20, 0, 0, 0) : new Thickness(0, 0, b == shown[^1] ? 0 : 8, 0);
             }
         }
         if (compact)
@@ -126,6 +144,52 @@ public partial class MainWindow
             CallBar.Opacity = 1;
             CallBar.IsHitTestVisible = true;
             barOut = true;
+        }
+    }
+
+    /// <summary>The theme's colours the row gives itself on the picture, and theirs there.</summary>
+    private static readonly (string Key, Color Color)[] OnVideo =
+    [
+        ("TextFillColorPrimaryBrush", Colors.White),
+        ("ControlFillColorDefaultBrush", Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
+        ("ControlStrokeColorDefaultBrush", Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+        ("SolidBackgroundFillColorBaseBrush", Color.FromRgb(0x20, 0x20, 0x20)),
+    ];
+
+    /// <summary>
+    /// Speaker: where the call is heard. A computer has no earpiece and
+    /// loudspeaker to switch between, so it lists Windows' sound outputs,
+    /// the one chosen ticked; the choice holds for the next calls too.
+    /// </summary>
+    private void OnSpeaker(object sender, RoutedEventArgs e)
+    {
+        var outputs = Sound.Outputs();
+        var items = new List<ActionMenu.Item?>
+        {
+            new(Words.DefaultOutput, () => HearOn(-1), "Hear the call on " + Words.DefaultOutput,
+                Glyph: Sound.Output == -1 ? "\uE73E" : ""),
+        };
+        if (outputs.Count == 0)
+        {
+            items.Add(new(Words.NoOutputs, () => { }, Glyph: ""));
+        }
+        for (var i = 0; i < outputs.Count; i++)
+        {
+            var n = i;
+            items.Add(new(outputs[i], () => HearOn(n), "Hear the call on " + outputs[i], Glyph: Sound.Output == n ? "\uE73E" : ""));
+        }
+        ActionMenu.Show(SpeakerButton, PlacementMode.Top, items, "Where you hear the call");
+    }
+
+    private void HearOn(int output)
+    {
+        if (sound != null)
+        {
+            sound.HearOn(output);
+        }
+        else
+        {
+            Sound.ChooseOutput(output);
         }
     }
 
@@ -279,4 +343,15 @@ public partial class MainWindow
         SharingText.Text = "";
         SharingLine.Visibility = Visibility.Collapsed;
     }
+}
+
+/// <summary>The size of a call button's circle, in pixels.</summary>
+public static class CallLook
+{
+    public static readonly DependencyProperty SizeProperty = DependencyProperty.RegisterAttached(
+        "Size", typeof(double), typeof(CallLook), new FrameworkPropertyMetadata(56.0));
+
+    public static double GetSize(DependencyObject o) => (double)o.GetValue(SizeProperty);
+
+    public static void SetSize(DependencyObject o, double size) => o.SetValue(SizeProperty, size);
 }

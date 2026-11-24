@@ -442,9 +442,10 @@ def main():
         drive.move(box[0] + box[2] // 2, box[1] + box[3] // 3)
         time.sleep(0.5)
         shot("video-4-compact-controls")
+        # Round buttons with their words under them: smaller than off the picture, at most 72 tall.
         check(f"on the picture, the call's buttons are one compact row at its bottom ({bar})",
-              all(bar) and len({b[1] for b in bar}) == 1 and all(b[3] <= 34 for b in bar)
-              and all(box[1] + box[3] * 0.8 < b[1] and b[1] + b[3] <= box[1] + box[3] for b in bar))
+              all(bar) and len({b[1] for b in bar}) == 1 and all(b[3] <= 72 for b in bar)
+              and all(box[1] + box[3] * 0.6 < b[1] and b[1] + b[3] <= box[1] + box[3] for b in bar))
         out = brightness(drive.OUT / "video-4-compact-controls.png", bar[-1])
         time.sleep(5.5)
         shot("video-5-faded")

@@ -959,6 +959,14 @@ public static class Words
     public const string CameraButton = "Camera";
     public const string CameraTip = "Show them your camera";
     public const string NoMicrophone = "Cardinal cannot use this computer's microphone, so they cannot hear you.";
+    /// <summary>Speaker, in a call: the output Windows uses for everything, and none at all.</summary>
+    public const string DefaultOutput = "Windows' default output";
+
+    /// <summary>Camera, disabled on a call without video: why.</summary>
+    public const string VoiceOnlyCamera = "This is a voice call. Call again with video to share your camera.";
+
+    public const string NoOutputs = "No speakers found";
+
     public const string NoSpeakers = "Cardinal cannot use this computer's speakers, so you cannot hear them.";
     public const string QuietMicrophone = "No sound is coming from your microphone. Check that it is on and not muted.";
 

@@ -23,7 +23,7 @@ public sealed class Sound : IAsyncDisposable
     private readonly CancellationTokenSource stop = new();
     private readonly CallLine line;
     private readonly WaveInEvent? microphone;
-    private readonly WaveOutEvent? speakers;
+    private WaveOutEvent? speakers;
     private readonly Stopwatch listened = Stopwatch.StartNew();
     private int loudest;
     private bool quiet;
@@ -53,17 +53,7 @@ public sealed class Sound : IAsyncDisposable
         }
         // Either can fail without the other: a call with no speakers can
         // still be heard.
-        try
-        {
-            speakers = new WaveOutEvent { DesiredLatency = 100 };
-            speakers.Init(new Mixed(mixer));
-            speakers.Play();
-        }
-        catch (Exception e) when (e is MmException or InvalidOperationException)
-        {
-            speakers?.Dispose();
-            speakers = null;
-        }
+        speakers = Play(mixer, Output);
         try
         {
             microphone = new WaveInEvent { WaveFormat = Format, BufferMilliseconds = 20 };
@@ -78,6 +68,62 @@ public sealed class Sound : IAsyncDisposable
         sending = Task.Run(SendAsync);
         listening = Task.Run(ListenAsync);
     }
+
+    /// <summary>
+    /// Where calls are heard: a sound output by its number, or -1 for the one
+    /// Windows uses for everything. Kept for the next call. A computer has no
+    /// earpiece to switch from, so Speaker chooses among its outputs.
+    /// </summary>
+    public static int Output { get; private set; } = -1;
+
+    /// <summary>The sound outputs Windows has, by name, in its order.</summary>
+    public static List<string> Outputs()
+    {
+        var names = new List<string>();
+        try
+        {
+            for (var i = 0; i < WaveOut.DeviceCount; i++)
+            {
+                names.Add(WaveOut.GetCapabilities(i).ProductName);
+            }
+        }
+        catch (MmException)
+        {
+        }
+        return names;
+    }
+
+    /// <summary>The voices played on one output; none where it cannot play.</summary>
+    private static WaveOutEvent? Play(Mixer mixer, int output)
+    {
+        WaveOutEvent? played = null;
+        try
+        {
+            played = new WaveOutEvent { DesiredLatency = 100, DeviceNumber = output };
+            played.Init(new Mixed(mixer));
+            played.Play();
+            return played;
+        }
+        catch (Exception e) when (e is MmException or InvalidOperationException)
+        {
+            played?.Dispose();
+            return null;
+        }
+    }
+
+    /// <summary>The call heard on another output from now on, and the next calls too.</summary>
+    public void HearOn(int output)
+    {
+        Output = output;
+        var old = speakers;
+        speakers = null;
+        old?.Stop();
+        old?.Dispose();
+        speakers = Play(mixer, output);
+    }
+
+    /// <summary>Between calls: where the next is heard.</summary>
+    public static void ChooseOutput(int output) => Output = output;
 
     public static async Task<Sound> StartAsync(ServiceLink service, bool group, bool video = false)
     {
