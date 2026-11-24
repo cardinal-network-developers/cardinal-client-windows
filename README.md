@@ -171,9 +171,9 @@ for fifteen seconds, are asked for none; where the service says the link is
 metered, small at most. Levels are said as they change (`{0: 4, 1: level, 3:
 from}`), none to one asked before, and the viewport said is the largest
 face's shape. Each size asked of this window (`{0: 5, 1: small, 2: large}`)
-is encoded apart, each its own RTP stream: the camera taken at 960x540, cut
-to the union of the receivers' viewports, and scaled to about 320 wide for
-small and 960 for large; a key picture asked for (`{0: 6, 4: size}`) is made
+is encoded apart, each its own RTP stream: the camera taken at 960x540,
+whole whatever the receivers' viewports (each face cuts it to fill), and
+scaled to 320x180 for small and 960x540 for large; a key picture asked for (`{0: 6, 4: size}`) is made
 next. Coming in, each sender's size has its own decoder; a key picture is
 asked (`{0: 6, 3: from, 4: size}`) when a size starts or a packet of it is
 lost, at most once a second; a smaller size shows in place of a larger only

@@ -201,8 +201,8 @@ public sealed record GroupSend(
 /// receiver turned or resized.
 ///
 /// In a group (basics/video.md, "Groups"), each size asked of this window is
-/// encoded apart: the camera taken at 960x540, cut to the union of the
-/// receivers' viewports, and scaled to about 320 wide for small and 960 for
+/// encoded apart: the camera taken at 960x540, its whole picture whatever the
+/// receivers' viewports, and scaled to 320x180 for small and 960x540 for
 /// large, each its own RTP stream, with a key picture when one is asked for.
 /// Coming in, each sender's size has its own decoder; a key picture is asked
 /// when a size starts or a packet of it is lost, at most once a second; a
@@ -758,8 +758,11 @@ public sealed class CallVideo : IAsyncDisposable
     }
 
     /// <summary>
-    /// In a group, one picture of the camera: each size asked for, cut to the
-    /// union of what its receivers keep, at its own size and in its own stream.
+    /// In a group, one picture of the camera: each size asked for, the whole
+    /// picture, at its own size and in its own stream. Each receiver cuts it
+    /// to fill its face, or shows all of it, which a picture cut before it went
+    /// could not be (basics/video.md, viewports, lets a sender cut; this one
+    /// never does); their viewports are heard for the self-view alone.
     /// A stream started, or at a new shape, begins with a key picture of its own.
     /// </summary>
     private async Task SendPicturesAsync(Picture picture, Vp8Encoder?[] encoders, Vp8Packetizer[] packetizers, uint stamp)
@@ -767,7 +770,7 @@ public sealed class CallVideo : IAsyncDisposable
         var fitted = Pictures.Fit(picture, GroupWidth, GroupHeight);
         Volatile.Write(ref mine, Mine(fitted, viewports));
         reticle = viewports.Reticle(GroupWidth, GroupHeight);
-        var union = viewports.Union(GroupWidth, GroupHeight).In(GroupWidth, GroupHeight);
+        var whole = (X: 0, Y: 0, W: GroupWidth, H: GroupHeight);
         for (var i = 0; i < 2; i++)
         {
             var size = i + 1;
@@ -777,7 +780,7 @@ public sealed class CallVideo : IAsyncDisposable
                 encoders[i] = null;
                 continue;
             }
-            var (w, h) = Faces.EncodedSize(size, union.W, union.H);
+            var (w, h) = Faces.EncodedSize(size, whole.W, whole.H);
             if (encoders[i] is not { } e || e.Width != w || e.Height != h)
             {
                 encoders[i]?.Dispose();
@@ -794,7 +797,7 @@ public sealed class CallVideo : IAsyncDisposable
                 Volatile.Write(ref keyWanted[i], 0);
             }
             var key = Interlocked.Exchange(ref keyWanted[i], 0) == 1;
-            if (encoders[i]!.Encode(Pictures.ToI420(Pictures.Scaled(fitted, union, w, h)), key) is not { } made)
+            if (encoders[i]!.Encode(Pictures.ToI420(Pictures.Scaled(fitted, whole, w, h)), key) is not { } made)
             {
                 continue;
             }

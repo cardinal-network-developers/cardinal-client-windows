@@ -17,7 +17,8 @@ as its service names the voice (`call`'s `voices`). Bo and Cy fall silent:
 Ana is large and asked for large, Bo and Cy small along the bottom, asked
 for small, as each one's service says to it (`asked`). The window's camera
 goes on, Ana asking it for large and Bo for small, each keeping a shape of
-their own: each gets that size, and the window's self-view sits on the
+their own (4:3 and 9:16): each gets that size, of the whole 16:9 picture
+whatever their shapes, and the window's self-view sits on the
 corner of Ana's face with the yellow reticle around what both see. Cy,
 clicked, is pinned: large though silent, and the self-view moves to her
 corner. Let go, everyone speaking, a grid again. Bo's camera off: his face
@@ -55,6 +56,29 @@ TONE = ("audiotestsrc is-live=true wave=sine freq={hz} volume=0.4 ! audio/x-raw,
         "opusenc frame-size=20 bitrate=32000 ! rtpopuspay pt=111 ! rtpstreampay ! fdsink fd=1")
 
 
+def vp8_key_size(packet):
+    """The width and height a VP8 key picture says, from the first packet of
+    one (RFC 7741 descriptor, then RFC 6386's frame header); None otherwise."""
+    p = rtp_payload(packet)
+    if not p:
+        return None
+    d, at = p[0], 1
+    if d & 0x80:
+        x, at = p[1], 2
+        if x & 0x80:
+            at += 2 if p[at] & 0x80 else 1
+        if x & 0x40:
+            at += 1
+        if x & 0x30:
+            at += 1
+    if not d & 0x10 or (d & 0x07) != 0:
+        return None
+    v = p[at:]
+    if len(v) < 10 or v[0] & 1 or v[3:6] != b"\x9d\x01\x2a":
+        return None
+    return int.from_bytes(v[6:8], "little") & 0x3fff, int.from_bytes(v[8:10], "little") & 0x3fff
+
+
 def rtp_payload(p):
     """An RTP packet's payload: past its header, CSRCs and extension."""
     at = 12 + 4 * (p[0] & 0x0F)
@@ -86,6 +110,8 @@ class Media:
         self.view = None
         self.levels = {}
         self.got = {1: 0, 2: 0}
+        # The sizes of the key pictures that came of the window's, by size.
+        self.shapes = {1: set(), 2: set()}
         self.voices = set()
         self.procs = []
         threading.Thread(target=self.listen, daemon=True).start()
@@ -164,6 +190,8 @@ class Media:
                 self.voices.add(v[3])
                 if kind == 2 and v.get(2) == FMT and v.get(4) in (1, 2):
                     self.got[v[4]] += 1
+                    if isinstance(v.get(1), bytes) and (k := vp8_key_size(v[1])):
+                        self.shapes[v[4]].add(k)
 
     def close(self):
         self.stop = True
@@ -329,20 +357,26 @@ def main():
         check(f"Ana's service is asked for large ({ma.asked}), Bo's and Cy's for small only ({mb.asked}, {mc.asked})",
               True)
 
-        # The window's camera on: Ana asks it for large, keeping a wide shape;
-        # Bo for small, keeping a phone's.
+        # The window's camera on: Ana asks it for large, keeping a 4:3 shape;
+        # Bo for small, keeping a phone's. Their union is 4:3, not the whole.
         act("invoke", "Camera")
         own = until(lambda: mine(), "the self-view", 20)
         # The window's voice, as Ana's service passes on its viewport: none of the others'.
         others = {bytes.fromhex(v["voice"]) for v in voices if v.get("name") in ("Bo", "Cy")}
         wren = until(lambda: next(iter(ma.voices - others), None), "the window's voice at Ana's", 30)
-        ma.ask_level(wren, 2, (16, 9))
+        ma.ask_level(wren, 2, (4, 3))
         mb.ask_level(wren, 1, (9, 16))
         until(lambda: ma.got[2] > 40, "the window's large pictures at Ana's", 40)
         until(lambda: mb.got[1] > 40, "the window's small pictures at Bo's", 40)
         check(f"the window sends large to Ana ({ma.got[2]} packets) and small to Bo ({mb.got[1]})",
               ma.got[1] == 0 or ma.got[2] > ma.got[1])
         check(f"Bo is given no large of it ({mb.got[2]})", mb.got[2] == 0)
+        until(lambda: ma.shapes[2] and mb.shapes[1], "key pictures of the window's at Ana's and Bo's", 20)
+        every = ma.shapes[2] | mb.shapes[1]
+        check(f"each gets the whole 16:9 picture whatever its shape: large 960 by 540 to Ana's 4:3, "
+              f"small 320 by 180 to Bo's 9:16 ({sorted(ma.shapes[2])}, {sorted(mb.shapes[1])})",
+              ma.shapes[2] == {(960, 540)} and mb.shapes[1] == {(320, 180)}
+              and all(abs(w / h - 16 / 9) < 0.02 for w, h in every))
         time.sleep(4)
         f, own = faces(), mine()
         print("speaker:", f, "self-view", own, flush=True)

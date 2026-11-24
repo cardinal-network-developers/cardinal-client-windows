@@ -332,24 +332,25 @@ public class FacesTest
             Assert.Contains((ana, Faces.Small), keysAskedOf);
             Assert.Contains((ana, Faces.Large), keysAskedOf);
         }
-        // Told a receiver keeps a phone's shape, it cuts the camera to it.
+        // Told a receiver keeps a phone's shape, it still sends the whole
+        // picture: the receiver cuts it to fill, or shows all of it.
         mine.HeardViewport(bo, 9, 16);
         clock.Restart();
-        Picture? tall = null;
-        while (clock.Elapsed < TimeSpan.FromSeconds(5))
+        var seen = new List<(int, int)>();
+        while (clock.Elapsed < TimeSpan.FromSeconds(3))
         {
             await Task.Delay(100);
             if (other.TakePictures().GetValueOrDefault(ana) is { } p)
             {
-                tall = p;
-                if (p.Width < p.Height)
-                {
-                    break;
-                }
+                seen.Add((p.Width, p.Height));
             }
         }
-        Assert.NotNull(tall);
-        Assert.True(tall!.Width < tall.Height, $"{tall.Width}x{tall.Height}");
+        Assert.NotEmpty(seen);
+        Assert.All(seen, s => Assert.Equal((960, 540), s));
+        // Its own corner shows what that receiver keeps: taller than wide.
+        await Task.Delay(200);
+        var own = mine.TakeMine();
+        Assert.True(own is { } o && o.Width < o.Height, $"{own?.Width}x{own?.Height}");
         // The receiver's layout: Ana alone, large; said once, and none when she goes.
         var layout = other.Lay(1000, 600, Faces.Desktop, metered: false);
         Assert.Equal([(ana, Faces.Large)], layout.Levels());
