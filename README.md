@@ -70,6 +70,20 @@ them, on which devices, each device serving with what it gives
 with new numbers, and End, asked first, ends it either way (`host-end`). The service gives the quota, not
 what was relayed, so the list says only the quota.
 
+Each hosting is also a card in the conversation with the other person,
+where it came: "Daniel offers to keep your mail on their always-on
+devices." with Accept, Decline and More info (the devices, what each gives,
+and what they see), then "Daniel keeps your mail", "You declined Daniel's
+offer" or "Hosting ended"; on the host's side "You offered to keep
+Grandma's mail", then "Grandma accepted" or "Grandma declined". Where none
+of the host's devices gives a mailbox, the card says it passes messages on
+instead. An offer new here is told of as a message is. The service lists
+only what stands, with no time and nothing of how one ended, so the window
+keeps the cards it has seen, when it first saw each, under "Cardinal window" in the
+local application data folder: another
+device of the person shows the same state, from the
+relationship space, placed at the time it first saw it.
+
 Nobody is taken out of a group in place: its owner moves it on, to one that
 carries on without them, and everyone else's devices follow by themselves.
 In About a group, beside each member, Take out of the group… (for its owner)

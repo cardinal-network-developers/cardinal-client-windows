@@ -171,4 +171,83 @@ public class HostingTest
         Assert.Equal("Not reachable now", ReachNow.Line(S("""{"devices": [{"online": false}]}""")));
         Assert.Equal("Not reached yet", ReachNow.Line(S("""{"devices": []}""")));
     }
+
+    private static readonly string Who = new('a', 64);
+
+    private static HostingList One(bool mine, bool accepted, string services = "\"mailbox\", \"relay\"") =>
+        ListOf($$"""
+            {"hosting": [{"accepted": {{(accepted ? "true" : "false")}}, "mine": {{(mine ? "true" : "false")}},
+              "name": "{{(mine ? "Grandma" : "Daniel")}}", "who": "{{Who}}",
+              "serving": [{"name": "Den", "services": [{{services}}]}]}]}
+            """);
+
+    private static readonly HostingList Nothing = ListOf("""{"hosting": []}""");
+
+    [Fact]
+    public void AnOfferToThisPersonIsACardThatFollowsIt()
+    {
+        var (cards, fresh) = HostCard.Fold([], One(false, false), 1000);
+        Assert.Single(fresh);
+        Assert.Equal(1000, cards[0].At);
+        Assert.True(cards[0].Asks);
+        Assert.Equal("Daniel offers to keep your mail on their always-on devices.", cards[0].Line);
+        Assert.Equal("Daniel offers to keep your mail", HostCard.Told("Daniel", true));
+        // Seen again: no news, and the card keeps its place.
+        var (again, none) = HostCard.Fold(cards, One(false, false), 5000);
+        Assert.Empty(none);
+        Assert.Equal(1000, again[0].At);
+        // Accepted, on whichever device: no buttons.
+        var (yes, _) = HostCard.Fold(again, One(false, true), 6000);
+        Assert.Equal("Daniel keeps your mail", yes[0].Line);
+        Assert.False(yes[0].Asks);
+        Assert.True(yes[0].Stands);
+        var (ended, _) = HostCard.Fold(yes, Nothing, 7000);
+        Assert.Equal("Hosting ended", ended[0].Line);
+        Assert.False(ended[0].Stands);
+        // Offered again: a card of its own, from then.
+        var (twice, news) = HostCard.Fold(ended, One(false, false), 8000);
+        Assert.Equal((2, 1), (twice.Count, news.Count));
+        Assert.Equal([1000L, 8000L], HostCard.Of(twice, Who[..16]).Select(c => c.At));
+    }
+
+    [Fact]
+    public void ADeclinedOfferSaysSoOnEachSide()
+    {
+        var (cards, _) = HostCard.Fold([], One(false, false), 1);
+        var (declined, _) = HostCard.Fold([cards[0] with { EndedHere = true }], Nothing, 2);
+        Assert.Equal("You declined Daniel's offer", declined[0].Line);
+        // Declined elsewhere, or taken back by the host: it ended.
+        Assert.Equal("Hosting ended", HostCard.Fold(cards, Nothing, 2).Cards[0].Line);
+        var (mine, fresh) = HostCard.Fold([], One(true, false), 1);
+        Assert.Empty(fresh);
+        Assert.Equal("You offered to keep Grandma's mail", mine[0].Line);
+        Assert.False(mine[0].Asks);
+        Assert.Equal("Grandma declined", HostCard.Fold(mine, Nothing, 2).Cards[0].Line);
+        Assert.Equal("Grandma accepted", HostCard.Fold(mine, One(true, true), 2).Cards[0].Line);
+        Assert.Equal("Hosting ended", HostCard.Fold([mine[0] with { EndedHere = true }], Nothing, 2).Cards[0].Line);
+    }
+
+    [Fact]
+    public void DevicesWithNoMailboxKeepNoMail()
+    {
+        var (cards, _) = HostCard.Fold([], One(false, false, "\"rendezvous\", \"relay\""), 1);
+        Assert.Equal("Daniel offers to pass your messages on through their always-on devices.", cards[0].Line);
+        Assert.Equal("Daniel offers to pass your messages on", HostCard.Told("Daniel", false));
+    }
+
+    [Fact]
+    public void ACardGoesWhereItCameAndIsKept()
+    {
+        var said = new[] { 10L, 20, 30 }.Select(t => new Message(t.ToString(), false, "hi", t, null, "")).ToList();
+        var (cards, _) = HostCard.Fold([], One(false, false), 25);
+        var among = HostCard.Among(said, cards);
+        Assert.Equal(["10", "20", null, "30"], among.Select(m => m.IsCard ? null : m.Id));
+        Assert.Equal(cards[0].Line, among[2].ToString());
+        Assert.Equal(cards[0], HostCard.Among(said, [cards[0] with { At = 99 }])[3].Card! with { At = 25 });
+        Assert.True(HostCard.Among(said, [cards[0] with { At = 1 }])[0].IsCard);
+        // Drawn again when its state changes, though its place does not.
+        Assert.NotEqual(HostCard.AsMessage(cards[0]), HostCard.AsMessage(cards[0] with { State = CardState.Accepted }));
+        Assert.Equal(cards, HostCard.Read(HostCard.Write(cards)));
+        Assert.Empty(HostCard.Read("not json"));
+    }
 }

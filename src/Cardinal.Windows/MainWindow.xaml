@@ -369,7 +369,32 @@
                                     <DataTemplate>
                                         <!-- Heard as one message, by its line. -->
                                         <local:Row AutomationProperties.Name="{Binding}">
+                                            <Grid>
+                                            <!-- A hosting, as a card where it came: what it is, and its answers. -->
+                                            <Border Visibility="{Binding IsCard, Converter={StaticResource ShownIfAny}}"
+                                                    HorizontalAlignment="Center" MaxWidth="460" Margin="0,0,0,12"
+                                                    CornerRadius="10" Padding="16,10" BorderThickness="1"
+                                                    BorderBrush="#40808080" Background="#0D808080">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Card.Line, FallbackValue=''}" TextWrapping="Wrap"
+                                                               TextAlignment="Center" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                                                Visibility="{Binding Card.Stands, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}">
+                                                        <Button Content="{x:Static core:Hosting.Accept}" Style="{StaticResource Accent}"
+                                                                Click="OnCardAccept" Tag="{Binding Card}" Margin="0,0,8,0"
+                                                                AutomationProperties.Name="{Binding Card.AcceptName, FallbackValue=''}"
+                                                                Visibility="{Binding Card.Asks, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                                        <Button Content="{x:Static core:Hosting.Decline}" Click="OnCardDecline"
+                                                                Tag="{Binding Card}" Margin="0,0,8,0"
+                                                                AutomationProperties.Name="{Binding Card.DeclineName, FallbackValue=''}"
+                                                                Visibility="{Binding Card.Asks, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
+                                                        <Button Content="{x:Static core:HostCard.More}" Click="OnCardMore" Tag="{Binding Card}"
+                                                                AutomationProperties.Name="{Binding Card.MoreName, FallbackValue=''}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
                                             <StackPanel Margin="0,0,0,12"
+                                                        Visibility="{Binding IsCard, Converter={StaticResource ShownIfNone}}"
                                                         HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}">
                                                 <!-- In a group, who wrote it. -->
                                                 <TextBlock Text="{Binding Writer}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,3"
@@ -424,6 +449,7 @@
                                                 <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Margin="0,3,0,0"
                                                            HorizontalAlignment="{Binding Mine, Converter={StaticResource SideOf}}" />
                                             </StackPanel>
+                                            </Grid>
                                         </local:Row>
                                     </DataTemplate>
                                 </local:PlainItems.ItemTemplate>

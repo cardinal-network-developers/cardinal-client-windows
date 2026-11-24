@@ -1040,21 +1040,43 @@ def hosting(sam, them):
     check("Sam's device can be reached from outside, with a mailbox, introductions and relay",
           [(d.get("outside"), d.get("services")) for d in sams] == [(True, ["mailbox", "rendezvous", "relay"])])
     standing = lambda p: [h for h in (p.get("hosting") or []) if not h.get("ended")]
+    # The offer comes while the conversation with Sam is open: a card there, where it came.
+    click_on("ListItem", "Sam")
+    until(lambda: says("Your message"), "the conversation with Sam", 20)
+    hosting_toasts = lambda: [x for x in toasts() if x[0] == "hosting"]
     offered = sam.ask({"cmd": "host-offer", "who": them})
     check(f"Sam's service offers to host the window's person ({offered.get('devices')})", offered.get("ok"))
     until(lambda: standing(win_ask({"cmd": "hosting"})), "the offer at the VM's service", 60)
     sees = standing(win_ask({"cmd": "hosting"}))[0]["sees"]
-    shown(sees, 40, scroll=False)
-    check("the window shows Sam's offer above the list, with what his devices see",
-          bool(says("Sam offers to host you")))
-    shot("windows-hosting-1-offer")
-    act("invoke", "Accept")
+    card = "Sam offers to keep your mail on their always-on devices."
+    shown(card, 40)
+    check("the conversation shows Sam's offer as a card",
+          all(says(n) for n in ("Accept Sam's offer to keep your mail", "Decline Sam's offer to keep your mail",
+                                "More info about hosting with Sam")))
+    check("with Accept, Decline and More info on it", True)
+    told = until(lambda: [x for x in hosting_toasts() if any("Sam offers to keep your mail" in l for l in x[2])],
+                 "the offer's notification", 40)
+    check(f"and a notification says so ({told[0][2]})", True)
+    check("the window shows Sam's offer above the list too, with what his devices see",
+          bool(says("Sam offers to host you")) and bool(says(sees)))
+    shot("windows-hosting-1-card")
+    act("invoke", "More info about hosting with Sam")
+    until(lambda: says("Hosting with Sam"), "More info's window", 15)
+    check("More info shows what his devices see, in the service's words", bool(says(sees)))
+    check("and his device, reachable from outside, giving a mailbox, introductions and relay",
+          bool(says(": reachable from outside; gives a mailbox, introductions and relay.")))
+    shot("windows-hosting-2-more-info")
+    act("invoke", "Close")
+    until(lambda: not says("Hosting with Sam"), "More info closed", 15)
+    act("invoke", "Accept Sam's offer to keep your mail")
     until(lambda: [h.get("accepted") for h in standing(sam.ask({"cmd": "hosting"}))] == [True],
           "accepted at Sam's", 60)
-    check("Accept in the window: Sam hosts them", True)
-
-    click_on("ListItem", "Sam")
-    until(lambda: says("Your message"), "the conversation with Sam", 20)
+    check("Accept on the card: Sam hosts them", True)
+    shown("Sam keeps your mail", 30)
+    check("the card reads that Sam keeps their mail, with no Accept or Decline left",
+          not says("Accept Sam's offer to keep your mail") and not says("Decline Sam's offer to keep your mail"))
+    check("and More info still there", bool(says("More info about hosting with Sam")))
+    shot("windows-hosting-3-accepted")
     if toggled("About", "Button") != "On":
         act("invoke", "About")
     shown("Sam hosts you.", 30)
@@ -1071,6 +1093,8 @@ def hosting(sam, them):
     until(lambda: not standing(sam.ask({"cmd": "hosting"})) and not standing(win_ask({"cmd": "hosting"})),
           "ended at both", 60)
     check("End, asked first, ends it for both", True)
+    shown("Hosting ended", 30)
+    check("and the card reads Hosting ended", True)
 
     mine = win_ask({"cmd": "hosting"})
     if mine.get("devices"):
@@ -1084,7 +1108,7 @@ def hosting(sam, them):
         check(f"with how it is reached and what it gives ({about})", bool(says(about)))
         check("and what it sees, in the service's words", bool(says(here["sees"])))
         act("set", "Envelopes waiting, at most", "120")
-        shot("windows-hosting-3-host")
+        shot("windows-hosting-4-host")
         act("invoke", "Offer")
         # The note says it for a few seconds: read at once, judged once the offer stands.
         end = time.time() + 10
@@ -1100,11 +1124,27 @@ def hosting(sam, them):
               bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
         shown("You offered to host Sam", 30)
         check("and About Sam says it is offered", True)
+        mail = "mailbox" in (here.get("services") or [])
+        offered_line = "You offered to keep Sam's mail" if mail else "You offered to pass Sam's messages on"
+        shown(offered_line, 30)
+        check(f"and a card in the conversation says so ({offered_line})", True)
         sam.ask({"cmd": "host-end", "who": them})
         until(lambda: not standing(win_ask({"cmd": "hosting"})), "declined at the VM", 60)
+        shown("Sam declined", 30)
+        check("Sam's no: the card reads Sam declined", True)
     else:
         shown(mine.get("why_not") or "None of your devices", 30)
         check("none of this computer's devices can host: the page says why, in the service's words", True)
+    # Offered again, and declined on the card.
+    sam.ask({"cmd": "host-offer", "who": them})
+    until(lambda: [h for h in standing(win_ask({"cmd": "hosting"})) if not h.get("mine")], "the second offer", 60)
+    shown("Decline Sam's offer to keep your mail", 40)
+    act("invoke", "Decline Sam's offer to keep your mail")
+    until(lambda: not [h for h in standing(sam.ask({"cmd": "hosting"})) if h.get("mine")], "declined at Sam's", 60)
+    shown("You declined Sam's offer", 30)
+    check("Decline on the card ends the offer, and the card says so", True)
+    time.sleep(4)
+    shot("windows-hosting-5-declined")
 
 
 def running():

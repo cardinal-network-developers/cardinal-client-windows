@@ -317,3 +317,139 @@ public static class ReachNow
         return n == 0 ? "just now" : $"{n} {unit}{(n == 1 ? "" : "s")} ago";
     }
 }
+
+/// <summary>Where a hosting a card shows stands, as this device last saw it.</summary>
+public enum CardState { Offered, Accepted, Declined, Ended }
+
+/// <summary>
+/// An offer to host, or to be hosted, as a card in the conversation with
+/// the other person, where it came: in time order, when this device first
+/// saw it. The service lists only what stands, and says nothing of when an
+/// offer came or how one ended, so the window keeps what it saw. The same
+/// words as every other client.
+/// </summary>
+public sealed record HostCard(string Who, string Name, bool Mine, long At, CardState State, bool Mail, bool EndedHere = false)
+{
+    /// <summary>Whether it is with <paramref name="who"/>, as the list of people names them.</summary>
+    public bool Is(string who) => who.Length > 0 && Who.Length > 0
+        && (Who.StartsWith(who, StringComparison.OrdinalIgnoreCase) || who.StartsWith(Who, StringComparison.OrdinalIgnoreCase));
+
+    public bool Stands => State is CardState.Offered or CardState.Accepted;
+
+    /// <summary>Accept and Decline are on it.</summary>
+    public bool Asks => !Mine && State == CardState.Offered;
+
+    /// <summary>What the card says, short and plain.</summary>
+    public string Line => (Mine, State, Mail) switch
+    {
+        (false, CardState.Offered, true) => $"{Name} offers to keep your mail on their always-on devices.",
+        (false, CardState.Offered, false) => $"{Name} offers to pass your messages on through their always-on devices.",
+        (false, CardState.Accepted, true) => $"{Name} keeps your mail",
+        (false, CardState.Accepted, false) => $"{Name} passes your messages on",
+        (false, CardState.Declined, _) => $"You declined {Name}'s offer",
+        (true, CardState.Offered, true) => $"You offered to keep {Name}'s mail",
+        (true, CardState.Offered, false) => $"You offered to pass {Name}'s messages on",
+        (true, CardState.Accepted, _) => $"{Name} accepted",
+        (true, CardState.Declined, _) => $"{Name} declined",
+        _ => "Hosting ended",
+    };
+
+    /// <summary>What each of its buttons is called to a screen reader, and to a drive.</summary>
+    public string AcceptName => $"Accept {Name}'s offer to keep your mail";
+    public string DeclineName => $"Decline {Name}'s offer to keep your mail";
+    public string MoreName => $"More info about hosting with {Name}";
+
+    public const string More = "More info";
+
+    /// <summary>The notification of an offer new here.</summary>
+    public static string Told(string name, bool mail) =>
+        mail ? $"{name} offers to keep your mail" : $"{name} offers to pass your messages on";
+
+    /// <summary>Whether the host's devices keep mail: one of them gives a mailbox, or the service does not say.</summary>
+    public static bool KeepsMail(Hosting h) => h.Serves.Count == 0 || h.Serves.Any(d => d.Services.Contains("mailbox"));
+
+    /// <summary>
+    /// The cards, with what `hosting` lists now folded in: a hosting new to
+    /// this device is a card from <paramref name="now"/>; one that stands
+    /// takes its state; one gone ended (declined, where it was never
+    /// accepted: by this person here when it was offered to them, by the
+    /// other when this person offered it). Also gives the offers to this
+    /// person new here, to be told of.
+    /// </summary>
+    public static (List<HostCard> Cards, List<HostCard> NewOffers) Fold(IReadOnlyList<HostCard> known, HostingList list, long now)
+    {
+        var cards = known.ToList();
+        var matched = new bool[cards.Count].ToList();
+        var fresh = new List<HostCard>();
+        foreach (var h in list.All)
+        {
+            var state = h.Accepted ? CardState.Accepted : CardState.Offered;
+            var i = cards.FindIndex(c => c.Stands && c.Mine == h.Mine && c.Is(h.Who));
+            if (i >= 0)
+            {
+                cards[i] = cards[i] with { State = state, Name = h.Name, Mail = KeepsMail(h) };
+                matched[i] = true;
+                continue;
+            }
+            var card = new HostCard(h.Who, h.Name, h.Mine, now, state, KeepsMail(h));
+            if (card.Asks)
+            {
+                fresh.Add(card);
+            }
+            cards.Add(card);
+            matched.Add(true);
+        }
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var c = cards[i];
+            if (matched[i] || !c.Stands)
+            {
+                continue;
+            }
+            var declined = c.State == CardState.Offered && c.Mine != c.EndedHere;
+            cards[i] = c with { State = declined ? CardState.Declined : CardState.Ended };
+        }
+        return (cards, fresh);
+    }
+
+    /// <summary>The cards of the conversation with <paramref name="who"/>, oldest first.</summary>
+    public static List<HostCard> Of(IEnumerable<HostCard> cards, string who) =>
+        cards.Where(c => c.Is(who)).OrderBy(c => c.At).ToList();
+
+    /// <summary>The messages with the cards among them, each before the first message that came after it.</summary>
+    public static List<Message> Among(IReadOnlyList<Message> said, IReadOnlyList<HostCard> cards)
+    {
+        var out_ = new List<Message>();
+        var left = cards.OrderBy(c => c.At).ToList();
+        var n = 0;
+        foreach (var m in said)
+        {
+            while (n < left.Count && m.Time is { } t && t > left[n].At)
+            {
+                out_.Add(AsMessage(left[n++]));
+            }
+            out_.Add(m);
+        }
+        out_.AddRange(left.Skip(n).Select(AsMessage));
+        return out_;
+    }
+
+    /// <summary>A card, as an item among the messages.</summary>
+    public static Message AsMessage(HostCard c) =>
+        new($"host-card:{c.Who}:{c.Mine}:{c.At}", false, "", c.At, null, "") { Card = c };
+
+    public static List<HostCard> Read(string text)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<HostCard>>(text) ?? [];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+
+    public static string Write(IEnumerable<HostCard> cards) =>
+        System.Text.Json.JsonSerializer.Serialize(cards.ToList(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+}

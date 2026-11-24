@@ -15,6 +15,7 @@ public sealed class Toasts : IToasts
     private const string MissedGroup = "missed";
     private const string CallsGroup = "calls";
     private const string RingTag = "ring";
+    private const string HostGroup = "hosting";
 
     /// <summary>
     /// A toast's tag is at most 64 characters, and a group's id is 64 alone:
@@ -48,6 +49,20 @@ public sealed class Toasts : IToasts
             // A quiet change, read in part on another device: no banner.
             t.SuppressPopup = !alert;
         });
+    }
+
+    /// <summary>An offer to host this person, new here: opens the conversation with the host, where its card is.</summary>
+    public void HostOffer(string conversation, string title)
+    {
+        new ToastContentBuilder()
+            .AddArgument("open", conversation)
+            .AddText(title)
+            .AddButton(new ToastButton().SetContent("Open").AddArgument("open", conversation))
+            .Show(t =>
+            {
+                t.Tag = TagOf(conversation);
+                t.Group = HostGroup;
+            });
     }
 
     public void Withdraw(string conversation)

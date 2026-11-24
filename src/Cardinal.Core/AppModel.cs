@@ -93,6 +93,20 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// once. Without it they are noted only while the window is open.
     /// </summary>
     public string? SeenDevicesIn { get; init; }
+
+    /// <summary>
+    /// Where this window keeps the hosting cards it has seen, a file for each
+    /// person's data in this folder; without it they are kept only while the
+    /// window is open.
+    /// </summary>
+    public string? HostCardsIn { get; init; }
+
+    /// <summary>Each hosting as a card in the conversation, as this device saw it, and whose they are.</summary>
+    private List<HostCard> hostCards = [];
+    private string? hostCardsWhose;
+
+    /// <summary>An offer to host this person, new here: the conversation (as notifications name it) and what to say.</summary>
+    public event Action<string, string>? HostOffered;
     private readonly Dictionary<string, HashSet<string>> seenDevices = [];
     private string whose = "";
 
@@ -1084,6 +1098,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Asking[] refusing = stillSees == null ? [] : [stillSees];
         Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(hostOffers).Concat(introductions).ToList());
         HostingNow = hostingNow;
+        if (hostingNow != null)
+        {
+            FoldHostCards(hostingNow, now);
+        }
         // An always-on device that is new is offered to the groups as they are now.
         Replace(NewDevices, NewDevices.Select(d => d with { Groups = Ticks(d, groups) }).ToList());
         if (Current != null)
@@ -1233,6 +1251,11 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         said = said.Select(m => m.Files.Any(f => f.IsPicture)
             ? m with { Attachments = m.Files.Select(f => f.IsPicture ? f with { Picture = PictureOf(talk, f) } : f).ToList() }
             : m).ToList();
+        // Hostings with them, each a card where it came.
+        if (talk is Person)
+        {
+            said = HostCard.Among(said, HostCard.Of(hostCards, id));
+        }
         Replace(Messages, said);
         if (talk is Group g)
         {
@@ -1425,6 +1448,62 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         return done;
     }
 
+    private string? HostCardsFile() => HostCardsIn == null || hostCardsWhose == null ? null
+        : System.IO.Path.Combine(HostCardsIn, "host-cards-" + new string(hostCardsWhose.Where(char.IsAsciiLetterOrDigit).ToArray()) + ".json");
+
+    private void KeepHostCards()
+    {
+        if (HostCardsFile() is not { } at)
+        {
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(at)!);
+            File.WriteAllText(at, HostCard.Write(hostCards));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>Folds what `hosting` lists into the cards, kept; an offer to this person new here is told of.</summary>
+    private void FoldHostCards(HostingList list, IReadOnlyList<Talk> talks)
+    {
+        if (hostCardsWhose != whose)
+        {
+            hostCardsWhose = whose;
+            hostCards = HostCardsFile() is { } at && File.Exists(at) ? HostCard.Read(File.ReadAllText(at)) : [];
+        }
+        var (cards, fresh) = HostCard.Fold(hostCards, list, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+        if (!cards.SequenceEqual(hostCards))
+        {
+            hostCards = cards;
+            KeepHostCards();
+        }
+        foreach (var offer in fresh)
+        {
+            if (talks.FirstOrDefault(t => t is Person && offer.Is(t.Id)) is { } t)
+            {
+                HostOffered?.Invoke(Telling.IdOf(t), HostCard.Told(offer.Name, offer.Mail));
+            }
+        }
+    }
+
+    /// <summary>Accept on a card: as on the page about the person.</summary>
+    public Task AcceptHostCardAsync(HostCard c) => HostingNow?.All.FirstOrDefault(h => !h.Mine && h.Is(c.Who)) is { } h
+        ? AcceptHostAsync(h) : RefreshAsync();
+
+    /// <summary>Decline on a card.</summary>
+    public Task DeclineHostCardAsync(HostCard c) => HostingNow?.All.FirstOrDefault(h => !h.Mine && h.Is(c.Who)) is { } h
+        ? EndHostAsync(h) : RefreshAsync();
+
+    /// <summary>The hosting a card shows, while it stands: what More info says.</summary>
+    public Hosting? HostingOfCard(HostCard c) => HostingNow?.All.FirstOrDefault(h => h.Mine == c.Mine && h.Is(c.Who));
+
     /// <summary>This person says yes to a contact's offer to host them.</summary>
     public async Task AcceptHostAsync(Hosting h)
     {
@@ -1438,6 +1517,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Ends a hosting either way, or declines an offer; nothing undoes it.</summary>
     public async Task EndHostAsync(Hosting h)
     {
+        // So that its card says who ended it.
+        hostCards = hostCards.Select(c => c.Stands && c.Is(h.Who) ? c with { EndedHere = true } : c).ToList();
+        KeepHostCards();
         if (await Do(() => service.AskAsync(Request.Make("host-end", ("who", Interface.Id(h.Who))))))
         {
             Note = h.IsOffer ? Hosting.Declined(h.Name) : Hosting.Ended(h.Name);

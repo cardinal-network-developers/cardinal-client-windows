@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource closing = new();
     private Sound? sound;
     private readonly Notices notices;
+    private readonly Toasts toasts = new();
     private readonly DispatcherTimer noteGoes = new() { Interval = TimeSpan.FromSeconds(4) };
     /// <summary>A look at what to tell of is under way, and whether another is wanted after it.</summary>
     private bool telling, tellAgain;
@@ -60,6 +61,8 @@ public partial class MainWindow : Window
         {
             SeenDevicesIn = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window"),
+            HostCardsIn = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window"),
         };
         // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
         model.VideoHere = Vpx.Available;
@@ -82,9 +85,10 @@ public partial class MainWindow : Window
                 windowOpen.Closed();
             }
         };
-        notices = new Notices(service, new Toasts(), System.IO.Path.Combine(
+        notices = new Notices(service, toasts, System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
         model.Refreshed += () => _ = TellAsync();
+        model.HostOffered += (conversation, title) => toasts.HostOffer(conversation, title);
         // The note at the bottom says something once, then gets out of the way.
         model.PropertyChanged += (_, e) =>
         {
@@ -1184,6 +1188,33 @@ public partial class MainWindow : Window
         if ((sender as FrameworkElement)?.Tag is Hosting h)
         {
             await model.EndHostAsync(h);
+        }
+    }
+
+    private async void OnCardAccept(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is HostCard c)
+        {
+            ((UIElement)sender).IsEnabled = false;
+            await model.AcceptHostCardAsync(c);
+        }
+    }
+
+    private async void OnCardDecline(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is HostCard c)
+        {
+            ((UIElement)sender).IsEnabled = false;
+            await model.DeclineHostCardAsync(c);
+        }
+    }
+
+    /// <summary>More info on a hosting card: the devices, what each gives, and what they see.</summary>
+    private void OnCardMore(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is HostCard c && model.HostingOfCard(c) is { } h)
+        {
+            new HostInfoWindow(h) { Owner = this }.ShowDialog();
         }
     }
 

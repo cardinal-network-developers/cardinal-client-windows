@@ -220,6 +220,46 @@ public sealed class GroupChangeWindow : Window
 }
 
 /// <summary>
+/// More info on a hosting card: what the page about the person says of it,
+/// the devices with what each gives, and what they see; then Close.
+/// </summary>
+public sealed class HostInfoWindow : Window
+{
+    public HostInfoWindow(Cardinal.Core.Hosting h)
+    {
+        Title = $"Hosting with {h.Name}";
+        Width = 440;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var col = new StackPanel { Margin = new Thickness(16) };
+        col.Children.Add(new TextBlock { Text = Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        TextBlock Line(string text, bool small) => new()
+        {
+            Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
+            Opacity = small ? 0.7 : 1, FontSize = small ? 12 : 14,
+        };
+        col.Children.Add(Line(h.Line, false));
+        foreach (var said in new[] { h.QuotaLine, h.WaitingLine }.Concat(h.Serves.Select(d => d.Line)))
+        {
+            if (said.Length > 0)
+            {
+                col.Children.Add(Line(said, true));
+            }
+        }
+        if (h.Sees.Length > 0)
+        {
+            col.Children.Add(Line(h.Sees, false));
+        }
+        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        close.Click += (_, _) => Close();
+        col.Children.Add(close);
+        Content = col;
+        Loaded += (_, _) => Keyboard.Focus(close);
+    }
+}
+
+/// <summary>
 /// Offers to host a trusted contact, or changes what stands (D87): which of
 /// this person's devices that can host do so (all of them, at first; those
 /// already hosting stay), each with whether it can be reached from outside,

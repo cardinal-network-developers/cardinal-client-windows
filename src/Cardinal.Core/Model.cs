@@ -665,9 +665,18 @@ public sealed record Message(
 
     public bool HasReactions => Shown.Count > 0;
 
+    /// <summary>A hosting, as a card among the messages, in place of a message.</summary>
+    public HostCard? Card { get; init; }
+
+    public bool IsCard => Card != null;
+
     /// <summary>What a screen reader says of it: who, what, and when.</summary>
     public override string ToString()
     {
+        if (Card != null)
+        {
+            return Card.Line;
+        }
         var who = Mine ? "You" : Writer;
         var what = HasText ? Text : string.Join(", ", Files.Select(f => f.Name));
         return who is null ? $"{what}, {Line}" : $"{who}: {what}, {Line}";
@@ -715,7 +724,7 @@ public sealed record Message(
     public bool Equals(Message? other) =>
         other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
         && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote && Writer == other.Writer
-        && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files);
+        && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files) && Card == other.Card;
 
     public override int GetHashCode() => HashCode.Combine(Id, Text, Line, Quote);
 }
