@@ -456,9 +456,12 @@ public partial class MainWindow
 
     private void OnNewChat(object sender, RoutedEventArgs e)
     {
-        NewChatMenu.PlacementTarget = NewChat;
-        NewChatMenu.Placement = PlacementMode.Bottom;
-        NewChatMenu.IsOpen = true;
+        ActionMenu.Show(NewChat, PlacementMode.Bottom,
+        [
+            new ActionMenu.Item("Invite someone", () => OpenAdd(invite: true), Glyph: "\uE8FA"),
+            new ActionMenu.Item("Use an invitation", () => OpenAdd(invite: false), Glyph: "\uE71B"),
+            new ActionMenu.Item("New group", () => OnNewGroup(NewChat, new RoutedEventArgs()), Glyph: "\uE902"),
+        ], "New chat");
     }
 
     private void OnInviteMenu(object sender, RoutedEventArgs e) => OpenAdd(invite: true);
@@ -558,12 +561,11 @@ public partial class MainWindow
 
     private void OnFilesMore(object sender, RoutedEventArgs e)
     {
-        if (FilesMore.ContextMenu is { } menu)
-        {
-            menu.PlacementTarget = FilesMore;
-            menu.Placement = PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
+        ActionMenu.Show(FilesMore, PlacementMode.Bottom,
+        [
+            new ActionMenu.Item("Add files…", () => OnAddFiles(FilesMore, new RoutedEventArgs()), Glyph: "\uE8E5"),
+            new ActionMenu.Item("New folder…", () => OnNewFolder(FilesMore, new RoutedEventArgs()), Glyph: "\uE8F4"),
+        ], "This folder");
     }
 
     private void OnBackToCall(object sender, RoutedEventArgs e) => model.BackToCall();
@@ -689,35 +691,58 @@ public partial class MainWindow
 
     // ---- A message's actions ----
 
-    /// <summary>Its menu shows only what this message can do.</summary>
-    private void OnMessageMenuOpened(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// What can be done with a message, as a menu made for it: from a
+    /// right-click, Shift+F10, the menu key, Enter, or the ⋯ beside it.
+    /// Only what this message can do is in it.
+    /// </summary>
+    private void OpenMessageMenu(Row row, Message m, bool atPointer)
     {
-        if (sender is not ContextMenu { DataContext: Message m } menu)
-        {
-            return;
-        }
         if (m.IsCard)
         {
-            menu.IsOpen = false;
             return;
         }
-        foreach (var item in menu.Items.OfType<MenuItem>())
+        // Each action as the menu items called on their own: the message is theirs to take.
+        void Do(RoutedEventHandler h) => h(new FrameworkElement { DataContext = m, Tag = m }, new RoutedEventArgs());
+        var items = new List<ActionMenu.Item?>();
+        foreach (var (emoji, name) in new[] { ("👍", "thumbs up"), ("❤️", "a heart"), ("😂", "laughter"), ("😮", "surprise"), ("😢", "sadness"), ("🙏", "thanks") })
         {
-            item.Visibility = item.Tag switch
-            {
-                "save" => m.Files.Any(f => f.Savable) ? Visibility.Visible : Visibility.Collapsed,
-                "picture" => m.Files.Any(f => f.CanBeTheirPicture && f.Picture != null) ? Visibility.Visible : Visibility.Collapsed,
-                _ => item.Visibility,
-            };
+            items.Add(new ActionMenu.Item(emoji, async () => await model.ReactAsync(m.Id, emoji), $"React with {name}"));
+        }
+        items.Add(null);
+        items.Add(new ActionMenu.Item("Reply", () => Do(OnReplyMenu), Glyph: "\uE97A"));
+        items.Add(new ActionMenu.Item("Copy", () => Do(OnCopyMenu), Glyph: "\uE8C8"));
+        items.Add(new ActionMenu.Item("Select text…", () => Do(OnSelectTextMenu), Glyph: "\uE8B3"));
+        if (m.Files.Any(f => f.Savable))
+        {
+            items.Add(new ActionMenu.Item("Save…", () => Do(OnSaveMenu), Glyph: "\uE74E"));
+        }
+        if (m.Files.Any(f => f.CanBeTheirPicture && f.Picture != null))
+        {
+            items.Add(new ActionMenu.Item("Use as their picture", () => Do(OnUseAsPictureMenu), Glyph: "\uE77B"));
+        }
+        if (m.Mine)
+        {
+            items.Add(new ActionMenu.Item("Edit", () => Do(OnEditMenu), Glyph: "\uE70F"));
+            items.Add(new ActionMenu.Item("Delete for everyone…", () => Do(OnTakeBackMenu), Critical: true, Glyph: "\uE74D"));
+        }
+        ActionMenu.Show(row, atPointer ? PlacementMode.MousePoint : PlacementMode.Bottom, items, "Message actions");
+    }
+
+    private void OnMessageRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Row { DataContext: Message m } row)
+        {
+            e.Handled = true;
+            OpenMessageMenu(row, m, atPointer: true);
         }
     }
 
     private void OnMessageMore(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement b && FindRow(b) is { ContextMenu: { } menu } row)
+        if (sender is FrameworkElement b && FindRow(b) is { DataContext: Message m } row)
         {
-            menu.PlacementTarget = row;
-            menu.IsOpen = true;
+            OpenMessageMenu(row, m, atPointer: false);
         }
     }
 
@@ -745,12 +770,11 @@ public partial class MainWindow
         }
         else if ((e.Key == Key.Enter || e.Key == Key.Apps
                   || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
-                 && row.ContextMenu is { } menu && !m.IsCard)
+                 && !m.IsCard)
         {
             // Shift+F10 and the menu key open it as soon as they are pressed.
             e.Handled = true;
-            menu.PlacementTarget = row;
-            menu.IsOpen = true;
+            OpenMessageMenu(row, m, atPointer: false);
         }
     }
 

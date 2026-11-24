@@ -59,28 +59,6 @@
             </DataTemplate>
             <!-- glossary:technical-end -->
 
-            <!-- What can be done with a message: from its menu (right-click, the context menu key or
-                 Shift+F10), or the ⋯ beside it. It takes the message from where it opens. -->
-            <ContextMenu x:Key="MessageMenu" x:Shared="False" Opened="OnMessageMenuOpened">
-                <MenuItem Header="👍" Click="OnReactMenu" AutomationProperties.Name="React with thumbs up" />
-                <MenuItem Header="❤️" Click="OnReactMenu" AutomationProperties.Name="React with a heart" />
-                <MenuItem Header="😂" Click="OnReactMenu" AutomationProperties.Name="React with laughter" />
-                <MenuItem Header="😮" Click="OnReactMenu" AutomationProperties.Name="React with surprise" />
-                <MenuItem Header="😢" Click="OnReactMenu" AutomationProperties.Name="React with sadness" />
-                <MenuItem Header="🙏" Click="OnReactMenu" AutomationProperties.Name="React with thanks" />
-                <Separator />
-                <MenuItem Header="Reply" Click="OnReplyMenu" InputGestureText="" />
-                <MenuItem Header="Copy" Click="OnCopyMenu" />
-                <MenuItem Header="Select text…" Click="OnSelectTextMenu" />
-                <MenuItem Header="Save…" Click="OnSaveMenu" Tag="save" />
-                <MenuItem Header="Use as their picture" Click="OnUseAsPictureMenu" Tag="picture" />
-                <MenuItem Header="Edit" Click="OnEditMenu"
-                          Visibility="{Binding Mine, Converter={StaticResource ShownIfAny}}" />
-                <MenuItem Header="Delete for everyone…" Click="OnTakeBackMenu"
-                          Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                          Visibility="{Binding Mine, Converter={StaticResource ShownIfAny}}" />
-            </ContextMenu>
-
             <!-- One rail item: its icon over its label; the label goes when the rail is narrow. -->
             <DataTemplate x:Key="RailItem">
                 <StackPanel Margin="0,6" HorizontalAlignment="Center">
@@ -169,21 +147,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="16,12,12,4" LastChildFill="True">
                         <Button x:Name="NewChat" DockPanel.Dock="Right" Click="OnNewChat" Style="{StaticResource IconButton}"
                                 Content="&#xE8BD;" ToolTip="New chat (Ctrl+N)" AutomationProperties.Name="New chat"
-                                AutomationProperties.HelpText="Invite someone, use an invitation, or make a group">
-                            <Button.ContextMenu>
-                                <ContextMenu x:Name="NewChatMenu">
-                                    <MenuItem Header="Invite someone" Click="OnInviteMenu">
-                                        <MenuItem.Icon><TextBlock Text="&#xE8FA;" Style="{StaticResource Glyph}" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="Use an invitation" Click="OnUseMenu">
-                                        <MenuItem.Icon><TextBlock Text="&#xE71B;" Style="{StaticResource Glyph}" /></MenuItem.Icon>
-                                    </MenuItem>
-                                    <MenuItem Header="New group" Click="OnNewGroup">
-                                        <MenuItem.Icon><TextBlock Text="&#xE902;" Style="{StaticResource Glyph}" /></MenuItem.Icon>
-                                    </MenuItem>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                                AutomationProperties.HelpText="Invite someone, use an invitation, or make a group" />
                         <TextBlock Text="Chats" Style="{StaticResource Subtitle}" VerticalAlignment="Center" />
                     </DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="16,4,16,8">
@@ -479,7 +443,7 @@
                                 <local:PlainItems.ItemTemplate>
                                     <DataTemplate>
                                         <!-- Heard as one message, by its line; its actions in its menu. -->
-                                        <local:Row x:Name="RowRoot" AutomationProperties.Name="{Binding}" Focusable="True" ContextMenu="{StaticResource MessageMenu}"
+                                        <local:Row x:Name="RowRoot" AutomationProperties.Name="{Binding}" Focusable="True" MouseRightButtonUp="OnMessageRightClick"
                                                    KeyboardNavigation.IsTabStop="True" FocusVisualStyle="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}"
                                                    PreviewKeyDown="OnMessageKey">
                                             <StackPanel>
@@ -674,14 +638,7 @@
                                 Visibility="{Binding Path, Converter={StaticResource ShownIfAny}}" />
                         <Button x:Name="FilesMore" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" Click="OnFilesMore"
                                 AutomationProperties.Name="More for this folder" ToolTip="Add files, new folder"
-                                Visibility="{Binding Place.Category, Converter={StaticResource ShownIfNone}}">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Add files…" Click="OnAddFiles" />
-                                    <MenuItem Header="New folder…" Click="OnNewFolder" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                                Visibility="{Binding Place.Category, Converter={StaticResource ShownIfNone}}" />
                         <StackPanel>
                             <TextBlock Text="{Binding FilesTitle}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                             <TextBlock Text="{Binding FilesNote}" Style="{StaticResource Dim}" />

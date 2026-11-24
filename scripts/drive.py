@@ -156,13 +156,23 @@ def type_keys(text):
         time.sleep(0.03)
 
 
-def use_invitation(code):
-    """New chat, Use an invitation: the code pasted, and Connect."""
+def new_chat(down):
+    """New chat clicked, and its menu's item `down` steps below the first
+    taken by the keyboard: 0 Invite someone, 1 Use an invitation, 2 New group.
+    (A look through UI Automation would close the menu: see names().)"""
     act("invoke", "Chats")
     time.sleep(0.4)
-    act("invoke", "New chat")
-    time.sleep(0.6)
-    act("invoke", "Use an invitation")
+    click_on("Button", "New chat")
+    time.sleep(0.8)
+    for _ in range(down):
+        keys("KEY_DOWN")
+        time.sleep(0.2)
+    keys("KEY_ENTER")
+
+
+def use_invitation(code):
+    """New chat, Use an invitation: the code pasted, and Connect."""
+    new_chat(1)
     until(lambda: says("Paste what they sent you"), "use an invitation", 15)
     act("set", "The invitation they sent you", code)
     act("invoke", "Connect")
@@ -349,28 +359,27 @@ def names(sam, them, root):
     sam.ask({"cmd": "say", "who": them, "text": "a picture", "attach": [str(picture)]})
     until(lambda: [1 for k, n, v in screen() if k == "Image" and n == "face.png"], "the picture in the conversation", 40)
     # Its actions from the keyboard: the message has the keyboard, and Shift+F10 opens its menu.
-    row = next(n for k, n, v in screen() if k == "DataItem" and message_line(n) == "a picture")
-    # A real click first, so that the window has the foreground and keys reach it.
-    click_on("Edit", "Your message")
-    act("focus", row)
+    # A real click on the message, as a person does: the window comes to the front and the message has the keyboard.
+    box = next(b for k, n, v, b in screen(boxes=True) if k == "DataItem" and message_line(n) == "a picture")
+    click(box[0] + 40, box[1] + box[3] - 24)
     time.sleep(0.5)
     focused = uia("focused")
     check(f"a message takes the keyboard, heard as who, when and what ({focused[1] if len(focused) > 1 else '?'})",
           len(focused) > 1 and focused[1].startswith("DataItem|Sam"))
+    # Each look through UI Automation starts a task in the session, which takes the
+    # foreground and closes an open menu: the menu is used by the keyboard alone,
+    # and judged by what it did. Up from its first item wraps to its last, here
+    # Use as their picture.
+    click(box[0] + 40, box[1] + box[3] - 24)
+    time.sleep(0.5)
     keys("KEY_LEFTSHIFT", "KEY_F10")
-    try:
-        until(lambda: says("Use as their picture"), "the message's menu", 8)
-    except TimeoutError:
-        # The menu key, where Shift+F10 did not come through.
-        act("focus", row)
-        keys("KEY_COMPOSE")
-        until(lambda: says("Use as their picture"), "the message's menu", 10)
-    check("Shift+F10 opens the message's actions, with Reply, Copy and Select text",
-          all(says(n) for n in ("Reply", "Copy", "Select text")))
+    time.sleep(1.2)
     shot("windows-8b-message-menu")
-    act("invoke", "Use as their picture")
+    keys("KEY_UP")
+    time.sleep(0.3)
+    keys("KEY_ENTER")
     until(lambda: says("Remove picture"), "the picture set", 30)
-    check("a picture in the conversation becomes theirs, from its menu", True)
+    check("Shift+F10 opens the message's actions, and the keyboard alone picks Use as their picture", True)
     time.sleep(1)
     shot("windows-8-picture")
     # Where their colour and initial stood, the picture: another colour there.

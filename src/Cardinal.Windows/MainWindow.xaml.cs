@@ -1289,13 +1289,8 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var menu = new ContextMenu { PlacementTarget = button };
-        void Add(string words, Action act)
-        {
-            var item = new MenuItem { Header = words };
-            item.Click += (_, _) => act();
-            menu.Items.Add(item);
-        }
+        var items = new List<ActionMenu.Item?>();
+        void Add(string words, Action act) => items.Add(new ActionMenu.Item(words, act, $"{words.TrimEnd('…')} {f.Name}"));
         if (!f.Folder)
         {
             Add("Open", async () => await model.OpenAsync(f));
@@ -1338,7 +1333,7 @@ public partial class MainWindow : Window
                 await model.DeleteAsync(f);
             }
         });
-        menu.IsOpen = true;
+        ActionMenu.Show(button, System.Windows.Controls.Primitives.PlacementMode.Bottom, items, $"What to do with {f.Name}");
     }
 
     private async void OnAddFiles(object sender, RoutedEventArgs e)

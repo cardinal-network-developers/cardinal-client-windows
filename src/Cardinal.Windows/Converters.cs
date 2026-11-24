@@ -180,6 +180,16 @@ public sealed class Row : System.Windows.Controls.Border
 {
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new RowPeer(this);
 
+    /// <summary>A click on a message gives it the keyboard, so that its menu and Ctrl+C are a key away.</summary>
+    protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        if (Focusable && !IsKeyboardFocusWithin)
+        {
+            Focus();
+        }
+    }
+
     private sealed class RowPeer(Row owner) : System.Windows.Automation.Peers.FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => "Row";
