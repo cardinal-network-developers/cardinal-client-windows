@@ -87,7 +87,10 @@ public partial class MainWindow : Window
             }
         };
         notices = new Notices(service, toasts, System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"));
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", "notices.json"))
+        {
+            Mode = id => notifyModes.GetValueOrDefault(id, "on"),
+        };
         model.Refreshed += () => _ = TellAsync();
         model.HostOffered += (conversation, title) => toasts.HostOffer(conversation, title);
         // The note at the bottom says something once, then gets out of the way.
@@ -751,6 +754,7 @@ public partial class MainWindow : Window
             sound.Muted = Mute.IsChecked == true;
         }
         Mute.Content = Mute.IsChecked == true ? "Unmute" : "Mute";
+        Mute.Tag = Mute.IsChecked == true ? "\uE74F" : "\uE720";
     }
 
     private void OnCamera(object sender, RoutedEventArgs e)

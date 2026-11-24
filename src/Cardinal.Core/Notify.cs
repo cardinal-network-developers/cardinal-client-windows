@@ -296,6 +296,13 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
         }
     }
 
+    /// <summary>
+    /// How a conversation's messages are told of on this device: "on",
+    /// "quiet" (shown, with no sound or banner) or "off" (not shown). On
+    /// where nothing says otherwise.
+    /// </summary>
+    public Func<string, string>? Mode { get; set; }
+
     /// <summary>A call this person declined here, which is then not missed.</summary>
     public string? Declined { get; set; }
 
@@ -369,8 +376,10 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
                 case NoticeKind.Withdraw:
                     Withdraw(t.Id);
                     break;
+                case NoticeKind.Show when Mode?.Invoke(t.Id) == "off":
+                    break;
                 case NoticeKind.Show:
-                    toasts.Show(t.Id, d.Notice.Shown!, d.Notice.Alert);
+                    toasts.Show(t.Id, d.Notice.Shown!, d.Notice.Alert && Mode?.Invoke(t.Id) != "quiet");
                     showing[t.Id] = d.Notice.Shown!.Key;
                     break;
             }

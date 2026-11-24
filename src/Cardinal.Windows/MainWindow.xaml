@@ -1269,19 +1269,31 @@
                          touch; any of those brings them back. Ctrl+Shift+M, O and H work anywhere. -->
                     <Border x:Name="CallBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" CornerRadius="20">
                         <StackPanel x:Name="CallButtons" Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button Content="Answer" MinWidth="120" Click="OnAnswer" Margin="0,0,12,0"
+                            <StackPanel.Resources>
+                                <!-- Round-ended buttons, each with its icon beside its words; the words are its name. -->
+                                <CornerRadius x:Key="ControlCornerRadius">20</CornerRadius>
+                                <DataTemplate x:Key="CallButtonContent">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=ButtonBase}}" FontFamily="{StaticResource Icons}"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0" AutomationProperties.Name="" />
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </StackPanel.Resources>
+                            <Button Content="Answer" Tag="&#xE717;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnAnswer" Margin="0,0,12,0"
                                     Background="{DynamicResource CallAnswerBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="Answer" Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
-                            <ToggleButton x:Name="Mute" Content="Mute" MinWidth="120" Click="OnMute" Margin="0,0,12,0"
+                            <ToggleButton x:Name="Mute" Content="Mute" Tag="&#xE720;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnMute" Margin="0,0,12,0"
                                           ToolTip="Mute (Ctrl+Shift+M)"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                            <ToggleButton x:Name="CameraButton" Content="Camera" MinWidth="120" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
+                            <ToggleButton x:Name="CameraButton" Content="Camera" Tag="&#xE714;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Checked="OnCamera" Unchecked="OnCamera" Margin="0,0,12,0"
                                           ToolTip="Show them your camera (Ctrl+Shift+O)" AutomationProperties.Name="Camera"
                                           Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                            <Button x:Name="VideoButton" Content="Show video" MinWidth="120" Click="OnShowVideo" Margin="0,0,12,0"
+                            <Button x:Name="VideoButton" Content="Show video" Tag="&#xE7B3;" ContentTemplate="{StaticResource CallButtonContent}" MinWidth="120" MinHeight="48" Click="OnShowVideo" Margin="0,0,12,0"
                                     ToolTip="See the others' video on this call"
                                     Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                            <Button x:Name="EndCallButton" Content="{Binding EndCallWords, ElementName=Self}" MinWidth="120" Click="OnEndCall"
+                            <Button x:Name="EndCallButton" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" ContentTemplate="{StaticResource CallButtonContent}" MinHeight="48"
+                                    MinWidth="120" Click="OnEndCall" Margin="12,0,0,0"
                                     Background="{DynamicResource CallEndBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="End call (Ctrl+Shift+H)" />
                         </StackPanel>
@@ -1351,6 +1363,20 @@
                             </UniformGrid>
                             <TextBlock Text="{Binding Met}" Style="{StaticResource Caption}" Margin="0,0,0,12" HorizontalAlignment="Center"
                                        Visibility="{Binding Met, Converter={StaticResource ShownIfAny}}" />
+
+                            <!-- 2. Notifications for this chat, on this device. -->
+                            <DockPanel Margin="0,0,0,16">
+                                <ComboBox x:Name="ChatNotify" DockPanel.Dock="Right" Width="110" SelectionChanged="OnChatNotify"
+                                          AutomationProperties.Name="Notifications for this chat">
+                                    <ComboBoxItem Content="On" Tag="on" />
+                                    <ComboBoxItem Content="Quiet" Tag="quiet" />
+                                    <ComboBoxItem Content="Off" Tag="off" />
+                                </ComboBox>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
+                                    <TextBlock Text="On this device" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
 
                             <!-- 3. Name and picture -->
                             <TextBlock Text="Name and picture" Style="{StaticResource Heading}" Margin="0,0,0,8" />

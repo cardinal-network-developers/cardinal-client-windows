@@ -528,6 +528,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// </summary>
     private static void Replace<T>(ObservableCollection<T> list, IReadOnlyList<T> items)
     {
+        // Two looks at the service may end together off the window's thread (in tests).
+        lock (list)
+        {
+            ReplaceInPlace(list, items);
+        }
+    }
+
+    private static void ReplaceInPlace<T>(ObservableCollection<T> list, IReadOnlyList<T> items)
+    {
         if (list.SequenceEqual(items))
         {
             return;

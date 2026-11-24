@@ -158,12 +158,22 @@ def type_keys(text):
 
 def use_invitation(code):
     """New chat, Use an invitation: the code pasted, and Connect."""
+    act("invoke", "Chats")
+    time.sleep(0.4)
     act("invoke", "New chat")
     time.sleep(0.6)
     act("invoke", "Use an invitation")
     until(lambda: says("Paste what they sent you"), "use an invitation", 15)
     act("set", "The invitation they sent you", code)
     act("invoke", "Connect")
+
+
+def chat(name):
+    """A conversation opened from Chats, as a person does: Chats on the rail
+    first, since Settings and Files take the list's place."""
+    act("invoke", "Chats")
+    time.sleep(0.4)
+    click_on("ListItem", name)
 
 
 def settings_part(part, words=None):
@@ -317,7 +327,7 @@ def names(sam, them, root):
     check(f"a device is renamed ({machine} -> Wren's laptop)", True)
     shot("windows-7-devices")
 
-    act("invoke", "Sam")
+    chat("Sam")
     until(lambda: says("Your message"), "the conversation", 15)
     details()
     until(lambda: says("Name you see"), "Details of Sam", 15)
@@ -369,7 +379,7 @@ def text_size(sam, them):
     larger, with the pill that says so, and Ctrl+0 back; Settings,
     Conversations says the same."""
     sam.cli("say", them, "how big is this")
-    click_on("ListItem", "Sam")
+    chat("Sam")
     until(lambda: says("how big is this"), "the conversation", 20)
     click_on("Edit", "Your message")
 
@@ -442,7 +452,7 @@ def notifications(sam, them):
     sam.cli("say", them, "Is the map in the car?")
     until(lambda: messages(), "a first notification", 40)
     shot("windows-9-toast")
-    click_on("ListItem", "Sam")
+    chat("Sam")
     until(lambda: not messages(), "it gone", 20)
     click_on("ListItem", "Files")
     time.sleep(1)
@@ -457,7 +467,7 @@ def notifications(sam, them):
 
     sam.cli("say", them, "Bring the map")
     until(lambda: messages(), "the next notification", 40)
-    click_on("ListItem", "Sam")
+    chat("Sam")
     until(lambda: not messages(), "the notification gone", 20)
     check("opening the conversation takes its notification away", True)
 
@@ -486,7 +496,7 @@ def notifications(sam, them):
     sam.ask({"cmd": "call-end"})
     m = until(missed, "the missed call", 30)
     check(f"a call given up is missed ({m[0][2]})", "Missed call from Sam" in m[0][2] and not calls())
-    click_on("ListItem", "Sam")
+    chat("Sam")
     until(lambda: not missed(), "the missed call read", 20)
     check("and that goes once the conversation is open", True)
 
@@ -615,7 +625,7 @@ def succession(sam, root):
         ute.ask({"cmd": "say", "group": choir, "text": "ute was here"})
         # The list's row: once the VM is an always-on device, the question
         # which groups to share it with names Choir too.
-        click_on("ListItem", "Choir")
+        chat("Choir")
         until(lambda: says("ute was here"), "Choir open", 60)
         act("invoke", "Details")
         press("Take Ute out of the group", 30)
@@ -655,7 +665,7 @@ def succession(sam, root):
         sam.ask({"cmd": "say", "group": band, "text": "band starts"})
         # The list's row: once the VM is an always-on device, the question
         # which groups to share it with names Band too.
-        click_on("ListItem", "Band")
+        chat("Band")
         until(lambda: says("band starts"), "Band open", 60)
         until(lambda: sam.ask({"cmd": "group-role", "group": band, "who": me, "role": "reader"}).get("ok"), "lowered", 60)
         shown("You can read Band, and not write in it.", 90, scroll=False)
@@ -775,7 +785,7 @@ def guardians(sam, sam_words, root):
         shown("Sam is back, on their new device.", 30)
         shot("windows-guardians-6-back")
         new.ask({"cmd": "recover-finish"})
-        act("invoke", "Sam")
+        chat("Sam")
         line = shown("Sam was recovered by guardians", 90, scroll=False)
         check("under his name, quietly: his guardians recovered him", True)
         # The window's device saw Sam choose it as a guardian before the
@@ -1036,8 +1046,11 @@ def settings(sam, them):
         check("read markers turned off, as the service says",
               toggled("Let others see when I've read their messages") == "Off")
         sam.cli("say", them, "Did you see this one?")
-        until(lambda: says("Did you see this one?"), "the message in the list", 30)
-        click_on("ListItem", "Sam")
+        # Settings takes the list's place: the service says when it is here.
+        arrived = lambda t: any(t in ((c.get("last") or {}).get("text") or "")
+                                for c in win_ask({"cmd": "conversations"})["conversations"])
+        until(lambda: arrived("Did you see this one?"), "the message here", 30)
+        chat("Sam")
         until(lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("unread") == 0, "read here", 30)
         time.sleep(4)
         last = lambda: sam.ask({"cmd": "messages", "who": them})["messages"][-1]
@@ -1047,8 +1060,8 @@ def settings(sam, them):
         act("invoke", "Let others see when I've read their messages")
         until(lambda: win_ask({"cmd": "status"}).get("read_markers") is True, "read markers on", 20)
         sam.cli("say", them, "And this one?")
-        until(lambda: says("And this one?"), "the next message in the list", 30)
-        click_on("ListItem", "Sam")
+        until(lambda: arrived("And this one?"), "the next message here", 30)
+        chat("Sam")
         until(lambda: last().get("text") == "And this one?" and last().get("state") == "read", "read at Sam's", 30)
         check("on again, Sam sees it read", True)
 
@@ -1122,7 +1135,7 @@ def hosting(sam, them):
           [(d.get("outside"), d.get("services")) for d in sams] == [(True, ["mailbox", "rendezvous", "relay"])])
     standing = lambda p: [h for h in (p.get("hosting") or []) if not h.get("ended")]
     # The offer comes while the conversation with Sam is open: a card there, where it came.
-    click_on("ListItem", "Sam")
+    chat("Sam")
     until(lambda: says("Your message"), "the conversation with Sam", 20)
     hosting_toasts = lambda: [x for x in toasts() if x[0] == "hosting"]
     offered = sam.ask({"cmd": "host-offer", "who": them})

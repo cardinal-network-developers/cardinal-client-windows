@@ -66,6 +66,9 @@ public partial class MainWindow
     private bool cameraWhenLive;
     private readonly DispatcherTimer pillGoes = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly HashSet<string> networksNotNow = [];
+    /// <summary>Each conversation's notifications on this device, where not On.</summary>
+    private readonly Dictionary<string, string> notifyModes = [];
+    private bool drawingNotify;
     private TextBlock? announcer;
     private string? lastHeard;
 
@@ -90,6 +93,19 @@ public partial class MainWindow
             if (File.Exists(Kept("networks-not-now.txt")))
             {
                 networksNotNow.UnionWith(File.ReadAllLines(Kept("networks-not-now.txt")).Where(l => l.Length > 0));
+            }
+        }
+        catch (IOException)
+        {
+        }
+        try
+        {
+            if (File.Exists(Kept("chat-notifications.txt")))
+            {
+                foreach (var l in File.ReadAllLines(Kept("chat-notifications.txt")).Select(l => l.Split('\t')).Where(p => p.Length == 2))
+                {
+                    notifyModes[l[0]] = l[1];
+                }
             }
         }
         catch (IOException)
@@ -148,6 +164,10 @@ public partial class MainWindow
                 break;
             case nameof(AppModel.Current):
                 KeepDraft();
+                drawingNotify = true;
+                ChatNotify.SelectedIndex = model.Current is { } c
+                    ? Array.IndexOf(["on", "quiet", "off"], notifyModes.GetValueOrDefault(Telling.IdOf(c), "on")) : 0;
+                drawingNotify = false;
                 VideoShown = model.VideoHere && model.Current is Person && model.CurrentOpen ? Visibility.Visible : Visibility.Collapsed;
                 lastHeard = model.Messages.LastOrDefault()?.Id;
                 break;
@@ -611,6 +631,31 @@ public partial class MainWindow
         if ((sender as FrameworkElement)?.Tag is Hosting h)
         {
             new HostInfoWindow(h) { Owner = this }.ShowDialog();
+        }
+    }
+
+    private void OnChatNotify(object sender, SelectionChangedEventArgs e)
+    {
+        if (drawingNotify || model.Current is not { } c || ChatNotify.SelectedItem is not ComboBoxItem { Tag: string mode })
+        {
+            return;
+        }
+        var id = Telling.IdOf(c);
+        if (mode == "on")
+        {
+            notifyModes.Remove(id);
+        }
+        else
+        {
+            notifyModes[id] = mode;
+        }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Kept("x"))!);
+            File.WriteAllLines(Kept("chat-notifications.txt"), notifyModes.Select(p => $"{p.Key}\t{p.Value}"));
+        }
+        catch (IOException)
+        {
         }
     }
 

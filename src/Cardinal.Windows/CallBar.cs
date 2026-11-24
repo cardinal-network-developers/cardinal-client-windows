@@ -103,13 +103,16 @@ public partial class MainWindow
                 b.FontSize = portrait ? 11.5 : 12.5;
                 b.Padding = portrait ? new Thickness(8, 2, 8, 3) : new Thickness(12, 4, 12, 5);
                 b.Margin = new Thickness(0, 0, b == shown[^1] ? 0 : portrait ? 4 : 6, 0);
+                b.ClearValue(MinHeightProperty);
             }
             else
             {
                 b.MinWidth = 120;
+                b.MinHeight = 48;
                 b.ClearValue(FontSizeProperty);
                 b.ClearValue(PaddingProperty);
-                b.Margin = new Thickness(0, 0, b == shown[^1] ? 0 : 12, 0);
+                // End call set apart from the rest.
+                b.Margin = b == EndCallButton ? new Thickness(12, 0, 0, 0) : new Thickness(0, 0, b == shown[^1] ? 0 : 12, 0);
             }
         }
         if (compact)
