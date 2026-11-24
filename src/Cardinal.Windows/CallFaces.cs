@@ -135,7 +135,10 @@ public partial class MainWindow
         {
             return null;
         }
-        var layout = video.Lay(vw, vh, FacesMost, model.Metered);
+        // The faces keep clear of the call's row along the bottom (its circles
+        // and words), so that a click on a face is the face's, row out or not.
+        var row = barCompact && CallBar.ActualHeight > 0 ? CallBar.ActualHeight + CallControls.Gap : 0;
+        var layout = video.Lay(vw, Math.Max(2, vh - row), FacesMost, model.Metered);
         // Said once the person shows video: a window not showing any keeps nothing of anyone's.
         if (video.Showing && layout.Largest() is { } big)
         {
