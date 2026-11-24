@@ -390,7 +390,12 @@ after). `scripts/group_video.py` a group's call with Ana, Bo and Cy, each
 sending test pictures at both sizes and a test tone as their voice: nobody
 asked for a picture before Show video, then which faces the window asks large
 or small, the self-view on the large face's corner with the reticle, a face
-pinned, a grid again, no name tag under the buttons, and Hide video. The
+pinned, a grid again, no name tag under the buttons, and Hide video. Both
+say their side's camera as a window does: nothing asks at the start of a
+call, the quiet line asks once a camera of theirs comes on, nothing asks
+while the window's own camera is on (shown by itself once it is turned on
+again), and a camera going off takes that picture away (a face then reads
+"Bo: camera off"). The
 window's camera is its test picture (`CARDINAL_UI_CAMERA=test`): no camera
 or microphone is opened.
 

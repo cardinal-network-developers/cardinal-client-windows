@@ -13,11 +13,17 @@ Seeing video is the person's choice each call (basics/video.md, "Turning it
 off"): the call rings as video, and Answer takes voice alone, so Sam's
 service sends the window none of Sam's video, which is measured on both
 services (contact-status bytes, Sam's sent and the window's received) before
-Show; Show on the quiet line "Video from Sam is hidden. Show?" answers again
-taking video, and it comes; Hide video answers again with voice, and it
-stops. The window's own camera, turned on, goes to Sam only once Sam's side
-takes video (they_take). The buttons are one compact row on the picture,
-fading after four seconds.
+Show. Nobody is asked until a camera is on (basics/video.md, "Cameras"):
+with Sam's camera off nothing asks at the start of the call; Sam's side
+saying its camera is on (call-media `{0: 7, 1: 1}`), the quiet line asks
+"Sam is sharing video. Show?"; Show answers again taking video, and it
+comes; Hide video answers again with voice, and it stops, the line asking
+again. Sam's camera on, Sam's service takes the window's video itself, so
+the window's camera, turned on, goes to Sam at once. With the window's own
+camera on nothing asks: hidden by hand, the camera turned off asks again,
+and turned on shows Sam by itself. Sam's camera going off takes his picture
+away at once, though packets still come, and asks nothing. The buttons are
+one compact row on the picture, fading after four seconds.
 
 The aspect check: Sam sends a white circle on a picture 208x360, as a phone
 cropping its camera does, and the circle is measured on the VM's screen, in
@@ -178,6 +184,11 @@ class Media:
                 except OSError:
                     return
             self.sent += 1
+
+    def camera(self, on):
+        """Sam's camera on or off, as a window says it (basics/video.md, "Cameras")."""
+        with self.lock:
+            self.s.send(wire.encode({0: 7, 1: 1 if on else 0}))
 
     def viewport(self, w, h):
         """Sam's own viewport, as a window showing the window's picture says it."""
@@ -352,6 +363,8 @@ def main():
             until(lambda: says("Camera"), "the Camera button", 15)
             media = Media(sam, Path(root) / "from-windows.rtp")
             media.send_video(CIRCLE.format(png=png))
+            media.camera(True)
+            time.sleep(2)
             show_if_asked()
             circle_round()
             print("ratios:", RATIOS, flush=True)
@@ -378,7 +391,17 @@ def main():
         keep = Path(root) / "from-windows.rtp"
         media = Media(sam, keep)
         media.send_video(SNOW)
-        line = until(lambda: says("Video from Sam is hidden. Show?"), "the quiet line", 30)
+        # Both cameras off: nothing asks at the start of the call.
+        time.sleep(6)
+        shot("video-0-nobody-asked")
+        check("the window's service says whose camera is on: Sam's is off",
+              drive.win_ask({"cmd": "call"}).get("call", {}).get("camera") is False)
+        check("cameras off: no quiet line at the start of the call",
+              not says("is sharing video") and not says("is hidden"))
+        # Sam's camera comes on: the window asks.
+        media.camera(True)
+        line = until(lambda: says("Sam is sharing video. Show?"), "the quiet line once Sam's camera is on", 30)
+        check("Sam's camera on: the window asks 'Sam is sharing video. Show?'", bool(line))
         time.sleep(3)
         shot("video-1-live")
         before = rates(sam, them, me)
@@ -450,15 +473,28 @@ def main():
         # The aspect check: a phone's cropped 208x360, its circle round however drawn.
         circle_round()
 
-        # The window's camera on, Sam taking voice alone: shown in its corner, not sent.
+        # Hidden again: nothing of Sam's shown, and the quiet line back, his camera being on.
+        act("invoke", "Hide video")
+        until(lambda: says("Sam is sharing video. Show?"), "the quiet line again", 15)
+        until(lambda: VIDEO not in (call().get("they_take") or [VIDEO]), "Sam's side told voice only", 20)
+        check("Hide video: Sam's picture is gone, the window asks again, and answers taking voice only",
+              not element("Their camera", "Image") and bool(says("Show video")))
+        hidden = rates(sam, them, me)
+        print(f"consent: after Hide video, Sam's service sends {hidden[0]:.0f} B/s, the window's receives "
+              f"{hidden[1]:.0f} B/s", flush=True)
+        check(f"hidden, Sam's video stops going ({hidden[0]:.0f} B/s sent, {hidden[1]:.0f} received)",
+              hidden[0] < 8000 and hidden[1] < 8000)
+        CONSENT.update(hidden=[round(x) for x in hidden])
+        act("invoke", "Show")
+        until(lambda: element("Their camera", "Image"), "shown again", 20)
+
+        # Sam's camera is on, so his service took the window's video itself:
+        # the window's camera, turned on, goes to him at once.
+        check("Sam's camera on, his side took video itself, unasked", VIDEO in (call().get("taken") or []))
         act("invoke", "Camera")
         until(lambda: says("Your camera"), "the preview", 10)
-        time.sleep(4)
-        check(f"turned on while Sam takes no video, the camera shows in a corner and goes nowhere "
-              f"({media.got} packets at Sam's)", media.got == 0)
-        sam.ask({"cmd": "call-answer", "format_names": ["voice 1", "video vp8 1"]})
         until(lambda: media.got > 50, "the window's camera at Sam's", 30)
-        check("Sam's side takes video: the window's camera goes out", True)
+        check(f"turned on, the window's camera goes to Sam at once ({media.got} packets at Sam's)", True)
         mine = lambda: element("Your camera")
         wide = mine()
         check(f"with no viewport from Sam, the corner shows the whole picture ({wide[2]}x{wide[3]})",
@@ -486,20 +522,35 @@ def main():
         drive.click(room[0] + room[2] // 2, room[1] + 20)
         until(lambda: theirs() == room, "Sam's picture filling the room again", 15)
 
-        # Hidden again: nothing of Sam's shown, and the quiet line back.
+        # With the window's own camera on, nothing asks: hidden by hand, no
+        # line though Sam's camera is on; the camera off, the line asks; on
+        # again, Sam shows by itself.
         act("invoke", "Hide video")
-        until(lambda: says("Video from Sam is hidden. Show?"), "the quiet line again", 15)
-        until(lambda: VIDEO not in (call().get("they_take") or [VIDEO]), "Sam's side told voice only", 20)
-        check("Hide video: Sam's picture is gone, the window asks again, and answers taking voice only",
-              not element("Their camera", "Image") and bool(says("Show video")))
-        hidden = rates(sam, them, me)
-        print(f"consent: after Hide video, Sam's service sends {hidden[0]:.0f} B/s, the window's receives "
-              f"{hidden[1]:.0f} B/s", flush=True)
-        check(f"hidden, Sam's video stops going ({hidden[0]:.0f} B/s sent, {hidden[1]:.0f} received)",
-              hidden[0] < 8000 and hidden[1] < 8000)
-        CONSENT.update(hidden=[round(x) for x in hidden])
-        act("invoke", "Show video")
-        until(lambda: element("Their camera", "Image"), "shown again", 20)
+        until(lambda: not element("Their camera", "Image"), "hidden by hand", 15)
+        time.sleep(3)
+        shot("video-10-own-camera-hidden")
+        check("own camera on, Sam's hidden by hand: nothing asks", not says("is sharing video"))
+        act("invoke", "Camera")
+        until(lambda: says("Sam is sharing video. Show?"), "the line, own camera off", 15)
+        check("own camera off, Sam's on and hidden: the window asks again", True)
+        act("invoke", "Camera")
+        until(lambda: element("Their camera", "Image"), "Sam shown by itself", 20)
+        time.sleep(2)
+        shot("video-11-own-camera-shows")
+        check("own camera on again: Sam's video shows by itself, and nothing asks",
+              bool(element("Their camera", "Image")) and not says("is sharing video") and bool(says("Hide video")))
+        # Sam's camera off: his picture goes at once, though his packets still come, and nothing asks.
+        sent = media.sent
+        media.camera(False)
+        until(lambda: not element("Their camera", "Image"), "Sam's picture gone with his camera", 10)
+        time.sleep(2)
+        shot("video-12-their-camera-off")
+        check(f"Sam's camera off: his picture is gone at once ({media.sent - sent} packets still sent), "
+              f"and nothing asks", media.sent > sent and not says("is sharing video") and not says("is hidden"))
+        media.camera(True)
+        until(lambda: element("Their camera", "Image"), "Sam's picture back with his camera", 15)
+        check("Sam's camera on again: his picture is back, nothing asked (the window's own camera is on)",
+              not says("is sharing video"))
 
         got = media.got
         act("invoke", "Camera")

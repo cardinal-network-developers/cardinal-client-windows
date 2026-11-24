@@ -9,8 +9,10 @@ opened anywhere. The window's camera is its test picture
 (CARDINAL_UI_CAMERA=test).
 
 Seeing video is the person's choice: answered, the window shows the three by
-name and initial, asks nobody for any picture, and says so on a quiet line,
-until Show video. Then, everyone speaking alike, the window shows the three in a grid, each named
+name and initial and asks nobody for any picture. Nobody is asked until a
+camera is on (basics/video.md, "Cameras"): with every camera off nothing
+asks; Ana's side saying its camera is on (call-media `{0: 7, 1: 1}`), the
+quiet line asks "Ana is sharing video. Show?", and Show answers it. Then, everyone speaking alike, the window shows the three in a grid, each named
 as its service names the voice (`call`'s `voices`). Bo and Cy fall silent:
 Ana is large and asked for large, Bo and Cy small along the bottom, asked
 for small, as each one's service says to it (`asked`). The window's camera
@@ -18,8 +20,10 @@ goes on, Ana asking it for large and Bo for small, each keeping a shape of
 their own: each gets that size, and the window's self-view sits on the
 corner of Ana's face with the yellow reticle around what both see. Cy,
 clicked, is pinned: large though silent, and the self-view moves to her
-corner. Let go, everyone speaking, a grid again. Hide video: nobody is asked
-for anything again. Throughout, a face's name tag is never under the call's
+corner. Let go, everyone speaking, a grid again. Bo's camera off: his face
+says so and shows no picture, and nothing asks. Hide video: nobody is asked
+for anything again, and with the window's own camera on nothing asks; its
+camera off, the line asks; on again, the faces show by themselves. Throughout, a face's name tag is never under the call's
 buttons, which are one compact row on the bottom of the faces.
 
     scripts/group_video.py [Cardinal.msi | cardinal-win.zip]
@@ -129,6 +133,10 @@ class Media:
                 self.send({0: 4, 1: level, 3: voice})
             time.sleep(2)
 
+    def camera(self, on):
+        """Their camera on or off, as a window says it (basics/video.md, "Cameras")."""
+        self.send({0: 7, 1: 1 if on else 0})
+
     def ask_level(self, voice, level, view):
         self.view = view
         self.levels[voice] = level
@@ -169,14 +177,18 @@ def faces():
     """The faces the window shows: by name, (what a screen reader hears, box)."""
     out = {}
     for kind, name, _, box in screen(boxes=True):
-        m = re.match(r"(.+): camera, (large|small|not shown)(, pinned)?$", name)
+        m = re.match(r"(.+): camera(?:, (large|small|not shown)| off)(, pinned)?$", name)
         if kind == "Image" and m:
             out[m[1]] = (name, box)
     return out
 
 
 def level(f, who):
-    return f[who][0].split(": camera, ")[1].split(",")[0] if who in f else None
+    """How large a face is asked for, or "off" while their camera is."""
+    if who not in f:
+        return None
+    said = f[who][0]
+    return "off" if ": camera off" in said else said.split(": camera, ")[1].split(",")[0]
 
 
 def mine():
@@ -265,14 +277,21 @@ def main():
                   "three faces, named, before yes", 60)
         time.sleep(5)
         f = faces()
-        check(f"before yes, each face is named and not shown ({sorted(v[0] for v in f.values())})",
-              all(level(f, n) == "not shown" for n in ("Ana", "Bo", "Cy")))
+        check(f"before yes, each face is named, its camera off, and not shown ({sorted(v[0] for v in f.values())})",
+              all(level(f, n) == "off" for n in ("Ana", "Bo", "Cy")))
         check(f"before yes, nobody is asked for a picture ({[m.asked for m in media]})",
               all(m.asked in (None, (False, False)) for m in media))
-        check("the window says quietly that video on the call is not shown",
-              bool(drive.says("Video on this call is not shown. Show?")))
+        check("every camera off: no quiet line at the start of the call",
+              not drive.says("is sharing video") and not drive.says("is not shown. Show?"))
         shot("gv-0-before-yes")
-        act("invoke", "Show video")
+        # Ana's camera comes on: the window asks.
+        ma.camera(True)
+        until(lambda: drive.says("Ana is sharing video. Show?"), "the quiet line once Ana's camera is on", 30)
+        check("Ana's camera on: the window asks 'Ana is sharing video. Show?'", True)
+        shot("gv-0b-ana-sharing")
+        act("invoke", "Show")
+        mb.camera(True)
+        mc.camera(True)
 
         # Everyone speaking alike: a grid of three, each named from `voices`.
         f = until(lambda: (lambda f: f if {"Ana", "Bo", "Cy"} <= set(f) else None)(faces()),
@@ -289,7 +308,7 @@ def main():
               len({(b[2], b[3]) for b in boxes}) == 1)
         until(lambda: all(m.asked and any(m.asked) for m in media), "each asked for a size", 20)
         check(f"Show video, and each of them is asked for a picture by the window ({[m.asked for m in media]})", True)
-        check("no quiet line once shown", not drive.says("is not shown. Show?"))
+        check("no quiet line once shown", not drive.says("is sharing video") and not drive.says("is not shown. Show?"))
         f = faces()
         drive.move(f["Ana"][1][0] + 20, f["Ana"][1][1] + 20)
         time.sleep(1)
@@ -367,11 +386,31 @@ def main():
         time.sleep(1)
         under = tags_under_buttons()
         check(f"in the grid too, the buttons cover no name tag ({under})", not under)
+        # Bo's camera off: his face says so and shows nothing of his; nothing asks.
+        mb.camera(False)
+        f = until(lambda: (lambda f: f if level(f, "Bo") == "off" else None)(faces()), "Bo's camera off", 20)
+        time.sleep(1)
+        shot("gv-5-bo-camera-off")
+        check(f"Bo's camera off: his face says so ({f['Bo'][0]}), and nothing asks",
+              not drive.says("is sharing video"))
         act("invoke", "Hide video")
         until(lambda: all(m.asked in (None, (False, False)) for m in media), "nobody asked after Hide", 20)
         f = faces()
         check(f"Hide video: nobody is asked for a picture, no face is shown ({[m.asked for m in media]})",
-              all(level(f, n) == "not shown" for n in ("Ana", "Bo", "Cy")))
+              all(level(f, n) in ("not shown", "off") for n in ("Ana", "Bo", "Cy")))
+        time.sleep(2)
+        check("hidden, the window's own camera on: nothing asks, though Ana's and Cy's are on",
+              not drive.says("is sharing video"))
+        act("invoke", "Camera")
+        until(lambda: drive.says("Ana and Cy are sharing video. Show?"), "the line, own camera off", 20)
+        check("the window's camera off: it asks 'Ana and Cy are sharing video. Show?'", True)
+        shot("gv-6-asked-own-camera-off")
+        act("invoke", "Camera")
+        until(lambda: all(m.asked and any(m.asked) for m in (ma, mc)), "Ana and Cy asked again by themselves", 20)
+        f = faces()
+        check(f"its camera on again: the faces show by themselves, nothing asks ({sorted(v[0] for v in f.values())})",
+              not drive.says("is sharing video") and level(f, "Ana") in ("large", "small"))
+        shot("gv-7-own-camera-shows")
 
         sound = (win_ask({"cmd": "call"}).get("call") or {}).get("frames") or {}
         check(f"the call's frames came on beside it ({sound})", (sound.get("in") or 0) > 0)
