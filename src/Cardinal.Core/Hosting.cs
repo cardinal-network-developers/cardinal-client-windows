@@ -60,21 +60,21 @@ public sealed record Hosting(
             var on = Devices.Count == 0 ? "" : $" on {Guardians.AndList(Devices)}";
             return (Mine, Accepted) switch
             {
-                (true, true) => $"You host {Name}{on}.",
-                (true, false) => $"You offered to host {Name}{on}. They have not answered yet.",
-                (false, true) => $"{Name} hosts you.",
-                (false, false) => $"{Name} offers to host you.",
+                (true, true) => $"You keep {Name}'s messages{on}.",
+                (true, false) => $"You offered to keep {Name}'s messages{on}. They have not answered yet.",
+                (false, true) => $"{Name} keeps your messages while you're offline.",
+                (false, false) => $"{Name} offers to keep your messages while you're offline.",
             };
         }
     }
 
-    /// <summary>"Up to 256 envelopes waiting, and 50 MB relayed a day."</summary>
+    /// <summary>"Up to 256 waiting messages, and 50 MB passed on a day."</summary>
     public string QuotaLine
     {
         get
         {
-            var envelopes = Envelopes is { } n ? $"{n} envelope{(n == 1 ? "" : "s")} waiting" : null;
-            var relay = RelayBytes is { } b ? $"{Megabytes(b)} relayed a day" : null;
+            var envelopes = Envelopes is { } n ? $"{n} waiting message{(n == 1 ? "" : "s")}" : null;
+            var relay = RelayBytes is { } b ? $"{Megabytes(b)} passed on a day" : null;
             return (envelopes, relay) switch
             {
                 ({ } e, { } r) => $"Up to {e}, and {r}.",
@@ -90,8 +90,8 @@ public sealed record Hosting(
     {
         null => "",
         0 => $"Nothing waits for {Name} on this device.",
-        1 => $"1 envelope waits for {Name} on this device.",
-        { } n => $"{n} envelopes wait for {Name} on this device.",
+        1 => $"1 message waits for {Name} on this device.",
+        { } n => $"{n} messages wait for {Name} on this device.",
     };
 
     /// <summary>What is shown to the person offered: what the host's devices see.</summary>
@@ -100,21 +100,21 @@ public sealed record Hosting(
     public bool CanChange => Mine;
 
     /// <summary>What each button is called to a screen reader, and to a drive.</summary>
-    public string AcceptName => $"Accept {Name}'s offer to host you";
-    public string DeclineName => $"Decline {Name}'s offer to host you";
-    public string ChangeName => $"Change hosting {Name}";
-    public string EndName => $"End hosting with {Name}";
+    public string AcceptName => $"Accept {Name}'s offer to keep your messages";
+    public string DeclineName => $"Decline {Name}'s offer to keep your messages";
+    public string ChangeName => $"Change keeping {Name}'s messages";
+    public string EndName => $"End hosting with {Name}"; // glossary:technical (Details › Connection)
 
     /// <summary>The quota to offer again with: what stands, or the service's own.</summary>
     public (long Envelopes, long RelayMb) Quota =>
         (Envelopes ?? DefaultEnvelopes, RelayBytes is { } b ? (b + 999_999) / 1_000_000 : DefaultRelayMb);
 
-    public string EndTitle => Mine ? $"Stop hosting {Name}?" : $"Stop being hosted by {Name}?";
+    public string EndTitle => Mine ? $"Stop keeping {Name}'s messages?" : $"Stop {Name} keeping your messages?";
 
     public string EndSays => Mine
         ? $"Your devices stop keeping messages for {Name} and passing them on. What waits for {Name} stays a week. "
-          + $"To host {Name} again, you offer again."
-        : $"{Name}'s devices stop keeping messages for you and passing them on. To be hosted by {Name} again, "
+          + $"To keep {Name}'s messages again, you offer again."
+        : $"{Name}'s devices stop keeping messages for you and passing them on. To have them kept by {Name} again, "
           + "they offer again.";
 
     /// <summary>"50 MB", "1.5 GB".</summary>
@@ -137,27 +137,34 @@ public sealed record Hosting(
 
     internal static long? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : null;
 
-    public const string HostingWhy = "A trusted contact you host can be reached through your devices that can always be "
-        + "reached, while theirs cannot: messages wait there for them.";
-    public const string NoneHosted = "You host nobody, and nobody hosts you.";
+    public const string HostingWhy = "Your always-on devices can keep messages for people you trust while their own "
+        + "devices are offline.";
+    public const string NoneHosted = "You keep nobody's messages, and nobody keeps yours.";
     public const string Accept = "Accept";
     public const string Decline = "Decline";
     public const string Change = "Change…";
-    public const string End = "End";
+    public const string End = "End hosting"; // glossary:technical
     public const string Offer = "Offer";
     public const string Save = "Save";
-    public const string EnvelopesField = "Envelopes waiting, at most";
-    public const string RelayField = "MB relayed a day, at most";
+    public const string EnvelopesField = "Waiting messages, at most";
+    public const string RelayField = "MB passed on a day, at most";
     public const string Numbers = "Give both as whole numbers above 0.";
     public const string PickOne = "Choose at least one device.";
 
-    public static string HostButton(string name) => $"Host {name}…";
+    public static string HostButton(string name) => $"Offer to keep {name}'s messages…";
 
     public static string Tells(string name) => $"{name}'s trusted contacts will learn where these devices are.";
 
-    public static string OfferLine(string name) => $"{name} offers to host you, on their devices that can always be reached.";
+    /// <summary>More info's title: what it is about, for whom.</summary>
+    public static string InfoTitle(Hosting h) => h.Mine ? $"Keeping {h.Name}'s messages" : $"{h.Name} keeping your messages";
 
-    public static string On(string name) => $"Which of your devices host {name}:";
+    /// <summary>The expander in More info.</summary>
+    public static string CanSee(Hosting h) => h.Mine ? $"What your devices can see" : $"What {h.Name} can see";
+
+    /// <summary>The devices, by name.</summary>
+    public static string OnDevices(IReadOnlyList<string> devices) => $"On {Guardians.AndList(devices)}";
+
+    public static string On(string name) => $"Which of your always-on devices keep {name}'s messages:";
 
     /// <summary>Said once an offer is made: what the person offered is told the devices see, in the service's words.</summary>
     public static string OfferedSees(string name, string sees) => $"{name} is told: {sees}";
@@ -165,14 +172,14 @@ public sealed record Hosting(
     public static string Offered(string name, IReadOnlyList<string> on, bool changing)
     {
         var where = on.Count == 0 ? "" : $" on {Guardians.AndList(on)}";
-        return changing ? $"Hosting {name}{where}, as changed." : $"Offered to host {name}{where}.";
+        return changing ? $"Keeping {name}'s messages{where}, as changed." : $"Offered to keep {name}'s messages{where}.";
     }
 
-    public static string AcceptedLine(string name) => $"{name} hosts you now.";
+    public static string AcceptedLine(string name) => $"{name} keeps your messages now.";
 
     public static string Declined(string name) => $"Declined {name}'s offer.";
 
-    public static string Ended(string name) => $"Hosting with {name} ended.";
+    public static string Ended(string name) => $"{name} no longer keeps messages with you.";
 }
 
 /// <summary>
@@ -180,6 +187,7 @@ public sealed record Hosting(
 /// `host-offer` give it (D87): whether it can be reached from outside its
 /// network, the services it gives, and what it sees.
 /// </summary>
+// glossary:technical-begin (what a device gives: Technical details and Details › Connection)
 public sealed record Hostable(string Name, bool Outside, string Sees, IReadOnlyList<string> Services)
 {
     public const string FromOutside = "Reachable from outside";
@@ -237,6 +245,8 @@ public sealed record Hostable(string Name, bool Outside, string Sees, IReadOnlyL
 /// each with what it can give, or why none can, and every hosting that
 /// stands with its offer.
 /// </summary>
+// glossary:technical-end
+
 public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hosting> All, string WhyNot,
     IReadOnlyList<Hostable>? Able = null)
 {
@@ -259,11 +269,11 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
 
     /// <summary>Why this person cannot host anyone now, where none of their devices can give anything.</summary>
     public string Cannot => Devices.Count > 0 ? ""
-        : WhyNot.Length > 0 ? WhyNot : "None of your devices can host anyone now.";
+        : WhyNot.Length > 0 ? WhyNot : "None of your devices can keep messages for anyone now.";
 
     /// <summary>Under the list in Settings: which devices can host now, or why none can.</summary>
     public string CanLine => Devices.Count > 0
-        ? $"{Guardians.AndList(Devices.Select(d => d.Name).ToList())} can host someone now." : Cannot;
+        ? $"{Guardians.AndList(Devices.Select(d => d.Name).ToList())} can keep messages for someone now." : Cannot;
 }
 
 /// <summary>Whether a contact can be reached now, as `contact-status` says (D86), the same words as every other client.</summary>
@@ -298,6 +308,29 @@ public static class ReachNow
         };
     }
 
+    /// <summary>
+    /// Presence, under their name: Online where this device is connected
+    /// with them; Connecting… while it looks for them; Last seen and when a
+    /// path to them last worked; else Not connected.
+    /// </summary>
+    public static string Presence(JsonNode? status, bool connected, DateTime now)
+    {
+        var devices = status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).ToList() ?? [];
+        if (connected || devices.Any(d => Hosting.True(d["online"])))
+        {
+            return Words.Online;
+        }
+        var paths = devices.Select(d => d["path"]).OfType<JsonObject>().ToList();
+        var seen = paths.Select(p => Hosting.Num(p["confirmed_s_ago"])).Where(s => s != null).Min();
+        if (seen is { } s)
+        {
+            var at = new DateTimeOffset(now).ToUnixTimeMilliseconds() - s * 1000;
+            return Words.LastSeen(at, now);
+        }
+        var looking = Hosting.True(status?["looking"]) || paths.Any(p => Hosting.True(p["checking"]));
+        return looking ? Words.Connecting : Words.NotConnectedNow;
+    }
+
     /// <summary>Where one of their devices is one this device keeps in touch with, so that news travels.</summary>
     public static string Neighbour(JsonNode? status, string name) =>
         status?["devices"]?.AsArray().Any(d => Hosting.True(d?["neighbour"])) == true
@@ -322,11 +355,13 @@ public static class ReachNow
 public enum CardState { Offered, Accepted, Declined, Ended }
 
 /// <summary>
-/// An offer to host, or to be hosted, as a card in the conversation with
-/// the other person, where it came: in time order, when this device first
-/// saw it. The service lists only what stands, and says nothing of when an
-/// offer came or how one ended, so the window keeps what it saw. The same
-/// words as every other client.
+/// An offer to keep someone's messages, or to have them kept, as a card in
+/// the conversation with the other person, where it came. Only the newest
+/// card of the relationship is live (the offer, with Accept, Decline and
+/// More info); every older one, and every answered one, is a quiet line
+/// with its time. The service lists only what stands, and says nothing of
+/// when an offer came or how one ended, so the window keeps what it saw.
+/// The same words as every other client (ui-review glossary).
 /// </summary>
 public sealed record HostCard(string Who, string Name, bool Mine, long At, CardState State, bool Mail, bool EndedHere = false)
 {
@@ -334,36 +369,62 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     public bool Is(string who) => who.Length > 0 && Who.Length > 0
         && (Who.StartsWith(who, StringComparison.OrdinalIgnoreCase) || who.StartsWith(Who, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Where the card is placed among the messages. Today the time this
+    /// device first saw it; once the service gives each hosting's own time
+    /// (node 0.1.24, `hosting`), that time goes here, and only here.
+    /// </summary>
+    public long PlacedAt => At;
+
     public bool Stands => State is CardState.Offered or CardState.Accepted;
 
-    /// <summary>Accept and Decline are on it.</summary>
-    public bool Asks => !Mine && State == CardState.Offered;
+    /// <summary>
+    /// The newest card of its relationship, still an offer: drawn as a card,
+    /// the others as quiet lines. Set where the cards are placed.
+    /// </summary>
+    public bool Live { get; init; }
 
-    /// <summary>What the card says, short and plain.</summary>
+    /// <summary>Accept and Decline are on it: a live offer to this person.</summary>
+    public bool Asks => Live && !Mine && State == CardState.Offered;
+
+    /// <summary>A quiet one-line entry, centred, with its time, in place of a card.</summary>
+    public bool IsLine => !Live;
+
+    /// <summary>An accepted hosting's line starts with a check mark.</summary>
+    public bool Kept => State == CardState.Accepted;
+
+    /// <summary>What the card says, short and plain, with no time.</summary>
     public string Line => (Mine, State, Mail) switch
     {
-        (false, CardState.Offered, true) => $"{Name} offers to keep your mail on their always-on devices.",
-        (false, CardState.Offered, false) => $"{Name} offers to pass your messages on through their always-on devices.",
-        (false, CardState.Accepted, true) => $"{Name} keeps your mail",
+        (false, CardState.Offered, true) => $"{Name} offers to keep your messages while you're offline.",
+        (false, CardState.Offered, false) => $"{Name} offers to pass your messages on while you're offline.",
+        (false, CardState.Accepted, true) => $"{Name} keeps your messages",
         (false, CardState.Accepted, false) => $"{Name} passes your messages on",
         (false, CardState.Declined, _) => $"You declined {Name}'s offer",
-        (true, CardState.Offered, true) => $"You offered to keep {Name}'s mail",
+        (false, CardState.Ended, _) when EndedHere => $"You ended {Name}'s keeping your messages",
+        (false, CardState.Ended, _) => $"{Name} stopped keeping your messages",
+        (true, CardState.Offered, true) => $"You offered to keep {Name}'s messages",
         (true, CardState.Offered, false) => $"You offered to pass {Name}'s messages on",
         (true, CardState.Accepted, _) => $"{Name} accepted",
         (true, CardState.Declined, _) => $"{Name} declined",
-        _ => "Hosting ended",
+        (true, CardState.Ended, _) when EndedHere => $"You stopped keeping {Name}'s messages",
+        _ => $"{Name} ended your keeping their messages",
     };
 
+    /// <summary>The words after the line: "Waiting" on the host's live offer, else when it happened.</summary>
+    public string When(DateTime now) => Live && Mine && State == CardState.Offered
+        ? "Waiting" : Words.Short(PlacedAt, now);
+
     /// <summary>What each of its buttons is called to a screen reader, and to a drive.</summary>
-    public string AcceptName => $"Accept {Name}'s offer to keep your mail";
-    public string DeclineName => $"Decline {Name}'s offer to keep your mail";
-    public string MoreName => $"More info about hosting with {Name}";
+    public string AcceptName => $"Accept {Name}'s offer to keep your messages";
+    public string DeclineName => $"Decline {Name}'s offer to keep your messages";
+    public string MoreName => $"More info about {Name} keeping messages";
 
     public const string More = "More info";
 
     /// <summary>The notification of an offer new here.</summary>
     public static string Told(string name, bool mail) =>
-        mail ? $"{name} offers to keep your mail" : $"{name} offers to pass your messages on";
+        mail ? $"{name} offers to keep your messages while you're offline" : $"{name} offers to pass your messages on";
 
     /// <summary>Whether the host's devices keep mail: one of them gives a mailbox, or the service does not say.</summary>
     public static bool KeepsMail(Hosting h) => h.Serves.Count == 0 || h.Serves.Any(d => d.Services.Contains("mailbox"));
@@ -378,7 +439,7 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     /// </summary>
     public static (List<HostCard> Cards, List<HostCard> NewOffers) Fold(IReadOnlyList<HostCard> known, HostingList list, long now)
     {
-        var cards = known.ToList();
+        var cards = known.Select(c => c with { Live = false }).ToList();
         var matched = new bool[cards.Count].ToList();
         var fresh = new List<HostCard>();
         foreach (var h in list.All)
@@ -392,7 +453,7 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
                 continue;
             }
             var card = new HostCard(h.Who, h.Name, h.Mine, now, state, KeepsMail(h));
-            if (card.Asks)
+            if (!card.Mine && card.State == CardState.Offered)
             {
                 fresh.Add(card);
             }
@@ -412,31 +473,42 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
         return (cards, fresh);
     }
 
-    /// <summary>The cards of the conversation with <paramref name="who"/>, oldest first.</summary>
-    public static List<HostCard> Of(IEnumerable<HostCard> cards, string who) =>
-        cards.Where(c => c.Is(who)).OrderBy(c => c.At).ToList();
+    /// <summary>
+    /// The cards of the conversation with <paramref name="who"/>, oldest
+    /// first; the newest is live while it is an offer.
+    /// </summary>
+    public static List<HostCard> Of(IEnumerable<HostCard> cards, string who)
+    {
+        var mine = cards.Where(c => c.Is(who)).OrderBy(c => c.PlacedAt).Select(c => c with { Live = false }).ToList();
+        if (mine.Count > 0 && mine[^1].State == CardState.Offered)
+        {
+            mine[^1] = mine[^1] with { Live = true };
+        }
+        return mine;
+    }
 
     /// <summary>The messages with the cards among them, each before the first message that came after it.</summary>
-    public static List<Message> Among(IReadOnlyList<Message> said, IReadOnlyList<HostCard> cards)
+    public static List<Message> Among(IReadOnlyList<Message> said, IReadOnlyList<HostCard> cards, DateTime? now = null)
     {
         var out_ = new List<Message>();
-        var left = cards.OrderBy(c => c.At).ToList();
+        var left = cards.OrderBy(c => c.PlacedAt).ToList();
         var n = 0;
+        var at = now ?? DateTime.Now;
         foreach (var m in said)
         {
-            while (n < left.Count && m.Time is { } t && t > left[n].At)
+            while (n < left.Count && m.Time is { } t && t > left[n].PlacedAt)
             {
-                out_.Add(AsMessage(left[n++]));
+                out_.Add(AsMessage(left[n++], at));
             }
             out_.Add(m);
         }
-        out_.AddRange(left.Skip(n).Select(AsMessage));
+        out_.AddRange(left.Skip(n).Select(c => AsMessage(c, at)));
         return out_;
     }
 
     /// <summary>A card, as an item among the messages.</summary>
-    public static Message AsMessage(HostCard c) =>
-        new($"host-card:{c.Who}:{c.Mine}:{c.At}", false, "", c.At, null, "") { Card = c };
+    public static Message AsMessage(HostCard c, DateTime now) =>
+        new($"host-card:{c.Who}:{c.Mine}:{c.At}", false, "", c.PlacedAt, null, c.When(now)) { Card = c };
 
     public static List<HostCard> Read(string text)
     {

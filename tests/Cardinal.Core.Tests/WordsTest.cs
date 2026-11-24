@@ -101,7 +101,8 @@ public class WordsTest
         Assert.Equal("Not connected right now", off.Connection);
         Assert.Equal("Connected directly", (off with { Connected = true }).Connection);
         Assert.Equal("Connected through an always-on device", (off with { Connected = true, Relayed = true }).Connection);
-        Assert.Equal("Trusted · Not connected right now", off.Header);
+        Assert.Equal("Not connected", off.Header);
+        Assert.Equal("Online", (off with { Connected = true }).Header);
     }
 
     [Fact]
@@ -176,10 +177,14 @@ public class WordsTest
              "last": {"mine": false, "text": "one\ntwo\r\n\nthree", "time": 5}}
             """)!);
         Assert.Equal("one two three", p.Preview);
-        Assert.Equal("Sam, 1 new: one two three", p.ToString());
-        var m = new Message("m", true, "hi", 5, null, "12:00");
-        Assert.Equal("You: hi, 12:00", m.ToString());
-        Assert.Equal("hi, 12:00", (m with { Mine = false }).ToString());
+        Assert.Equal("Sam, 1 unread: one two three", p.ToString());
+        Assert.Equal("1 unread", p.UnreadName);
+        var m = new Message("m", true, "hi", null, "read", "Read");
+        Assert.Equal("You: hi. Read.", m.ToString());
+        Assert.Equal("Sam: hi.", (m with { Mine = false, Sender = "Sam" }).ToString());
+        var at = new DateTimeOffset(2026, 11, 24, 10, 42, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var clock = Words.Clock(at);
+        Assert.Equal($"Sam, {clock}: hi.", new Message("m", false, "hi", at, null, "") { Sender = "Sam" }.ToString());
     }
 
     [Fact]
@@ -199,7 +204,7 @@ public class WordsTest
         var offer = Asking.Offer(JsonNode.Parse("""{"group": "ab", "name": "Garden", "from": "Carol", "members": 3}""")!);
         Assert.Equal("Carol added you to Garden.", offer.Text);
         Assert.Equal("Join", offer.Yes);
-        Assert.Equal("No thanks", Words.NoThanks);
+        Assert.Equal("Decline", Words.NoThanks);
         var meet = Asking.Introduction(JsonNode.Parse("""{"id": "1", "from": "Carol", "name": "Ana", "note": "you both garden", "group": null, "kind": "meet"}""")!);
         Assert.Equal("Carol would like you to meet Ana.", meet.Text);
         Assert.Equal("Meet", meet.Yes);
@@ -222,7 +227,7 @@ public class WordsTest
             "You have not connected with Bo, Dee. If you share your always-on device with this group, "
             + "they and anyone added later can see its address, 203.0.113.9:7171.",
             asks.Question);
-        Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(a => a.Words));
+        Assert.Equal(["Join and share it", "Join without sharing it", "Decline"], asks.Answers.Select(a => a.Words));
         Assert.Equal(["group-join", "group-join", "group-decline"], asks.Answers.Select(a => a.Cmd));
         Assert.True(JsonNode.Parse(asks.Answers[0].Request)!["reach"]!.GetValue<bool>());
         Assert.False(JsonNode.Parse(asks.Answers[1].Request)!["reach"]!.GetValue<bool>());
@@ -235,7 +240,7 @@ public class WordsTest
             """)!);
         Assert.Equal("", plain.Question);
         Assert.Equal("", plain.Public);
-        Assert.Equal(["Join", "No thanks"], plain.Answers.Select(a => a.Words));
+        Assert.Equal(["Join", "Decline"], plain.Answers.Select(a => a.Words));
         Assert.Null(JsonNode.Parse(plain.Answers[0].Request)!["reach"]);
         // An older service says nothing of any of it.
         var old = Asking.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);

@@ -38,7 +38,7 @@ public sealed record Network(
         {
             if (!Known)
             {
-                return "This computer cannot tell which network it is on, so it never asks a router.";
+                return "This computer cannot tell which network it is on, so it never asks a router."; // glossary:technical (Settings › Network)
             }
             var which = Name?.Trim() is { Length: > 0 } n ? n : "The network this computer is on";
             return Mine ? $"{which} is yours."
@@ -48,7 +48,7 @@ public sealed record Network(
     }
 
     /// <summary>Under it, where there is a router to name.</summary>
-    public string RouterLine => Router is { Length: > 0 } r ? $"Its router: {r}" : "";
+    public string RouterLine => Router is { Length: > 0 } r ? $"Its router: {r}" : ""; // glossary:technical
 }
 
 /// <summary>

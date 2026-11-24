@@ -491,7 +491,7 @@ public static class Guardians
         "Someone you trust, who would know it is really you. They are asked on their own device; once they accept, " +
         "you can choose them. Nobody is told who your other guardians are.";
 
-    public const string AddSomeoneFirst = "Guardians are people you trust. Add someone first.";
+    public const string AddSomeoneFirst = "Guardians are people you trust. Invite someone first.";
 
     /// <summary>The words with a guardian's recovery invitation.</summary>
     public static string InvitationSays(string name) =>

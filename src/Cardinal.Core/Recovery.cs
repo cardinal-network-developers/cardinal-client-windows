@@ -68,7 +68,7 @@ public static class Recovery
 
     public const string Here = "A guardian is here with me…";
 
-    public const string HereTip = "Make an invitation on this device, for a guardian beside you to take up";
+    public const string HereTip = "Invite a guardian beside you from this device";
 
     public const string ReadHow =
         "Out loud, face to face or by voice, so they know it is you. Each of them types these five words before " +
@@ -82,10 +82,10 @@ public static class Recovery
         "Paste another guardian's recovery invitation, or, if they are here with you, make one for them to take up " +
         "in Cardinal.";
 
-    public const string InviteHere = "Make an invitation for a guardian here…";
+    public const string InviteHere = "Invite a guardian who is here…";
 
     public const string HereSays =
-        "They take it up in Cardinal, under Add someone, or by scanning it, and choose whom it is for. Only someone " +
+        "They take it up in Cardinal, under New chat, Use an invitation, or by scanning it, and choose whom it is for. Only someone " +
         "who guards you can use it; anyone else's device tells them so, and sends nothing back.";
 
     public const string BackSays =

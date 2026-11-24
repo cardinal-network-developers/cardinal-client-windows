@@ -21,7 +21,9 @@ public class NetworkTest
         Assert.Equal("Connected through an always-on device", (near with { Relayed = true }).Connection);
         Assert.Equal("Not connected right now", (near with { Connected = false }).Connection);
         Assert.Equal("Connected directly", (near with { Nearby = false }).Connection);
-        Assert.EndsWith("Connected nearby, on this network", near.Header);
+        // How they are reached is said in Details › Connection; the header says presence alone.
+        Assert.Equal("Connected nearby, on this network", near.Connection);
+        Assert.Equal("Online", near.Header);
     }
 
     [Fact]

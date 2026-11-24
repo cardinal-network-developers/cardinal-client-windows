@@ -173,7 +173,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         get => current;
         private set
         {
+            // A person's presence comes from `contact-status` once their
+            // conversation loads; until then, and for a group, the header.
+            var other = value?.Key != current?.Key || value?.Id != current?.Id;
             Set(ref current, value);
+            if (other || value is not Person || value is Person { Connected: true })
+            {
+                Presence = value?.Header ?? "";
+            }
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CallButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SideButton)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsHosts)));
@@ -282,7 +289,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string Met { get => met; private set => Set(ref met, value); }
     public string CallButton => Words.CallButton(Current is Group);
     /// <summary>What opens the side of a conversation: About a person, the Members of a group.</summary>
-    public string SideButton => Current is Group ? "Members" : "About";
+    public string SideButton => "Details";
     public string Sync { get => sync; private set => Set(ref sync, value); }
     public string Away { get => away; private set => Set(ref away, value); }
 
@@ -515,16 +522,44 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
     }
 
+    /// <summary>
+    /// Makes the list hold these items, changing only what changed: a row
+    /// that stays is moved, not drawn again, so the keyboard stays on it.
+    /// </summary>
     private static void Replace<T>(ObservableCollection<T> list, IReadOnlyList<T> items)
     {
         if (list.SequenceEqual(items))
         {
             return;
         }
-        list.Clear();
-        foreach (var item in items)
+        var eq = EqualityComparer<T>.Default;
+        for (var i = 0; i < items.Count; i++)
         {
-            list.Add(item);
+            if (i < list.Count && eq.Equals(list[i], items[i]))
+            {
+                continue;
+            }
+            var j = -1;
+            for (var k = i + 1; k < list.Count; k++)
+            {
+                if (eq.Equals(list[k], items[i]))
+                {
+                    j = k;
+                    break;
+                }
+            }
+            if (j >= 0)
+            {
+                list.Move(j, i);
+            }
+            else
+            {
+                list.Insert(i, items[i]);
+            }
+        }
+        while (list.Count > items.Count)
+        {
+            list.RemoveAt(list.Count - 1);
         }
     }
 
@@ -683,8 +718,29 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         program.Start();
     }
 
+    /// <summary>
+    /// The person stepped aside from a live call to another page: the call
+    /// goes on, and "Back to call" returns to it.
+    /// </summary>
+    public bool CallAside { get => callAside; private set => Set(ref callAside, value); }
+    private bool callAside;
+
+    /// <summary>Back to the call stepped aside from.</summary>
+    public void BackToCall()
+    {
+        if (CallState.Length > 0)
+        {
+            CallAside = false;
+            Page = Page.Call;
+        }
+    }
+
     public void Show(Page next, Talk? talk = null)
     {
+        if (CallState == "live" && next != Page.Call)
+        {
+            CallAside = true;
+        }
         shownPage = next;
         Current = talk;
         FillNaming();
@@ -776,7 +832,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                 case Page.Files:
                     await LoadFilesAsync();
                     break;
-                case Page.Devices:
+                case Page.Devices or Page.Settings:
                     var now = status["devices"]?.AsArray().Select(d => Device.From(d!)).ToList() ?? [];
                     Replace(Devices, now);
                     var me = (await service.AskAsync(Request.Make("me")))["name"]?.GetValue<string>() ?? "";
@@ -787,8 +843,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                     myNameWas = me;
                     Copies = Words.Copies(status);
                     await LoadGuardiansAsync();
-                    break;
-                case Page.Settings:
+                    if (shownPage == Page.Devices)
+                    {
+                        break;
+                    }
                     Routers = Routers.From(status["router"]);
                     KeepsHistory = Guardians.Str(status["old"]?["keep"]);
                     await LoadUsageAsync();
@@ -1029,6 +1087,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallTheyTakeVideo = false;
             CallTheirCamera = null;
             CallRingsWithVideo = false;
+            CallAside = false;
             if (Page == Page.Call)
             {
                 Page = shownPage;
@@ -1058,7 +1117,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // how many this device is linked with.
         var people = call["people"]?.GetValue<int>() ?? call["linked"]?.GetValue<int>() + 1;
         CallCount = state == "live" && people is { } n ? Words.OnTheCall(n) : "";
-        Page = Page.Call;
+        // A live call stepped aside from stays aside; a ring always shows.
+        if (!CallAside || state != "live")
+        {
+            CallAside = false;
+            Page = Page.Call;
+        }
         if (state == "live" && was != "live")
         {
             CallLive?.Invoke(true);
@@ -1090,13 +1154,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         catch (ServiceError)
         {
         }
-        var hostOffers = hostingNow?.Offers.Select(Asking.HostOffer) ?? [];
         var now = Talk.Merged(people, groups, DateTimeOffset.Now.ToUnixTimeMilliseconds());
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
         Asking[] refusing = stillSees == null ? [] : [stillSees];
-        Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(hostOffers).Concat(introductions).ToList());
+        // An offer to keep this person's messages is a card in its own
+        // conversation only, and a notification: never here too.
+        Replace(Waiting, refusing.Concat(offers).Concat(added).Concat(introductions).ToList());
         HostingNow = hostingNow;
         if (hostingNow != null)
         {
@@ -1254,9 +1319,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         // Hostings with them, each a card where it came.
         if (talk is Person)
         {
-            said = HostCard.Among(said, HostCard.Of(hostCards, id));
+            said = HostCard.Among(said, HostCard.Of(hostCards, id), now);
         }
-        Replace(Messages, said);
+        Replace(Messages, Message.Laid(said, now));
         if (talk is Group g)
         {
             await LoadMembersAsync(g);
@@ -1324,13 +1389,22 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             var status = await service.AskAsync(Request.Make("contact-status", ("who", Interface.Id(id))));
             ReachNowLine = ReachNow.Line(status);
             NeighbourLine = ReachNow.Neighbour(status, name);
+            Presence = ReachNow.Presence(status, Current is Person { Connected: true }, DateTime.Now);
         }
         catch (ServiceError)
         {
             ReachNowLine = "";
             NeighbourLine = "";
+            Presence = Current?.Header ?? "";
         }
     }
+
+    /// <summary>
+    /// Under the name at the top of a conversation: Online, Connecting…,
+    /// Last seen 10:42 or Not connected for a person, and how many for a group.
+    /// </summary>
+    public string Presence { get => presence; private set => Set(ref presence, value); }
+    private string presence = "";
 
     /// <summary>Under "How your devices reach them": Reachable now, Looking for them now, Last seen….</summary>
     public string ReachNowLine { get => reachNowLine; private set => Set(ref reachNowLine, value); }

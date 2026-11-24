@@ -25,7 +25,19 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
     /// and the last thing said.
     /// </summary>
     public sealed override string ToString() =>
-        Unread > 0 ? $"{Name}, {Unread} new: {Preview}" : $"{Name}: {Preview}";
+        Unread > 0 ? $"{Name}, {UnreadName}: {Preview}" : $"{Name}: {Preview}";
+
+    /// <summary>The badge, as a screen reader says it: "4 unread".</summary>
+    public string UnreadName => $"{Unread} unread";
+
+    /// <summary>The time of the last message, on the right of its row: 10:42, Yesterday, Tue, 12 Nov.</summary>
+    public string TimeShort => Time is { } t ? Words.Short(t, DateTime.Now) : "";
+
+    /// <summary>
+    /// The colour of its picture where there is none: the same for this id in
+    /// every client (the first four bytes of the id, big-endian, mod 8).
+    /// </summary>
+    public int Hue => Words.HueOf(Id);
 
     /// <summary>What a request names it by: `who` for a person, `group` for a group.</summary>
     public abstract string Key { get; }
@@ -107,6 +119,7 @@ public sealed record Person(
     /// <summary>The name shown is one this person gave them, which can be cleared.</summary>
     public bool CanClearName => Own;
 
+    // glossary:technical-begin (Details › Connection)
     public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
 
     /// <summary>How this device is in touch with them right now.</summary>
@@ -118,8 +131,15 @@ public sealed record Person(
         (true, false, false) => "Connected directly",
     };
 
+    // glossary:technical-end
+
     public override string Key => "who";
-    public override string Header => $"{Standing} · {Connection}";
+
+    /// <summary>
+    /// Under their name, at the top of the conversation: presence only. How
+    /// they are reached is in Details › Connection.
+    /// </summary>
+    public override string Header => Connected ? Words.Online : Words.NotConnectedNow;
 
     public static Person From(JsonNode c)
     {
@@ -447,21 +467,6 @@ public sealed record Asking(
     }
 
     /// <summary>
-    /// A contact's offer to host this person (D87), with what the host's
-    /// devices see: Accept, or Decline, which ends it.
-    /// </summary>
-    public static Asking HostOffer(Hosting h) => new(
-        "host",
-        h.Who,
-        Hosting.OfferLine(h.Name),
-        null,
-        [
-            Answer.First(Hosting.Accept, "host-accept", ("who", Interface.Id(h.Who))),
-            Answer.Of(Hosting.Decline, "host-end", ("who", Interface.Id(h.Who))),
-        ],
-        Question: h.Sees);
-
-    /// <summary>
     /// What is asked as part of refusing someone who is in groups where this
     /// person's always-on device is shared, from the service's answer to the
     /// refusal: once, then, and not again. Nothing where there is no such
@@ -670,16 +675,92 @@ public sealed record Message(
 
     public bool IsCard => Card != null;
 
-    /// <summary>What a screen reader says of it: who, what, and when.</summary>
+    /// <summary>A live card, drawn as one; an older or answered one is a quiet line.</summary>
+    public bool IsLiveCard => Card is { Live: true };
+
+    public bool IsCardLine => Card is { Live: false };
+
+    /// <summary>Who wrote it, as a screen reader says it: You, the person, or in a group the writer.</summary>
+    public string Sender { get; init; } = "";
+
+    /// <summary>"Today", "Yesterday"… above the first message of a day; empty for the rest.</summary>
+    public string DayBefore { get; init; } = "";
+
+    /// <summary>The first of a run of messages from one sender: in a group, its writer's name above it.</summary>
+    public bool StartsRun { get; init; } = true;
+
+    /// <summary>The last of a run: the time and status inside its bubble, and room after it.</summary>
+    public bool EndsRun { get; init; } = true;
+
+    /// <summary>In a group, the writer's name above the first bubble of their run.</summary>
+    public string WriterShown => StartsRun && Writer != null ? Writer : "";
+
+    /// <summary>The time inside the bubble: 10:42, with "Edited".</summary>
+    public string Clock => Time is { } t ? (Edited ? $"Edited {Words.Clock(t)}" : Words.Clock(t)) : "";
+
+    /// <summary>The status of one of this person's own: a clock, one check, two checks (Segoe Fluent Icons).</summary>
+    public string StatusGlyph => !Mine ? "" : State switch
+    {
+        "waiting" => "\uE823",
+        "read" => "\uE73E\uE73E",
+        null => "",
+        _ => "\uE73E",
+    };
+
+    /// <summary>The status in words, for a screen reader, and for one waiting: "Waiting for Sam".</summary>
+    public string StatusName => !Mine || State == null ? "" : State switch
+    {
+        "waiting" => Line.Split(" · ").LastOrDefault() ?? "Waiting",
+        "read" => "Read",
+        _ => "Sent",
+    };
+
+    /// <summary>Shown in words beside the time: only waiting, which a person must notice.</summary>
+    public string StatusWords => State == "waiting" ? StatusName : "";
+
+    /// <summary>What a screen reader says of it: "Sam, 10:42: Hello. Read."</summary>
     public override string ToString()
     {
         if (Card != null)
         {
-            return Card.Line;
+            return Card.IsLine ? $"{Card.Line}, {Line}" : Card.Line;
         }
-        var who = Mine ? "You" : Writer;
+        var who = Sender.Length > 0 ? Sender : Mine ? "You" : Writer ?? "";
         var what = HasText ? Text : string.Join(", ", Files.Select(f => f.Name));
-        return who is null ? $"{what}, {Line}" : $"{who}: {what}, {Line}";
+        var when = Clock.Length > 0 ? $", {Clock}" : "";
+        var status = StatusName.Length > 0 ? $" {StatusName}." : "";
+        return $"{who}{when}: {what}.{status}";
+    }
+
+    /// <summary>
+    /// The messages as a conversation draws them: a day separator before the
+    /// first of each day, and runs of one sender's messages within five
+    /// minutes of each other, the time and status in the last of each run.
+    /// A card breaks a run.
+    /// </summary>
+    public static List<Message> Laid(IReadOnlyList<Message> said, DateTime now)
+    {
+        var out_ = new List<Message>(said.Count);
+        static string WhoOf(Message m) => m.IsCard ? "\0card" : m.Mine ? "\0me" : m.Writer ?? "\0them";
+        DateTime? lastDay = null;
+        for (var i = 0; i < said.Count; i++)
+        {
+            var m = said[i];
+            var day = m.Time is { } t ? DateTimeOffset.FromUnixTimeMilliseconds(t).LocalDateTime.Date : (DateTime?)null;
+            var sep = day != null && day != lastDay ? Words.Day(m.Time!.Value, now) : "";
+            if (day != null)
+            {
+                lastDay = day;
+            }
+            bool Joins(Message a, Message b) => !a.IsCard && !b.IsCard && WhoOf(a) == WhoOf(b)
+                && a.Time is { } ta && b.Time is { } tb && Math.Abs(tb - ta) <= 5 * 60_000
+                && DateTimeOffset.FromUnixTimeMilliseconds(ta).LocalDateTime.Date
+                    == DateTimeOffset.FromUnixTimeMilliseconds(tb).LocalDateTime.Date;
+            var starts = i == 0 || sep.Length > 0 || !Joins(said[i - 1], m);
+            var ends = i == said.Count - 1 || !Joins(m, said[i + 1]) || said[i + 1].State != m.State && m.Mine;
+            out_.Add(m with { DayBefore = sep, StartsRun = starts, EndsRun = ends });
+        }
+        return out_;
     }
 
     /// <summary>
@@ -705,6 +786,7 @@ public sealed record Message(
             id,
             a["type"]?.GetValue<string>() ?? "",
             InGroup: group)).ToList() ?? [];
+        var writer = mine ? null : m["from"]?.GetValue<string>();
         return new Message(
             id,
             mine,
@@ -717,14 +799,19 @@ public sealed record Message(
             reactions,
             null,
             files,
-            mine ? null : m["from"]?.GetValue<string>());
+            writer)
+        {
+            Sender = mine ? "You" : writer ?? name,
+        };
     }
 
     /// <summary>The same message, drawn the same: reactions by what they say.</summary>
     public bool Equals(Message? other) =>
         other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
         && Line == other.Line && ReplyTo == other.ReplyTo && Quote == other.Quote && Writer == other.Writer
-        && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files) && Card == other.Card;
+        && Shown.SequenceEqual(other.Shown) && Files.SequenceEqual(other.Files) && Card == other.Card
+        && DayBefore == other.DayBefore && StartsRun == other.StartsRun && EndsRun == other.EndsRun
+        && Sender == other.Sender;
 
     public override int GetHashCode() => HashCode.Combine(Id, Text, Line, Quote);
 }
@@ -755,8 +842,15 @@ public sealed record Reactions(string Text, int Count, bool Mine, string Message
 
 public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null)
 {
-    /// <summary>What it is, at a glance.</summary>
-    public string Icon => Category ? "👥" : Who != null ? "👤" : Folder ? "📁" : "📄";
+    /// <summary>What it is, at a glance: a Segoe Fluent Icons glyph.</summary>
+    public string Icon => Category ? "\uE716" : Who != null ? "\uE77B" : Folder ? "\uE8B7" : "\uE8A5";
+
+    /// <summary>What a screen reader says of its row.</summary>
+    public override string ToString()
+    {
+        var kind = Category ? "folder of people" : Who != null ? "shared folder" : Folder ? "folder" : "file";
+        return Facts.Length > 0 ? $"{Name}, {kind}, {Facts}" : $"{Name}, {kind}";
+    }
 
     /// <summary>Something a file can be done with: not a folder of people, nor someone's.</summary>
     public bool Handled => !Category && Who == null;
@@ -1076,7 +1170,7 @@ public static class Words
         "This computer's Bluetooth is too old for Cardinal to find people nearby. Wi-Fi and the internet still work.";
 
     public static string CallsOff(string name) =>
-        $"You reach {name} through always-on devices only, so calls are off. You can change that in About {name}.";
+        $"You reach {name} through always-on devices only, so calls are off. You can change that in Details, under Connection.";
 
     /// <summary>How many are in a group.</summary>
     public static string People(int n) => n == 1 ? "1 person" : $"{n} people";
@@ -1089,7 +1183,7 @@ public static class Words
     /// <summary>In a group, ending a call is leaving it: the others go on.</summary>
     public static string EndButton(bool group) => group ? "Leave call" : "End call";
 
-    public const string NoThanks = "No thanks";
+    public const string NoThanks = "Decline";
 
     /// <summary>What a group anyone can read says of itself.</summary>
     public static string PublicGroup(string group) =>
@@ -1166,7 +1260,7 @@ public static class Words
         {
             "named" => $"{who} can now find your devices through your always-on devices.",
             "waiting" => $"Your always-on device cannot be reached right now. {who} is told where it is as soon as it can be.",
-            "no host" => "You have no always-on device to tell them of.",
+            "no host" => "You have no always-on device to tell them of.", // glossary:technical (a protocol word)
             "none" => $"{who} is no longer told where your always-on devices are. They stay out until you say yes again.",
             "taken out" => $"{it} is no longer named for {who}, and stays out until you say yes again.",
             "not named" => $"{it} was not named for {who}. It stays out until you say yes again.",
@@ -1176,9 +1270,93 @@ public static class Words
 
     /// <summary>The quiet question, and what it is for.</summary>
     public const string NetworkQuestion = "Is this your network?";
-    public const string NetworkWhy = "If it is, your devices may ask its router to let the people you trust reach "
-        + "them here. Say no at someone else's.";
+    public const string NetworkWhy = "If it is, people you trust can reach your devices more directly here. "
+        + "Say no at a café or a friend's.";
 
+    /// <summary>A service's fragment as a sentence: a capital first, a full stop last.</summary>
+    public static string AsSentence(string said)
+    {
+        var t = said.Trim();
+        if (t.Length == 0)
+        {
+            return t;
+        }
+        t = char.ToUpper(t[0], CultureInfo.CurrentCulture) + t[1..];
+        return t[^1] is '.' or '!' or '?' ? t : t + ".";
+    }
+
+    /// <summary>Why an invitation did not work, as a sentence that says what to do.</summary>
+    public static string InvitationTrouble(string said) =>
+        said.Length == 0 || said.Contains("not an invitation", StringComparison.OrdinalIgnoreCase)
+            || said.Contains("invalid", StringComparison.OrdinalIgnoreCase) || said.Contains("decode", StringComparison.OrdinalIgnoreCase)
+            ? "This isn't a Cardinal invitation. Ask them to send it again."
+            : AsSentence(said);
+
+    /// <summary>The answers on the one-time row in Chats.</summary>
+    public const string NetworkYes = "Yes, it's mine";
+    public const string NetworkNo = "No";
+
+    /// <summary>Presence, under a person's name.</summary>
+    public const string Online = "Online";
+    public const string NotConnectedNow = "Not connected";
+    public const string Connecting = "Connecting…";
+
+    /// <summary>"Last seen 10:42", "Last seen Tue".</summary>
+    public static string LastSeen(long ms, DateTime now) => $"Last seen {Short(ms, now)}";
+
+    /// <summary>A time as the list of chats says it: 10:42, Yesterday, Tue, 12 Nov.</summary>
+    public static string Short(long ms, DateTime now)
+    {
+        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var culture = CultureInfo.CurrentCulture;
+        var days = (now.Date - then.Date).Days;
+        return days switch
+        {
+            <= 0 => then.ToString("t", culture),
+            1 => "Yesterday",
+            <= 6 => then.ToString("ddd", culture),
+            _ when then.Year == now.Year => then.ToString("d MMM", culture),
+            _ => then.ToString("d MMM yyyy", culture),
+        };
+    }
+
+    /// <summary>The clock time alone, inside a bubble: 10:42.</summary>
+    public static string Clock(long ms) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
+
+    /// <summary>A day separator: Today, Yesterday, Tuesday, 12 November, 12 November 2025.</summary>
+    public static string Day(long ms, DateTime now)
+    {
+        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var culture = CultureInfo.CurrentCulture;
+        var days = (now.Date - then.Date).Days;
+        return days switch
+        {
+            <= 0 => "Today",
+            1 => "Yesterday",
+            <= 6 => then.ToString("dddd", culture),
+            _ when then.Year == now.Year => then.ToString("d MMMM", culture),
+            _ => then.ToString("d MMMM yyyy", culture),
+        };
+    }
+
+    /// <summary>
+    /// The avatar colour for an id: its first four bytes, big-endian, mod 8,
+    /// into the shared palette (blue, cyan, green, yellow, orange, red,
+    /// purple, brown). An id that is not hex is read as UTF-8.
+    /// </summary>
+    public static int HueOf(string id)
+    {
+        var hex = id.Length >= 8 && id[..8].All(Uri.IsHexDigit);
+        byte[] b = hex ? Convert.FromHexString(id[..8]) : System.Text.Encoding.UTF8.GetBytes(id.PadRight(4, '\0'))[..4];
+        var n = (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+        return (int)(n % 8);
+    }
+
+    /// <summary>The shared avatar palette, with dark text (#1e1e1e) on each.</summary>
+    public static readonly string[] Palette = ["#83b6ec", "#7ad9f1", "#8de6b1", "#f8e359", "#ffcb62", "#f78773", "#e973ab", "#cb9361"];
+
+    // glossary:technical-begin (Settings › Network)
     /// <summary>The words of network settings.</summary>
     public const string MyNetwork = "This is my network";
     public const string MyNetworkWhy = "Your answer holds on all your devices. A network is known by its router, "
@@ -1188,6 +1366,8 @@ public static class Words
         + "router to let the people you trust reach them, and tell those people the address it gives.";
     public const string ThisDeviceAsks = "This device asks too";
     public const string ThisDeviceAsksWhy = "Off, this device never asks a router, wherever it is.";
+
+    // glossary:technical-end
 
     /// <summary>The words of the read-marker setting (profiles.md, "Read markers are the person's to give").</summary>
     public const string ReadMarkers = "Let others see when I've read their messages";
