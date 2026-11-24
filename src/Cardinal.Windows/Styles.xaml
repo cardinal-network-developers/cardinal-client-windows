@@ -3,8 +3,13 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <!-- A button with only its icon: square, at least 36 px. Its name is set where it is used. -->
+        <!-- The icon font is the glyph's own, not the button's: a button's font
+             is its tooltip's too, and Segoe Fluent Icons has no letters. -->
+        <DataTemplate x:Key="IconGlyph">
+            <TextBlock Text="{Binding}" FontFamily="{StaticResource Icons}" AutomationProperties.Name="" />
+        </DataTemplate>
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}" />
             <Setter Property="FontSize" Value="{DynamicResource IconSize}" />
             <Setter Property="MinWidth" Value="36" />
             <Setter Property="MinHeight" Value="36" />
@@ -13,11 +18,16 @@
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
         <Style x:Key="IconToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}" />
             <Setter Property="FontSize" Value="{DynamicResource IconSize}" />
             <Setter Property="MinWidth" Value="36" />
             <Setter Property="MinHeight" Value="36" />
             <Setter Property="Padding" Value="8" />
+        </Style>
+        <!-- Tooltips in the system's font at body size, whatever their owner's font and size. -->
+        <Style TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
+            <Setter Property="FontFamily" Value="{x:Static SystemFonts.MessageFontFamily}" />
+            <Setter Property="FontSize" Value="{DynamicResource CaptionSize}" />
         </Style>
         <!-- A text button with no frame, for secondary actions and links. -->
         <Style x:Key="Subtle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

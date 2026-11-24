@@ -239,7 +239,9 @@ public partial class MainWindow
         var w = ActualWidth > 0 ? ActualWidth : Width;
         onePane = w < OnePaneBelow;
         RailLabels = w >= RailLabelsFrom ? Visibility.Visible : Visibility.Collapsed;
-        Rail.Width = w >= RailLabelsFrom ? 76 : 52;
+        // At least 76 with its labels, and wider where Windows' text size
+        // makes "Settings" wider: never clipped.
+        Rail.MinWidth = w >= RailLabelsFrom ? 76 : 52;
         var page = model.Page;
         var settings = page == CorePage.Settings;
         ChatsPane.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
@@ -279,7 +281,7 @@ public partial class MainWindow
         {
             Grid.SetColumn(DetailsPane, 2);
             DetailsPane.HorizontalAlignment = HorizontalAlignment.Right;
-            DetailsPane.Width = Math.Min(360, Math.Max(280, w - Rail.Width - 40));
+            DetailsPane.Width = Math.Min(360, Math.Max(280, w - Math.Max(Rail.MinWidth, Rail.ActualWidth) - 40));
             DetailsPane.SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
             DetailsPane.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.3 };
             DetailsColumn.Width = new GridLength(0);

@@ -59,6 +59,7 @@
                 <StackPanel Margin="0,6" HorizontalAlignment="Center">
                     <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="20" />
                     <TextBlock Text="{Binding Label}" FontSize="{DynamicResource CaptionSize}" HorizontalAlignment="Center" Margin="0,2,0,0"
+                               TextWrapping="NoWrap"
                                Visibility="{Binding RailLabels, ElementName=Self}" />
                 </StackPanel>
             </DataTemplate>
@@ -88,7 +89,7 @@
             </Grid.RowDefinitions>
 
             <!-- The rail: Chats and Files, Settings at its foot. -->
-            <DockPanel x:Name="Rail" Grid.RowSpan="2" Width="76" Margin="0,8,0,8">
+            <DockPanel x:Name="Rail" Grid.RowSpan="2" MinWidth="76" Margin="0,8,0,8">
                 <ListBox x:Name="RailFoot" DockPanel.Dock="Bottom" Style="{StaticResource RailList}"
                          SelectionChanged="OnRail" AutomationProperties.Name="Settings and help" KeyboardNavigation.TabNavigation="Once">
                     <ListBoxItem Tag="Settings" AutomationProperties.Name="Settings" ToolTip="Settings (Ctrl+,)"
@@ -406,13 +407,21 @@
                             <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE723;" Click="OnAttach"
                                     VerticalAlignment="Bottom" ToolTip="Attach a file" AutomationProperties.Name="Attach a file" />
                             <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="&#xE724;"
-                                    FontFamily="{StaticResource Icons}" MinWidth="36" MinHeight="36" Padding="8" VerticalAlignment="Bottom"
+                                    ContentTemplate="{StaticResource IconGlyph}" MinWidth="36" MinHeight="36" Padding="8" VerticalAlignment="Bottom"
                                     Click="OnSend" ToolTip="Send (Enter)" AutomationProperties.Name="Send" IsEnabled="False" />
-                            <!-- Wraps, and grows to six lines; then what is in it scrolls. -->
-                            <TextBox x:Name="Draft" PreviewKeyDown="OnDraftKey" TextChanged="OnDraftChanged" AutomationProperties.Name="Your message"
-                                     TextWrapping="Wrap" AcceptsReturn="True" MinLines="1" MaxLines="6" FontSize="{DynamicResource ChatSize}"
-                                     BorderThickness="0" Background="Transparent" Margin="4,0"
-                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center" />
+                            <!-- Wraps, and grows to six lines; then what is in it scrolls. "Message Sam" while empty. -->
+                            <Grid>
+                                <TextBox x:Name="Draft" PreviewKeyDown="OnDraftKey" TextChanged="OnDraftChanged"
+                                         AutomationProperties.Name="Your message"
+                                         AutomationProperties.HelpText="{Binding Current.Name, StringFormat=Message {0}}"
+                                         TextWrapping="Wrap" AcceptsReturn="True" MinLines="1" MaxLines="6" FontSize="{DynamicResource ChatSize}"
+                                         BorderThickness="0" Background="Transparent" Margin="4,0"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center" />
+                                <TextBlock Text="{Binding Current.Name, StringFormat=Message {0}}" Style="{StaticResource Dim}"
+                                           FontSize="{DynamicResource ChatSize}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                           Margin="12,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.Name=""
+                                           Visibility="{Binding Text, ElementName=Draft, Converter={StaticResource ShownIfNone}}" />
+                            </Grid>
                         </DockPanel>
                     </Border>
                     <DockPanel DockPanel.Dock="Bottom" Margin="20,6,16,0"
