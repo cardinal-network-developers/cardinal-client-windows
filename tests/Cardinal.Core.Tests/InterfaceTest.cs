@@ -34,7 +34,7 @@ public class InterfaceTest
         Assert.Equal(Paging.Before, Interface.Request("messages")!.Paging);
         Assert.Equal(Paging.After, Interface.Request("conversations")!.Paging);
         Assert.Equal(Paging.Whole, Interface.Request("say")!.Paging);
-        Assert.Equal(["devices", "left_behind", "peers", "spaces"], Interface.Request("status")!.Lists.Select(l => l.Name));
+        Assert.Equal(["devices", "left_behind", "peers", "spaces", "always_on"], Interface.Request("status")!.Lists.Select(l => l.Name));
         // A field whose type changed keeps its number, no longer used, and its
         // name is given again: the name means the one in use.
         Assert.Equal((4UL, Ty.Of.Bytes), (Interface.Request("restore-from-host")!.Arg("key")!.N, Interface.Request("restore-from-host")!.Arg("key")!.Ty.Is));
@@ -69,10 +69,16 @@ public class InterfaceTest
             (media["asked"].N, media["asked"].Fields.Single(f => f.Name == "small").N, media["asked"].Fields.Single(f => f.Name == "large").N));
         Assert.Equal((Interface.Key, Interface.FrameFrom, Interface.FrameSize),
             (media["key"].N, media["key"].Fields.Single(f => f.Name == "from").N, media["key"].Fields.Single(f => f.Name == "size").N));
+        // Whether this person's camera is on, from the window; whose is,
+        // between two and on each voice of a group.
+        Assert.Equal((Interface.Camera, Interface.CameraOn),
+            (media["camera"].N, media["camera"].Fields.Single(f => f.Name == "camera").N));
+        Assert.Equal(15UL, Interface.InUse(Interface.Record("call")!, "camera")!.N);
+        Assert.Equal(38UL, Interface.InUse(Interface.Request("status")!.Reply, "always_on")!.N);
         // Whose each voice of a group call is.
         Assert.Equal(13UL, Interface.InUse(Interface.Record("call")!, "voices")!.N);
         Assert.Equal(14UL, Interface.InUse(Interface.Record("call")!, "they_take")!.N);
-        Assert.Equal(["contact", "identity", "name", "picture", "voice", "you"],
+        Assert.Equal(["contact", "identity", "name", "picture", "voice", "you", "camera"],
             Interface.Record("voice")!.Select(f => f.Name));
         Assert.Equal(32, Formats.VideoName.Length);
     }

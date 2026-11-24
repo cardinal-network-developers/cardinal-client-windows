@@ -111,7 +111,7 @@ public static class Interface
     public const int MaxMessage = 262_144;
 
     /// <summary>The frames of `call-media`, both ways: key 0, and their fields.</summary>
-    public const long Audio = 1, Frame = 2, Viewport = 3, Level = 4, Asked = 5, Key = 6;
+    public const long Audio = 1, Frame = 2, Viewport = 3, Level = 4, Asked = 5, Key = 6, Camera = 7;
 
     /// <summary>A frame's fields; in a group a picture says its size (1 small, 2 large), as a key picture asked for does.</summary>
     public const ulong FrameData = 1, FrameFormat = 2, FrameFrom = 3, FrameSize = 4;
@@ -125,6 +125,9 @@ public static class Interface
     /// pictures are asked for.
     /// </summary>
     public const ulong LevelLevel = 1, AskedSmall = 1, AskedLarge = 2;
+
+    /// <summary>From the window: whether this person's camera is on (basics/video.md, "Cameras").</summary>
+    public const ulong CameraOn = 1;
 
     /// <summary>The event of `watch`: something changed.</summary>
     public const long Changed = 1;
