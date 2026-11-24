@@ -1529,11 +1529,11 @@ public partial class MainWindow : Window
     private async void OnAccept(object sender, RoutedEventArgs e)
     {
         AcceptError.Visibility = Visibility.Collapsed;
-        var before = model.Note;
         await Busy(ConnectButton, [AcceptCode], () => model.UseInvitationAsync(AcceptCode.Text));
         if (model.Page == CorePage.Add)
         {
-            AcceptError.Text = Words.InvitationTrouble(model.Note == before ? "" : model.Note);
+            // One sentence, beside the field; nothing else says it.
+            AcceptError.Text = Words.InvitationTrouble(model.InvitationTrouble);
             AcceptError.Visibility = Visibility.Visible;
             AcceptCode.Focus();
             return;

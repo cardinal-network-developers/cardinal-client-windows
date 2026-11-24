@@ -1703,6 +1703,8 @@ def main():
         until(lambda: says("This isn't a Cardinal invitation. Ask them to send it again."), "the error, inline", 30)
         check("a bad invitation says so under the field, and the field keeps it",
               [v for k, n, v in screen() if k == "Edit" and n == "The invitation they sent you"] == ["this is not an invitation"])
+        check("and only that sentence says it: no second note in other words",
+              not [n for k, n, v in screen() if "not an invitation" in n.lower()])
         use_invitation(code)
         until(lambda: "connected" in sam.cli("contacts").stdout, "Sam's service sees the window's", 60)
         check("an invitation pasted in the window connects", "trusted" in sam.cli("contacts").stdout)

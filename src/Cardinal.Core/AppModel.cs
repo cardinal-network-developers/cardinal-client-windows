@@ -2425,8 +2425,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public void ToggleQr() => ShowingQr = !ShowingQr;
 
     /// <summary>Uses an invitation; <paramref name="via"/> says how it came, which the service remembers.</summary>
+    /// <summary>
+    /// Why the last invitation used did not work, as the service said it;
+    /// said once, beside the field, never also as a note.
+    /// </summary>
+    public string InvitationTrouble { get; private set; } = "";
+
     public async Task UseInvitationAsync(string code, string via = "pasted")
     {
+        InvitationTrouble = "";
         JsonObject reply;
         try
         {
@@ -2442,13 +2449,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }
         catch (ServiceError e)
         {
-            Note = e.Message;
+            InvitationTrouble = e.Message.Length > 0 ? e.Message : "not an invitation";
             await RefreshAsync();
             return;
         }
         catch (IOException)
         {
-            Note = "Cardinal is not running";
+            InvitationTrouble = "Cardinal is not running";
             return;
         }
         // The new device of someone this person guards: a recovery, not a

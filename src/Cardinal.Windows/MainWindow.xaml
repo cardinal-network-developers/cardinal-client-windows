@@ -1137,8 +1137,8 @@
                                    Style="{StaticResource Dim}" Margin="0,0,0,16" />
                         <!-- Invite someone -->
                         <StackPanel x:Name="InvitePart">
-                            <Button x:Name="InviteButton" Content="Make the invitation" Style="{DynamicResource AccentButtonStyle}" Click="OnInvite"
-                                    HorizontalAlignment="Left" MinWidth="160" AutomationProperties.Name="Make the invitation"
+                            <Button x:Name="InviteButton" Content="Invite someone" Style="{DynamicResource AccentButtonStyle}" Click="OnInvite"
+                                    HorizontalAlignment="Left" MinWidth="160" AutomationProperties.Name="Invite someone"
                                     Visibility="{Binding Invitation, Converter={StaticResource ShownIfNone}}" />
                             <StackPanel Margin="0,4,0,0" Visibility="{Binding Invitation, Converter={StaticResource ShownIfAny}}">
                                 <TextBlock Text="Send it the way you would send a house key: whoever uses it becomes your contact."
