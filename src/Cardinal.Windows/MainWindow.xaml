@@ -1575,7 +1575,14 @@
                     Visibility="{Binding Page, Converter={StaticResource ShownOn}, ConverterParameter=Away}">
             <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="40" Margin="0,0,0,12"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <TextBlock Text="{Binding Away}" Style="{StaticResource Body}" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Away}" Style="{StaticResource Body}" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                       x:Name="AwayText" />
+            <!-- Only once starting it by itself did not work. -->
+            <StackPanel x:Name="StartFailed" Visibility="Collapsed" Margin="0,12,0,0">
+                <TextBlock Text="Cardinal isn't running" Style="{StaticResource Subtitle}" HorizontalAlignment="Center" />
+                <TextBlock Text="Messages can't arrive until it runs again." Style="{StaticResource Dim}" TextAlignment="Center" Margin="0,4,0,12" />
+                <Button Content="Start Cardinal" Click="OnStartCardinal" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="140" />
+            </StackPanel>
         </StackPanel>
 
         <!-- Data another version of Cardinal wrote: nothing is started on it, or changed. -->

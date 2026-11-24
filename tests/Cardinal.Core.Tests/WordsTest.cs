@@ -550,6 +550,6 @@ public class ChannelTakenTest
         {
         }
         Assert.Null(link.Taken);
-        Assert.Equal("Starting Cardinal", app.Away);
+        Assert.Equal("Starting Cardinal…", app.Away);
     }
 }

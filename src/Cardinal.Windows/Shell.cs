@@ -126,6 +126,15 @@ public partial class MainWindow
             SizePill.Visibility = Visibility.Collapsed;
         };
         PreviewKeyDown += OnShortcut;
+        // Away for a while, as a start would have come by now: say so, and offer Start Cardinal.
+        var awayCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        awayCheck.Tick += (_, _) =>
+        {
+            var failed = model.Page == CorePage.Away && model.CanStart && DateTime.UtcNow - model.AwaySince > TimeSpan.FromSeconds(25);
+            StartFailed.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
+            AwayText.Visibility = failed ? Visibility.Collapsed : Visibility.Visible;
+        };
+        awayCheck.Start();
         Lay();
     }
 
@@ -235,8 +244,8 @@ public partial class MainWindow
         var settings = page == CorePage.Settings;
         ChatsPane.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
         SettingsPane.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
-        // Files has no list beside it; the rest have Chats or Settings' categories.
-        var noList = page == CorePage.Files;
+        // Files and a call have no list beside them; the rest have Chats or Settings' categories.
+        var noList = page is CorePage.Files or CorePage.Call;
         var wantsContent = page is CorePage.Chat or CorePage.Files or CorePage.Add or CorePage.Call
             || (settings && contentShown);
         if (!onePane)
@@ -558,6 +567,8 @@ public partial class MainWindow
     }
 
     private void OnBackToCall(object sender, RoutedEventArgs e) => model.BackToCall();
+
+    private async void OnStartCardinal(object sender, RoutedEventArgs e) => await Busy((Button)sender, [], () => model.StartNowAsync());
 
     /// <summary>"On a call · 0:42 · Back to call", while a live call is stepped aside from.</summary>
     private void ShowCallStrip()

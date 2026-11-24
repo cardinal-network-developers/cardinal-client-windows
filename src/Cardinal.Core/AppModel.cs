@@ -26,7 +26,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private Page page = Page.Away;
     private Talk? current;
     private string sync = "";
-    private string away = "Starting Cardinal";
+    private string away = "Starting Cardinal…";
     private string note = "";
     private string copies = "";
     private string path = "";
@@ -678,12 +678,30 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Gone();
     }
 
+    /// <summary>When the service was last seen to be away, while it is.</summary>
+    public DateTime AwaySince { get; private set; } = DateTime.MaxValue;
+
+    /// <summary>Whether the window can start the service itself (Start Cardinal).</summary>
+    public bool CanStart => program is { Exists: true } && service.Taken == null;
+
+    /// <summary>Start Cardinal, now, rather than at the next look.</summary>
+    public async Task StartNowAsync()
+    {
+        askedProgram = DateTime.MinValue;
+        AwaySince = DateTime.UtcNow;
+        await AwayAsync();
+    }
+
     /// <summary>The service is not there yet, or went.</summary>
     private void Gone()
     {
+        if (Page != Page.Away)
+        {
+            AwaySince = DateTime.UtcNow;
+        }
         if (Page != Page.Refused)
         {
-            Away = service.Taken ?? "Starting Cardinal";
+            Away = service.Taken ?? "Starting Cardinal…";
             Page = Page.Away;
         }
     }
@@ -722,7 +740,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         RefusedSays = "";
         Note = "";
         Step = SetupStep.Start;
-        Away = "Starting Cardinal";
+        Away = "Starting Cardinal…";
         Page = Page.Away;
         program.Start();
     }
