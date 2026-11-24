@@ -730,7 +730,7 @@ public partial class MainWindow
         return d as Row;
     }
 
-    /// <summary>On a focused message: Ctrl+C copies it; Enter opens its menu.</summary>
+    /// <summary>On a focused message: Ctrl+C copies it; Enter, Shift+F10 or the menu key opens its menu.</summary>
     private void OnMessageKey(object sender, KeyEventArgs e)
     {
         if (sender is not Row { DataContext: Message m } row || e.OriginalSource != row)
@@ -743,8 +743,11 @@ public partial class MainWindow
             Clipboard.SetText(m.Text);
             model.Say("Copied.");
         }
-        else if (e.Key == Key.Enter && row.ContextMenu is { } menu && !m.IsCard)
+        else if ((e.Key == Key.Enter || e.Key == Key.Apps
+                  || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
+                 && row.ContextMenu is { } menu && !m.IsCard)
         {
+            // Shift+F10 and the menu key open it as soon as they are pressed.
             e.Handled = true;
             menu.PlacementTarget = row;
             menu.IsOpen = true;
