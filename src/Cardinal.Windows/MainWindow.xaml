@@ -1267,10 +1267,10 @@
                                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" />
                                             <Border x:Name="Shade" CornerRadius="1000" Background="#000000" Opacity="0" />
                                             <TextBlock x:Name="Glyph" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                                       FontFamily="{StaticResource Icons}" FontSize="20" Foreground="{TemplateBinding Foreground}"
+                                                       FontFamily="{StaticResource Icons}" FontSize="18" Foreground="{TemplateBinding Foreground}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="" />
                                         </Grid>
-                                        <TextBlock Text="{TemplateBinding Content}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                                        <TextBlock Text="{TemplateBinding Content}" HorizontalAlignment="Center" Margin="0,2,0,0"
                                                    FontSize="{TemplateBinding FontSize}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                    TextWrapping="NoWrap" AutomationProperties.Name="" />
                                     </StackPanel>

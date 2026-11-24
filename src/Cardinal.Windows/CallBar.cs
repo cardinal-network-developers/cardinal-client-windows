@@ -95,7 +95,7 @@ public partial class MainWindow
         }
         barPortrait = compact ? portrait : null;
         CallBar.Background = compact ? new SolidColorBrush(Color.FromArgb(0xB8, 0x18, 0x18, 0x18)) : null;
-        CallBar.Padding = compact ? new Thickness(portrait ? 4 : 6) : new Thickness(0);
+        CallBar.Padding = compact ? new Thickness(portrait ? 4 : 6, 3, portrait ? 4 : 6, 3) : new Thickness(0);
         CallBar.Margin = compact ? new Thickness(0, 0, 0, CallControls.Gap) : new Thickness(0);
         CallBar.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         // On the picture the row is dark whatever the theme: its words white, its circles light on it.
@@ -117,9 +117,10 @@ public partial class MainWindow
             if (compact)
             {
                 // Smaller circles, the same words under them; slimmer still in a tall window.
-                CallLook.SetSize(b, portrait ? 40 : 44);
+                // Low enough that a click on the middle of a small face along the bottom is the face's.
+                CallLook.SetSize(b, portrait ? 32 : 34);
                 b.MinWidth = portrait ? 56 : 64;
-                b.FontSize = portrait ? 11 : 12;
+                b.FontSize = portrait ? 10.5 : 11;
                 b.Padding = new Thickness(2, 0, 2, 0);
                 b.Margin = new Thickness(0);
             }
