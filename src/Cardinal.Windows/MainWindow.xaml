@@ -1299,9 +1299,11 @@
                                     <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}" />
                                     <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
                                 </Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource CallRound}" />
+                                <!-- Keyed, not implicit: a menu opened from a call button (Speaker) finds its
+                                     resources here, and its own buttons must not turn round. -->
+                                <Style x:Key="CallButton" TargetType="Button" BasedOn="{StaticResource CallRound}" />
                                 <!-- On (muted, or the camera on): the circle filled, as Windows' own call buttons. -->
-                                <Style TargetType="ToggleButton" BasedOn="{StaticResource CallRound}">
+                                <Style x:Key="CallToggle" TargetType="ToggleButton" BasedOn="{StaticResource CallRound}">
                                     <Style.Triggers>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter Property="Background" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -1310,23 +1312,23 @@
                                     </Style.Triggers>
                                 </Style>
                             </StackPanel.Resources>
-                            <Button Content="Answer" Tag="&#xE717;" Click="OnAnswer"
+                            <Button Content="Answer" Tag="&#xE717;" Click="OnAnswer" Style="{StaticResource CallButton}"
                                     Background="{DynamicResource CallAnswerBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="Answer" Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
-                            <ToggleButton x:Name="Mute" Content="Mute" Tag="&#xE720;" Checked="OnMute" Unchecked="OnMute"
+                            <ToggleButton x:Name="Mute" Style="{StaticResource CallToggle}" Content="Mute" Tag="&#xE720;" Checked="OnMute" Unchecked="OnMute"
                                           ToolTip="Mute (Ctrl+Shift+M)"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                            <ToggleButton x:Name="CameraButton" Content="Camera" Tag="&#xE714;" Checked="OnCamera" Unchecked="OnCamera"
+                            <ToggleButton x:Name="CameraButton" Style="{StaticResource CallToggle}" Content="Camera" Tag="&#xE714;" Checked="OnCamera" Unchecked="OnCamera"
                                           ToolTip="Show them your camera (Ctrl+Shift+O)" AutomationProperties.Name="Camera"
                                           IsEnabled="{Binding CallHasVideo}"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                            <Button x:Name="SpeakerButton" Content="Speaker" Tag="&#xE767;" Click="OnSpeaker"
+                            <Button x:Name="SpeakerButton" Style="{StaticResource CallButton}" Content="Speaker" Tag="&#xE767;" Click="OnSpeaker"
                                     ToolTip="Where you hear the call" AutomationProperties.HelpText="Choose where you hear the call"
                                     Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
-                            <Button x:Name="VideoButton" Content="Show video" Tag="&#xE7B3;" Click="OnShowVideo"
+                            <Button x:Name="VideoButton" Style="{StaticResource CallButton}" Content="Show video" Tag="&#xE7B3;" Click="OnShowVideo"
                                     ToolTip="See the others' video on this call"
                                     Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
-                            <Button x:Name="EndCallButton" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" Click="OnEndCall"
+                            <Button x:Name="EndCallButton" Style="{StaticResource CallButton}" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" Click="OnEndCall"
                                     Background="{DynamicResource CallEndBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="End call (Ctrl+Shift+H)" />
                         </StackPanel>
