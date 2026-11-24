@@ -444,7 +444,8 @@ def toasts():
 # Where the buttons of a notification's banner are on a 1280x800 screen, at
 # 100%, for a banner of a title and one line: what UI Automation in the
 # signed-in session cannot see, since the shell draws it.
-BANNER = {"Mark as read": (996, 707), "Open": (1166, 707), "Answer": (1101, 659), "Decline": (1101, 706),
+# A ringing toast styles Answer and Decline, and lays them side by side.
+BANNER = {"Mark as read": (996, 707), "Open": (1166, 707), "Answer": (997, 707), "Decline": (1166, 707),
           "Copy here": (1080, 707)}
 
 
