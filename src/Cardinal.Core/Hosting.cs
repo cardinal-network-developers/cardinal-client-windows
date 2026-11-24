@@ -22,6 +22,17 @@ public sealed record Hosting(
     /// <summary>Each device that hosts them, with what it gives.</summary>
     public IReadOnlyList<Hostable> Serves => Serving ?? [];
 
+    // What `hosting` says of when (node 0.1.24, request 191): each time the
+    // author's clock, as a message's; `After`, the message the offer comes
+    // just after (null: before every one). A service before says none.
+    public long? OfferedAt { get; init; }
+    public long? AcceptedAt { get; init; }
+    public long? EndedAt { get; init; }
+    public string? After { get; init; }
+    public string EndedBy { get; init; } = "";
+    public bool IsEnded { get; init; }
+    public bool WasDeclined { get; init; }
+
     /// <summary>What a host gives, unless it says otherwise (the service's own).</summary>
     public const long DefaultEnvelopes = 256;
     public const long DefaultRelayMb = 50;
@@ -36,7 +47,16 @@ public sealed record Hosting(
         Num(h["relay_bytes"]),
         Num(h["waiting"]),
         Str(h["sees"]),
-        Hostable.All(h["serving"]));
+        Hostable.All(h["serving"]))
+    {
+        OfferedAt = Num(h["offered_at"]),
+        AcceptedAt = Num(h["accepted_at"]),
+        EndedAt = Num(h["ended_at"]),
+        After = Str(h["after"]) is { Length: > 0 } a ? a : null,
+        EndedBy = Str(h["ended_by"]),
+        IsEnded = True(h["ended"]),
+        WasDeclined = True(h["declined"]),
+    };
 
     // The same hosting, said the same, is equal: the window draws it again only when it changes.
     public bool Equals(Hosting? o) => o is not null && Who == o.Who && Name == o.Name && Mine == o.Mine
@@ -253,11 +273,24 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
     /// <summary>The devices that can host someone now, each with what it can give.</summary>
     public IReadOnlyList<Hostable> Devices => Able ?? [];
 
-    public static HostingList From(JsonNode reply) => new(
-        reply["can"]?.AsArray().Select(d => Hosting.Str(d)).Where(d => d.Length > 0).ToList() ?? [],
-        reply["hosting"]?.AsArray().Where(h => h != null && !Hosting.True(h["ended"])).Select(h => Hosting.From(h!)).ToList() ?? [],
-        Hosting.Str(reply["why_not"]).Trim(),
-        Hostable.All(reply["devices"]));
+    public static HostingList From(JsonNode reply)
+    {
+        var every = reply["hosting"]?.AsArray().Where(h => h != null).Select(h => Hosting.From(h!)).ToList() ?? [];
+        return new(
+            reply["can"]?.AsArray().Select(d => Hosting.Str(d)).Where(d => d.Length > 0).ToList() ?? [],
+            every.Where(h => !h.IsEnded).ToList(),
+            Hosting.Str(reply["why_not"]).Trim(),
+            Hostable.All(reply["devices"]))
+        {
+            History = every,
+        };
+    }
+
+    /// <summary>Every hosting the service lists, ended and declined ones too, in offer order.</summary>
+    public IReadOnlyList<Hosting> History { get; init; } = [];
+
+    /// <summary>The service says when each was offered (and where it goes among the messages).</summary>
+    public bool Timed => History.Count > 0 && History.All(h => h.OfferedAt != null);
 
     /// <summary>This person hosts them, or offered to.</summary>
     public Hosting? Hosts(string who) => All.FirstOrDefault(h => h.Mine && h.Is(who));
@@ -376,6 +409,41 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     /// </summary>
     public long PlacedAt => At;
 
+    /// <summary>The service said where it goes: just after <see cref="After"/>, or before every message where that is null.</summary>
+    public bool Placed { get; init; }
+
+    /// <summary>The message the offer comes just after, as the service says.</summary>
+    public string? After { get; init; }
+
+    /// <summary>When its state came about (accepted, ended), where the service says; else when it was placed.</summary>
+    public long? StateAt { get; init; }
+
+    /// <summary>
+    /// The cards as the service gives them (node 0.1.24): every hosting with
+    /// this person, ended and declined ones too, each where it came among
+    /// the messages and with the time of what it says.
+    /// </summary>
+    public static List<HostCard> FromService(HostingList list) => list.History.Select(h =>
+    {
+        var state = !h.IsEnded ? (h.Accepted ? CardState.Accepted : CardState.Offered)
+            : h.WasDeclined ? CardState.Declined
+            : h.AcceptedAt == null && h.Mine ? CardState.Declined
+            : CardState.Ended;
+        // Who ended it: the other person, or this one (on any of their devices).
+        var endedHere = h.IsEnded && h.EndedBy.Length > 0 && !h.Is(h.EndedBy);
+        return new HostCard(h.Who, h.Name, h.Mine, h.OfferedAt ?? 0, state, KeepsMail(h), endedHere)
+        {
+            Placed = true,
+            After = h.After,
+            StateAt = state switch
+            {
+                CardState.Accepted => h.AcceptedAt,
+                CardState.Ended or CardState.Declined => h.EndedAt,
+                _ => h.OfferedAt,
+            },
+        };
+    }).ToList();
+
     public bool Stands => State is CardState.Offered or CardState.Accepted;
 
     /// <summary>
@@ -413,7 +481,7 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
 
     /// <summary>The words after the line: "Waiting" on the host's live offer, else when it happened.</summary>
     public string When(DateTime now) => Live && Mine && State == CardState.Offered
-        ? "Waiting" : Words.Short(PlacedAt, now);
+        ? "Waiting" : Words.Short(StateAt ?? PlacedAt, now);
 
     /// <summary>What each of its buttons is called to a screen reader, and to a drive.</summary>
     public string AcceptName => $"Accept {Name}'s offer to keep your messages";
@@ -490,10 +558,37 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     /// <summary>The messages with the cards among them, each before the first message that came after it.</summary>
     public static List<Message> Among(IReadOnlyList<Message> said, IReadOnlyList<HostCard> cards, DateTime? now = null)
     {
+        var at = now ?? DateTime.Now;
+        var out_ = ByTime(said, cards.Where(c => !c.Placed).ToList(), at);
+        // Where the service says: just after its message, in offer order; before
+        // every message where it names none; by time where that message is not here.
+        foreach (var c in cards.Where(c => c.Placed).OrderBy(c => c.PlacedAt))
+        {
+            int i;
+            if (c.After == null)
+            {
+                i = 0;
+            }
+            else
+            {
+                var m = out_.FindIndex(x => !x.IsCard && x.Id == c.After);
+                i = m >= 0 ? m + 1 : out_.FindIndex(x => !x.IsCard && x.Time > c.PlacedAt) is var t and >= 0 ? t : out_.Count;
+            }
+            while (i < out_.Count && out_[i].Card is { Placed: true } before && before.PlacedAt <= c.PlacedAt)
+            {
+                i++;
+            }
+            out_.Insert(i, AsMessage(c, at));
+        }
+        return out_;
+    }
+
+    /// <summary>The messages with the cards among them by time, each before the first message that came after it.</summary>
+    private static List<Message> ByTime(IReadOnlyList<Message> said, IReadOnlyList<HostCard> cards, DateTime at)
+    {
         var out_ = new List<Message>();
         var left = cards.OrderBy(c => c.PlacedAt).ToList();
         var n = 0;
-        var at = now ?? DateTime.Now;
         foreach (var m in said)
         {
             while (n < left.Count && m.Time is { } t && t > left[n].PlacedAt)

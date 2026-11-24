@@ -1579,7 +1579,14 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             hostCardsWhose = whose;
             hostCards = HostCardsFile() is { } at && File.Exists(at) ? HostCard.Read(File.ReadAllText(at)) : [];
         }
-        var (cards, fresh) = HostCard.Fold(hostCards, list, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+        // Where the service says when and where each came (0.1.24), its word
+        // places every card, the same on every device; before, what this device saw.
+        var (cards, fresh) = list.Timed
+            ? HostCard.FromService(list) is var said
+                ? (said, said.Where(c => !c.Mine && c.State == CardState.Offered
+                    && !hostCards.Any(k => k.Is(c.Who) && !k.Mine && k.At == c.At)).ToList())
+                : default
+            : HostCard.Fold(hostCards, list, DateTimeOffset.Now.ToUnixTimeMilliseconds());
         if (!cards.SequenceEqual(hostCards))
         {
             hostCards = cards;

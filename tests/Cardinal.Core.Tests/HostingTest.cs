@@ -280,4 +280,33 @@ public class HostingTest
         Assert.Equal(cards, HostCard.Read(HostCard.Write(cards)));
         Assert.Empty(HostCard.Read("not json"));
     }
+
+    [Fact]
+    public void TheServiceSaysWhereEachCardGoesAndWhen()
+    {
+        // Node 0.1.24: ended ones listed too, in offer order, each with its times and the message it follows.
+        var list = ListOf($$"""
+            {"hosting": [
+              {"accepted": true, "ended": true, "mine": false, "name": "Daniel", "who": "{{Who}}", "offered_at": 15,
+               "accepted_at": 18, "ended_at": 40, "ended_by": "{{Who}}", "after": "10"},
+              {"accepted": false, "ended": true, "declined": true, "mine": false, "name": "Daniel", "who": "{{Who}}",
+               "offered_at": 45, "ended_at": 46, "ended_by": "bb", "after": "30"},
+              {"accepted": false, "ended": false, "mine": false, "name": "Daniel", "who": "{{Who}}", "offered_at": 50}]}
+            """);
+        Assert.True(list.Timed);
+        Assert.Single(list.All);
+        var cards = HostCard.FromService(list);
+        Assert.Equal([CardState.Ended, CardState.Declined, CardState.Offered], cards.Select(c => c.State));
+        Assert.Equal("Daniel stopped keeping your messages", cards[0].Line);
+        Assert.Equal("You declined Daniel's offer", cards[1].Line);
+        Assert.Equal([40L, 46L, 50L], cards.Select(c => c.StateAt ?? 0));
+        var said = new[] { 10L, 20, 30 }.Select(t => new Message(t.ToString(), false, "hi", t, null, "")).ToList();
+        var among = HostCard.Among(said, HostCard.Of(cards, Who), DateTime.Now);
+        // After "10", after "30", and before every message where it names none; only the newest is live.
+        Assert.Equal([null, "10", null, "20", "30", null], among.Select(m => m.IsCard ? null : m.Id));
+        Assert.True(among[0].IsLiveCard);
+        Assert.Equal(["live", "line", "line"], among.Where(m => m.IsCard).Select(m => m.IsLiveCard ? "live" : "line"));
+        // An older service says no times: the cards are what this device saw.
+        Assert.False(ListOf("""{"hosting": [{"accepted": false, "mine": false, "name": "Daniel", "who": "aa"}]}""").Timed);
+    }
 }
