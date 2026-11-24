@@ -205,10 +205,16 @@ public class WordsTest
         Assert.Equal("Carol added you to Garden.", offer.Text);
         Assert.Equal("Join", offer.Yes);
         Assert.Equal("Decline", Words.NoThanks);
+        // More info on it: who, how many, what joining shows; an introduction has none.
+        Assert.Equal("The invitation to Garden", offer.MoreTitle);
+        Assert.Equal(["Carol added you to Garden.", "3 people are in it.",
+            "If you join, the people in it can see your name and what you send to the group. You can leave whenever you like."],
+            offer.MoreInfo);
         var meet = Asking.Introduction(JsonNode.Parse("""{"id": "1", "from": "Carol", "name": "Ana", "note": "you both garden", "group": null, "kind": "meet"}""")!);
         Assert.Equal("Carol would like you to meet Ana.", meet.Text);
         Assert.Equal("Meet", meet.Yes);
         Assert.Equal("you both garden", meet.Note);
+        Assert.False(meet.HasMoreInfo);
         var met = Asking.Introduction(JsonNode.Parse("""{"id": "2", "from": "Carol", "name": "Ben", "note": null, "group": null, "kind": "introduced"}""")!);
         Assert.Equal("Carol introduced you to Ben, who said yes.", met.Text);
         Assert.Equal("Connect", met.Yes);

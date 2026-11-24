@@ -431,9 +431,20 @@ public sealed record Asking(
     string? Note,
     IReadOnlyList<Answer> Answers,
     string Public = "",
-    string Question = "")
+    string Question = "",
+    string Group = "",
+    IReadOnlyList<string>? Info = null)
 {
     public bool IsOffer => Kind == "offer";
+
+    /// <summary>A group invitation's More info: what joining means, in plain lines. Nothing for the rest.</summary>
+    public IReadOnlyList<string> MoreInfo => Info ?? [];
+
+    public bool HasMoreInfo => MoreInfo.Count > 0;
+
+    public string MoreTitle => Words.InvitedTo(Group);
+
+    public string MoreName => $"More info about the invitation to {Group}";
 
     public string Yes => Answers[0].Words;
 
@@ -456,14 +467,19 @@ public sealed record Asking(
                 no,
             ]
             : [Answer.First("Join", "group-join", ("group", group)), no];
+        var from = o["from"]?.GetValue<string>() ?? "";
+        var isPublic = o["public"]?.GetValue<bool>() == true;
+        var members = o["members"] is JsonValue m && m.TryGetValue<long>(out var n) ? n : (long?)null;
         return new Asking(
             "offer",
             id,
-            Words.Offered(o["from"]?.GetValue<string>() ?? "", name),
+            Words.Offered(from, name),
             null,
             answers,
-            o["public"]?.GetValue<bool>() == true ? Words.PublicGroup(name) : "",
-            reach.Ask ? Words.NotConnected(reach.Who, reach.What) : "");
+            isPublic ? Words.PublicGroup(name) : "",
+            reach.Ask ? Words.NotConnected(reach.Who, reach.What) : "",
+            name,
+            Words.GroupInfo(from, name, members, isPublic));
     }
 
     /// <summary>
@@ -1484,6 +1500,29 @@ public static class Words
     public const string StartAgainYes = "Start again";
 
     public static string Offered(string from, string group) => $"{from} added you to {group}.";
+
+    /// <summary>More info's title on a group invitation.</summary>
+    public static string InvitedTo(string group) => $"The invitation to {group}";
+
+    /// <summary>
+    /// More info on a group invitation: who asked, how many are in it, and
+    /// what the others see once this person joins.
+    /// </summary>
+    public static IReadOnlyList<string> GroupInfo(string from, string group, long? members, bool isPublic)
+    {
+        var lines = new List<string> { Offered(from, group) };
+        if (members is { } n and > 0)
+        {
+            lines.Add(n == 1 ? "1 person is in it." : $"{n} people are in it.");
+        }
+        lines.Add("If you join, the people in it can see your name and what you send to the group. "
+            + "You can leave whenever you like.");
+        if (isPublic)
+        {
+            lines.Add(PublicGroup(group));
+        }
+        return lines;
+    }
 
     public static string WouldLikeYouToMeet(string from, string name) => $"{from} would like you to meet {name}.";
 

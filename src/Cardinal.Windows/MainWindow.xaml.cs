@@ -494,6 +494,15 @@ public partial class MainWindow : Window
         await model.AnswerAsync(asked, answer);
     }
 
+    /// <summary>More info on a group invitation: only Close; Join and No thanks are on the request.</summary>
+    private void OnWaitingMore(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: Asking asked })
+        {
+            new InfoWindow(asked.MoreTitle, asked.MoreInfo) { Owner = this }.ShowDialog();
+        }
+    }
+
     /// <summary>An always-on device that is new is shared with the groups ticked.</summary>
     private async void OnShareNewDevice(object sender, RoutedEventArgs e)
     {

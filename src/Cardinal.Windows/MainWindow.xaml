@@ -237,7 +237,8 @@
                                                            Visibility="{Binding Question, Converter={StaticResource ShownIfAny}}" />
                                                 <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" Margin="0,3,0,0"
                                                            Visibility="{Binding Note, Converter={StaticResource ShownIfAny}}" />
-                                                <local:PlainItems ItemsSource="{Binding Answers}" Margin="0,8,0,0" Focusable="False">
+                                                <WrapPanel Margin="0,8,0,0">
+                                                <local:PlainItems ItemsSource="{Binding Answers}" Focusable="False">
                                                     <local:PlainItems.ItemsPanel>
                                                         <ItemsPanelTemplate>
                                                             <WrapPanel />
@@ -262,6 +263,11 @@
                                                         </DataTemplate>
                                                     </local:PlainItems.ItemTemplate>
                                                 </local:PlainItems>
+                                                <!-- A group invitation's More info: what joining means; its answers stay here. -->
+                                                <Button Content="More info" Click="OnWaitingMore" Style="{StaticResource Subtle}" Margin="0,0,8,6"
+                                                        AutomationProperties.Name="{Binding MoreName}"
+                                                        Visibility="{Binding HasMoreInfo, Converter={StaticResource ShownIfAny}}" />
+                                                </WrapPanel>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

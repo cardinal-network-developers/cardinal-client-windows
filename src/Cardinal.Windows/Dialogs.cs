@@ -220,6 +220,35 @@ public sealed class GroupChangeWindow : Window
 }
 
 /// <summary>
+/// More info on a request in Chats, as a group invitation: its lines, and
+/// only Close; the answers are on the request.
+/// </summary>
+public sealed class InfoWindow : Window
+{
+    public InfoWindow(string title, IEnumerable<string> lines)
+    {
+        Title = title;
+        Width = 440;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var col = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+        var heading = new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level1);
+        col.Children.Add(heading);
+        foreach (var line in lines)
+        {
+            col.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        }
+        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        close.Click += (_, _) => Close();
+        col.Children.Add(close);
+        Content = col;
+        Loaded += (_, _) => Keyboard.Focus(close);
+    }
+}
+
+/// <summary>
 /// More info on a card about keeping messages: one plain sentence, what
 /// they can see behind an expander, the devices by name, and what each
 /// device gives under Technical details. Its only button is Close: the

@@ -65,7 +65,10 @@ public partial class MainWindow
     private string? draftOf;
     private bool cameraWhenLive;
     private readonly DispatcherTimer pillGoes = new() { Interval = TimeSpan.FromSeconds(3) };
+    /// <summary>The networks "Is this your network?" was shown for: never again (kept on disk).</summary>
     private readonly HashSet<string> networksNotNow = [];
+    /// <summary>The one it is shown for now, until answered, closed, or a chat is opened.</summary>
+    private string? networkAskedNow;
     /// <summary>Each conversation's notifications on this device, where not On.</summary>
     private readonly Dictionary<string, string> notifyModes = [];
     private bool drawingNotify;
@@ -181,7 +184,7 @@ public partial class MainWindow
                 lastHeard = model.Messages.LastOrDefault()?.Id;
                 break;
             case nameof(AppModel.AskingNetwork) or nameof(AppModel.Network):
-                AsksNetworkHere = model.AskingNetwork && !networksNotNow.Contains(NetworkKey()) ? Visibility.Visible : Visibility.Collapsed;
+                AskNetworkOnce();
                 break;
             case nameof(AppModel.CallState) or nameof(AppModel.CallInGroup):
                 EndCallWords = model.CallState == "ringing" ? "Decline" : Words.EndButton(model.CallInGroup);
@@ -494,17 +497,52 @@ public partial class MainWindow
 
     // ---- Is this your network? ----
 
-    private void OnNetworkNotNow(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// "Is this your network?" once for each network: remembered as asked
+    /// the moment it shows, so that it never comes back for that network,
+    /// and gone once answered, closed with ✕, or a chat is opened. Settings
+    /// › Network always has it.
+    /// </summary>
+    private void AskNetworkOnce()
     {
-        networksNotNow.Add(NetworkKey());
+        var key = NetworkKey();
+        if (model.Page == CorePage.Chat && networkAskedNow == key)
+        {
+            networkAskedNow = null;
+        }
+        var ask = model.AskingNetwork && (networkAskedNow == key || (!networksNotNow.Contains(key) && model.Page != CorePage.Chat));
+        if (ask && networkAskedNow != key)
+        {
+            networkAskedNow = key;
+            NetworkAsked(key);
+        }
+        if (!ask && networkAskedNow == key)
+        {
+            networkAskedNow = null;
+        }
+        AsksNetworkHere = ask ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void NetworkAsked(string key)
+    {
+        if (!networksNotNow.Add(key))
+        {
+            return;
+        }
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Kept("x"))!);
             File.WriteAllLines(Kept("networks-not-now.txt"), networksNotNow);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
         }
+    }
+
+    private void OnNetworkNotNow(object sender, RoutedEventArgs e)
+    {
+        NetworkAsked(NetworkKey());
+        networkAskedNow = null;
         AsksNetworkHere = Visibility.Collapsed;
     }
 
