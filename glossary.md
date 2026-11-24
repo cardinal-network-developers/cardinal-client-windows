@@ -26,6 +26,10 @@ marked in the source between `glossary:technical-begin` and
 | Delete a message | Delete for everyone |
 | Times | 10:42 · Yesterday · Tue · 12 Nov |
 | The app's options | Settings |
+| A device that can add and remove the others | Let it manage your other devices |
+| Where a call is heard (a computer has no earpiece) | Speaker: Windows' outputs by name |
+| How a contact is reached, in Details › Connection | Directly · Through always-on devices only · Connected nearby, on this network |
+| A bad invitation | This isn't a Cardinal invitation. Ask them to send it again. (once, beside the field) |
 
 Labels are verb first, in sentence case, at most three words; an ellipsis
 only when another step follows; never a bare "End" or "Clear name".
@@ -62,6 +66,8 @@ case matches whatever the case.
 - Delete for both of you
 - Clear name
 - Clear picture
+- admin device
+- Make the invitation
 
 ## Allowed
 
