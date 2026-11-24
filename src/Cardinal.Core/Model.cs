@@ -856,20 +856,22 @@ public sealed record Reactions(string Text, int Count, bool Mine, string Message
     public string Label => Count > 1 ? $"{Text} {Count}" : Text;
 }
 
-public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null)
+public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null,
+    string? Group = null)
 {
-    /// <summary>What it is, at a glance: a Segoe Fluent Icons glyph.</summary>
-    public string Icon => Category ? "\uE716" : Who != null ? "\uE77B" : Folder ? "\uE8B7" : "\uE8A5";
+    /// <summary>What it is, at a glance: a Segoe Fluent Icons glyph; a group's folder has the group's.</summary>
+    public string Icon => Category || Group != null ? "\uE716" : Who != null ? "\uE77B" : Folder ? "\uE8B7" : "\uE8A5";
 
     /// <summary>What a screen reader says of its row.</summary>
     public override string ToString()
     {
-        var kind = Category ? "folder of people" : Who != null ? "shared folder" : Folder ? "folder" : "file";
+        var kind = Category ? "folder of people" : Group != null ? "group's folder" : Who != null ? "shared folder"
+            : Folder ? "folder" : "file";
         return Facts.Length > 0 ? $"{Name}, {kind}, {Facts}" : $"{Name}, {kind}";
     }
 
-    /// <summary>Something a file can be done with: not a folder of people, nor someone's.</summary>
-    public bool Handled => !Category && Who == null;
+    /// <summary>Something a file can be done with: not a folder of people, nor someone's or a group's.</summary>
+    public bool Handled => !Category && Who == null && Group == null;
 
     public static FileEntry From(JsonNode f, DateTime now)
     {
@@ -888,21 +890,29 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
             folder,
             string.Join(" · ", facts),
             f["category"]?.GetValue<bool>() ?? false,
-            f["who"]?.GetValue<string>());
+            f["who"]?.GetValue<string>(),
+            f["group"]?.GetValue<string>());
     }
 }
 
 /// <summary>What a folder of the Cardinal folder is, as the service says.</summary>
-public sealed record Place(string Kind = "", string? Who = null, string? Name = null)
+public sealed record Place(string Kind = "", string? Who = null, string? Name = null, string? Group = null)
 {
+    /// <summary>The one folder's category of groups' folders (D88).</summary>
+    public const string Groups = "Groups";
+
     public bool Shared => Kind == "shared";
+
+    /// <summary>Who it goes for too, when something here is deleted: the person, or everyone in the group.</summary>
+    public string? With => !Shared ? null : Group != null ? $"everyone in {Name}" : Name;
 
     public bool Category => Kind == "category";
 
     public static Place From(JsonNode? p) => new(
         p?["kind"]?.GetValue<string>() ?? "",
         p?["who"]?.GetValue<string>(),
-        p?["name"]?.GetValue<string>());
+        p?["name"]?.GetValue<string>(),
+        p?["group"]?.GetValue<string>());
 
     /// <summary>The page's title, and the line under it.</summary>
     public (string Title, string Note) Heading(string path)
@@ -911,7 +921,9 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
         return (Kind, last) switch
         {
             (_, null) => ("Files", "Your Cardinal folder, the same on every device you own"),
+            ("category", _) when path == Groups => (last, "A folder for each group you're in"),
             ("category", _) => (last, "A folder for each person you know, shared with them"),
+            ("shared", _) when Group != null => (last, $"Shared with everyone in {Name ?? last}"),
             ("shared", _) => (last, $"Shared with {Name ?? last}: you both see what is here"),
             _ => (last, path),
         };

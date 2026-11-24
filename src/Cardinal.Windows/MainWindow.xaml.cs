@@ -1335,7 +1335,7 @@ public partial class MainWindow : Window
         });
         Add("Delete", async () =>
         {
-            var detail = model.Place.Shared ? $"It goes for {model.Place.Name} too." : "It goes from all your devices.";
+            var detail = model.Place.With is { } with ? $"It goes for {with} too." : "It goes from all your devices.";
             var sure = MessageBox.Show(this, detail, $"Delete {f.Name}?", MessageBoxButton.OKCancel, MessageBoxImage.None, MessageBoxResult.Cancel);
             if (sure == MessageBoxResult.OK)
             {

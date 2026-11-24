@@ -1346,6 +1346,38 @@ def send_to(sam):
     check("with a message it is sent in it, and is in the folder too", True)
 
 
+def files(sam):
+    """The one folder: People holds Sam's folder, and Groups a folder for
+    each group (D88), each saying whom it is shared with."""
+    def into(name):
+        click_on("ListItem", name)
+        time.sleep(0.4)
+        keys("KEY_ENTER")
+
+    act("invoke", "Files")
+    until(lambda: says("People, folder of people"), "People in Files", 30)
+    into("People")
+    until(lambda: says("A folder for each person you know, shared with them"), "the heading of People", 20)
+    check("People says it holds a folder for each person", True)
+    into("Sam")
+    until(lambda: says("Shared with Sam: you both see what is here"), "the heading of Sam's folder", 20)
+    check("a person's folder is shared with them", True)
+    win_ask({"cmd": "group-create", "name": "Family", "people": ["Sam"]})
+    act("invoke", "Up one folder")
+    time.sleep(0.5)
+    act("invoke", "Up one folder")
+    until(lambda: says("Groups, folder of people"), "Groups in Files", 30)
+    into("Groups")
+    until(lambda: says("A folder for each group you're in"), "the heading of Groups", 20)
+    check("Groups says it holds a folder for each group", True)
+    until(lambda: says("Family, group's folder"), "Family's folder in Groups", 20)
+    check("a group's folder is heard as one", True)
+    into("Family")
+    until(lambda: says("Shared with everyone in Family"), "the heading of Family's folder", 20)
+    shot("windows-files-group")
+    check("a group's folder is shared with everyone in it", True)
+
+
 def where(name, kind=""):
     """The middle of the first element of that name (and kind, such as
     Button) anywhere on the desktop."""
@@ -1730,6 +1762,8 @@ def main():
             history()
         if only == "hosting":
             hosting(sam, them)
+        if only == "files":
+            files(sam)
         if not only:
             writing(sam, them)
             names(sam, them, root)
@@ -1737,6 +1771,7 @@ def main():
             notifications(sam, them)
             closed(sam, them)
             send_to(sam)
+            files(sam)
             tray_send_to()
             tray_at_login()
             settings(sam, them)

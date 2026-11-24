@@ -43,6 +43,16 @@ public class WordsTest
         Assert.Equal(("Files", "Your Cardinal folder, the same on every device you own"), new Place("mine").Heading(""));
         Assert.Equal(("People", "A folder for each person you know, shared with them"), new Place("category").Heading("People"));
         Assert.Equal(("Ana", "Shared with Ana: you both see what is here"), new Place("shared", "1", "Ana").Heading("People/Ana"));
+        Assert.Equal(("Groups", "A folder for each group you're in"), new Place("category").Heading("Groups"));
+        var family = new Place("shared", Name: "Family", Group: "ab12");
+        Assert.Equal(("Family", "Shared with everyone in Family"), family.Heading("Groups/Family"));
+        Assert.Equal(("Trip", "Shared with everyone in Family"), family.Heading("Groups/Family/Trip"));
+        Assert.Equal("everyone in Family", family.With);
+        Assert.Equal("Ana", new Place("shared", "1", "Ana").With);
+        Assert.Null(new Place("mine").With);
+        var folder = new FileEntry("Family", true, "", Group: "ab12");
+        Assert.False(folder.Handled);
+        Assert.Equal("Family, group's folder", folder.ToString());
         Assert.Equal(("trip", "Work/trip"), new Place("mine").Heading("Work/trip"));
     }
 
