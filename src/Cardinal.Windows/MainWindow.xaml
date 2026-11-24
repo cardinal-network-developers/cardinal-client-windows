@@ -42,12 +42,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <WrapPanel Margin="0,6,0,0">
-                        <Button Content="{x:Static core:Hosting.Accept}" Click="OnHostAccept" Tag="{Binding}" Style="{DynamicResource AccentButtonStyle}"
-                                MinWidth="80" Margin="0,0,8,4" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfAny}}"
-                                AutomationProperties.Name="{Binding AcceptName}" />
-                        <Button Content="{x:Static core:Hosting.Decline}" Click="OnHostDecline" Tag="{Binding}"
-                                MinWidth="80" Margin="0,0,8,4" Visibility="{Binding IsOffer, Converter={StaticResource ShownIfAny}}"
-                                AutomationProperties.Name="{Binding DeclineName}" />
+                        <!-- An offer is answered on its card in the conversation, and only there. -->
                         <Button Content="{x:Static core:Hosting.Change}" Click="OnHostChange" Tag="{Binding}"
                                 MinWidth="80" Margin="0,0,8,4" Visibility="{Binding CanChange, Converter={StaticResource ShownIfAny}}"
                                 AutomationProperties.Name="{Binding ChangeName}" />

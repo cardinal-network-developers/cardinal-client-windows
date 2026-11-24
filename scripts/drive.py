@@ -195,6 +195,13 @@ def settings_part(part, words=None):
         until(lambda: says(words), f"Settings, {part}", 20)
 
 
+def close_details():
+    """Details closed, so that only the conversation is looked at."""
+    if toggled("Details", "Button") == "On":
+        act("invoke", "Details")
+        time.sleep(0.5)
+
+
 def details(open_connection=False):
     """Details of the conversation shown, and Connection in it, open."""
     if toggled("Details", "Button") != "On":
@@ -1154,6 +1161,7 @@ def hosting(sam, them):
     standing = lambda p: [h for h in (p.get("hosting") or []) if not h.get("ended")]
     # The offer comes while the conversation with Sam is open: a card there, where it came.
     chat("Sam")
+    close_details()
     until(lambda: says("Your message"), "the conversation with Sam", 20)
     hosting_toasts = lambda: [x for x in toasts() if x[0] == "hosting"]
     offered = sam.ask({"cmd": "host-offer", "who": them})
@@ -1259,6 +1267,7 @@ def hosting(sam, them):
     # Offered again, and declined on the card.
     sam.ask({"cmd": "host-offer", "who": them})
     until(lambda: [h for h in standing(win_ask({"cmd": "hosting"})) if not h.get("mine")], "the second offer", 60)
+    close_details()
     shown(decline, 40)
     check("offered again: only the newest card is live, the older ones are lines with their times",
           len([1 for k, n, v in screen() if k == "Button" and n == accept]) == 1
