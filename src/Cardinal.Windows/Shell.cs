@@ -953,7 +953,6 @@ public partial class MainWindow
                 break;
             case Key.M when ctrlShift && model.CallState == "live":
                 Mute.IsChecked = Mute.IsChecked != true;
-                OnMute(Mute, e);
                 break;
             case Key.O when ctrlShift && model.CallHasVideo:
                 CameraButton.IsChecked = CameraButton.IsChecked != true;
