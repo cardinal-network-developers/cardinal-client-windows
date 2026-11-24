@@ -123,7 +123,7 @@ public sealed class Toasts : IToasts
         if (xml.DocumentElement is { } toast)
         {
             toast.SetAttribute("useButtonStyle", "true");
-            foreach (var action in xml.GetElementsByTagName("action"))
+            foreach (var action in xml.GetElementsByTagName("action").ToList())
             {
                 if (action is global::Windows.Data.Xml.Dom.XmlElement a)
                 {
