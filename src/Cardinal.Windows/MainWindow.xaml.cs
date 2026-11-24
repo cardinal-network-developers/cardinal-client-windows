@@ -67,6 +67,7 @@ public partial class MainWindow : Window
         // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
         model.VideoHere = Vpx.Available;
         DataContext = model;
+        SetUpShell();
         model.SpaceUsages.CollectionChanged += (_, _) => ShowKeepFor();
         ShowKeepFor();
         // Their picture's room grows with the window, so the shape it says changes with it.
@@ -300,6 +301,7 @@ public partial class MainWindow : Window
                 ResetVideoShown();
                 sound = await Sound.StartAsync(service, model.CallInGroup, model.CallHasVideo);
                 listening.Start();
+                CameraIfAsked();
                 if (sound.Video != null)
                 {
                     sound.Video.Showing = videoShown;
@@ -447,11 +449,12 @@ public partial class MainWindow : Window
     {
         if (PeopleList.SelectedItem is Talk t && (model.Current?.Key != t.Key || model.Current?.Id != t.Id))
         {
-            Places.UnselectAll();
             About.IsChecked = false;
             model.Show(CorePage.Chat, t);
             pinned = true;
-            Draft.Focus();
+            ShowContent(true);
+            // Opening a conversation puts the keyboard in its field.
+            Dispatcher.BeginInvoke(() => Draft.Focus(), DispatcherPriority.Loaded);
         }
     }
 
@@ -462,7 +465,6 @@ public partial class MainWindow : Window
         if (choose.ShowDialog() == true)
         {
             PeopleList.UnselectAll();
-            Places.UnselectAll();
             About.IsChecked = false;
             await model.NewGroupAsync(choose.GroupName, choose.Chosen);
         }
@@ -478,7 +480,6 @@ public partial class MainWindow : Window
         if (answer.Cmd == "group-join")
         {
             PeopleList.UnselectAll();
-            Places.UnselectAll();
             About.IsChecked = false;
         }
         await model.AnswerAsync(asked, answer);
@@ -590,19 +591,18 @@ public partial class MainWindow : Window
         await model.LeaveGroupAsync();
     }
 
-    private void OnPlace(object sender, SelectionChangedEventArgs e)
-    {
-        if (Places.SelectedItem is ListBoxItem { Tag: string tag })
-        {
-            PeopleList.UnselectAll();
-            model.Show(Enum.Parse<CorePage>(tag));
-        }
-    }
-
     private async void Send()
     {
         var text = Draft.Text;
+        if (text.Trim().Length == 0 && model.AttachedLine.Length == 0)
+        {
+            return;
+        }
         Draft.Clear();
+        if (draftOf != null)
+        {
+            drafts.Remove(draftOf);
+        }
         pinned = true;
         await model.SendAsync(text);
     }
@@ -649,7 +649,11 @@ public partial class MainWindow : Window
 
     private async void OnTakeBackMenu(object sender, RoutedEventArgs e)
     {
-        if (MessageOf(sender) is { } m)
+        // Asked first, saying what the others will see.
+        if (MessageOf(sender) is { } m && model.Current is { } t
+            && new GroupChangeWindow("Delete for everyone?",
+                $"The message goes from your devices and from {(t is Group ? "everyone's in " + t.Name : t.Name + "'s")}. "
+                + "They will see that you deleted a message.", "Delete for everyone") { Owner = this }.ShowDialog() == true)
         {
             await model.TakeBackAsync(m.Id);
         }
@@ -675,19 +679,6 @@ public partial class MainWindow : Window
     }
 
     private void OnSendNoFiles(object sender, RoutedEventArgs e) => model.SendNoFiles();
-
-    private async void OnSaveFile(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is not Attached file)
-        {
-            return;
-        }
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = file.Name };
-        if (dialog.ShowDialog(this) == true)
-        {
-            await model.SaveFileAsync(file, dialog.FileName);
-        }
-    }
 
     private void OnStopDoing(object sender, RoutedEventArgs e)
     {
@@ -1011,15 +1002,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnUseAsPicture(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is Attached file)
-        {
-            await model.PictureFromMessageAsync(file);
-        }
-    }
-
-    private async void OnSaveMyName(object sender, RoutedEventArgs e) => await model.SaveMyNameAsync();
+    private async void OnSaveMyName(object sender, RoutedEventArgs e) =>
+        await Busy((Button)sender, [], () => model.SaveMyNameAsync());
 
     private async void OnMyNameKey(object sender, KeyEventArgs e)
     {
@@ -1193,19 +1177,36 @@ public partial class MainWindow : Window
 
     private async void OnCardAccept(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is HostCard c)
+        if (sender is Button b && b.Tag is HostCard c)
         {
-            ((UIElement)sender).IsEnabled = false;
-            await model.AcceptHostCardAsync(c);
+            await AnswerCard(b, () => model.AcceptHostCardAsync(c), Hosting.AcceptedLine(c.Name));
         }
     }
 
     private async void OnCardDecline(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is HostCard c)
+        if (sender is Button b && b.Tag is HostCard c)
         {
-            ((UIElement)sender).IsEnabled = false;
-            await model.DeclineHostCardAsync(c);
+            await AnswerCard(b, () => model.DeclineHostCardAsync(c), Hosting.Declined(c.Name));
+        }
+    }
+
+    /// <summary>
+    /// An answer on a card: a spinner in the button pressed, the others
+    /// disabled; on failure the card stays, and a line on it says why.
+    /// </summary>
+    private async Task AnswerCard(Button pressed, Func<Task> work, string done)
+    {
+        var (buttons, trouble) = CardParts(pressed);
+        if (trouble != null)
+        {
+            trouble.Visibility = Visibility.Collapsed;
+        }
+        await Busy(pressed, buttons.Where(o => o != pressed), work);
+        if (model.Note != done && trouble != null && model.Note.Length > 0)
+        {
+            trouble.Text = Words.AsSentence(model.Note);
+            trouble.Visibility = Visibility.Visible;
         }
     }
 
@@ -1352,7 +1353,7 @@ public partial class MainWindow : Window
 
     private async void OnAddDevice(object sender, RoutedEventArgs e)
     {
-        await model.AddDeviceAsync(DeviceCode.Text, DeviceAt.Text, DeviceAdmin.IsChecked == true);
+        await Busy(AddDeviceButton, [DeviceCode], () => model.AddDeviceAsync(DeviceCode.Text, DeviceAt.Text, DeviceAdmin.IsChecked == true));
         DeviceCode.Clear();
         DeviceAt.Clear();
         DeviceAdmin.IsChecked = false;
@@ -1496,7 +1497,7 @@ public partial class MainWindow : Window
     private async void OnPairedAgain(object sender, RoutedEventArgs e) => await model.PairedAgainAsync();
 
     private async void OnInvite(object sender, RoutedEventArgs e) =>
-        await model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text);
+        await Busy(InviteButton, [], () => model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text));
 
     private void OnCopy(object sender, RoutedEventArgs e) => Clipboard.SetText(model.Invitation);
 
@@ -1510,9 +1511,19 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Connect: what was pasted stays until it works, and why it did not is said under it.</summary>
     private async void OnAccept(object sender, RoutedEventArgs e)
     {
-        await model.UseInvitationAsync(AcceptCode.Text);
+        AcceptError.Visibility = Visibility.Collapsed;
+        var before = model.Note;
+        await Busy(ConnectButton, [AcceptCode], () => model.UseInvitationAsync(AcceptCode.Text));
+        if (model.Page == CorePage.Add)
+        {
+            AcceptError.Text = Words.InvitationTrouble(model.Note == before ? "" : model.Note);
+            AcceptError.Visibility = Visibility.Visible;
+            AcceptCode.Focus();
+            return;
+        }
         AcceptCode.Clear();
     }
 
@@ -1520,8 +1531,18 @@ public partial class MainWindow : Window
 
     private void OnWritten(object sender, RoutedEventArgs e) => model.WordsWritten();
 
-    private async void OnFinish(object sender, RoutedEventArgs e) =>
+    /// <summary>Finish: where the words do not match, it says so under them, and keeps them.</summary>
+    private async void OnFinish(object sender, RoutedEventArgs e)
+    {
+        CheckError.Visibility = Visibility.Collapsed;
+        var before = model.Note;
         await model.FinishSetupAsync(PersonName.Text, FirstWord.Text, SecondWord.Text);
+        if (model.Page == CorePage.Setup && model.Step == SetupStep.Check && model.Note != before && model.Note.Length > 0)
+        {
+            CheckError.Text = Words.AsSentence(model.Note);
+            CheckError.Visibility = Visibility.Visible;
+        }
+    }
 
     private async void OnJoin(object sender, RoutedEventArgs e) => await model.NameThisDeviceAsync();
 

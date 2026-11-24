@@ -62,7 +62,7 @@ public sealed class ShareWindow : Window
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        System.Windows.Automation.AutomationProperties.SetName(search, "Search people");
+        System.Windows.Automation.AutomationProperties.SetName(search, "Find someone");
         System.Windows.Automation.AutomationProperties.SetName(message, "A message, if you like");
         var share = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
         share.Click += (_, _) => DialogResult = true;
@@ -77,7 +77,7 @@ public sealed class ShareWindow : Window
         buttons.Children.Add(cancel);
         buttons.Children.Add(share);
         var col = new StackPanel { Margin = new Thickness(16) };
-        col.Children.Add(new TextBlock { Text = "Search people", Margin = new Thickness(0, 0, 0, 4) });
+        col.Children.Add(new TextBlock { Text = "Find someone", Margin = new Thickness(0, 0, 0, 4) });
         col.Children.Add(search);
         col.Children.Add(people);
         col.Children.Add(new TextBlock { Text = "A message, if you like", Margin = new Thickness(0, 10, 0, 4) });
@@ -124,7 +124,7 @@ public sealed class ChooseWindow : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         System.Windows.Automation.AutomationProperties.SetName(name, "Name");
-        System.Windows.Automation.AutomationProperties.SetName(search, "Search people");
+        System.Windows.Automation.AutomationProperties.SetName(search, "Find someone");
         var ok = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = !named };
         ok.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
@@ -156,7 +156,7 @@ public sealed class ChooseWindow : Window
         }
         else
         {
-            col.Children.Add(new TextBlock { Text = "Search people", Margin = new Thickness(0, 0, 0, 4) });
+            col.Children.Add(new TextBlock { Text = "Find someone", Margin = new Thickness(0, 0, 0, 4) });
         }
         col.Children.Add(search);
         col.Children.Add(new ScrollViewer
@@ -220,38 +220,59 @@ public sealed class GroupChangeWindow : Window
 }
 
 /// <summary>
-/// More info on a hosting card: what the page about the person says of it,
-/// the devices with what each gives, and what they see; then Close.
+/// More info on a card about keeping messages: one plain sentence, what
+/// they can see behind an expander, the devices by name, and what each
+/// device gives under Technical details. Its only button is Close: the
+/// answers are on the card.
 /// </summary>
 public sealed class HostInfoWindow : Window
 {
     public HostInfoWindow(Cardinal.Core.Hosting h)
     {
-        Title = $"Hosting with {h.Name}";
+        Title = Cardinal.Core.Hosting.InfoTitle(h);
         Width = 440;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var col = new StackPanel { Margin = new Thickness(16) };
-        col.Children.Add(new TextBlock { Text = Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        var col = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+        var heading = new TextBlock { Text = Title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level1);
+        col.Children.Add(heading);
         TextBlock Line(string text, bool small) => new()
         {
-            Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
-            Opacity = small ? 0.7 : 1, FontSize = small ? 12 : 14,
+            Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+            Style = small ? (Style)Application.Current.FindResource("Caption") : null,
         };
         col.Children.Add(Line(h.Line, false));
-        foreach (var said in new[] { h.QuotaLine, h.WaitingLine }.Concat(h.Serves.Select(d => d.Line)))
+        if (h.QuotaLine.Length > 0)
         {
-            if (said.Length > 0)
-            {
-                col.Children.Add(Line(said, true));
-            }
+            col.Children.Add(Line(h.QuotaLine, true));
+        }
+        if (h.Devices.Count > 0)
+        {
+            col.Children.Add(Line(Cardinal.Core.Hosting.OnDevices(h.Devices), true));
         }
         if (h.Sees.Length > 0)
         {
-            col.Children.Add(Line(h.Sees, false));
+            col.Children.Add(new Expander
+            {
+                Header = Cardinal.Core.Hosting.CanSee(h),
+                Content = Line(h.Sees, false),
+                Margin = new Thickness(0, 4, 0, 4),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            });
         }
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        var technical = h.Serves.Select(d => d.Line).Concat(new[] { h.WaitingLine }).Where(l => l.Length > 0).ToList();
+        if (technical.Count > 0)
+        {
+            var lines = new StackPanel();
+            foreach (var said in technical)
+            {
+                lines.Children.Add(Line(said, true));
+            }
+            col.Children.Add(new Expander { Header = "Technical details", Content = lines, Margin = new Thickness(0, 4, 0, 4) });
+        }
+        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         close.Click += (_, _) => Close();
         col.Children.Add(close);
         Content = col;
@@ -280,7 +301,7 @@ public sealed class HostWindow : Window
     public HostWindow(string name, IReadOnlyList<Cardinal.Core.Hostable> can, Cardinal.Core.Hosting? standing,
         HostWindow? again = null, string wrong = "")
     {
-        var title = $"Host {name}";
+        var title = Cardinal.Core.Hosting.HostButton(name).TrimEnd('…');
         Title = title;
         Width = 420;
         SizeToContent = SizeToContent.Height;

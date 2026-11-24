@@ -1,5 +1,79 @@
 <Application x:Class="Cardinal.Windows.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
              ThemeMode="System"
-             ShutdownMode="OnExplicitShutdown" />
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <!-- Text sizes, in pixels at 100%. TextScale.Apply multiplies them by
+             Windows' own Text size (UISettings.TextScaleFactor) and, for the
+             Chat ones, by the conversation's own size on top; the Fluent
+             theme's own keys are set too, so every control follows. -->
+        <sys:Double x:Key="BodySize">14</sys:Double>
+        <sys:Double x:Key="CaptionSize">12</sys:Double>
+        <sys:Double x:Key="SubtitleSize">20</sys:Double>
+        <sys:Double x:Key="TitleSize">28</sys:Double>
+        <sys:Double x:Key="IconSize">16</sys:Double>
+        <sys:Double x:Key="ChatSize">14</sys:Double>
+        <sys:Double x:Key="ChatCaptionSize">12</sys:Double>
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource BodySize}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- Secondary text: the theme's secondary text colour, never an opacity, so it keeps 4.5:1. -->
+        <Style x:Key="Dim" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+            <Setter Property="FontSize" Value="{DynamicResource CaptionSize}" />
+        </Style>
+        <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Caption}" />
+        <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+        </Style>
+        <Style x:Key="Subtitle" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="FontSize" Value="{DynamicResource SubtitleSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+        </Style>
+        <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="FontSize" Value="{DynamicResource TitleSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+        </Style>
+        <!-- An error next to its field: the critical colour and words. -->
+        <Style x:Key="Error" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+        </Style>
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}" />
+            <Setter Property="FontSize" Value="{DynamicResource IconSize}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="AutomationProperties.Name" Value="" />
+        </Style>
+        <!-- A Windows 11 Settings row: a card with a title and one line, the control on the right. -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <!-- An inline message, as an InfoBar: a tinted card with an icon. -->
+        <Style x:Key="InfoBar" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SystemFillColorSolidAttentionBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+    </Application.Resources>
+</Application>

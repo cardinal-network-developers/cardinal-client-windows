@@ -2,7 +2,8 @@
 # Run in the signed-in session (UI Automation does not cross sessions):
 #   uia.ps1 dump                 every element with a name: type|name|value|x,y,w,h
 #                                (a check box's value is On or Off)
-#   uia.ps1 invoke <name>        press the button (or select the item) of that name
+#   uia.ps1 invoke <name>        press the button (or select the item, or open the expander) of that name
+#   uia.ps1 focused              what has the keyboard: type|name|x,y,w,h
 #   uia.ps1 set <name> <text>    put text in the field of that name
 #   uia.ps1 focus <name>         give that element the keyboard
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
@@ -20,6 +21,15 @@ $out = "C:\Users\cardinal\uia-out.txt"
 if ($Cmd -eq "file") {
   $j = Get-Content C:\Users\cardinal\uia-args.json -Raw -Encoding utf8 | ConvertFrom-Json
   $Cmd = $j.cmd; $Name = $j.name; $Text = $j.text
+}
+if ($Cmd -eq "focused") {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $e = [System.Windows.Automation.AutomationElement]::FocusedElement
+  $c = $e.Current; $r = $c.BoundingRectangle
+  if ($r.IsEmpty) { $r = New-Object System.Windows.Rect(0, 0, 0, 0) }
+  $line = "{0}|{1}|{2},{3},{4},{5}" -f $c.ControlType.ProgrammaticName.Replace("ControlType.", ""), ($c.Name -replace "`r?`n", "\n"), [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
+  Set-Content -Path $out -Value @("OK", $line) -Encoding utf8
+  return
 }
 if ($Cmd -eq "desktop") {
   # Each top-level window: its class, process and name, and the buttons in it.
@@ -162,12 +172,15 @@ try {
       foreach ($e in (Candidates $Name)) {
       foreach ($p in @([System.Windows.Automation.InvokePattern]::Pattern,
                        [System.Windows.Automation.SelectionItemPattern]::Pattern,
-                       [System.Windows.Automation.TogglePattern]::Pattern)) {
+                       [System.Windows.Automation.TogglePattern]::Pattern,
+                       [System.Windows.Automation.ExpandCollapsePattern]::Pattern)) {
         $pat = $null
         if ($e.TryGetCurrentPattern($p, [ref]$pat)) {
           if ($pat -is [System.Windows.Automation.InvokePattern]) { $pat.Invoke() }
           elseif ($pat -is [System.Windows.Automation.SelectionItemPattern]) { $pat.Select() }
-          else { $pat.Toggle() }
+          elseif ($pat -is [System.Windows.Automation.TogglePattern]) { $pat.Toggle() }
+          elseif ($pat.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded) { $pat.Collapse() }
+          else { $pat.Expand() }
           Set-Content -Path $out -Value "OK" -Encoding utf8
           return
         }

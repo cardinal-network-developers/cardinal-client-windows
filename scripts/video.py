@@ -248,7 +248,7 @@ def setup():
     act("edit", "0", words[asks[0]])
     act("edit", "1", words[asks[1]])
     act("invoke", "Finish")
-    until(lambda: says("Add someone"), "the main window", 30)
+    until(lambda: says("New chat"), "the main window", 30)
 
 
 def circle_on_screen(name, what, skip_mine=True):
@@ -347,10 +347,7 @@ def main():
         sam = Person(root, "Sam")
         sam.cli("init", "--yes", "--name", "Sam")
         code = sam.cli("invite", "--address", f"10.0.2.2:{sam.port}", "--name", "Sam").stdout.strip()
-        act("invoke", "Add someone")
-        until(lambda: says("Use an invitation"), "add someone", 15)
-        act("set", "The invitation they sent you", code)
-        act("invoke", "Connect")
+        drive.use_invitation(code)
         until(lambda: "connected" in sam.cli("contacts").stdout, "connected", 60)
         them = sam.cli("contacts").stdout.split()[0]
         call = lambda: sam.ask({"cmd": "call"}).get("call") or {}

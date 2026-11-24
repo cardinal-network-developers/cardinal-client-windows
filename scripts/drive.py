@@ -156,16 +156,51 @@ def type_keys(text):
         time.sleep(0.03)
 
 
+def use_invitation(code):
+    """New chat, Use an invitation: the code pasted, and Connect."""
+    act("invoke", "New chat")
+    time.sleep(0.6)
+    act("invoke", "Use an invitation")
+    until(lambda: says("Paste what they sent you"), "use an invitation", 15)
+    act("set", "The invitation they sent you", code)
+    act("invoke", "Connect")
+
+
+def settings_part(part, words=None):
+    """Settings, then one of its categories; and waits for `words` there."""
+    act("invoke", "Settings")
+    time.sleep(0.5)
+    act("invoke", part)
+    if words:
+        until(lambda: says(words), f"Settings, {part}", 20)
+
+
+def details(open_connection=False):
+    """Details of the conversation shown, and Connection in it, open."""
+    if toggled("Details", "Button") != "On":
+        act("invoke", "Details")
+    until(lambda: says("Name and picture") or says("In this group"), "Details", 15)
+    if open_connection and not says("How your devices reach them"):
+        act("invoke", "Connection")
+        until(lambda: says("How your devices reach them"), "Details, Connection", 15)
+
+
+def message_line(name):
+    """A message's line as a screen reader hears it: "Sam, 10:42: line 3." gives "line 3"."""
+    m = re.match(r"^[^:]+: (.*?)\.(?: (?:Sent|Read|Waiting for .*)\.)?$", name, re.S)
+    return m and m[1]
+
+
 def box_and_lowest():
     """The box written in, and the lowest of the numbered lines wholly above it."""
     s = screen(boxes=True)
     box = next((b for kind, name, _, b in s if kind == "Edit" and name == "Your message"), None)
     if box is None:
         return None, None
-    lines = [(name, b) for kind, name, _, b in s
-             if kind == "DataItem" and re.match(r"line \d+,", name) and b[1] + b[3] <= box[1]]
+    lines = [(message_line(name), b) for kind, name, _, b in s
+             if kind == "DataItem" and re.match(r"line \d+$", message_line(name) or "") and b[1] + b[3] <= box[1]]
     low = max(lines, key=lambda l: l[1][1] + l[1][3], default=(None,))[0]
-    return box, low and low.split(",")[0]
+    return box, low
 
 
 def box_holds(text):
@@ -244,7 +279,7 @@ def writing(sam, them):
     time.sleep(1.5)
     s = screen()
     check("sending shows the end, with what came while reading",
-          any(n.startswith("You: a") for _, n, _ in s) and any(n.startswith("line 31,") for _, n, _ in s))
+          any(re.match(r"You(, [^:]+)?: a", n) for _, n, _ in s) and any(message_line(n) == "line 31" for _, n, _ in s))
     shot("windows-6-sent")
 
 
@@ -253,10 +288,10 @@ def names(sam, them, root):
     renamed; what this person calls someone, and the name they gave
     themselves; the picture this person sees for them, from a file or from a
     picture in the conversation, and cleared."""
-    act("invoke", "Your devices")
+    settings_part("Profile")
     until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your name" and v == "Wren"],
           "the person's name", 20)
-    check("Your devices shows the name the person gave at setup", True)
+    check("Settings, Profile shows the name the person gave at setup", True)
     act("set", "Your name", "Wren Tester")
     act("invoke", "Save")
     until(lambda: says("Your name is changed"), "the name saved", 20)
@@ -264,10 +299,12 @@ def names(sam, them, root):
     check("a note says its piece, then gets out of the way", True)
     act("invoke", "Files")
     time.sleep(1)
-    act("invoke", "Your devices")
+    settings_part("Profile")
     until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your name" and v == "Wren Tester"],
           "the new name kept", 20)
     check("the person's name is changed, and kept", True)
+    act("invoke", "Devices")
+    until(lambda: [1 for k, n, v in screen() if k == "Button" and n.startswith("Rename ")], "Settings, Devices", 20)
     machine = next(n for k, n, v in screen() if k == "Button" and n.startswith("Rename "))[len("Rename "):]
     act("invoke", f"Rename {machine}")
     until(lambda: says("Rename " + machine) and [1 for k, n, v in screen() if k == "Edit" and v == machine],
@@ -281,33 +318,77 @@ def names(sam, them, root):
 
     act("invoke", "Sam")
     until(lambda: says("Your message"), "the conversation", 15)
-    act("invoke", "About")
-    until(lambda: says("What you call them"), "about Sam", 15)
-    act("set", "What you call them", "Samuel")
+    details()
+    until(lambda: says("Name you see"), "Details of Sam", 15)
+    check("Details opens beside the conversation, with Name and picture", bool(says("Name and picture")))
+    act("set", "Name you see", "Samuel")
     act("invoke", "Rename")
     until(lambda: says("Their name: Sam"), "their own name shown", 20)
     check("renamed, the name they gave themselves is shown under it", True)
-    act("invoke", "Clear name")
+    act("invoke", "Use their own name")
     until(lambda: says("This is the name they gave themselves."), "back to their name", 20)
-    check("Clear name goes back to the name they gave themselves", True)
+    check("Use their own name goes back to the name they gave themselves", True)
 
     picture = Path(root) / "face.png"
     subprocess.run(["convert", "-size", "200x200", "gradient:#d03030-#3050d0", str(picture)], check=True, timeout=20)
     subprocess.run(["scp", "-q", "-P", "2222", str(picture), "cardinal@127.0.0.1:C:/Users/cardinal/face.png"],
                    check=True, timeout=60)
+    shot("windows-8a-initial")
+    initial = pixel(OUT / "windows-8a-initial.png", "Sam")
     sam.ask({"cmd": "say", "who": them, "text": "a picture", "attach": [str(picture)]})
-    until(lambda: says("Use as their picture"), "the picture in the conversation", 40)
+    until(lambda: [1 for k, n, v in screen() if k == "Image" and n == "face.png"], "the picture in the conversation", 40)
+    # Its actions from the keyboard: the message has the keyboard, and Shift+F10 opens its menu.
+    row = next(n for k, n, v in screen() if k == "DataItem" and message_line(n) == "a picture")
+    act("focus", row)
+    time.sleep(0.5)
+    focused = uia("focused")
+    check(f"a message takes the keyboard, heard as who, when and what ({focused[1] if len(focused) > 1 else '?'})",
+          len(focused) > 1 and focused[1].startswith("DataItem|Sam"))
+    keys("KEY_LEFTSHIFT", "KEY_F10")
+    until(lambda: says("Use as their picture"), "the message's menu", 15)
+    check("Shift+F10 opens the message's actions, with Reply, Copy and Select text",
+          all(says(n) for n in ("Reply", "Copy", "Select text")))
+    shot("windows-8b-message-menu")
     act("invoke", "Use as their picture")
-    until(lambda: says("Clear picture"), "the picture set", 30)
-    check("a picture in the conversation becomes theirs", True)
+    until(lambda: says("Remove picture"), "the picture set", 30)
+    check("a picture in the conversation becomes theirs, from its menu", True)
     time.sleep(1)
     shot("windows-8-picture")
-    # Where an initial stands without one, the picture: strong colour there.
+    # Where their colour and initial stood, the picture: another colour there.
     face = pixel(OUT / "windows-8-picture.png", "Sam")
-    check(f"and it shows where their initial was ({face})", face is not None and max(face) - min(face) > 60)
-    act("invoke", "Clear picture")
-    until(lambda: not says("Clear picture"), "the picture cleared", 20)
-    check("Clear picture takes it away", True)
+    check(f"and it shows where their initial was ({initial} -> {face})",
+          face is not None and initial is not None and sum(abs(a - b) for a, b in zip(face, initial)) > 60)
+    act("invoke", "Remove picture")
+    until(lambda: not says("Remove picture"), "the picture cleared", 20)
+    check("Remove picture takes it away", True)
+
+
+def text_size(sam, them):
+    """The conversation's own text size from the keyboard: Ctrl+plus a stop
+    larger, with the pill that says so, and Ctrl+0 back; Settings,
+    Conversations says the same."""
+    sam.cli("say", them, "how big is this")
+    click_on("ListItem", "Sam")
+    until(lambda: says("how big is this"), "the conversation", 20)
+    click_on("Edit", "Your message")
+
+    def tall():
+        rows = [b for k, n, v, b in screen(boxes=True) if k == "DataItem" and message_line(n) == "how big is this"]
+        return rows[-1][3] if rows else 0
+    before = until(tall, "the message's row", 10)
+    keys("KEY_LEFTCTRL", "KEY_EQUAL")
+    until(lambda: says("Text size 115%"), "the text size pill", 10)
+    time.sleep(1)
+    after = tall()
+    shot("windows-text-size-115")
+    check(f"Ctrl+plus makes the conversation's text a stop larger, and says so ({before} -> {after})", after > before)
+    keys("KEY_LEFTCTRL", "KEY_0")
+    until(lambda: says("Text size 100%"), "back to 100%", 10)
+    time.sleep(1)
+    check(f"Ctrl+0 puts it back ({tall()})", abs(tall() - before) <= 2)
+    settings_part("Conversations", "Text size in conversations")
+    check("Settings, Conversations has its slider at 100%", bool(says("100%")))
+    click_on("ListItem", "Chats")
 
 
 def pixel(picture, name):
@@ -355,14 +436,14 @@ def notifications(sam, them):
     missed = lambda: [x for x in toasts() if x[0] == "missed"]
     call_at_sams = lambda: (sam.ask({"cmd": "call"}).get("call") or {}).get("state")
 
-    click_on("ListItem", "Your devices")
+    click_on("ListItem", "Files")
     time.sleep(1)
     sam.cli("say", them, "Is the map in the car?")
     until(lambda: messages(), "a first notification", 40)
     shot("windows-9-toast")
     click_on("ListItem", "Sam")
     until(lambda: not messages(), "it gone", 20)
-    click_on("ListItem", "Your devices")
+    click_on("ListItem", "Files")
     time.sleep(1)
     sam.cli("say", them, "Are you coming tonight?")
     up = until(lambda: [x for x in messages() if "Are you coming tonight?" in x[2]], "the message's notification", 40)
@@ -379,7 +460,7 @@ def notifications(sam, them):
     until(lambda: not messages(), "the notification gone", 20)
     check("opening the conversation takes its notification away", True)
 
-    click_on("ListItem", "Your devices")
+    click_on("ListItem", "Files")
     time.sleep(1)
     sam.ask({"cmd": "call-start", "who": them})
     ring = until(calls, "the ring", 30)
@@ -535,7 +616,7 @@ def succession(sam, root):
         # which groups to share it with names Choir too.
         click_on("ListItem", "Choir")
         until(lambda: says("ute was here"), "Choir open", 60)
-        act("invoke", "Members")
+        act("invoke", "Details")
         press("Take Ute out of the group", 30)
         until(lambda: says("Take Ute out of Choir?"), "the dialog", 15)
         shot("windows-succession-1-take-out")
@@ -596,7 +677,7 @@ def succession(sam, root):
 
 
 def guardians(sam, sam_words, root):
-    """Guardians on Your devices, from what the service says (D77-D80): the
+    """Guardians in Settings, Recovery, from what the service says (D77-D80): the
     page with none; asking Sam in the window; Sam asks the window's person,
     who accepts there; Sam names them, and People you guard shows him, with
     his recovery invitation as text and QR code. A new device of Sam's on
@@ -608,9 +689,9 @@ def guardians(sam, sam_words, root):
     window, which asks whom it is for. Tess names the window's person, then changes
     her guardians: the window says she named them in a change, and after the
     wait Confirm the change…, after the warning."""
-    click_on("ListItem", "Your devices")
+    settings_part("Recovery")
     shown("Ask a few of them, and once they accept")
-    check("Your devices says what guardians are, with Ask and Choose",
+    check("Settings, Recovery says what guardians are, with Ask and Choose",
           bool(says("Ask someone to be a guardian…")) and bool(says("Choose guardians…")))
     # What Sam calls the window's person (Ute, from the groups part, is not them).
     me = next(c["name"] for c in sam.ask({"cmd": "contacts"})["contacts"] if c["name"].lower() != "ute")
@@ -650,16 +731,13 @@ def guardians(sam, sam_words, root):
 
     # Sam's new device, on this machine, beside his guardian: its invitation,
     # made before it knows whom it recovers, is taken up in the window
-    # under Add someone, which asks whom it is for. (The VM can reach this
+    # under Use an invitation, which asks whom it is for. (The VM can reach this
     # machine; QEMU's network lets nothing reach the VM.)
     new = Person(root, "SamNew")
     try:
         new.ask({"cmd": "recover-start"})
         invitation = new.ask({"cmd": "recover-invite", "at": f"10.0.2.2:{inside_port(new)}"})["code"]
-        act("invoke", "Add someone")
-        until(lambda: says("Use an invitation"), "add someone", 15)
-        act("set", "The invitation they sent you", invitation)
-        act("invoke", "Connect")
+        use_invitation(invitation)
         until(lambda: says("Whom is this for?"), "the window asks whom it is for", 60)
         shot("windows-guardians-4-whom")
         act("invoke", "Sam")
@@ -668,7 +746,7 @@ def guardians(sam, sam_words, root):
         check("a new device's invitation, taken up in the window, asks whom it is for, and is Sam's", True)
         fp = until(lambda: (lambda v: v.get("asked") and v.get("fingerprint"))(new.ask({"cmd": "recover"})),
                    "the window's device proposes it", 60)
-        click_on("ListItem", "Your devices")
+        settings_part("Recovery")
         shown(fp, 90)
         check("a recovery of Sam shows the five words his new device shows", True)
         shot("windows-guardians-5-recovery")
@@ -713,14 +791,11 @@ def guardians(sam, sam_words, root):
     try:
         words = words_of(tess.cli("init", "--yes", "--name", "Tess").stdout)
         invite = tess.cli("invite", "--address", f"10.0.2.2:{tess.port}", "--name", "Tess").stdout.strip()
-        act("invoke", "Add someone")
-        until(lambda: says("Use an invitation"), "add someone", 15)
-        act("set", "The invitation they sent you", invite)
-        act("invoke", "Connect")
+        use_invitation(invite)
         until(lambda: "connected" in tess.cli("contacts").stdout, "Tess meets them", 60)
         them = tess.ask({"cmd": "contacts"})["contacts"][0]["name"]
         tess.ask({"cmd": "guardians-ask", "who": them})
-        click_on("ListItem", "Your devices")
+        settings_part("Recovery")
         press("Accept guarding Tess", 60)
         until(lambda: (lambda r: r if r.get("ok") else None)(
             tess.ask({"cmd": "guardians-set", "who": [them], "threshold": 1, "delay": 6, "words": words})),
@@ -837,7 +912,7 @@ def recovering(root):
         check(f"then the device she lost, to pair again ({lost})", bool(says(lost)))
         shot("windows-recovering-6-pair-again")
         act("invoke", "Done")
-        until(lambda: says("Add someone"), "the main window", 30)
+        until(lambda: says("New chat"), "the main window", 30)
         until(lambda: says("Bo") and says("Cy"), "her contacts back", 60)
         check("her contacts are back, from what her guardians held", True)
         # Nothing of hers was moved on before the loss: no change is listed
@@ -887,7 +962,7 @@ def restart_window():
     """Cardinal and its service stopped, and the window started again on the same data."""
     ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1")
     ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
-    until(lambda: says("Search people"), "the window again", 60)
+    until(lambda: says("Search chats"), "the window again", 60)
 
 
 def settings(sam, them):
@@ -900,14 +975,14 @@ def settings(sam, them):
     Take out."""
     net = win_ask({"cmd": "network"})
     check(f"the service on Windows says what it can tell of its network ({net})", "known" in net)
-    act("invoke", "Settings")
-    until(lambda: says("This network"), "Settings", 20)
+    settings_part("Network", "This network")
     if not net.get("known"):
         check("where it cannot tell, Settings says so, and offers nothing to mark",
               bool(says("This computer cannot tell which network it is on, so it never asks a router."))
               and toggled("This is my network") is None)
     check("and nothing asks whether this is the person's network", not says("Is this your network?"))
     status = win_ask({"cmd": "status"})
+    settings_part("Conversations", "Text size in conversations")
     check(f"read markers are on unless turned off, as the service says ({status.get('read_markers')})",
           status.get("read_markers") is True and toggled("Let others see when I've read their messages") == "On")
     shot("windows-settings-1")
@@ -926,7 +1001,7 @@ def settings(sam, them):
         check("No is kept by the service as not mine, and the question goes",
               win_ask({"cmd": "network"}).get("mine") is False)
 
-        act("invoke", "Settings")
+        settings_part("Network")
         until(lambda: toggled("This is my network") == "Off", "the network, not mine, in Settings", 20)
         check("Settings says it is not the person's",
               bool(says("The network this computer is on is not yours.")) and bool(says("Its router: 02:00:00:00:00:76")))
@@ -954,6 +1029,7 @@ def settings(sam, them):
         shot("windows-settings-3")
 
         # Read markers off: Sam does not see the window read what he sends.
+        settings_part("Conversations")
         act("invoke", "Let others see when I've read their messages")
         until(lambda: win_ask({"cmd": "status"}).get("read_markers") is False, "read markers off", 20)
         check("read markers turned off, as the service says",
@@ -965,7 +1041,7 @@ def settings(sam, them):
         time.sleep(4)
         last = lambda: sam.ask({"cmd": "messages", "who": them})["messages"][-1]
         check(f"read here, Sam is not told ({last().get('state')})", last().get("state") != "read")
-        act("invoke", "Settings")
+        settings_part("Conversations")
         until(lambda: toggled("Let others see when I've read their messages") == "Off", "Settings again", 20)
         act("invoke", "Let others see when I've read their messages")
         until(lambda: win_ask({"cmd": "status"}).get("read_markers") is True, "read markers on", 20)
@@ -975,8 +1051,13 @@ def settings(sam, them):
         until(lambda: last().get("text") == "And this one?" and last().get("state") == "read", "read at Sam's", 30)
         check("on again, Sam sees it read", True)
 
-        # How Sam is reached, as the service says it.
+        # How Sam is reached, as the service says it: in Details, Connection, and not under his name.
+        details(open_connection=True)
+        shot("windows-settings-3b-connection")
         person = win_ask({"cmd": "conversations"})["conversations"][0]
+        presence = ("Online", "Last seen", "Not connected", "Connecting")
+        check("under his name the header says presence only",
+              any(n.startswith(presence) for k, n, v in screen() if k == "Text") and not says("Trusted"))
         header = "Connected nearby, on this network" if person.get("nearby") and person.get("connected") \
             and not person.get("relayed") else None
         check(f"how Sam is reached is said as the service says it (nearby: {person.get('nearby')})",
@@ -986,13 +1067,12 @@ def settings(sam, them):
         made = win_ask({"cmd": "host", "addresses": ["10.0.2.15:7171"]})
         check(f"this computer is made an always-on device ({made.get('error', 'ok')})", made.get("ok"))
         reach = lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("reach") or {}
-        if toggled("About", "Button") != "On":
-            act("invoke", "About")
-        until(lambda: says("Your always-on devices"), "the always-on part of About Sam", 40)
+        details(open_connection=True)
+        until(lambda: says("Your always-on devices"), "the always-on part of Details, Connection", 40)
         tell = "Tell Sam where your always-on devices are"
         told = lambda r: "On" if (r.get("shared") or r.get("waiting") or r.get("named")) and not r.get("said_no") else "Off"
         until(lambda: toggled(tell) == told(reach()), "the tick as the service says", 30)
-        check(f"About Sam ends with whether he is told where they are ({reach()})", True)
+        check(f"Details, Connection says whether he is told where they are ({reach()})", True)
         named = until(lambda: reach().get("named"), "the always-on device named to Sam", 60)
         until(lambda: says(f"Take {named[0]} out"), "Take out", 20)
         shot("windows-settings-4-about")
@@ -1048,39 +1128,47 @@ def hosting(sam, them):
     check(f"Sam's service offers to host the window's person ({offered.get('devices')})", offered.get("ok"))
     until(lambda: standing(win_ask({"cmd": "hosting"})), "the offer at the VM's service", 60)
     sees = standing(win_ask({"cmd": "hosting"}))[0]["sees"]
-    card = "Sam offers to keep your mail on their always-on devices."
+    card = "Sam offers to keep your messages while you're offline."
+    accept, decline, more = ("Accept Sam's offer to keep your messages", "Decline Sam's offer to keep your messages",
+                             "More info about Sam keeping messages")
     shown(card, 40)
-    check("the conversation shows Sam's offer as a card",
-          all(says(n) for n in ("Accept Sam's offer to keep your mail", "Decline Sam's offer to keep your mail",
-                                "More info about hosting with Sam")))
+    check("the conversation shows Sam's offer as a live card",
+          all(says(n) for n in (accept, decline, more)))
     check("with Accept, Decline and More info on it", True)
-    told = until(lambda: [x for x in hosting_toasts() if any("Sam offers to keep your mail" in l for l in x[2])],
+    told = until(lambda: [x for x in hosting_toasts() if any("Sam offers to keep your messages" in l for l in x[2])],
                  "the offer's notification", 40)
     check(f"and a notification says so ({told[0][2]})", True)
-    check("the window shows Sam's offer above the list too, with what his devices see",
-          bool(says("Sam offers to host you")) and bool(says(sees)))
+    # Only the card and the notification: nothing in the list pane, no banner, nothing of what his devices see.
+    check("no copy of the offer above the list or in a banner, and what his devices see only in More info",
+          not says("Sam offers to host you") and not says(sees)
+          and len([1 for k, n, v in screen() if k == "Button" and n == accept]) == 1)
     shot("windows-hosting-1-card")
-    act("invoke", "More info about hosting with Sam")
-    until(lambda: says("Hosting with Sam"), "More info's window", 15)
-    check("More info shows what his devices see, in the service's words", bool(says(sees)))
-    check("and his device, reachable from outside, giving a mailbox, introductions and relay",
-          bool(says(": reachable from outside; gives a mailbox, introductions and relay.")))
+    act("invoke", more)
+    until(lambda: says("Sam keeping your messages"), "More info's window", 15)
+    act("invoke", "What Sam can see")
+    check("More info shows what his devices see, in the service's words, behind an expander",
+          bool(until(lambda: says(sees), "what he sees", 10)))
+    check("and no answers of its own: only Close",
+          bool(says("Close")) and not [1 for k, n, v in screen() if k == "Button" and n in ("Accept", "Decline")])
+    act("invoke", "Technical details")
+    check("and his device, reachable from outside, giving a mailbox, introductions and relay, under Technical details",
+          bool(until(lambda: says(": reachable from outside; gives a mailbox, introductions and relay."), "the device", 10)))
     shot("windows-hosting-2-more-info")
     act("invoke", "Close")
-    until(lambda: not says("Hosting with Sam"), "More info closed", 15)
-    act("invoke", "Accept Sam's offer to keep your mail")
+    until(lambda: not says("Sam keeping your messages"), "More info closed", 15)
+    act("invoke", accept)
     until(lambda: [h.get("accepted") for h in standing(sam.ask({"cmd": "hosting"}))] == [True],
           "accepted at Sam's", 60)
-    check("Accept on the card: Sam hosts them", True)
-    shown("Sam keeps your mail", 30)
-    check("the card reads that Sam keeps their mail, with no Accept or Decline left",
-          not says("Accept Sam's offer to keep your mail") and not says("Decline Sam's offer to keep your mail"))
-    check("and More info still there", bool(says("More info about hosting with Sam")))
+    check("Accept on the card: Sam keeps their messages", True)
+    line = shown("Sam keeps your messages", 30)
+    check("accepted, the card is a quiet line with its time, with no Accept or Decline left",
+          not says(accept) and not says(decline)
+          and any(re.match(r"Sam keeps your messages, \S", n) for k, n, v in screen() if k == "DataItem"))
+    check("and More info still there, on the line", bool(says(more)))
     shot("windows-hosting-3-accepted")
-    if toggled("About", "Button") != "On":
-        act("invoke", "About")
-    shown("Sam hosts you.", 30)
-    check("About Sam says he hosts them", True)
+    details(open_connection=True)
+    shown("Sam keeps your messages while you're offline.", 30)
+    check("Details says Sam keeps their messages", True)
     check("with his device, reachable from outside, giving a mailbox, introductions and relay",
           bool(says(": reachable from outside; gives a mailbox, introductions and relay.")))
     reach = ("Reachable now", "Looking for them now", "Last seen", "Not reachable now", "Not reached yet")
@@ -1088,26 +1176,27 @@ def hosting(sam, them):
           any(any(n.startswith(r) for r in reach) for _, n, _ in screen()))
     shot("windows-hosting-2-about")
     press("End hosting with Sam")
-    until(lambda: says("Stop being hosted by Sam?"), "End asks first", 15)
-    act("invoke", "End")
+    until(lambda: says("Stop Sam keeping your messages?"), "End asks first", 15)
+    act("invoke", "End hosting")
     until(lambda: not standing(sam.ask({"cmd": "hosting"})) and not standing(win_ask({"cmd": "hosting"})),
           "ended at both", 60)
-    check("End, asked first, ends it for both", True)
-    shown("Hosting ended", 30)
-    check("and the card reads Hosting ended", True)
+    check("End hosting, asked first, ends it for both", True)
+    shown("You ended Sam's keeping your messages", 30)
+    check("and the card's line says who ended it, with its time",
+          any(re.match(r"You ended Sam's keeping your messages, \S", n) for k, n, v in screen() if k == "DataItem"))
 
     mine = win_ask({"cmd": "hosting"})
     if mine.get("devices"):
         here = mine["devices"][0]
-        press("Host Sam")
-        until(lambda: says("Which of your devices host Sam:"), "the offer dialog", 15)
-        check("Host Sam… names this device as one that can host",
+        press("Offer to keep Sam's messages")
+        until(lambda: says("Which of your always-on devices keep Sam's messages:"), "the offer dialog", 15)
+        check("Offer to keep Sam's messages… names this device as one that can",
               bool(says(here["name"])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
         about = ("Reachable from outside. Gives a mailbox, introductions and relay." if here.get("outside")
                  else "Only through its own sessions. Gives introductions and relay.")
         check(f"with how it is reached and what it gives ({about})", bool(says(about)))
         check("and what it sees, in the service's words", bool(says(here["sees"])))
-        act("set", "Envelopes waiting, at most", "120")
+        act("set", "Waiting messages, at most", "120")
         shot("windows-hosting-4-host")
         act("invoke", "Offer")
         # The note says it for a few seconds: read at once, judged once the offer stands.
@@ -1122,10 +1211,10 @@ def hosting(sam, them):
         told = [h for h in standing(win_ask({"cmd": "hosting"})) if h.get("mine")]
         check("and the window says what Sam is told the device sees",
               bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
-        shown("You offered to host Sam", 30)
-        check("and About Sam says it is offered", True)
+        shown("You offered to keep Sam's messages", 30)
+        check("and Details says it is offered", True)
         mail = "mailbox" in (here.get("services") or [])
-        offered_line = "You offered to keep Sam's mail" if mail else "You offered to pass Sam's messages on"
+        offered_line = "You offered to keep Sam's messages" if mail else "You offered to pass Sam's messages on"
         shown(offered_line, 30)
         check(f"and a card in the conversation says so ({offered_line})", True)
         sam.ask({"cmd": "host-end", "who": them})
@@ -1138,11 +1227,16 @@ def hosting(sam, them):
     # Offered again, and declined on the card.
     sam.ask({"cmd": "host-offer", "who": them})
     until(lambda: [h for h in standing(win_ask({"cmd": "hosting"})) if not h.get("mine")], "the second offer", 60)
-    shown("Decline Sam's offer to keep your mail", 40)
-    act("invoke", "Decline Sam's offer to keep your mail")
+    shown(decline, 40)
+    check("offered again: only the newest card is live, the older ones are lines with their times",
+          len([1 for k, n, v in screen() if k == "Button" and n == accept]) == 1
+          and any(n.startswith("You ended Sam's keeping your messages, ") for k, n, v in screen() if k == "DataItem"))
+    shot("windows-hosting-4b-newest-live")
+    act("invoke", decline)
     until(lambda: not [h for h in standing(sam.ask({"cmd": "hosting"})) if h.get("mine")], "declined at Sam's", 60)
     shown("You declined Sam's offer", 30)
-    check("Decline on the card ends the offer, and the card says so", True)
+    check("Decline on the card ends the offer, and the card is a line that says so, with no live card left",
+          not says(accept) and any(n.startswith("You declined Sam's offer, ") for k, n, v in screen() if k == "DataItem"))
     time.sleep(4)
     shot("windows-hosting-5-declined")
 
@@ -1304,8 +1398,8 @@ def clipboard(root):
             m = re.search(r"--at \S*:(\d+)", line)
             if m:
                 port = m.group(1)
-        click_on("ListItem", "Your devices")
-        until(lambda: says("The code shown on the new device"), "Your devices", 15)
+        settings_part("Devices")
+        until(lambda: says("The code shown on the new device"), "Settings, Devices", 15)
         act("set", "The code shown on the new device", code)
         act("set", "Where the new device is", f"10.0.2.2:{port}")
         # The typing side chooses the power: the laptop joins as an admin.
@@ -1332,7 +1426,7 @@ def clipboard(root):
         check("Copy here puts it on this computer's clipboard", True)
 
         uia("setclip", "from Windows")
-        click_on("Edit", "Search people")
+        click_on("Edit", "Search chats")
         keys("KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_C")
         until(lambda: laptop.ask({"cmd": "clip"}).get("text") == "from Windows", "the laptop has it", 20)
         check("Ctrl+Shift+C sends this computer's clipboard to the other devices", True)
@@ -1452,8 +1546,7 @@ def history():
     on this device only."""
     usage = win_ask({"cmd": "space-usage"})["spaces"]
     check(f"the service on Windows counts what each space costs ({len(usage)} spaces)", len(usage) > 0)
-    act("invoke", "Settings")
-    until(lambda: says("Space used on this device"), "Space used on this device", 20)
+    settings_part("Storage", "Space used on this device")
     lines = until(lambda: [n for k, n, v in screen() if re.match(r"Files .+, history .+, log .+$", n)],
                   "the figures", 20)
     check(f"each space says its files, history and log ({len(lines)} of {len(usage)})", len(lines) == len(usage))
@@ -1543,16 +1636,22 @@ def main():
         act("edit", "0", words[asks[0]])
         act("edit", "1", words[asks[1]])
         act("invoke", "Finish")
-        until(lambda: says("Add someone"), "the main window", 30)
+        until(lambda: says("New chat"), "the main window", 30)
         check("setup finishes", True)
 
         sam = Person(root, "Sam")
         sam_words = words_of(sam.cli("init", "--yes", "--name", "Sam").stdout)
         code = sam.cli("invite", "--address", f"10.0.2.2:{sam.port}", "--name", "Sam").stdout.strip()
-        act("invoke", "Add someone")
-        until(lambda: says("Use an invitation"), "add someone", 15)
-        act("set", "The invitation they sent you", code)
-        act("invoke", "Connect")
+        # No chats yet: the empty list says so, with Invite someone.
+        check("with no chats, the list says so and offers Invite someone",
+              bool(says("No chats yet")) and bool(says("Invite someone")))
+        shot("windows-2b-empty")
+        # A bad invitation: said under the field, which keeps what was pasted.
+        use_invitation("this is not an invitation")
+        until(lambda: says("This isn't a Cardinal invitation. Ask them to send it again."), "the error, inline", 30)
+        check("a bad invitation says so under the field, and the field keeps it",
+              [v for k, n, v in screen() if k == "Edit" and n == "The invitation they sent you"] == ["this is not an invitation"])
+        use_invitation(code)
         until(lambda: "connected" in sam.cli("contacts").stdout, "Sam's service sees the window's", 60)
         check("an invitation pasted in the window connects", "trusted" in sam.cli("contacts").stdout)
         them = sam.cli("contacts").stdout.split()[0]
@@ -1560,7 +1659,7 @@ def main():
         sam.cli("say", them, "Hello from the other machine")
         until(lambda: says("Hello from the other machine"), "the message in the list", 30)
         check("a message arrives in the window", True)
-        act("invoke", "Sam, 1 new: Hello from the other machine")
+        act("invoke", "Sam, 1 unread: Hello from the other machine")
         until(lambda: says("Your message"), "the conversation", 15)
         act("set", "Your message", "Hello from Windows")
         act("invoke", "Send")
@@ -1580,6 +1679,7 @@ def main():
         if not only:
             writing(sam, them)
             names(sam, them, root)
+            text_size(sam, them)
             notifications(sam, them)
             closed(sam, them)
             send_to(sam)
