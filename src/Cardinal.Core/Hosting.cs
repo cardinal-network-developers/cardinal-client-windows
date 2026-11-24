@@ -305,8 +305,27 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
         : WhyNot.Length > 0 ? WhyNot : "None of your devices can keep messages for anyone now.";
 
     /// <summary>Under the list in Settings: which devices can host now, or why none can.</summary>
-    public string CanLine => Devices.Count > 0
-        ? $"{Guardians.AndList(Devices.Select(d => d.Name).ToList())} can keep messages for someone now." : Cannot;
+    public string CanLine => CanLineFor(null);
+
+    /// <summary>
+    /// The same, with this device said as "This device", first, and the
+    /// others by their names: "This device and Den can keep messages for others."
+    /// </summary>
+    public string CanLineFor(string? here)
+    {
+        if (Devices.Count == 0)
+        {
+            return Cannot;
+        }
+        var names = Devices.Select(d => d.Name).ToList();
+        if (here != null && names.Remove(here))
+        {
+            names.Insert(0, ThisDevice);
+        }
+        return $"{Guardians.AndList(names)} can keep messages for others.";
+    }
+
+    public const string ThisDevice = "This device";
 }
 
 /// <summary>Whether a contact can be reached now, as `contact-status` says (D86), the same words as every other client.</summary>

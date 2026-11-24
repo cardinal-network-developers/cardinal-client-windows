@@ -356,7 +356,7 @@ public class WordsTest
         Assert.Equal("No copies of your files have been checked yet", Words.Copies(JsonNode.Parse("{}")!));
 
         // The power a device being added joins at, said on it before it signs.
-        Assert.Equal("This device will join as an admin: it can add and remove your other devices.",
+        Assert.Equal("This device will be able to manage your other devices: add and remove them.",
             Words.JoinsAs(JsonNode.Parse("\"admin\"")));
         Assert.Equal("This device will join as one of your devices. It will not manage your others.",
             Words.JoinsAs(JsonNode.Parse("\"device\"")));

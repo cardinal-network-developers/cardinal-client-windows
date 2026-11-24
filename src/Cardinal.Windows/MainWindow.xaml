@@ -54,6 +54,26 @@
             </DataTemplate>
             <!-- glossary:technical-end -->
 
+            <!-- What one space costs on this device, in Settings › Storage, with Empty now. -->
+            <DataTemplate x:Key="UsageCard">
+                <Border Style="{StaticResource Card}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="{x:Static core:HistoryCost.EmptyOne}" Click="OnEmptySpace"
+                                MinWidth="90" Margin="8,0,0,0" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Name, StringFormat=Empty the history of {0} now}" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}"
+                                       AutomationProperties.Name="{Binding Line}" />
+                            <TextBlock Text="{Binding Keeps}" Style="{StaticResource Caption}"
+                                       Visibility="{Binding Keeps, Converter={StaticResource ShownIfAny}}" />
+                            <TextBlock Text="{Binding Holds}" Style="{StaticResource Caption}"
+                                       Visibility="{Binding Holds, Converter={StaticResource ShownIfAny}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </DataTemplate>
+
             <!-- One rail item: its icon over its label; the label goes when the rail is narrow. -->
             <DataTemplate x:Key="RailItem">
                 <StackPanel Margin="0,6" HorizontalAlignment="Center">
@@ -728,12 +748,16 @@
                                                 Click="OnAddDevice" Margin="8,0,0,0" MinWidth="80" />
                                         <TextBox x:Name="DeviceCode" AutomationProperties.Name="The code shown on the new device" />
                                     </DockPanel>
-                                    <TextBlock Text="Where it is, if this one cannot find it (it says, under its code)"
-                                               Style="{StaticResource Caption}" Margin="0,8,0,4" />
-                                    <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
                                     <CheckBox x:Name="DeviceAdmin" Content="{x:Static core:Words.JoinAsAdmin}" Margin="0,10,0,0"
                                               AutomationProperties.Name="{x:Static core:Words.JoinAsAdmin}" />
                                     <TextBlock Text="{x:Static core:Words.JoinAsAdminWhy}" Style="{StaticResource Caption}" Margin="28,2,0,0" />
+                                    <!-- Where it is, only for when it cannot be found: under Advanced, as on Invite someone. -->
+                                    <Expander x:Name="DeviceAdvanced" Header="Advanced" Margin="0,10,0,0" HorizontalAlignment="Stretch">
+                                        <StackPanel Margin="0,8,0,0">
+                                            <TextBlock Text="{x:Static core:Words.DeviceAtWhy}" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                                            <TextBox x:Name="DeviceAt" AutomationProperties.Name="Where the new device is" />
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -925,28 +949,15 @@
                                        Visibility="{Binding CountsHistory, Converter={StaticResource ShownIfNone}}" />
                             <StackPanel Visibility="{Binding CountsHistory, Converter={StaticResource ShownIfAny}}">
                                 <TextBlock Text="Space used on this device" Style="{StaticResource Heading}" Margin="0,0,0,8" />
-                                <local:PlainItems ItemsSource="{Binding SpaceUsages}" Focusable="False">
-                                    <local:PlainItems.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource Card}">
-                                                <DockPanel>
-                                                    <Button DockPanel.Dock="Right" Content="{x:Static core:HistoryCost.EmptyOne}" Click="OnEmptySpace"
-                                                            MinWidth="90" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                            AutomationProperties.Name="{Binding Name, StringFormat=Empty the history of {0} now}" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}"
-                                                                   AutomationProperties.Name="{Binding Line}" />
-                                                        <TextBlock Text="{Binding Keeps}" Style="{StaticResource Caption}"
-                                                                   Visibility="{Binding Keeps, Converter={StaticResource ShownIfAny}}" />
-                                                        <TextBlock Text="{Binding Holds}" Style="{StaticResource Caption}"
-                                                                   Visibility="{Binding Holds, Converter={StaticResource ShownIfAny}}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </local:PlainItems.ItemTemplate>
-                                </local:PlainItems>
+                                <!-- Each chat by the name this person sees; the rest under Technical details. -->
+                                <local:PlainItems ItemsSource="{Binding ChatUsages}" Focusable="False" ItemTemplate="{StaticResource UsageCard}" />
+                                <TextBlock Text="{x:Static core:HistoryCost.NoChats}" Style="{StaticResource Dim}" Margin="0,0,0,8"
+                                           Visibility="{Binding ChatUsages.Count, Converter={StaticResource ShownIfNone}}" />
+                                <Expander Header="Technical details" Margin="0,4,0,4" HorizontalAlignment="Stretch"
+                                          Visibility="{Binding OtherUsages.Count, Converter={StaticResource ShownIfAny}}">
+                                    <local:PlainItems ItemsSource="{Binding OtherUsages}" Focusable="False" ItemTemplate="{StaticResource UsageCard}"
+                                                      Margin="0,8,0,0" />
+                                </Expander>
                                 <TextBlock Text="{x:Static core:HistoryCost.Why}" Style="{StaticResource Caption}" Margin="0,4,0,12" />
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>

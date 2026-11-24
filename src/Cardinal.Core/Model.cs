@@ -120,7 +120,7 @@ public sealed record Person(
     public bool CanClearName => Own;
 
     // glossary:technical-begin (Details › Connection)
-    public string Standing => Trusted ? "Trusted" : "Through always-on devices only";
+    public string Standing => Trusted ? "Directly" : "Through always-on devices only";
 
     /// <summary>How this device is in touch with them right now.</summary>
     public string Connection => (Connected, Relayed, Nearby) switch
@@ -1163,12 +1163,15 @@ public static class Words
     public const string JoinAsAdmin = "Let it manage your other devices";
 
     public const string JoinAsAdminWhy =
-        "An admin can add and remove your devices, as this one can. Leave it off for a device that only uses Cardinal.";
+        "Then it can add and remove your devices, as this one can. Leave it off for a device other people use too.";
+
+    /// <summary>Under Advanced, beside Add a device: where it is, for when this one cannot find it.</summary>
+    public const string DeviceAtWhy = "Where it is, if it can't be found. The new device shows this under its code.";
 
     /// <summary>On a device being added, once the other has its code: the power it will join at.</summary>
     public static string JoinsAs(JsonNode? power) => Guardians.StrOrNull(power) switch
     {
-        "admin" => "This device will join as an admin: it can add and remove your other devices.",
+        "admin" => "This device will be able to manage your other devices: add and remove them.",
         "device" => "This device will join as one of your devices. It will not manage your others.",
         _ => "",
     };

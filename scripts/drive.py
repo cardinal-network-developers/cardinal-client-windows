@@ -1442,6 +1442,8 @@ def clipboard(root):
         settings_part("Devices")
         until(lambda: says("The code shown on the new device"), "Settings, Devices", 15)
         act("set", "The code shown on the new device", code)
+        act("invoke", "Advanced")
+        until(lambda: says("Where the new device is"), "where it is, under Advanced", 10)
         act("set", "Where the new device is", f"10.0.2.2:{port}")
         # The typing side chooses the power: the laptop joins as an admin.
         act("invoke", "Let it manage your other devices")
@@ -1588,6 +1590,14 @@ def history():
     usage = win_ask({"cmd": "space-usage"})["spaces"]
     check(f"the service on Windows counts what each space costs ({len(usage)} spaces)", len(usage) > 0)
     settings_part("Storage", "Space used on this device")
+    # Each chat by its name; the service's own spaces (the account, files) only under Technical details.
+    chats = {c.get("name") for c in win_ask({"cmd": "conversations"}).get("conversations", [])}
+    inner = [u for u in usage if u.get("name") not in chats]
+    check(f"Storage says no space by the service's own word ({[u.get('name') for u in inner]})",
+          not [1 for k, n, v in screen() if n in ("account", "files")])
+    if inner:
+        act("invoke", "Technical details")
+    shot("windows-history-0")
     lines = until(lambda: [n for k, n, v in screen() if re.match(r"Files .+, history .+, log .+$", n)],
                   "the figures", 20)
     check(f"each space says its files, history and log ({len(lines)} of {len(usage)})", len(lines) == len(usage))
@@ -1609,9 +1619,10 @@ def history():
     act("set", "Days to keep history for", "30")
     act("invoke", "Keep history for these days")
     until(lambda: keep() == "30 days", "30 days again", 20)
-    # One space's own period, in place of the device's (`keep-old` `space`, node a935a2c).
-    one = usage[0]
-    one_name = one.get("name") or "A space"
+    # One chat's own period, in place of the device's (`keep-old` `space`, node a935a2c).
+    one = next((u for u in usage if u.get("name") in chats), None)
+    check(f"a chat is in Storage by its name ({one and one.get('name')})", one is not None)
+    one_name = one.get("name")
     days = lambda: {u["space"]: u.get("history_days") for u in win_ask({"cmd": "space-usage"})["spaces"]}
     act("invoke", f"Keep history for {one_name}")
     act("set", "Days to keep history for", "5")
@@ -1622,7 +1633,7 @@ def history():
     others = [d for s, d in days().items() if s != one["space"] and d is not None]
     check(f"one space keeps its own period ({one_name}, 5 days); the device's stays 30 days ({others})",
           keep() == "30 days" and all(d == 30 for d in others))
-    act("invoke", "Keep history for every space")
+    act("invoke", "Keep history for everything")
     shot("windows-history-1")
     act("invoke", "Empty now, on this device")
     until(lambda: says("Empty all history on this device now? It cannot be undone."), "asked first", 20)
@@ -1637,7 +1648,7 @@ def history():
     done = until(lambda: [n for k, n, v in screen() if "on this device." in n and n.startswith(("Dropped", "Nothing"))],
                  "what it emptied", 60)
     check(f"Yes empties it here, and says what it dropped ({done[0]})", True)
-    name = usage[0].get("name") or "A space"
+    name = one_name
     act("invoke", f"Empty the history of {name} now")
     until(lambda: says(f"Empty the history of {name} on this device now?"), "one space asked", 20)
     act("invoke", "Yes, empty it")

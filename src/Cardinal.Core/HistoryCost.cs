@@ -12,9 +12,22 @@ public sealed record SpaceUsage(string Space, string Name, long Live, long Histo
 {
     public static SpaceUsage From(JsonNode? u) => new(
         Str(u?["space"]),
-        StrOrNull(u?["name"]) is { Length: > 0 } n ? n : "A space",
+        Friendly(StrOrNull(u?["name"])),
         Long(u?["live_bytes"]), Long(u?["history_bytes"]), Long(u?["log_bytes"]),
         True(u?["full"]), Str(u?["retention"]), Maybe(u?["history_days"]));
+
+    /// <summary>
+    /// The service's name of a space, as a person reads it: a chat's is the
+    /// name they see; the service's own words for this person's account and
+    /// files ("account", "files") are said plainly.
+    /// </summary>
+    public static string Friendly(string? name) => name switch
+    {
+        null or "" => "A space",
+        "account" => "Your contacts and settings",
+        "files" => "Your files",
+        _ => name,
+    };
 
     /// <summary>"Files 12 MB, history 3 MB, log 40 KB".</summary>
     public string Line => $"Files {Words.Size(Live)}, history {Words.Size(History)}, log {Words.Size(Log)}";
@@ -49,11 +62,25 @@ public static class HistoryCost
 
     public const string Why =
         "Old versions of files, and what was deleted, stay for a while so that they can be restored. After that " +
-        "they are dropped from this device. One space can keep its own period, so that files go after 30 days and " +
-        "conversations stay; every other space keeps this device's.";
+        "they are dropped from this device. A chat can keep its own period; everything else keeps this device's.";
 
-    /// <summary>What the period is set for: this device's, for every space not set otherwise.</summary>
-    public const string EverySpace = "Every space";
+    /// <summary>What the period is set for: this device's, for everything not set otherwise.</summary>
+    public const string EverySpace = "Everything";
+
+    /// <summary>Storage, where no chat keeps anything here yet.</summary>
+    public const string NoChats = "No chat keeps anything on this device yet.";
+
+    /// <summary>
+    /// What each chat costs, by the name this person sees, and the rest
+    /// (their contacts and settings, files, and anything not a chat) for
+    /// Technical details.
+    /// </summary>
+    public static (List<SpaceUsage> Chats, List<SpaceUsage> Others) ByChat(IEnumerable<SpaceUsage> all, IEnumerable<string> chats)
+    {
+        var names = chats.ToHashSet();
+        var list = all.ToList();
+        return (list.Where(u => names.Contains(u.Name)).ToList(), list.Where(u => !names.Contains(u.Name)).ToList());
+    }
 
     public const string EmptyHow =
         "Empty now drops every old version this device keeps, at once. It cannot be undone. Your other devices and " +

@@ -140,6 +140,9 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>What each space costs on this device, on the Settings page (D85).</summary>
     public ObservableCollection<SpaceUsage> SpaceUsages { get; } = [];
+    /// <summary>Storage: what each chat costs, by its name, and the rest, for Technical details.</summary>
+    public ObservableCollection<SpaceUsage> ChatUsages { get; } = [];
+    public ObservableCollection<SpaceUsage> OtherUsages { get; } = [];
 
     /// <summary>How long this device keeps history, in the service's words (`old` `keep`).</summary>
     public string KeepsHistory { get => keepsHistory; private set => Set(ref keepsHistory, value); }
@@ -999,10 +1002,20 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             CountsHistory = false;
             SpaceUsages.Clear();
+            ChatUsages.Clear();
+            OtherUsages.Clear();
             return;
         }
         CountsHistory = true;
         Replace(SpaceUsages, HistoryCost.All(pages));
+        List<string> talks;
+        lock (Talks)
+        {
+            talks = Talks.Select(t => t.Name).ToList();
+        }
+        var (chats, rest) = HistoryCost.ByChat(SpaceUsages, talks);
+        Replace(ChatUsages, chats);
+        Replace(OtherUsages, rest);
     }
 
     /// <summary>
@@ -1499,7 +1512,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         ShowsHostingList = list != null;
         Replace(Hostings, list?.All ?? []);
         HostingNone = list is { All.Count: 0 } ? Hosting.NoneHosted : "";
-        HostingCanLine = list?.CanLine ?? "";
+        HostingCanLine = list?.CanLineFor(Devices.FirstOrDefault(d => d.This)?.Name) ?? "";
         if (list == null || Current is not Person p)
         {
             ShowsHosting = false;

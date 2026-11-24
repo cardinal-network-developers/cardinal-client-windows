@@ -29,7 +29,7 @@ public class HostingTest
             """;
         var list = ListOf(said);
         Assert.Equal("", list.Cannot);
-        Assert.Equal("Saint Joseph can keep messages for someone now.", list.CanLine);
+        Assert.Equal("Saint Joseph can keep messages for others.", list.CanLine);
         // One that ended is not listed.
         Assert.Equal(2, list.All.Count);
         var g = list.Hosts("aa")!;
@@ -80,7 +80,7 @@ public class HostingTest
         Assert.StartsWith("None of your devices", ListOf("{}").Cannot);
         Assert.Equal("Offer to keep Grandma's messages…", Hosting.HostButton("Grandma"));
         Assert.Equal("Grandma's trusted contacts will learn where these devices are.", Hosting.Tells("Grandma"));
-        Assert.Equal("Den and Hall can keep messages for someone now.",
+        Assert.Equal("Den and Hall can keep messages for others.",
             ListOf("""{"can": ["Den", "Hall"], "devices": [{"name": "Den"}, {"name": "Hall"}]}""").CanLine);
         // Greyed only where no device can give anything: `can` alone does not count.
         Assert.Equal("None.", ListOf("""{"can": ["Den"], "devices": [], "why_not": "None."}""").Cannot);
@@ -99,7 +99,9 @@ public class HostingTest
                "serving": [{"name": "Den", "outside": false, "sees": "{{noMail}}", "services": ["rendezvous", "relay"]}]}]}
             """);
         Assert.Equal("", list.Cannot);
-        Assert.Equal("Saint Joseph and Den can keep messages for someone now.", list.CanLine);
+        Assert.Equal("Saint Joseph and Den can keep messages for others.", list.CanLine);
+        // This device by no name of its own, first.
+        Assert.Equal("This device and Saint Joseph can keep messages for others.", list.CanLineFor("Den"));
         var (outside, den) = (list.Devices[0], list.Devices[1]);
         Assert.Equal("Reachable from outside", outside.ReachLine);
         Assert.Equal("Reachable from outside. Gives a mailbox, introductions and relay.", outside.About);

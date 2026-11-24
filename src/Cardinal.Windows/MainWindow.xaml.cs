@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         model.VideoHere = Vpx.Available;
         DataContext = model;
         SetUpShell();
-        model.SpaceUsages.CollectionChanged += (_, _) => ShowKeepFor();
+        model.ChatUsages.CollectionChanged += (_, _) => ShowKeepFor();
         ShowKeepFor();
         // Their picture's room grows with the window, so the shape it says changes with it.
         ((FrameworkElement)CallPage.Parent).SizeChanged += (_, e) => SizeVideoRoom(e.NewSize);
@@ -1082,13 +1082,13 @@ public partial class MainWindow : Window
     private string? keepFor;
 
     /// <summary>The space chosen, as the service last counted it; null for every space, or one gone.</summary>
-    private SpaceUsage? KeptFor() => model.SpaceUsages.FirstOrDefault(u => u.Space == keepFor);
+    private SpaceUsage? KeptFor() => model.ChatUsages.FirstOrDefault(u => u.Space == keepFor);
 
-    /// <summary>"For: Every space, Files, Conversations", one chosen, as the spaces come and go.</summary>
+    /// <summary>"For: Everything, Sam, Family", one chosen, as the chats come and go.</summary>
     private void ShowKeepFor()
     {
         var shown = KeepFor.Children.OfType<RadioButton>().Select(r => r.Tag as string ?? "").ToList();
-        var now = model.SpaceUsages.Select(u => u.Space).Prepend("").ToList();
+        var now = model.ChatUsages.Select(u => u.Space).Prepend("").ToList();
         if (KeptFor() == null)
         {
             keepFor = null;
@@ -1097,10 +1097,10 @@ public partial class MainWindow : Window
         {
             KeepFor.Children.Clear();
             KeepFor.Children.Add(new TextBlock { Text = "For", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) });
-            foreach (var (space, name) in model.SpaceUsages.Select(u => (u.Space, u.Name)).Prepend(("", HistoryCost.EverySpace)))
+            foreach (var (space, name) in model.ChatUsages.Select(u => (u.Space, u.Name)).Prepend(("", HistoryCost.EverySpace)))
             {
                 var r = new RadioButton { Content = name, Tag = space, GroupName = "KeepFor", Margin = new Thickness(0, 0, 14, 6) };
-                AutomationProperties.SetName(r, space.Length == 0 ? "Keep history for every space" : $"Keep history for {name}");
+                AutomationProperties.SetName(r, space.Length == 0 ? "Keep history for everything" : $"Keep history for {name}");
                 r.Checked += (_, _) => keepFor = space.Length == 0 ? null : space;
                 KeepFor.Children.Add(r);
             }
