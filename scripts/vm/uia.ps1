@@ -4,6 +4,7 @@
 #                                (a check box's value is On or Off)
 #   uia.ps1 invoke <name>        press the button (or select the item, or open the expander) of that name
 #   uia.ps1 focused              what has the keyboard: type|name|x,y,w,h
+#   uia.ps1 tree                 every element, named or not, as a screen reader's tree
 #   uia.ps1 set <name> <text>    put text in the field of that name
 #   uia.ps1 focus <name>         give that element the keyboard
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
@@ -29,6 +30,30 @@ if ($Cmd -eq "focused") {
   if ($r.IsEmpty) { $r = New-Object System.Windows.Rect(0, 0, 0, 0) }
   $line = "{0}|{1}|{2},{3},{4},{5}" -f $c.ControlType.ProgrammaticName.Replace("ControlType.", ""), ($c.Name -replace "`r?`n", "\n"), [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height
   Set-Content -Path $out -Value @("OK", $line) -Encoding utf8
+  return
+}
+if ($Cmd -eq "tree") {
+  # Every element of Cardinal's windows, named or not, as a screen reader's tree: depth, type, name, id, class, focusable, help text.
+  try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $A = [System.Windows.Automation.AutomationElement]
+    $proc = Get-Process Cardinal -ErrorAction Stop | Select-Object -First 1
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $proc.Id)
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    $lines = New-Object System.Collections.ArrayList
+    function Walk($e, $d) {
+      $c = $e.Current
+      if (-not $c.IsOffscreen) {
+        $r = $c.BoundingRectangle
+        if ($r.IsEmpty) { $r = New-Object System.Windows.Rect(0, 0, 0, 0) }
+        $null = $lines.Add(("{0}{1}|{2}|{3}|{4}|focusable={5}|help={6}|{7},{8},{9},{10}" -f ("  " * $d), $c.ControlType.ProgrammaticName.Replace("ControlType.", ""), ($c.Name -replace "`r?`n", "\n"), $c.AutomationId, $c.ClassName, $c.IsKeyboardFocusable, $c.HelpText, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height))
+      }
+      $ch = $walker.GetFirstChild($e)
+      while ($ch) { Walk $ch ($d + 1); $ch = $walker.GetNextSibling($ch) }
+    }
+    foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) { Walk $w 0 }
+    Set-Content -Path $out -Value (@("OK") + $lines) -Encoding utf8
+  } catch { Set-Content -Path $out -Value ("ERROR " + $_.Exception.Message) -Encoding utf8 }
   return
 }
 if ($Cmd -eq "desktop") {

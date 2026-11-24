@@ -647,7 +647,7 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal("Garden", garden.Name);
         Assert.Equal("3 people", garden.Header);
         Assert.Equal("Call everyone", carol.CallButton);
-        Assert.Equal("Members", carol.SideButton);
+        Assert.Equal("Details", carol.SideButton);
         Assert.Contains(carol.Talks, t => t is Group { Name: "Garden" });
 
         // Each is offered it above everything, and joins.

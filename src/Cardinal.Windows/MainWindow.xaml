@@ -1361,7 +1361,7 @@
                                          AutomationProperties.Name="Name you see" />
                             </DockPanel>
                             <TextBlock Text="{Binding Current.TheirNameLine, FallbackValue={x:Null}}" Style="{StaticResource Caption}"
-                                       Margin="0,0,0,4" AutomationProperties.Name="{Binding Current.TheirNameLine, FallbackValue={x:Null}}"
+                                       Margin="0,0,0,4" AutomationProperties.Name="{Binding Current.TheirNameLine, FallbackValue=''}"
                                        Visibility="{Binding Current.TheirNameLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
                             <Button Content="Use their own name" Click="OnClearName" HorizontalAlignment="Left" Style="{StaticResource Subtle}"
                                     ToolTip="Call them by the name they gave themselves" Margin="-8,0,0,4"

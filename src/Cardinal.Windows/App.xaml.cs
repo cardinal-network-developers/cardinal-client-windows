@@ -20,6 +20,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // What stopped the window is kept, for whoever looks at its log.
+        DispatcherUnhandledException += (_, x) => Log.Write($"window stopped: {x.Exception}");
         // Files given (from Send to) are to be shared.
         var files = e.Args.Where(a => !a.StartsWith("--", StringComparison.Ordinal))
             .Where(a => File.Exists(a) || Directory.Exists(a))

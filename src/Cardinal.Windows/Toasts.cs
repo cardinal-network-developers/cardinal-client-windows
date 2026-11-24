@@ -108,7 +108,7 @@ public sealed class Toasts : IToasts
 
     public void Ringing(Ring ring)
     {
-        new ToastContentBuilder()
+        var content = new ToastContentBuilder()
             .SetToastScenario(ToastScenario.IncomingCall)
             .AddArgument("open", ring.Conversation)
             .AddText(Notify.RingingLine(ring.Name))
@@ -116,12 +116,23 @@ public sealed class Toasts : IToasts
             .AddAudio(new Uri("ms-winsoundevent:Notification.Looping.Call"), loop: true)
             .AddButton(new ToastButton().SetContent("Answer").AddArgument("answer", ring.Id))
             .AddButton(new ToastButton().SetContent("Decline").AddArgument("decline", ring.Id)
-                .SetBackgroundActivation())
-            .Show(t =>
+                .SetBackgroundActivation());
+        // Answer emphasised, in green, and Decline in red: the toast's own
+        // button styles, which the builder here cannot set.
+        var xml = content.GetXml();
+        if (xml.DocumentElement is { } toast)
+        {
+            toast.SetAttribute("useButtonStyle", "true");
+            foreach (var action in xml.GetElementsByTagName("action"))
             {
-                t.Tag = RingTag;
-                t.Group = CallsGroup;
-            });
+                if (action is global::Windows.Data.Xml.Dom.XmlElement a)
+                {
+                    a.SetAttribute("hint-buttonStyle", a.GetAttribute("content") == "Answer" ? "Success" : "Critical");
+                }
+            }
+        }
+        ToastNotificationManagerCompat.CreateToastNotifier().Show(
+            new global::Windows.UI.Notifications.ToastNotification(xml) { Tag = RingTag, Group = CallsGroup });
     }
 
     public void StopRinging()

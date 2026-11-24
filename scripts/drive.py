@@ -187,7 +187,8 @@ def details(open_connection=False):
 
 def message_line(name):
     """A message's line as a screen reader hears it: "Sam, 10:42: line 3." gives "line 3"."""
-    m = re.match(r"^[^:]+: (.*?)\.(?: (?:Sent|Read|Waiting for .*)\.)?$", name, re.S)
+    # The first ": " ends who and when (a clock's own colon has no space after it).
+    m = re.match(r"^.*?: (.*?)\.(?: (?:Sent|Read|Waiting for .*)\.)?$", name, re.S)
     return m and m[1]
 
 
@@ -279,7 +280,7 @@ def writing(sam, them):
     time.sleep(1.5)
     s = screen()
     check("sending shows the end, with what came while reading",
-          any(re.match(r"You(, [^:]+)?: a", n) for _, n, _ in s) and any(message_line(n) == "line 31" for _, n, _ in s))
+          any(re.match(r"You(, .+?)?: a", n) for _, n, _ in s) and any(message_line(n) == "line 31" for _, n, _ in s))
     shot("windows-6-sent")
 
 

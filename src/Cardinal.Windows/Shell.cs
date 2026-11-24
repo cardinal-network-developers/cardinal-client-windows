@@ -170,7 +170,7 @@ public partial class MainWindow
                 Announce(NoteText);
                 break;
         }
-        NobodyLine = model.Talks.Count == 0 ? "No chats yet" : "Choose a chat";
+        NobodyLine = model.Talks.Count == 0 ? "Your conversations will appear here." : "Choose a chat";
     }
 
     /// <summary>A live region read out again: its words changed.</summary>
