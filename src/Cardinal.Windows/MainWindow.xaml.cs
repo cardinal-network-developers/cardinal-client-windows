@@ -311,6 +311,11 @@ public partial class MainWindow : Window
                     sound.Video.TheyTake = model.CallTheyTakeVideo;
                     // In a group, the faces take the clicks, each its own.
                     FacesRoom.Visibility = sound.Video.Group ? Visibility.Visible : Visibility.Collapsed;
+                    // In a group the faces are the pictures: no one avatar behind them.
+                    if (sound.Video.Group)
+                    {
+                        TheirAvatar.Visibility = Visibility.Collapsed;
+                    }
                     TheirCameraOff.Text = sound.Video.Group ? "Nobody's camera is on" : "Their camera is off";
                     TheirVideoRoom.ToolTip = sound.Video.Group ? null : "Click to see the whole picture, or to fill this again";
                     theirsLast = DateTime.MinValue;
@@ -330,6 +335,7 @@ public partial class MainWindow : Window
         }
         listening.Stop();
         drawing.Stop();
+        TheirAvatar.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = TheirCameraOff });
         CallTrouble.Text = "";
         Mute.IsChecked = false;
         CameraButton.IsChecked = false;

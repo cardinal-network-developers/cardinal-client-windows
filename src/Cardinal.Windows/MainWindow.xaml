@@ -1222,8 +1222,12 @@
                             Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}">
                         <Grid x:Name="TheirVideoStage">
                             <Grid x:Name="TheirVideoClip">
+                                <!-- Their picture where their video is not: who it is, not a grey room. -->
+                                <local:Avatar x:Name="TheirAvatar" Talk="{Binding CallTalk, ElementName=Self}" Size="88" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" Margin="0,0,0,48"
+                                              Visibility="{Binding Visibility, ElementName=TheirCameraOff}" />
                                 <TextBlock x:Name="TheirCameraOff" Text="Their camera is off" Style="{StaticResource Dim}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,104,0,0" />
                                 <Image x:Name="TheirVideo" Stretch="UniformToFill" AutomationProperties.Name="Their camera"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                                 <!-- On a group's call, the faces, each where the layout puts it
