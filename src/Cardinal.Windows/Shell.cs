@@ -271,7 +271,7 @@ public partial class MainWindow
             Grid.SetColumn(DetailsPane, 3);
             DetailsPane.HorizontalAlignment = HorizontalAlignment.Stretch;
             DetailsPane.Width = 340;
-            DetailsPane.Background = null;
+            DetailsPane.ClearValue(BackgroundProperty);
             DetailsPane.Effect = null;
             DetailsColumn.Width = GridLength.Auto;
         }
@@ -280,7 +280,7 @@ public partial class MainWindow
             Grid.SetColumn(DetailsPane, 2);
             DetailsPane.HorizontalAlignment = HorizontalAlignment.Right;
             DetailsPane.Width = Math.Min(360, Math.Max(280, w - Rail.Width - 40));
-            DetailsPane.Background = (Brush)FindResource("SolidBackgroundFillColorBaseBrush");
+            DetailsPane.SetResourceReference(BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
             DetailsPane.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.3 };
             DetailsColumn.Width = new GridLength(0);
         }
