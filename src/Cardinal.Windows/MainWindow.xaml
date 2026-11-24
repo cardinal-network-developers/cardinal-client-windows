@@ -95,6 +95,7 @@
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
                 <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ItemContainerStyle" Value="{StaticResource NavItem}" />
             </Style>
         </ResourceDictionary>
     </Window.Resources>
@@ -305,7 +306,7 @@
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                      ScrollViewer.CanContentScroll="False" PreviewMouseWheel="OnChatsWheel"
-                                     HorizontalContentAlignment="Stretch">
+                                     HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource NavItem}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,6">
@@ -364,7 +365,7 @@
                     <TextBlock DockPanel.Dock="Top" Text="Settings" Style="{StaticResource Subtitle}" Margin="16,14,16,10" />
                     <ListBox x:Name="SettingsList" SelectionChanged="OnSettingsPart" BorderThickness="0" Background="Transparent"
                              Margin="8,0,8,8" AutomationProperties.Name="Settings categories" KeyboardNavigation.TabNavigation="Once"
-                             HorizontalContentAlignment="Stretch">
+                             HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource NavItem}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="4,6">
