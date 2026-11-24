@@ -383,9 +383,12 @@
                                     AutomationProperties.Name="Back to chats" ToolTip="Back (Esc)" Margin="0,0,4,0"
                                     Visibility="{Binding BackShown, ElementName=Self}" />
                             <local:Avatar DockPanel.Dock="Left" Talk="{Binding Current}" Size="40" Margin="0,0,12,0" />
-                            <ToggleButton x:Name="About" DockPanel.Dock="Right" Style="{StaticResource IconToggle}" Content="&#xE946;"
+                            <!-- The theme's toggle ignores a content template: the glyph is its content itself. -->
+                            <ToggleButton x:Name="About" DockPanel.Dock="Right" Style="{StaticResource IconToggle}"
                                           Margin="4,0,0,0" Checked="OnDetailsToggled" Unchecked="OnDetailsToggled"
-                                          AutomationProperties.Name="Details" ToolTip="Details" />
+                                          AutomationProperties.Name="Details" ToolTip="Details">
+                                <TextBlock Text="&#xE946;" FontFamily="{StaticResource Icons}" AutomationProperties.Name="" />
+                            </ToggleButton>
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE714;" Click="OnVideoCall"
                                     Margin="4,0,0,0" AutomationProperties.Name="Video call" ToolTip="Video call"
                                     Visibility="{Binding VideoShown, ElementName=Self}" />

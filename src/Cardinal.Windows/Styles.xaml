@@ -17,8 +17,8 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
+        <!-- Its glyph is given as a TextBlock in the icon font: the theme's toggle ignores a content template. -->
         <Style x:Key="IconToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-            <Setter Property="ContentTemplate" Value="{StaticResource IconGlyph}" />
             <Setter Property="FontSize" Value="{DynamicResource IconSize}" />
             <Setter Property="MinWidth" Value="36" />
             <Setter Property="MinHeight" Value="36" />
