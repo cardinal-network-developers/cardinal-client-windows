@@ -419,6 +419,13 @@ public sealed class CallLine : IAsyncDisposable
         WriteAsync(new Value.Record().With(0, Interface.Key).With(Interface.FrameFrom, Convert.FromHexString(voice))
             .With(Interface.FrameSize, size), ct);
 
+    /// <summary>The window's word on whether this person's camera is on: `{0: 7, 1: on}` (basics/video.md, "Cameras").</summary>
+    public static Value.Record CameraFrame(bool on) =>
+        new Value.Record().With(0, Interface.Camera).With(Interface.CameraOn, on ? 1 : 0);
+
+    /// <summary>Says whether this person's camera is on, as the call's connection opens and as it changes.</summary>
+    public Task SendCameraAsync(bool on, CancellationToken ct = default) => WriteAsync(CameraFrame(on), ct);
+
     /// <summary>Says the shape of the area the window shows their video in, as width and height.</summary>
     public Task SendViewportAsync(int width, int height, CancellationToken ct = default) =>
         WriteAsync(new Value.Record().With(0, Interface.Viewport).With(Interface.ViewportWidth, width)

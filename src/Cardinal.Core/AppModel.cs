@@ -409,6 +409,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     private bool callTheyTakeVideo;
 
     /// <summary>
+    /// Between two, whether the other side's camera is on, as the service
+    /// says (`call`'s camera, basics/video.md "Cameras"); null from a service
+    /// that does not say, or on a group's call, whose voices each say theirs.
+    /// </summary>
+    public bool? CallTheirCamera { get; private set; }
+
+    /// <summary>
     /// Whether the call ringing here is a video call between two that this
     /// computer can take: it rings as one. Answered, it takes voice alone;
     /// their picture comes only once the person says yes (Show video).
@@ -1006,6 +1013,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallCount = "";
             CallHasVideo = false;
             CallTheyTakeVideo = false;
+            CallTheirCamera = null;
             CallRingsWithVideo = false;
             if (Page == Page.Call)
             {
@@ -1027,6 +1035,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         CallHasVideo = state == "live" && (CallInGroup ? VideoHere : offersVideo);
         CallTheyTakeVideo = state == "live" && !CallInGroup && Names(call["they_take"] ?? call["taken"]);
         CallRingsWithVideo = state == "ringing" && !CallInGroup && offersVideo;
+        CallTheirCamera = state == "live" && !CallInGroup ? Cameras.Of(call["camera"]) : null;
         CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
         CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0, CallRingsWithVideo);

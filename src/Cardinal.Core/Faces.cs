@@ -371,7 +371,7 @@ public sealed class Faces
 /// for a contact, or else the group's), a contact's picture, and whether it is
 /// another device of this person's own.
 /// </summary>
-public sealed record CallVoice(string Voice, string Name, string Picture, bool You, bool Contact)
+public sealed record CallVoice(string Voice, string Name, string Picture, bool You, bool Contact, bool? Camera = null)
 {
     /// <summary>A face whose voice the service has not named: none is, until its device is found in a member's log.</summary>
     public const string Unnamed = "Someone on the call";
@@ -397,7 +397,7 @@ public sealed record CallVoice(string Voice, string Name, string Picture, bool Y
             if (voice.Length > 0)
             {
                 all[voice] = new CallVoice(voice, Guardians.Str(v?["name"]), Guardians.Str(v?["picture"]),
-                    Guardians.True(v?["you"]), Guardians.True(v?["contact"]));
+                    Guardians.True(v?["you"]), Guardians.True(v?["contact"]), Cameras.Of(v?["camera"]));
             }
         }
         return all;

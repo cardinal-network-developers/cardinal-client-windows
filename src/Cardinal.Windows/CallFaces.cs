@@ -174,6 +174,17 @@ public partial class MainWindow
                 came = false;
                 t.Last = null;
             }
+            // Their camera off, as the service says: their picture goes, their face waits in its place.
+            if (Cameras.Off(model.CallVoices.GetValueOrDefault(tile.Voice)?.Camera))
+            {
+                came = false;
+                if (t.Last != null || t.Picture.Source != null)
+                {
+                    t.Last = null;
+                    t.Picture.Source = null;
+                    t.Waiting.Visibility = Visibility.Visible;
+                }
+            }
             if (came)
             {
                 t.Last = p;
@@ -230,7 +241,8 @@ public partial class MainWindow
         }
         // What a screen reader hears of the face: whose, how large it is asked for, and pinned.
         var level = showing ? tile.Level : Faces.None;
-        var said = $"{name}: camera, {(level == Faces.Large ? "large" : level == Faces.Small ? "small" : "not shown")}"
+        var said = (Cameras.Off(whose?.Camera) ? $"{name}: camera off"
+                : $"{name}: camera, {(level == Faces.Large ? "large" : level == Faces.Small ? "small" : "not shown")}")
             + (tile.Pinned ? ", pinned" : "");
         if (t.Said != said)
         {

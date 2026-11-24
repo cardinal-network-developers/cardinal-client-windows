@@ -238,6 +238,10 @@ public sealed class CallVideo : IAsyncDisposable
 
     private readonly Func<byte[], CancellationToken, Task> send;
     private readonly Func<int, int, CancellationToken, Task>? say;
+    private readonly Func<bool, CancellationToken, Task>? sayCamera;
+    /// <summary>What was last said of this person's camera: nothing yet, on or off.</summary>
+    private bool? cameraSaid;
+    private long cameraWords;
     private readonly GroupSend? group;
     private readonly Viewports viewports;
     private (int W, int H)? said;
@@ -290,10 +294,13 @@ public sealed class CallVideo : IAsyncDisposable
     /// <param name="openCamera">Opens the camera, as this computer has it; throws if it cannot.</param>
     /// <param name="say">Says the shape of the window's viewport on the call's connection.</param>
     /// <param name="group">On a group call, how its pictures, levels and key pictures are sent.</param>
+    /// <param name="sayCamera">Says whether this person's camera is on (basics/video.md, "Cameras"): at the start, and as it changes.</param>
     public CallVideo(Func<byte[], CancellationToken, Task> send, Func<ICamera> openCamera,
-        Func<int, int, CancellationToken, Task>? say = null, Viewports? viewports = null, GroupSend? group = null)
+        Func<int, int, CancellationToken, Task>? say = null, Viewports? viewports = null, GroupSend? group = null,
+        Func<bool, CancellationToken, Task>? sayCamera = null)
     {
         this.send = send;
+        this.sayCamera = sayCamera;
         this.openCamera = openCamera;
         this.say = say;
         this.group = group;
@@ -385,6 +392,8 @@ public sealed class CallVideo : IAsyncDisposable
 
     /// <summary>Packets of this person's sent, pictures of theirs shown, and pictures of this person's encoded.</summary>
     public long Sent => Interlocked.Read(ref sent);
+    /// <summary>How many times this person's camera was said to be on or off. For tests.</summary>
+    public long CameraWords => Interlocked.Read(ref cameraWords);
     public long Shown => Interlocked.Read(ref shown);
     public long Encoded => Interlocked.Read(ref pictures);
 
@@ -658,6 +667,15 @@ public sealed class CallVideo : IAsyncDisposable
         {
             while (await tick.WaitForNextTickAsync(stop.Token))
             {
+                // Whether the camera is on, said as the connection opens and
+                // whenever it changes, a camera that could not open too.
+                var on = camera;
+                if (sayCamera != null && on != cameraSaid)
+                {
+                    await sayCamera(on, stop.Token);
+                    cameraSaid = on;
+                    Interlocked.Increment(ref cameraWords);
+                }
                 if (group != null)
                 {
                     await SayGroupWordsAsync();

@@ -27,6 +27,8 @@ public partial class MainWindow
     private Point? lastPointer;
     /// <summary>Whether the person said yes to seeing the others' video on this call.</summary>
     private bool videoShown;
+    /// <summary>Whether the person hid the others' video since last turning their camera on: then it is not shown by itself.</summary>
+    private bool hiddenByHand;
 
     /// <summary>Called once, from the constructor.</summary>
     private void SetUpCallBar()
@@ -198,6 +200,13 @@ public partial class MainWindow
         {
             return;
         }
+        hiddenByHand = !show;
+        await ShownAsync(show);
+    }
+
+    /// <summary>The others' video shown here, or not: the buttons, the pictures, and the viewport said.</summary>
+    private async Task ShownAsync(bool show)
+    {
         videoShown = show;
         VideoButton.Content = videoShown ? Words.HideVideo : Words.ShowVideo;
         VideoButton.ToolTip = videoShown ? "Stop showing the others' video" : "See the others' video on this call";
@@ -232,19 +241,24 @@ public partial class MainWindow
     /// hidden, since nothing of it comes to say whether their camera is on;
     /// in a group, who is sharing theirs, as pictures of theirs come, or with
     /// nobody known to, that video on it is not shown. Gone once shown.
+    /// Where the service says whose camera is on (basics/video.md,
+    /// "Cameras"), it asks only once someone's comes on, and never while this
+    /// person's own camera is on: then the others' video shows by itself.
     /// </summary>
     private void ShowSharing(CallVideo video)
     {
-        var text = "";
-        if (!video.Showing && !video.Group)
+        var known = Cameras.Known(video.Group, model.CallTheirCamera, model.CallVoices);
+        if (Cameras.ShowsItself(known, video.Camera, videoShown, hiddenByHand))
         {
-            text = Words.VideoHidden(model.CallName);
+            // Between two the service takes their video itself while this
+            // person's camera is on: nothing to answer here.
+            _ = ShownAsync(true);
         }
-        else if (!video.Showing)
-        {
-            var names = video.SharingUnseen().Select(v => CallVoice.NameOf(model.CallVoices, v)).ToList();
-            text = names.Count > 0 ? Words.SharingVideo(names) : Words.GroupVideoNotShown;
-        }
+        var unseen = video.Group && !video.Showing
+            ? video.SharingUnseen().Select(v => CallVoice.NameOf(model.CallVoices, v)).ToList()
+            : [];
+        var text = Cameras.Line(video.Group, video.Showing, video.Camera, model.CallName, model.CallTheirCamera,
+            model.CallVoices, unseen);
         if (SharingText.Text != text)
         {
             SharingText.Text = text;
@@ -256,6 +270,7 @@ public partial class MainWindow
     private void ResetVideoShown()
     {
         videoShown = false;
+        hiddenByHand = false;
         VideoButton.Content = Words.ShowVideo;
         VideoButton.ToolTip = "See the others' video on this call";
         SharingText.Text = "";

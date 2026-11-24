@@ -47,8 +47,9 @@ public sealed class Sound : IAsyncDisposable
             // In a group, each size asked of this window is its own stream (basics/video.md, "Groups").
             Video = group
                 ? new CallVideo(line.SendVideoAsync, () => Camera.Open(CallVideo.GroupWidth, CallVideo.GroupHeight),
-                    line.SendViewportAsync, group: new GroupSend(line.SendPictureAsync, line.SendLevelAsync, line.SendKeyAsync))
-                : new CallVideo(line.SendVideoAsync, () => Camera.Open(), line.SendViewportAsync);
+                    line.SendViewportAsync, group: new GroupSend(line.SendPictureAsync, line.SendLevelAsync, line.SendKeyAsync),
+                    sayCamera: line.SendCameraAsync)
+                : new CallVideo(line.SendVideoAsync, () => Camera.Open(), line.SendViewportAsync, sayCamera: line.SendCameraAsync);
         }
         // Either can fail without the other: a call with no speakers can
         // still be heard.

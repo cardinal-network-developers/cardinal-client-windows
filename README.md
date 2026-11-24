@@ -184,6 +184,21 @@ everyone, and Hide video goes back. This person's camera is off when they
 answer, and when they start a call, until they turn it on; one who starts a
 video call sees the other's only after Show video too.
 
+Nobody is asked until a camera is on (basics/video.md, "Cameras", node
+401846c). The window says whether this person's camera is on, call-media
+frame `{0: 7, 1: on}`, as the call's connection opens and whenever it comes
+on or goes off (a camera that cannot open too), and the service says whose
+is in `call`: between two the other side's `camera`, in a group each
+voice's. With that, the quiet line stays away at the start of a call and
+asks "Ana is sharing video. Show?" only once someone else's camera comes on
+while this person's own is off; Show takes it as Show video does. With
+their own camera on nobody is asked: the others' video shows by itself
+(between two the service takes it itself; in a group the window asks each
+sender for what it shows), unless they press Hide video, until they turn
+their camera on again. A camera going off takes that person's picture away
+at once, their face in its place, and asks nothing. A service that does not
+say whose camera is on is asked as before.
+
 On a live call with video the buttons (Mute, Camera, Show or Hide video, End
 call) are one compact row on the bottom of the picture, slimmer in a window
 taller than it is wide. They fade out after four seconds without the mouse,

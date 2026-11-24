@@ -766,6 +766,8 @@ public partial class MainWindow : Window
             if (video.Camera)
             {
                 cameraTrouble = null;
+                // A camera turned on takes the others' video again, though it was hidden before.
+                hiddenByHand = false;
             }
         }
     }
@@ -825,7 +827,19 @@ public partial class MainWindow : Window
     /// <summary>Between two, their newest picture, filling the room or whole.</summary>
     private void DrawTheirs(CallVideo video)
     {
-        if (video.TakeTheirs() is { } t)
+        // Their camera off, as the service says: their picture goes at once,
+        // and nothing still on its way is drawn.
+        if (Cameras.Off(model.CallTheirCamera))
+        {
+            video.TakeTheirs();
+            if (TheirVideo.Source != null)
+            {
+                TheirVideo.Source = null;
+                TheirVideo.Visibility = Visibility.Collapsed;
+                TheirCameraOff.Visibility = Visibility.Visible;
+            }
+        }
+        else if (video.TakeTheirs() is { } t)
         {
             var shape = (t.Width, t.Height);
             if (theirShape != shape)
