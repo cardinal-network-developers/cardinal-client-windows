@@ -1417,13 +1417,21 @@ def file_history(sam):
     def names(path=""):
         return [f["name"] for f in win_ask({"cmd": "files", "path": path}).get("files", [])]
 
-    def menu(opener, item):
-        """A menu opened by a real click, as the window's popup closes on a
-        press it did not see, then its item."""
+    def menu(opener, down):
+        """A menu opened by a real click, and its item `down` steps below the
+        first taken by the keyboard: a look through UI Automation would close
+        it (see new_chat)."""
         until(lambda: says(opener), opener, 20)
         click_on("Button", opener)
-        until(lambda: [1 for k, n, v in screen() if k == "Button" and n == plain(item)], f"{item} in the menu", 10)
-        act("invoke", item)
+        time.sleep(0.8)
+        for _ in range(down):
+            keys("KEY_DOWN")
+            time.sleep(0.2)
+        keys("KEY_ENTER")
+
+    # Where Versions… is in a file's menu: after Open, Save as… and Share
+    # with…, and in a shared folder Save to my files as well.
+    versions_at = {False: 3, True: 4}
 
     def into(name):
         click_on("ListItem", name)
@@ -1439,10 +1447,10 @@ def file_history(sam):
         lines = [l for l in out.lstrip("\ufeff").splitlines() if l.strip()]
         return lines if len(lines) >= 2 else None
 
-    def versions(file, title, by, earlier):
+    def versions(file, title, by, earlier, shared=False):
         """Versions of `file`: each says who wrote it, by name, never an
         id; the earlier opens as it was, without bringing it back."""
-        menu(f"What to do with {file}", f"Versions {file}")
+        menu(f"What to do with {file}", versions_at[shared])
         until(lambda: [1 for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of")],
               f"{title} lists the earlier one", 20)
         lines = [n for k, n, v in screen() if k == "Text"]
@@ -1488,7 +1496,7 @@ def file_history(sam):
     until(lambda: says(folder.split("/")[1]), "Sam's folder in People", 20)
     into(folder.split("/")[1])
     until(lambda: says("list.txt"), "the list in Sam's folder", 20)
-    versions("list.txt", "Versions of list.txt", "By " + folder.split("/")[1], "eggs")
+    versions("list.txt", "Versions of list.txt", "By " + folder.split("/")[1], "eggs", shared=True)
     shot("windows-fh-2-shared-versions")
     restore = next(n for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of"))
     act("invoke", restore)
@@ -1500,11 +1508,11 @@ def file_history(sam):
     # Deleted at the top of the files, then brought back.
     act("invoke", "Files")
     until(lambda: says("plan.txt"), "back at the top", 20)
-    menu("What to do with plan.txt", "Delete plan.txt")
+    menu("What to do with plan.txt", 5)
     until(lambda: says("Delete plan.txt?"), "asked first", 20)
     act("invoke", "OK")
     until(lambda: "plan.txt" not in names(), "deleted", 20)
-    menu("More for this folder", "Recently deleted")
+    menu("More for this folder", 2)
     until(lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore plan.txt"], "Recently deleted lists it", 20)
     shot("windows-fh-3-deleted")
     lines = [n for k, n, v in screen() if k == "Text"]
@@ -1529,7 +1537,7 @@ def file_history(sam):
     win_ask({"cmd": "move", "from": "keep.txt", "to": "a.txt"})
     gone = [g["name"] for g in win_ask({"cmd": "deleted", "path": ""})["files"]]
     check(f"two of one name are deleted ({gone})", gone.count("a.txt") == 2)
-    menu("More for this folder", "Recently deleted")
+    menu("More for this folder", 2)
     restores = lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore a.txt"]
     until(lambda: len(restores()) == 2, "both listed", 20)
     shot("windows-fh-4-two-deleted")
