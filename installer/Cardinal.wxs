@@ -4,9 +4,14 @@
   the service beside it in Program Files, a Start menu entry, and a firewall
   rule for the service, so that Windows does not stop to ask whether it may be
   reached. Built by build.ps1, on Windows, with WiX 5.
+
+  Run by hand it shows WiX's standard screens, kept few: a welcome, the
+  progress, and a finish with "Open Cardinal" ticked. There is no licence
+  page, nor a choice of folder; msiexec /qn still installs with none.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
-     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="Cardinal" Manufacturer="Cardinal" Version="$(Version)"
            UpgradeCode="7fb1c673-4cb3-4a3c-8ecc-c0fa1af23340" Scope="perMachine">
     <!-- A build of the same version replaces the one installed: otherwise
@@ -34,5 +39,48 @@
         <RegistryValue Root="HKLM" Key="Software\Cardinal" Name="Shortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
     </StandardDirectory>
+
+    <!-- The screens: WixUI_Minimal's, with WelcomeDlg in place of its
+         welcome-and-licence page, whose Next installs. Repair and Remove,
+         run again once installed, are WiX's own. -->
+    <UI Id="CardinalUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="Minimal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="EndDialog" Value="Return" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="2" Condition="Installed AND PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" Condition="Installed AND PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed AND NOT PATCH" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+
+      <!-- Finish opens the window, as the person who ran the installer. -->
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenCardinal" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Cardinal" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[INSTALLFOLDER]Cardinal.exe" />
+    <CustomAction Id="OpenCardinal" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
   </Package>
 </Wix>

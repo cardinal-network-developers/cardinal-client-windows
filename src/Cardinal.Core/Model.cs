@@ -878,8 +878,14 @@ public sealed record Reactions(string Text, int Count, bool Mine, string Message
 }
 
 public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null,
-    string? Group = null)
+    string? Group = null, long? Size = null, long? Time = null, string? Thumb = null)
 {
+    /// <summary>A small picture of it, once made: a picture or a PDF's first page, in this window's cache.</summary>
+    public bool HasThumb => Thumb != null;
+
+    /// <summary>The glyph, where no small picture is shown.</summary>
+    public bool ShowsIcon => Thumb == null;
+
     /// <summary>What it is, at a glance: a Segoe Fluent Icons glyph; a group's folder has the group's.</summary>
     public string Icon => Category || Group != null ? "\uE716" : Who != null ? "\uE77B" : Folder ? "\uE8B7" : "\uE8A5";
 
@@ -912,7 +918,73 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
             string.Join(" · ", facts),
             f["category"]?.GetValue<bool>() ?? false,
             f["who"]?.GetValue<string>(),
-            f["group"]?.GetValue<string>());
+            f["group"]?.GetValue<string>(),
+            f["size"]?.GetValue<long>(),
+            f["time"]?.GetValue<long>());
+    }
+}
+
+/// <summary>
+/// Small pictures of files in Files, as the Android window makes them: of a
+/// picture, or of a PDF's first page, made off the window's thread from a copy
+/// saved out of Cardinal, and kept in a cache by the file's path, size and
+/// time, so a file changed is drawn again. Showing a folder fetches nothing:
+/// where this device keeps files on demand, only pictures it keeps as they
+/// come (up to 16 MiB) are drawn.
+/// </summary>
+public static class Thumbs
+{
+    /// <summary>How big a small picture is made, on its longer side, in pixels: twice as it is shown.</summary>
+    public const int Size = 96;
+
+    /// <summary>Larger files are not drawn small.</summary>
+    public const long AtMost = 50_000_000;
+
+    /// <summary>What a device on demand keeps of pictures as they come.</summary>
+    public const long KeptAsTheyCome = 16L << 20;
+
+    private static readonly string[] Pictures = ["jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "webp", "heic"];
+
+    private static string Extension(string name)
+    {
+        var dot = name.LastIndexOf('.');
+        return dot < 0 ? "" : name[(dot + 1)..].ToLowerInvariant();
+    }
+
+    public static bool IsPicture(string name) => Pictures.Contains(Extension(name));
+
+    public static bool IsPdf(string name) => Extension(name) == "pdf";
+
+    /// <summary>
+    /// Whether a small picture of the file is drawn: a picture or a PDF, not
+    /// too big, and, where this device keeps files on demand (`retention`), a
+    /// picture it keeps as it comes.
+    /// </summary>
+    public static bool Drawn(FileEntry f, string retention)
+    {
+        if (f.Folder || f.Category || f.Who != null || f.Group != null)
+        {
+            return false;
+        }
+        var picture = IsPicture(f.Name);
+        if (!(picture || IsPdf(f.Name)))
+        {
+            return false;
+        }
+        var size = f.Size ?? 0;
+        if (size > AtMost)
+        {
+            return false;
+        }
+        return retention != "on-demand" || (picture && size <= KeptAsTheyCome);
+    }
+
+    /// <summary>The cache's name for the small picture of the file at `path`, as it is now.</summary>
+    public static string FileName(string path, FileEntry f)
+    {
+        var key = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{path}|{f.Size}|{f.Time}"));
+        return $"file-{Convert.ToHexString(key, 0, 8).ToLowerInvariant()}.png";
     }
 }
 
@@ -1168,15 +1240,26 @@ public static class Words
         }
     }
 
-    public static string CallLine(string state, long seconds, bool video = false) => state switch
+    /// <summary>
+    /// Where a call stands. A ring that offers video says nothing more: a
+    /// window that can do video always offers it, so that either side can
+    /// turn a camera on later, and offering is not asking.
+    /// </summary>
+    public static string CallLine(string state, long seconds) => state switch
     {
         "calling" => "Ringing",
-        "ringing" => video ? "Is calling you with video" : "Is calling you",
+        "ringing" => "Is calling you",
         _ => $"{seconds / 60}:{seconds % 60:00}",
     };
 
     /// <summary>On a call with video: seeing the others' video is the person's choice, each call.</summary>
     public const string ShowVideo = "Show video";
+
+    /// <summary>
+    /// What is said of a folder dropped on Files: Add files adds files, so a
+    /// folder is left out, and the person can add what is in it.
+    /// </summary>
+    public static string FolderNotAdded(string name) => $"{name} is a folder: open it and add the files in it";
 
     public const string HideVideo = "Hide video";
 

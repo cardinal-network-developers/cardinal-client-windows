@@ -66,6 +66,8 @@ public partial class MainWindow : Window
         };
         // Video calls where VP8 is here (cardinal_vpx.dll beside the window).
         model.VideoHere = Vpx.Available;
+        // Small pictures in Files, drawn off this thread.
+        model.MakeThumb = Thumbnails.MakeAsync;
         DataContext = model;
         SetUpShell();
         model.ChatUsages.CollectionChanged += (_, _) => ShowKeepFor();
@@ -1348,6 +1350,26 @@ public partial class MainWindow : Window
             }
         });
         ActionMenu.Show(button, System.Windows.Controls.Primitives.PlacementMode.Bottom, items, $"What to do with {f.Name}");
+    }
+
+    /// <summary>Files from outside take a copy, where the folder shown can hold them; anything else, nothing.</summary>
+    private void OnFilesDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && !model.Place.Category
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Files dropped from Explorer or the desktop: added to the folder shown, as Add files adds them.</summary>
+    private async void OnFilesDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths)
+        {
+            e.Effects = DragDropEffects.Copy;
+            await model.DropAsync(paths);
+        }
     }
 
     private async void OnAddFiles(object sender, RoutedEventArgs e)

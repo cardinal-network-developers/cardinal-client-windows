@@ -1346,9 +1346,64 @@ def send_to(sam):
     check("with a message it is sent in it, and is in the folder too", True)
 
 
+def drag(start, end, steps=12):
+    """A drag as a hand makes it, through the VM's tablet: press, move a
+    little at a time, let go."""
+    def event(*events):
+        cmd = {"execute": "input-send-event", "arguments": {"events": list(events)}}
+        subprocess.run(["virsh", "-c", "qemu:///session", "qemu-monitor-command", DOMAIN, json.dumps(cmd)],
+                       capture_output=True, timeout=10, check=True)
+    move(*start)
+    event({"type": "btn", "data": {"down": True, "button": "left"}})
+    time.sleep(0.3)
+    for i in range(1, steps + 1):
+        move(start[0] + (end[0] - start[0]) * i // steps, start[1] + (end[1] - start[1]) * i // steps)
+    time.sleep(0.5)
+    event({"type": "btn", "data": {"down": False, "button": "left"}})
+    time.sleep(0.8)
+
+
+def dropped_in(sam):
+    """Files from outside, as Explorer drags them (drag_source.ps1 stands in
+    for it): dropped on the folder shown, a picture is added as Add files
+    adds it, copied and not taken from where it was, and drawn small; a
+    folder dropped with it is said and left out."""
+    ps(r"Remove-Item -Recurse -Force C:\Users\cardinal\outside -ErrorAction SilentlyContinue; "
+       r"New-Item -ItemType Directory C:\Users\cardinal\outside\Album | Out-Null; "
+       r"Add-Type -AssemblyName System.Drawing; "
+       r"$b = New-Object System.Drawing.Bitmap 300, 200; $g = [System.Drawing.Graphics]::FromImage($b); "
+       r"$g.Clear([System.Drawing.Color]::SeaGreen); $g.FillEllipse([System.Drawing.Brushes]::Orange, 90, 40, 120, 120); "
+       r"$b.Save('C:\Users\cardinal\outside\beach.png', [System.Drawing.Imaging.ImageFormat]::Png); "
+       r"Remove-Item C:\Users\cardinal\dropped.txt -ErrorAction SilentlyContinue")
+    listed = lambda: [f["name"] for f in win_ask({"cmd": "files", "path": ""}).get("files", [])]
+    ps(r"""powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 powershell.exe """
+       r"""-Arguments '-STA -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Users\cardinal\drag_source.ps1 """
+       r"""C:\Users\cardinal\dropped.txt C:\Users\cardinal\outside\beach.png C:\Users\cardinal\outside\Album'""")
+    try:
+        time.sleep(4)
+        box = next(b for k, n, _, b in screen(boxes=True) if k == "List" and n == "Files")
+        drag((110, 65), (box[0] + box[2] // 2, box[1] + box[3] - 40))
+        took = until(lambda: ps(r"Get-Content C:\Users\cardinal\dropped.txt -ErrorAction SilentlyContinue").strip(),
+                     "the drag ended", 15)
+        until(lambda: "beach.png" in listed(), "beach.png dropped in", 30)
+        check(f"a picture dropped from outside is added to the folder shown ({took})", took == "Copy")
+        check("and copied: it is still where it came from",
+              "True" in ps(r"Test-Path C:\Users\cardinal\outside\beach.png"))
+        check("a folder dropped with it is left out, and said",
+              "Album" not in listed() and bool(says("Album is a folder")))
+        until(lambda: says("Small picture of beach.png"), "the picture drawn small", 30)
+        shot("windows-files-dropped")
+        check("the picture dropped is drawn small in its row", True)
+    finally:
+        ps("Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | "
+           "Where-Object { $_.CommandLine -like '*drag_source.ps1*' } | "
+           "ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+
+
 def files(sam):
     """The one folder: People holds Sam's folder, and Groups a folder for
-    each group (D88), each saying whom it is shared with."""
+    each group (D88), each saying whom it is shared with. First, files
+    dropped from outside."""
     def into(name):
         click_on("ListItem", name)
         time.sleep(0.4)
@@ -1356,6 +1411,7 @@ def files(sam):
 
     act("invoke", "Files")
     until(lambda: says("People, folder of people"), "People in Files", 30)
+    dropped_in(sam)
     into("People")
     until(lambda: says("A folder for each person you know, shared with them"), "the heading of People", 20)
     check("People says it holds a folder for each person", True)
@@ -1779,7 +1835,7 @@ def fresh(build):
        "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
     uia("toasts-clear")
     # The drive asks the VM's service, and looks at the window, through these, whatever copies were there.
-    for script in ("ask.ps1", "uia.ps1"):
+    for script in ("ask.ps1", "uia.ps1", "drag_source.ps1"):
         subprocess.run(["scp", "-q", "-P", "2222", str(HERE / "scripts" / "vm" / script),
                         f"cardinal@127.0.0.1:C:/Users/cardinal/{script}"], check=True, timeout=60)
     if build and build.endswith(".msi"):

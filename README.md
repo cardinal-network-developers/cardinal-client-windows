@@ -371,7 +371,9 @@ The installer, on Windows with WiX 5 (`dotnet tool install --global wix
 `Cardinal.msi` installs for everyone on the computer: the window and the
 service in Program Files, a Start menu entry, and a firewall rule for the
 service, so that Windows does not stop to ask whether it may be reached.
-Removing it leaves each person's data where it is. The VM in `scripts/vm`
+Run by hand it shows WiX's standard screens, kept few: a welcome, the
+progress, and a finish with "Open Cardinal" ticked, which opens the window;
+there is no licence page. Removing it leaves each person's data where it is. The VM in `scripts/vm`
 builds it (it has the SDK and WiX at `C:\dotnet`).
 
 ## Testing

@@ -369,9 +369,10 @@ def main():
 
         # Strict consent: Answer takes voice alone, so none of Sam's video is sent to the window.
         sam.ask({"cmd": "call-start", "who": them, "format_names": ["voice 1", "video vp8 1"]})
-        until(lambda: says("Is calling you with video"), "the window rings with video", 30)
-        check("a video call rings as one, with Answer and no Answer with voice",
-              bool(says("Answer")) and not says("Answer with voice"))
+        until(lambda: says("Is calling you"), "the window rings", 30)
+        check("a ring offering video says only 'Is calling you', with Answer and no Answer with voice",
+              bool(says("Is calling you")) and not says("Is calling you with video")
+              and bool(says("Answer")) and not says("Answer with voice"))
         act("invoke", "Answer")
         until(lambda: call().get("state") == "live", "live at Sam's", 30)
         c = call()

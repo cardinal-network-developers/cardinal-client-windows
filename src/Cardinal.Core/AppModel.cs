@@ -459,14 +459,6 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public bool? CallTheirCamera { get; private set; }
 
     /// <summary>
-    /// Whether the call ringing here is a video call between two that this
-    /// computer can take: it rings as one. Answered, it takes voice alone;
-    /// their picture comes only once the person says yes (Show video).
-    /// </summary>
-    public bool CallRingsWithVideo { get => callRingsWithVideo; private set => Set(ref callRingsWithVideo, value); }
-    private bool callRingsWithVideo;
-
-    /// <summary>
     /// On a group call, whose each voice heard on it is, by the voice as hex
     /// (`call`'s `voices`): only a voice whose device the service found in a
     /// member's log is named.
@@ -865,6 +857,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             }
             Sync = Words.Sync(status);
             NotSaved = Words.NotSaved(status);
+            retention = status["retention"]?.GetValue<string>() ?? "";
             Network = Network.From(status["network"]);
             Metered = Guardians.True(status["conditions"]?["metered"]);
             await LookForNewDevicesAsync(status);
@@ -1147,7 +1140,6 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallHasVideo = false;
             CallTheyTakeVideo = false;
             CallTheirCamera = null;
-            CallRingsWithVideo = false;
             CallAside = false;
             if (Page == Page.Call)
             {
@@ -1168,11 +1160,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var offersVideo = VideoHere && Names(call["offered"]);
         CallHasVideo = state == "live" && (CallInGroup ? VideoHere : offersVideo);
         CallTheyTakeVideo = state == "live" && !CallInGroup && Names(call["they_take"] ?? call["taken"]);
-        CallRingsWithVideo = state == "ringing" && !CallInGroup && offersVideo;
         CallTheirCamera = state == "live" && !CallInGroup ? Cameras.Of(call["camera"]) : null;
         CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
-        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0, CallRingsWithVideo);
+        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
         // The service counts the devices this one links with; this person is on it too.
         // How many the service can tell are on it; an older one says only
         // how many this device is linked with.
@@ -1684,7 +1675,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     {
         var reply = await service.AskAsync(Request.Make("files", ("path", Path)));
         var now = DateTime.Now;
-        Replace(Files, reply["files"]!.AsArray().Select(f => FileEntry.From(f!, now)).ToList());
+        var folder = Path;
+        Replace(Files, reply["files"]!.AsArray().Select(f => WithThumb(folder, FileEntry.From(f!, now))).ToList());
         Place = Place.From(reply["place"]);
         // Two devices changed a file apart: both versions are kept, and said.
         try
@@ -1695,6 +1687,106 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         catch (ServiceError)
         {
             TwoVersions = "";
+        }
+    }
+
+    /// <summary>How this device keeps the person's files, as the service says (`status`'s retention).</summary>
+    private string retention = "";
+
+    /// <summary>
+    /// Draws a picture or a PDF small, from `from` into `to` at most `size`
+    /// pixels on its longer side, off the window's thread; false where it
+    /// cannot be read. The window gives it, as drawing is Windows' own; with
+    /// none, Files shows no small pictures.
+    /// </summary>
+    public Func<string, bool, string, int, Task<bool>>? MakeThumb { get; set; }
+
+    private readonly Queue<(string Folder, string Name, string Path, string To)> thumbsToMake = new();
+    private readonly HashSet<string> thumbsAsked = [];
+    private bool makingThumbs;
+
+    /// <summary>
+    /// The file, with its small picture where one is made already; where one
+    /// should be and is not, it is asked for, and the row is drawn again
+    /// when it comes.
+    /// </summary>
+    private FileEntry WithThumb(string folder, FileEntry f)
+    {
+        if (MakeThumb == null || !Thumbs.Drawn(f, retention))
+        {
+            return f;
+        }
+        var path = Words.Joined(folder, f.Name);
+        var to = System.IO.Path.Combine(Kept("thumbs"), Thumbs.FileName(path, f));
+        if (File.Exists(to))
+        {
+            return f with { Thumb = to };
+        }
+        if (thumbsAsked.Add(to))
+        {
+            thumbsToMake.Enqueue((folder, f.Name, path, to));
+            _ = MakeThumbsAsync();
+        }
+        return f;
+    }
+
+    /// <summary>
+    /// Makes the small pictures asked for, one at a time: a copy of the file
+    /// is saved out of Cardinal, drawn small off the window's thread, and let go.
+    /// </summary>
+    private async Task MakeThumbsAsync()
+    {
+        if (makingThumbs || MakeThumb is not { } make)
+        {
+            return;
+        }
+        makingThumbs = true;
+        try
+        {
+            while (thumbsToMake.TryDequeue(out var job))
+            {
+                var from = System.IO.Path.Combine(Kept("thumbs-from"), System.IO.Path.GetFileName(job.Name));
+                var made = false;
+                try
+                {
+                    Directory.CreateDirectory(Kept("thumbs"));
+                    Directory.CreateDirectory(Kept("thumbs-from"));
+                    await service.AskAsync(Request.Make("save", ("path", job.Path), ("to", from)));
+                    made = await make(from, Thumbs.IsPdf(job.Name), job.To, Thumbs.Size);
+                }
+                catch (Exception e) when (e is ServiceError or IOException or UnauthorizedAccessException)
+                {
+                }
+                finally
+                {
+                    try
+                    {
+                        File.Delete(from);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                    }
+                }
+                // Still shown: its row gets its picture.
+                if (made && File.Exists(job.To) && job.Folder == Path)
+                {
+                    lock (Files)
+                    {
+                        for (var i = 0; i < Files.Count; i++)
+                        {
+                            if (Files[i].Name == job.Name && Files[i].Thumb == null
+                                && Thumbs.FileName(job.Path, Files[i]) == System.IO.Path.GetFileName(job.To))
+                            {
+                                Files[i] = Files[i] with { Thumb = job.To };
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        finally
+        {
+            makingThumbs = false;
         }
     }
 
@@ -1987,6 +2079,31 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return path;
+        }
+    }
+
+    /// <summary>
+    /// Files from this computer dropped on Files (from Explorer or the
+    /// desktop): added to the folder shown, as Add files adds them. A folder
+    /// is not something Add files can pick, so one is said and left out; a
+    /// folder of people takes nothing.
+    /// </summary>
+    public async Task DropAsync(IReadOnlyList<string> paths)
+    {
+        if (Place.Category || paths.Count == 0)
+        {
+            return;
+        }
+        var folders = paths.Where(Directory.Exists).ToList();
+        var files = paths.Where(p => !Directory.Exists(p)).ToList();
+        if (files.Count > 0)
+        {
+            await AddFilesAsync(files);
+        }
+        if (folders.Count > 0)
+        {
+            var said = Words.FolderNotAdded(System.IO.Path.GetFileName(folders[0].TrimEnd('\\', '/')));
+            Note = files.Count > 0 ? $"{Note}. {said}" : said;
         }
     }
 

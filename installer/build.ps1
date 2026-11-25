@@ -4,8 +4,11 @@
 param([Parameter(Mandatory)][string]$Publish, [Parameter(Mandatory)][string]$Version, [string]$Out = "Cardinal.msi")
 $ErrorActionPreference = "Stop"
 if (-not (Test-Path (Join-Path $Publish "cardinald.exe"))) { throw "no cardinald.exe in $Publish" }
-& wix extension add -g WixToolset.Firewall.wixext/5.0.2 | Out-Null
+foreach ($ext in "Firewall", "UI", "Util") {
+    & wix extension add -g "WixToolset.$ext.wixext/5.0.2" | Out-Null
+}
 & wix build (Join-Path $PSScriptRoot "Cardinal.wxs") -ext WixToolset.Firewall.wixext `
+    -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
     -arch x64 -d "Publish=$Publish" -d "Version=$Version" -o $Out
 if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
 Get-Item $Out | Select-Object Name, Length

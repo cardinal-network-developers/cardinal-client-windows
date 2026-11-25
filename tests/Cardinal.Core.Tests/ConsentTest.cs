@@ -27,9 +27,9 @@ public class ConsentTest
     }
 
     [Fact]
-    public void A_ring_with_video_says_so()
+    public void A_ring_offering_video_says_only_who_is_calling()
     {
-        Assert.Equal("Is calling you with video", Words.CallLine("ringing", 0, video: true));
+        // Every ring from a window that can do video offers it; that is not asking.
         Assert.Equal("Is calling you", Words.CallLine("ringing", 0));
     }
 
