@@ -1417,6 +1417,14 @@ def file_history(sam):
     def names(path=""):
         return [f["name"] for f in win_ask({"cmd": "files", "path": path}).get("files", [])]
 
+    def menu(opener, item):
+        """A menu opened by a real click, as the window's popup closes on a
+        press it did not see, then its item."""
+        until(lambda: says(opener), opener, 20)
+        click_on("Button", opener)
+        until(lambda: [1 for k, n, v in screen() if k == "Button" and n == plain(item)], f"{item} in the menu", 10)
+        act("invoke", item)
+
     def into(name):
         click_on("ListItem", name)
         time.sleep(0.4)
@@ -1434,8 +1442,7 @@ def file_history(sam):
     def versions(file, title, by, earlier):
         """Versions of `file`: each says who wrote it, by name, never an
         id; the earlier opens as it was, without bringing it back."""
-        act("invoke", f"What to do with {file}")
-        act("invoke", f"Versions {file}")
+        menu(f"What to do with {file}", f"Versions {file}")
         until(lambda: [1 for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of")],
               f"{title} lists the earlier one", 20)
         lines = [n for k, n, v in screen() if k == "Text"]
@@ -1493,13 +1500,11 @@ def file_history(sam):
     # Deleted at the top of the files, then brought back.
     act("invoke", "Files")
     until(lambda: says("plan.txt"), "back at the top", 20)
-    act("invoke", "What to do with plan.txt")
-    act("invoke", "Delete plan.txt")
+    menu("What to do with plan.txt", "Delete plan.txt")
     until(lambda: says("Delete plan.txt?"), "asked first", 20)
     act("invoke", "OK")
     until(lambda: "plan.txt" not in names(), "deleted", 20)
-    act("invoke", "More for this folder")
-    act("invoke", "Recently deleted")
+    menu("More for this folder", "Recently deleted")
     until(lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore plan.txt"], "Recently deleted lists it", 20)
     shot("windows-fh-3-deleted")
     lines = [n for k, n, v in screen() if k == "Text"]
@@ -1524,8 +1529,7 @@ def file_history(sam):
     win_ask({"cmd": "move", "from": "keep.txt", "to": "a.txt"})
     gone = [g["name"] for g in win_ask({"cmd": "deleted", "path": ""})["files"]]
     check(f"two of one name are deleted ({gone})", gone.count("a.txt") == 2)
-    act("invoke", "More for this folder")
-    act("invoke", "Recently deleted")
+    menu("More for this folder", "Recently deleted")
     restores = lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore a.txt"]
     until(lambda: len(restores()) == 2, "both listed", 20)
     shot("windows-fh-4-two-deleted")
