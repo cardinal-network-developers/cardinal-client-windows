@@ -310,6 +310,25 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
 
     /// <summary>Who has left the group shown, said beneath its members, or nothing.</summary>
     public string LeftTheGroup { get => leftTheGroup; private set => Set(ref leftTheGroup, value); }
+
+    private string noRouteLine = "";
+    private LeaveAsk? leaving;
+    private LeaveStep leaveStep;
+
+    /// <summary>
+    /// Above the entry of the group shown, quietly: each member nothing
+    /// connects this person with, one to a line (D89), or nothing.
+    /// </summary>
+    public string NoRouteLine { get => noRouteLine; private set => Set(ref noRouteLine, value); }
+
+    /// <summary>What leaving the group shown would leave behind, while the person is asked (`group-leaving`).</summary>
+    public LeaveAsk? LeavingAsk { get => leaving; private set => Set(ref leaving, value); }
+
+    /// <summary>The step leaving is at: choosing who looks after it, the warning, or the plain question.</summary>
+    public LeaveStep LeaveStep { get => leaveStep; private set => Set(ref leaveStep, value); }
+
+    /// <summary>Groups this person left and may come back to (`groups`' `rejoin`), under Groups you left.</summary>
+    public ObservableCollection<Rejoin> Rejoins { get; } = [];
     public string Note { get => note; private set => Set(ref note, value); }
 
     /// <summary>Says something at the bottom of the window, as the model's own notes do.</summary>
@@ -777,6 +796,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Messages.Clear();
         Members.Clear();
         LeftTheGroup = "";
+        NoRouteLine = "";
+        StopLeaving();
         Met = "";
         RecoveredLine = "";
         UnreadableLine = "";
@@ -1180,6 +1201,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var listed = await service.AskAsync(Request.Make("groups"));
         var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
         var offers = listed["offers"]?.AsArray().Select(o => Asking.Offer(o!)) ?? [];
+        var rejoins = listed["rejoin"] is JsonArray back ? back.Select(Rejoin.From).Where(r => r.Group.Length > 0).ToList() : [];
         // Someone added to a group who can see where the always-on device
         // is: the person is told, and nothing waits for their answer.
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
@@ -1198,6 +1220,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
+        Replace(Rejoins, rejoins);
         Asking[] refusing = stillSees == null ? [] : [stillSees];
         // An offer to keep this person's messages is a card in its own
         // conversation only, and a notification: never here too.
@@ -1405,6 +1428,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
                 && !askedToMeet.Contains((g.Id, m.Shown)),
         }).ToList();
         Replace(Members, members);
+        NoRouteLine = string.Join("\n", Leaving.NoRoute(members, g.Name));
     }
 
     /// <summary>How this person met the one shown, as the service remembers it.</summary>
@@ -2326,15 +2350,100 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
     }
 
-    public async Task LeaveGroupAsync()
+    /// <summary>
+    /// Leave group…: asks the service first what leaving would leave behind
+    /// (D89), and starts at the first thing to ask: who looks after it, the
+    /// warning, or plainly. A service that cannot say is asked plainly.
+    /// </summary>
+    public async Task AskLeaveAsync()
     {
         if (Current is not Group g)
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-leave", ("group", Interface.Id(g.Id))))))
+        LeaveAsk ask;
+        try
         {
+            ask = LeaveAsk.From(await service.AskAsync(Request.Make("group-leaving", ("group", Interface.Id(g.Id)))), g.Id, g.Name);
+        }
+        catch (ServiceError)
+        {
+            ask = LeaveAsk.Plain(g.Id, g.Name);
+        }
+        chosenAdmins = [];
+        LeavingAsk = ask;
+        LeaveStep = Leaving.First(ask);
+    }
+
+    /// <summary>Cancel, at any step: nothing is left.</summary>
+    public void StopLeaving()
+    {
+        LeavingAsk = null;
+        LeaveStep = LeaveStep.None;
+        chosenAdmins = [];
+    }
+
+    /// <summary>
+    /// Continue, with those chosen to look after it: on to the warning,
+    /// where there is one, or leaves. Nothing without one chosen.
+    /// </summary>
+    public async Task ChoseAdminsAsync(IReadOnlyList<Member> chosen)
+    {
+        if (LeavingAsk is not { } ask || chosen.Count == 0)
+        {
+            return;
+        }
+        chosenAdmins = chosen.Select(m => m.Id).ToList();
+        if (Leaving.AfterChoosing(ask) == LeaveStep.Warn)
+        {
+            LeaveStep = LeaveStep.Warn;
+            return;
+        }
+        await LeaveGroupAsync(anyway: false);
+    }
+
+    private List<string> chosenAdmins = [];
+
+    /// <summary>
+    /// Leaves the group shown, with those chosen to look after it and, after
+    /// the warning, `anyway`. A refusal is said in the service's words.
+    /// </summary>
+    public async Task LeaveGroupAsync(bool anyway = false)
+    {
+        if (Current is not Group g)
+        {
+            return;
+        }
+        var admins = LeavingAsk != null && chosenAdmins.Count > 0
+            ? new JsonArray(chosenAdmins.Select(id => (JsonNode?)Interface.Id(id)).ToArray())
+            : null;
+        JsonObject? reply = null;
+        var asked = Request.Make("group-leave", ("group", Interface.Id(g.Id)), ("admins", admins),
+            ("anyway", anyway ? true : null));
+        if (await Do(async () => reply = await service.AskAsync(asked)))
+        {
+            StopLeaving();
+            chosenAdmins = [];
             Show(Page.Nobody);
+            var now = Leaving.LookAfterItNow(Guardians.Strings(reply?["admins"]));
+            if (now.Length > 0)
+            {
+                Note = now;
+            }
+        }
+    }
+
+    /// <summary>Rejoin, under Groups you left: back in a group this person owns or was an admin of (`group-rejoin`).</summary>
+    public async Task RejoinAsync(Rejoin r)
+    {
+        JsonObject? reply = null;
+        // The id as text: node d89's group-rejoin finds a group by the text
+        // it is given, and does not take an id given as bytes.
+        if (await Do(async () => reply = await service.AskAsync(Request.Make("group-rejoin", ("group", r.Group)))))
+        {
+            var name = reply?["name"]?.GetValue<string>() is { Length: > 0 } n ? n : r.Name;
+            Note = $"You are back in {name}";
+            await RefreshAsync();
         }
     }
 

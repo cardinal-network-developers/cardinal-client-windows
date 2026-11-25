@@ -352,6 +352,21 @@ public sealed record Member(
 
     public bool CanChangeRole => RolesOffered.Count > 0;
 
+    /// <summary>
+    /// How what this person writes gets to them, from this device's own view
+    /// (D89): `contact`, `host`, `through` another member (named in
+    /// `Through`), or `none`; and whether anything carries what they write
+    /// here. Null where the service does not say.
+    /// </summary>
+    public string? Reach { get; init; }
+
+    public string? Through { get; init; }
+
+    public bool? ReachesYou { get; init; }
+
+    /// <summary>Beneath the name: how they are reached, in words, or nothing.</summary>
+    public string ReachLine => Leaving.ReachWords(this);
+
     /// <summary>Beside the name: Admin or Reader, as GTK says it; nothing for a member.</summary>
     public string RoleLabel => Role switch
     {
@@ -370,9 +385,10 @@ public sealed record Member(
     public bool Equals(Member? o) => o is not null && Name == o.Name && Shown == o.Shown && Id == o.Id && You == o.You
         && Contact == o.Contact && Role == o.Role && Introduce == o.Introduce && Removable == o.Removable
         && Meetable == o.Meetable && Left == o.Left && TakenOut == o.TakenOut && CanTakeOut == o.CanTakeOut
-        && RolesOffered.SequenceEqual(o.RolesOffered);
+        && RolesOffered.SequenceEqual(o.RolesOffered) && Reach == o.Reach && Through == o.Through
+        && ReachesYou == o.ReachesYou;
 
-    public override int GetHashCode() => HashCode.Combine(Name, Id, Role, CanTakeOut);
+    public override int GetHashCode() => HashCode.Combine(Name, Id, Role, CanTakeOut, Reach);
 
     /// <summary>
     /// How the service finds them in the group: a contact by what this person
@@ -389,7 +405,12 @@ public sealed record Member(
         m["role"]?.GetValue<string>() ?? "member",
         m["introduce"]?.GetValue<bool>() ?? false,
         Left: m["left"]?.GetValue<bool>() ?? false,
-        TakenOut: m["taken_out"]?.GetValue<bool>() ?? false);
+        TakenOut: m["taken_out"]?.GetValue<bool>() ?? false)
+    {
+        Reach = m["reach"]?.GetValue<string>() is { Length: > 0 } r ? r : null,
+        Through = m["through"]?.GetValue<string>() is { Length: > 0 } t ? t : null,
+        ReachesYou = m["reaches_you"]?.GetValue<bool>(),
+    };
 }
 
 /// <summary>

@@ -112,6 +112,25 @@ Cy from Garden club. OK?". OK sends `group-confirm-move` with the moves shown
 `group-moved-seen`; a move that came after the line was drawn is not
 confirmed by it, and is asked again.
 
+Leave group…, in About a group, asks the service first what leaving would
+leave behind (`group-leaving`, D89), and asks in place. Where an owner would
+leave others with no admin (`choose_admin`), it asks "Who looks after Garden
+club?" with the others to tick, and Continue stays off until one is; where
+this computer has been passing messages between two members who share no
+always-on device there (`relayed_for`), it names them, says they may not
+reach each other, and offers Leave anyway; otherwise it asks plainly. Then
+it sends `group-leave` with those chosen (`admins`) and `anyway`, and says
+who looks after it now. Beneath each member, About the group says how what
+the person writes gets to them (`reach`: directly, through their always-on
+device, through another member, or not at all), and the conversation says
+quietly, above the entry, "You can't reach Kids right now: nobody in Garden
+club connects you." of each member nothing connects this computer with
+(`none`, or `reaches_you` false the other way). Groups the person left and
+may come back to (`groups`' `rejoin`) are under Chats, as Groups you left,
+each with Rejoin (`group-rejoin`, given the group's id as text, which node
+d89 finds it by). The words are in `Leaving.cs`, tested in LeavingTest; the
+drive's `d89` checks each (`DRIVE_ONLY=d89` for it alone).
+
 Adding a device on Your devices, "Let it manage your other devices" makes it
 an admin (`pair-type` `admin`); left unticked, it joins as a device. The new
 device says which, under its code, before it signs: "This device will join

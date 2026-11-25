@@ -712,21 +712,71 @@ public partial class MainWindow
         }
     }
 
-    private void OnAskLeave(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Leave group…: the service is asked first what leaving would leave
+    /// behind (D89), and the first thing to ask is shown in place.
+    /// </summary>
+    private async void OnAskLeave(object sender, RoutedEventArgs e)
     {
-        if (model.Current is Group g)
+        if (model.Current is not Group g)
         {
-            LeaveAskText.Text = $"Leave {g.Name}? The others will see that you left, and you will no longer get its messages.";
-            LeaveAsk.Visibility = Visibility.Visible;
-            LeaveButton.Visibility = Visibility.Collapsed;
+            return;
         }
+        await model.AskLeaveAsync();
+        if (model.LeavingAsk is not { } ask)
+        {
+            return;
+        }
+        WhoLooksAfterText.Text = Leaving.WhoLooksAfter(ask.Name);
+        WhoLooksAfterWhy.Text = Leaving.WhoLooksAfterWhy(ask.Name);
+        LeaveWarning.Text = Leaving.Warning(ask.RelayedFor, ask.Name);
+        LeaveAskText.Text = Leaving.Plain(g.Name);
+        LeaveChoices.Children.Clear();
+        foreach (var m in Leaving.MayLookAfter(model.Members))
+        {
+            var box = new CheckBox { Content = m.Name, Tag = m, Margin = new Thickness(0, 0, 0, 4) };
+            box.Checked += (_, _) => ChoseAdmins.IsEnabled = Chosen().Count > 0;
+            box.Unchecked += (_, _) => ChoseAdmins.IsEnabled = Chosen().Count > 0;
+            LeaveChoices.Children.Add(box);
+        }
+        ChoseAdmins.IsEnabled = false;
     }
 
-    private void OnCancelLeave(object sender, RoutedEventArgs e)
+    /// <summary>The members ticked to look after the group.</summary>
+    private List<Member> Chosen() =>
+        LeaveChoices.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (Member)b.Tag).ToList();
+
+    /// <summary>Continue, in Who looks after…: only with someone chosen.</summary>
+    private async void OnChoseAdmins(object sender, RoutedEventArgs e)
     {
-        LeaveAsk.Visibility = Visibility.Collapsed;
-        LeaveButton.ClearValue(VisibilityProperty);
-        LeaveButton.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(AppModel.CurrentOpen)) { Converter = (System.Windows.Data.IValueConverter)FindResource("ShownIfAny") });
+        var chosen = Chosen();
+        if (chosen.Count == 0)
+        {
+            return;
+        }
+        if (model.LeavingAsk is { Warns: false })
+        {
+            About.IsChecked = false;
+        }
+        await model.ChoseAdminsAsync(chosen);
+    }
+
+    /// <summary>Leave anyway, after the warning.</summary>
+    private async void OnLeaveAnyway(object sender, RoutedEventArgs e)
+    {
+        About.IsChecked = false;
+        await model.LeaveGroupAsync(anyway: true);
+    }
+
+    private void OnCancelLeave(object sender, RoutedEventArgs e) => model.StopLeaving();
+
+    /// <summary>Rejoin, under Groups you left.</summary>
+    private async void OnRejoin(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Rejoin r)
+        {
+            await model.RejoinAsync(r);
+        }
     }
 
     // ---- A message's actions ----

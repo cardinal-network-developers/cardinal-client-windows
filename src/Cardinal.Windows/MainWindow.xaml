@@ -342,6 +342,24 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            <!-- Groups this person left and may come back to, each with Rejoin (D89). -->
+                            <StackPanel Margin="16,8,16,12" Visibility="{Binding Rejoins.Count, Converter={StaticResource ShownIfAny}}">
+                                <TextBlock Text="{x:Static core:Leaving.GroupsYouLeft}" Style="{StaticResource Heading}" Margin="0,0,0,6" />
+                                <local:PlainItems ItemsSource="{Binding Rejoins}" Focusable="False">
+                                    <local:PlainItems.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Button DockPanel.Dock="Right" Content="{x:Static core:Leaving.RejoinButton}" Click="OnRejoin" Tag="{Binding}"
+                                                        MinWidth="80" VerticalAlignment="Center" AutomationProperties.Name="{Binding RejoinName}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </local:PlainItems.ItemTemplate>
+                                </local:PlainItems>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -453,6 +471,10 @@
                             </Grid>
                         </DockPanel>
                     </Border>
+                    <!-- Quietly, above the entry: whom nothing connects this person with, in a group (D89). -->
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding NoRouteLine}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Margin="20,6,16,0" MaxWidth="760" AutomationProperties.LiveSetting="Polite"
+                               Visibility="{Binding NoRouteLine, Converter={StaticResource ShownIfAny}}" />
                     <DockPanel DockPanel.Dock="Bottom" Margin="20,6,16,0"
                                Visibility="{Binding AttachedLine, Converter={StaticResource ShownIfAny}}">
                         <Button DockPanel.Dock="Right" Content="Send no files" Click="OnSendNoFiles" />
@@ -1559,6 +1581,9 @@
                                                            VerticalAlignment="Center"
                                                            Visibility="{Binding RoleLabel, Converter={StaticResource ShownIfAny}}" />
                                             </StackPanel>
+                                            <!-- How what this person writes gets to them, from this device's view (D89). -->
+                                            <TextBlock Text="{Binding ReachLine}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding ReachLine, Converter={StaticResource ShownIfAny}}" />
                                             <WrapPanel Margin="0,4,0,0">
                                                 <Button Content="Ask to meet" Click="OnAskToMeet" Margin="0,0,6,4"
                                                         Visibility="{Binding Meetable, Converter={StaticResource ShownIfAny}}" />
@@ -1587,16 +1612,41 @@
                             <TextBlock Text="{Binding Current.WaitingLine, FallbackValue=''}" Style="{StaticResource Caption}" Margin="0,0,0,6"
                                        Visibility="{Binding Current.WaitingLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
                             <Separator Margin="0,12,0,8" Visibility="{Binding CurrentOpen, Converter={StaticResource ShownIfAny}}" />
-                            <Button Click="OnAskLeave" Style="{StaticResource Destructive}" Margin="-8,0,0,0" Content="Leave group…"
-                                    x:Name="LeaveButton" Visibility="{Binding CurrentOpen, Converter={StaticResource ShownIfAny}}" />
-                            <Border x:Name="LeaveAsk" Style="{StaticResource InfoBar}" Visibility="Collapsed" Margin="0,8,0,0">
+                            <!-- Leave group…: who looks after it first, then whom this device passed messages between, then plainly (D89). -->
+                            <ContentControl Focusable="False" Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=None}">
+                                <Button Click="OnAskLeave" Style="{StaticResource Destructive}" Margin="-8,0,0,0" Content="Leave group…"
+                                        x:Name="LeaveButton" Visibility="{Binding CurrentOpen, Converter={StaticResource ShownIfAny}}" />
+                            </ContentControl>
+                            <Border x:Name="LeaveAsk" Style="{StaticResource InfoBar}" Margin="0,8,0,0"
+                                    Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Choose|Warn|Confirm}">
                                 <StackPanel>
-                                    <TextBlock x:Name="LeaveAskText" Style="{StaticResource Body}" Margin="0,0,0,8" />
-                                    <WrapPanel>
-                                        <Button Content="Leave" Click="OnLeaveGroup" Style="{StaticResource DestructiveFilled}" MinWidth="90" Margin="0,0,8,0"
-                                                AutomationProperties.Name="Leave the group" />
-                                        <Button Content="Cancel" Click="OnCancelLeave" MinWidth="90" />
-                                    </WrapPanel>
+                                    <StackPanel Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Choose}">
+                                        <TextBlock x:Name="WhoLooksAfterText" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,0,0,4"
+                                                   AutomationProperties.HeadingLevel="Level3" />
+                                        <TextBlock x:Name="WhoLooksAfterWhy" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                        <StackPanel x:Name="LeaveChoices" Margin="0,0,0,8" />
+                                        <WrapPanel>
+                                            <Button x:Name="ChoseAdmins" Content="{x:Static core:Leaving.Continue}" Click="OnChoseAdmins"
+                                                    Style="{DynamicResource AccentButtonStyle}" MinWidth="90" Margin="0,0,8,0" IsEnabled="False" />
+                                            <Button Content="Cancel" Click="OnCancelLeave" MinWidth="90" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <StackPanel Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Warn}">
+                                        <TextBlock x:Name="LeaveWarning" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                        <WrapPanel>
+                                            <Button Content="{x:Static core:Leaving.LeaveAnyway}" Click="OnLeaveAnyway" Style="{StaticResource DestructiveFilled}"
+                                                    MinWidth="90" Margin="0,0,8,0" />
+                                            <Button Content="Cancel" Click="OnCancelLeave" MinWidth="90" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <StackPanel Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Confirm}">
+                                        <TextBlock x:Name="LeaveAskText" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                        <WrapPanel>
+                                            <Button Content="Leave" Click="OnLeaveGroup" Style="{StaticResource DestructiveFilled}" MinWidth="90" Margin="0,0,8,0"
+                                                    AutomationProperties.Name="Leave the group" />
+                                            <Button Content="Cancel" Click="OnCancelLeave" MinWidth="90" />
+                                        </WrapPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

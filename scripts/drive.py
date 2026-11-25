@@ -1689,6 +1689,121 @@ def history():
     check(f"one space's history emptied alone ({name})", True)
 
 
+def d89(sam, root):
+    """D89, with the window's person as the owner of a Test Group with Sam
+    and Lea, their contacts and not each other's, who name no always-on
+    device there, so what either writes reaches the other through the
+    window. About the group says in words how each member is reached. Leave
+    group… asks who looks after it, and needs someone chosen; then says the
+    window has been passing messages between them, with Leave anyway; Lea is
+    its admin after. Groups you left, under Chats, has Rejoin, which brings
+    the window back. Then Lea leaves a Grove she owns, with the window and
+    Ivy, whom the window does not know: the conversation says quietly, above
+    the entry, that it can't reach Ivy, and About the group says so of Ivy."""
+    lea = Person(root, "Lea")
+    ivy = Person(root, "Ivy")
+    try:
+        lea.cli("init", "--yes", "--name", "Lea")
+        win_ask({"cmd": "accept", "code": lea.cli("invite", "--address", f"10.0.2.2:{lea.port}", "--name", "Lea")
+                 .stdout.strip()})
+        until(lambda: any(c["connected"] for c in lea.ask({"cmd": "contacts"})["contacts"]), "Lea meets the window", 60)
+        names = {c["name"].lower(): c["name"] for c in win_ask({"cmd": "contacts"})["contacts"]}
+        sam_here = next(v for k, v in names.items() if k.startswith("sam"))
+        g = win_ask({"cmd": "group-create", "name": "Test Group", "people": [sam_here, names["lea"]]})["group"]
+        for p in (sam, lea):
+            until(lambda: any(o["group"] == g for o in p.ask({"cmd": "groups"})["offers"]), f"{p.name} offered Test Group", 60)
+            p.ask({"cmd": "group-join", "group": g, "reach": False})
+        texts = lambda p: [m.get("text") for m in p.ask({"cmd": "messages", "group": g}).get("messages", [])]
+        sam.ask({"cmd": "say", "group": g, "text": "hi lea"})
+        until(lambda: "hi lea" in texts(lea), "sam's message reaches lea through the window", 90)
+        lea.ask({"cmd": "say", "group": g, "text": "hi sam"})
+        until(lambda: "hi sam" in texts(sam), "and lea's reaches sam", 90)
+        check("Sam and Lea, not each other's contacts, talk in Test Group through the window", True)
+
+        chat("Test Group")
+        until(lambda: says("hi sam"), "Test Group open", 60)
+        details()
+        until(lambda: len([1 for k, n, v in screen() if n == "Reached directly"]) == 2, "how each member is reached", 30)
+        check("About the group says in words how each member is reached", True)
+        shot("windows-d89-1-reached")
+
+        press("Leave group")
+        until(lambda: says("Who looks after Test Group?"), "who looks after it", 20)
+        check("an owner leaving is asked who looks after the group first", True)
+        shot("windows-d89-2-who-looks-after")
+        try:
+            act("invoke", "Continue")
+            held = False
+        except RuntimeError:
+            held = True
+        warned = lambda: [n for k, n, v in screen() if n.startswith("Your devices have been passing messages between")]
+        check("and cannot go on before choosing someone", held and not warned())
+        act("invoke", names["lea"])
+        act("invoke", "Continue")
+        said = until(warned, "the warning of whom the window passed messages between", 20)[0]
+        check(f"then is warned, naming the two, that they may not reach each other ({said[:70]}...)",
+              said in [f"Your devices have been passing messages between {a} and {b}, and neither has shared an always-on "
+                       "device with Test Group. They may not reach each other once you leave."
+                       for a, b in ((sam_here, names["lea"]), (names["lea"], sam_here))])
+        check("with Leave anyway", bool([1 for k, n, v in screen() if k == "Button" and n == "Leave anyway"]))
+        shot("windows-d89-3-warning")
+        act("invoke", "Leave anyway")
+        rejoin = lambda: win_ask({"cmd": "groups"}).get("rejoin", [])
+        until(lambda: any(r["group"] == g for r in rejoin()), "the window has left", 30)
+        role = lambda: next((m["role"] for m in lea.ask({"cmd": "group-members", "group": g})["members"] if m.get("you")), "")
+        until(lambda: role() == "admin", "lea is its admin", 60)
+        check("Leave anyway leaves, and the one chosen looks after it", True)
+
+        act("invoke", "Chats")
+        shown("Groups you left", 30)
+        check("Groups you left lists Test Group, with Rejoin",
+              bool([1 for k, n, v in screen() if k == "Button" and n == "Rejoin Test Group"]))
+        shot("windows-d89-4-groups-you-left")
+        press("Rejoin Test Group")
+        until(lambda: not any(r["group"] == g for r in rejoin()), "the window back in it", 40)
+        owner_back = lambda: not next((m for m in sam.ask({"cmd": "group-members", "group": g})["members"]
+                                       if m["role"] == "owner"), {"left": True}).get("left")
+        until(owner_back, "sam sees the window back", 60)
+        until(lambda: not says("Groups you left"), "Groups you left gone", 20)
+        check("Rejoin brings the window back, its owner still", True)
+
+        ivy.cli("init", "--yes", "--name", "Ivy")
+        code = lea.ask({"cmd": "invite", "address": f"127.0.0.1:{lea.port}", "name": "Lea"})["code"]
+        ivy.cli("accept", code, "--name", "Lea")
+        until(lambda: any(c["name"] == "Ivy" and c.get("connected") for c in lea.ask({"cmd": "contacts"})["contacts"]),
+              "lea knows ivy", 60)
+        window = next(c["name"] for c in lea.ask({"cmd": "contacts"})["contacts"] if c["name"] != "Ivy")
+        grove = lea.ask({"cmd": "group-create", "name": "Grove", "people": [window, "Ivy"]})["group"]
+        until(lambda: any(o["group"] == grove for o in win_ask({"cmd": "groups"}).get("offers", [])), "the window offered Grove", 60)
+        win_ask({"cmd": "group-join", "group": grove, "reach": False})
+        until(lambda: any(o["group"] == grove for o in ivy.ask({"cmd": "groups"})["offers"]), "ivy offered Grove", 60)
+        ivy.ask({"cmd": "group-join", "group": grove, "reach": False})
+        until(lambda: len([m for m in lea.ask({"cmd": "group-members", "group": grove})["members"]]) == 3, "three in Grove", 60)
+        left = lea.ask({"cmd": "group-leave", "group": grove, "admins": [window], "anyway": True})
+        if left.get("ok") is False:
+            raise RuntimeError(f"lea to leave Grove: {left}")
+        reach = lambda: next((m.get("reach") for m in win_ask({"cmd": "group-members", "group": grove}).get("members", [])
+                              if m["name"] == "Ivy"), None)
+        until(lambda: reach() == "none", "the window sees nothing connects it with ivy", 90)
+        chat("Grove")
+        line = "You can't reach Ivy right now: nobody in Grove connects you."
+        until(lambda: says(line), "the line above the entry", 60)
+        boxes = screen(boxes=True)
+        quiet = next(e for e in boxes if line in e[1])
+        entry = next((e for e in boxes if e[0] == "Edit" and e[1] == "Your message"), None)
+        check("the conversation says quietly, above the entry, whom nothing connects the window with",
+              entry is not None and quiet[3][1] < entry[3][1])
+        shot("windows-d89-5-cannot-reach")
+        details()
+        shown("Can't be reached: nobody in the group connects you", 30)
+        check("and About the group says so of them", True)
+        shot("windows-d89-6-not-reachable")
+        close_details()
+    finally:
+        ivy.stop()
+        lea.stop()
+
+
 def main():
     zip_path = sys.argv[1] if len(sys.argv) > 1 else None
     root = tempfile.mkdtemp(prefix="cw")
@@ -1764,6 +1879,8 @@ def main():
             hosting(sam, them)
         if only == "files":
             files(sam)
+        if only == "d89":
+            d89(sam, root)
         if not only:
             writing(sam, them)
             names(sam, them, root)
@@ -1777,6 +1894,7 @@ def main():
             settings(sam, them)
             hosting(sam, them)
             history()
+            d89(sam, root)
             # Pairing needs the new device to reach this one afterwards, which
             # QEMU's own network does not allow: only with DRIVE_PAIRING set,
             # on a VM whose network is bridged to the machine's.
