@@ -1476,6 +1476,8 @@ def file_history(sam):
         check(f"an earlier version opens under its own name, as it was ({got[0]})",
               got[0].endswith("\\" + file) and "\\version-" in got[0] and got[1].strip() == earlier)
 
+    # Nothing opened by an earlier run: an earlier version is judged by its file appearing.
+    ps("Remove-Item -Recurse -Force (Join-Path $env:TEMP 'Cardinal\\open') -ErrorAction SilentlyContinue")
     # Ana's own files: a plan, then a second version of it.
     win_ask({"cmd": "put", "from": vm_file("plan.txt", "the plan"), "to": ""})
     win_ask({"cmd": "write", "from": vm_file("plan.txt", "a changed plan"), "path": "plan.txt"})
