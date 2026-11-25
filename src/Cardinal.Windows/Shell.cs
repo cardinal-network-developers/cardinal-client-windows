@@ -206,7 +206,7 @@ public partial class MainWindow
     }
 
     /// <summary>A live region read out again: its words changed.</summary>
-    private static void Announce(FrameworkElement e)
+    internal static void Announce(FrameworkElement e)
     {
         var peer = UIElementAutomationPeer.FromElement(e) ?? UIElementAutomationPeer.CreatePeerForElement(e);
         if (peer != null)
@@ -601,11 +601,17 @@ public partial class MainWindow
 
     private void OnFilesMore(object sender, RoutedEventArgs e)
     {
-        ActionMenu.Show(FilesMore, PlacementMode.Bottom,
-        [
-            new ActionMenu.Item("Add files…", () => OnAddFiles(FilesMore, new RoutedEventArgs()), Glyph: "\uE8E5"),
-            new ActionMenu.Item("New folder…", () => OnNewFolder(FilesMore, new RoutedEventArgs()), Glyph: "\uE8F4"),
-        ], "This folder");
+        var items = new List<ActionMenu.Item?>
+        {
+            new("Add files…", () => OnAddFiles(FilesMore, new RoutedEventArgs()), Glyph: "\uE8E5"),
+            new("New folder…", () => OnNewFolder(FilesMore, new RoutedEventArgs()), Glyph: "\uE8F4"),
+        };
+        // What was deleted from this folder, to bring back (not in People or Groups themselves).
+        if (FileHistory.OffersDeleted(model.Place))
+        {
+            items.Add(new(DeletedWindow.Called, () => new DeletedWindow(model, model.Path) { Owner = this }.ShowDialog(), Glyph: "\uE81C"));
+        }
+        ActionMenu.Show(FilesMore, PlacementMode.Bottom, items, "This folder");
     }
 
     private void OnBackToCall(object sender, RoutedEventArgs e) => model.BackToCall();
@@ -909,7 +915,7 @@ public partial class MainWindow
     /// A button whose work waits on the service: a spinner in it, and the
     /// others given disabled meanwhile; as it was afterwards.
     /// </summary>
-    private static async Task Busy(Button pressed, IEnumerable<UIElement> others, Func<Task> work)
+    internal static async Task Busy(Button pressed, IEnumerable<UIElement> others, Func<Task> work)
     {
         var content = pressed.Content;
         var spinner = new TextBlock

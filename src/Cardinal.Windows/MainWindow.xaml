@@ -692,7 +692,7 @@
                                 AutomationProperties.Name="Up one folder" ToolTip="Up one folder"
                                 Visibility="{Binding Path, Converter={StaticResource ShownIfAny}}" />
                         <Button x:Name="FilesMore" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" Click="OnFilesMore"
-                                AutomationProperties.Name="More for this folder" ToolTip="Add files, new folder"
+                                AutomationProperties.Name="More for this folder" ToolTip="Add files, new folder, recently deleted"
                                 Visibility="{Binding Place.Category, Converter={StaticResource ShownIfNone}}" />
                         <StackPanel>
                             <TextBlock Text="{Binding FilesTitle}" Style="{StaticResource Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />

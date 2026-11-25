@@ -131,6 +131,23 @@ each with Rejoin (`group-rejoin`, given the group's id as text, which node
 d89 finds it by). The words are in `Leaving.cs`, tested in LeavingTest; the
 drive's `d89` checks each (`DRIVE_ONLY=d89` for it alone).
 
+Files has Versions… on every file, in the person's own files and in People
+and Groups too (`history` and `restore` take any path of the one folder):
+newest first, each says when, and who wrote it by name ("By Sam", the
+version's `by`) or else on which of the person's devices; one known only by
+an id is someone else, never the id. The one there now opens; an earlier one
+has Open, which copies it out with `save` and its `version`, under the
+file's own name in a folder of its own, and changes nothing in the folder,
+and Restore. Recently deleted, in a folder's More menu (not in People or
+Groups themselves), lists what `deleted` gives, with when, by whom and its
+size, each with Restore (`undelete`); where more than one of a name was
+deleted there, Restore names its id. What comes back beside another of its
+name gives way to it (D90), and the note says where: "Restored as a (2).txt".
+Names starting with "." are left out, as the service leaves them (D91). The
+words are in `FileHistory.cs`, tested in FileHistoryTest and, against a
+service, LiveTest; the drive's `file_history` part checks each
+(`DRIVE_ONLY=file_history`), as the GTK window's files.py does.
+
 Adding a device on Your devices, "Let it manage your other devices" makes it
 an admin (`pair-type` `admin`); left unticked, it joins as a device. The new
 device says which, under its code, before it signs: "This device will join

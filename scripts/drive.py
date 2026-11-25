@@ -1378,6 +1378,176 @@ def files(sam):
     check("a group's folder is shared with everyone in it", True)
 
 
+def file_history(sam):
+    """Versions… and Recently deleted, as the GTK window has them, judged by
+    the services: Versions of a file of the window's own says on which
+    device each was written, never an id, opens an earlier one without
+    bringing it back, and restores it; in the folder shared with Sam, a
+    version Sam wrote says "By Sam", and its Restore reaches him. A file
+    deleted is in Recently deleted, in the folder's More menu, saying when
+    and by whom, and its Restore brings it back; two deleted of one name
+    beside a third each come back, the first beside the other as "a (2).txt",
+    which the note says."""
+    home = r"C:\Users\cardinal"
+
+    def vm_file(name, words):
+        ps(f"Set-Content -NoNewline -Encoding ascii -Path '{home}\\{name}' -Value '{words}'")
+        return f"{home}\\{name}"
+
+    def saved(path, version=None):
+        req = {"cmd": "save", "path": path, "to": f"{home}\\saved.txt"}
+        if version:
+            req["version"] = version
+        try:
+            win_ask(req)
+        except Exception:  # noqa: BLE001 - not there (yet)
+            return None
+        return ps(f"Get-Content -Raw '{home}\\saved.txt'; Remove-Item '{home}\\saved.txt'").lstrip("\ufeff").strip()
+
+    def sam_saved(path):
+        to = sam.home / "saved.txt"
+        try:
+            sam.ask({"cmd": "save", "path": path, "to": str(to)})
+            return to.read_text().strip()
+        except (OSError, RuntimeError):
+            return None
+        finally:
+            to.unlink(missing_ok=True)
+
+    def names(path=""):
+        return [f["name"] for f in win_ask({"cmd": "files", "path": path}).get("files", [])]
+
+    def into(name):
+        click_on("ListItem", name)
+        time.sleep(0.4)
+        keys("KEY_ENTER")
+
+    def opened_version(name):
+        """The earlier version opened, as Windows was given it: the file's own
+        name, in a folder of its own under the window's open files."""
+        out = ps(f"Get-ChildItem -Recurse -Filter '{name}' (Join-Path $env:TEMP 'Cardinal\\open') -ErrorAction SilentlyContinue | "
+                 "Where-Object { $_.Directory.Name -like 'version-*' } | Sort-Object LastWriteTime | "
+                 "Select-Object -Last 1 | ForEach-Object { $_.FullName; Get-Content -Raw $_.FullName }")
+        lines = [l for l in out.lstrip("\ufeff").splitlines() if l.strip()]
+        return lines if len(lines) >= 2 else None
+
+    def versions(file, title, by, earlier):
+        """Versions of `file`: each says who wrote it, by name, never an
+        id; the earlier opens as it was, without bringing it back."""
+        act("invoke", f"What to do with {file}")
+        act("invoke", f"Versions {file}")
+        until(lambda: [1 for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of")],
+              f"{title} lists the earlier one", 20)
+        lines = [n for k, n, v in screen() if k == "Text"]
+        check(f"{title} says who wrote each, by name, never an id ({[l for l in lines if l.startswith(by)]})",
+              any(l.startswith(by) for l in lines)
+              and not any(re.search(r"\b[0-9a-f]{8,}\b", l) for l in lines))
+        before = opened_version(file)
+        opener = next(n for k, n, v in screen() if k == "Button" and n.startswith("Open the version of"))
+        act("invoke", opener)
+        got = until(lambda: (o := opened_version(file)) and o != before and o, "the earlier version opened", 20)
+        ps("Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force")
+        check(f"an earlier version opens under its own name, as it was ({got[0]})",
+              got[0].endswith("\\" + file) and "\\version-" in got[0] and got[1].strip() == earlier)
+
+    # Ana's own files: a plan, then a second version of it.
+    win_ask({"cmd": "put", "from": vm_file("plan.txt", "the plan"), "to": ""})
+    win_ask({"cmd": "write", "from": vm_file("plan.txt", "a changed plan"), "path": "plan.txt"})
+    act("invoke", "Files")
+    until(lambda: says("plan.txt"), "plan.txt in Files", 30)
+    versions("plan.txt", "Versions of plan.txt", "From ", "the plan")
+    check("and opening it brings nothing back", saved("plan.txt") == "a changed plan")
+    shot("windows-fh-1-versions")
+    restore = next(n for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of"))
+    act("invoke", restore)
+    until(lambda: saved("plan.txt") == "the plan", "the earlier version restored", 20)
+    until(lambda: [1 for k, n, v in screen() if n == "Restored"], "said in the dialog", 10)
+    count = len(win_ask({"cmd": "history", "path": "plan.txt"})["versions"])
+    check(f"Restore brings it back, keeping the one there now among them ({count} versions)", count == 3)
+    act("invoke", "Close")
+    time.sleep(0.5)
+
+    # In the folder shared with Sam, Sam writes a second version.
+    folder = "People/" + next(n for n in names("People"))
+    theirs = "People/" + sam.ask({"cmd": "files", "path": "People"})["files"][0]["name"]
+    win_ask({"cmd": "put", "from": vm_file("list.txt", "eggs"), "to": folder})
+    until(lambda: sam_saved(f"{theirs}/list.txt") == "eggs", "Sam has the list", 60)
+    (sam.home / "list.txt").write_text("eggs, milk")
+    sam.ask({"cmd": "write", "from": str(sam.home / "list.txt"), "path": f"{theirs}/list.txt"})
+    until(lambda: saved(f"{folder}/list.txt") == "eggs, milk", "Sam's version arrives", 60)
+    act("invoke", "Files")
+    time.sleep(0.5)
+    into("People")
+    until(lambda: says(folder.split("/")[1]), "Sam's folder in People", 20)
+    into(folder.split("/")[1])
+    until(lambda: says("list.txt"), "the list in Sam's folder", 20)
+    versions("list.txt", "Versions of list.txt", "By " + folder.split("/")[1], "eggs")
+    shot("windows-fh-2-shared-versions")
+    restore = next(n for k, n, v in screen() if k == "Button" and n.startswith("Restore the version of"))
+    act("invoke", restore)
+    until(lambda: sam_saved(f"{theirs}/list.txt") == "eggs", "restored for Sam too", 60)
+    check("Restore in a shared folder brings it back for both", True)
+    act("invoke", "Close")
+    time.sleep(0.5)
+
+    # Deleted at the top of the files, then brought back.
+    act("invoke", "Files")
+    until(lambda: says("plan.txt"), "back at the top", 20)
+    act("invoke", "What to do with plan.txt")
+    act("invoke", "Delete plan.txt")
+    until(lambda: says("Delete plan.txt?"), "asked first", 20)
+    act("invoke", "OK")
+    until(lambda: "plan.txt" not in names(), "deleted", 20)
+    act("invoke", "More for this folder")
+    act("invoke", "Recently deleted")
+    until(lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore plan.txt"], "Recently deleted lists it", 20)
+    shot("windows-fh-3-deleted")
+    lines = [n for k, n, v in screen() if k == "Text"]
+    check(f"Recently deleted names it, when and by whom ({[l for l in lines if l.startswith('Deleted ')][:1]})",
+          "What was deleted from your files" in lines and any(l.startswith("Deleted ") and "by you" in l for l in lines))
+    act("invoke", "Restore plan.txt")
+    until(lambda: "plan.txt" in names(), "undeleted", 20)
+    check("its Restore brings it back, as it was", saved("plan.txt") == "the plan")
+    until(lambda: [1 for k, n, v in screen() if n == "Restored plan.txt"], "the note", 10)
+    check("and says so", True)
+    act("invoke", "Close")
+    time.sleep(0.5)
+
+    # Two deleted of one name, beside a third.
+    def put_a(words):
+        win_ask({"cmd": "put", "from": vm_file("a.txt", words), "to": ""})
+    put_a("first")
+    win_ask({"cmd": "move", "from": "a.txt", "to": "keep.txt"})
+    for words in ["second", "third"]:
+        put_a(words)
+        win_ask({"cmd": "remove", "path": "a.txt"})
+    win_ask({"cmd": "move", "from": "keep.txt", "to": "a.txt"})
+    gone = [g["name"] for g in win_ask({"cmd": "deleted", "path": ""})["files"]]
+    check(f"two of one name are deleted ({gone})", gone.count("a.txt") == 2)
+    act("invoke", "More for this folder")
+    act("invoke", "Recently deleted")
+    restores = lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore a.txt"]
+    until(lambda: len(restores()) == 2, "both listed", 20)
+    shot("windows-fh-4-two-deleted")
+    check("Recently deleted lists both", True)
+    a_names = lambda: [n for n in names() if n.startswith("a") and n.endswith(".txt")]
+    act("invoke", "Restore a.txt")
+    until(lambda: len(a_names()) == 2, "one of the two back", 20)
+    back = [n for n in a_names() if n != "a.txt"]
+    check(f"the most recent comes back beside the other ({a_names()})",
+          back == ["a (2).txt"] and saved(back[0]) == "third")
+    until(lambda: [1 for k, n, v in screen() if n == "Restored as a (2).txt"], "the note", 10)
+    shot("windows-fh-5-restored-as")
+    check("and the note says where it shows: Restored as a (2).txt", True)
+    until(lambda: len(restores()) == 1, "one left", 20)
+    act("invoke", "Restore a.txt")
+    until(lambda: len(a_names()) == 3, "the other back", 20)
+    check("the other comes back too, with no id asked for",
+          sorted(saved(n) for n in a_names()) == ["first", "second", "third"])
+    act("invoke", "Close")
+    time.sleep(0.5)
+
+
 def where(name, kind=""):
     """The middle of the first element of that name (and kind, such as
     Button) anywhere on the desktop."""
@@ -1879,6 +2049,8 @@ def main():
             hosting(sam, them)
         if only == "files":
             files(sam)
+        if only == "file_history":
+            file_history(sam)
         if only == "d89":
             d89(sam, root)
         if not only:
@@ -1889,6 +2061,7 @@ def main():
             closed(sam, them)
             send_to(sam)
             files(sam)
+            file_history(sam)
             tray_send_to()
             tray_at_login()
             settings(sam, them)

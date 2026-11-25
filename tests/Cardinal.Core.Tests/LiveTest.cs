@@ -426,6 +426,86 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal(File.ReadAllBytes(picture), File.ReadAllBytes(shown.Picture!));
     }
 
+    /// <summary>
+    /// Versions… and Recently deleted, against the service: an earlier
+    /// version opened without bringing it back, then restored; a file
+    /// deleted and brought back; two deleted of one name beside a third,
+    /// each brought back, one under another name (D90), with no id asked for
+    /// the last.
+    /// </summary>
+    [SkippableFact]
+    public async Task VersionsAndRecentlyDeletedBringFilesBack()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        var ana = new AppModel(a.Link);
+        await SetUp(ana, a, "Ana");
+        ana.Show(Page.Files);
+        await Settled(ana);
+        var plan = Path.Combine(root, "plan.txt");
+        File.WriteAllText(plan, "the plan\n");
+        await ana.AddFilesAsync([plan]);
+        File.WriteAllText(plan, "a changed plan\n");
+        await a.Link.AskAsync(Request.Make("write", ("from", plan), ("path", "plan.txt")));
+        string Content()
+        {
+            var to = Path.Combine(root, $"saved-{Guid.NewGuid()}");
+            a.Link.AskAsync(Request.Make("save", ("path", "plan.txt"), ("to", to))).GetAwaiter().GetResult();
+            return File.ReadAllText(to);
+        }
+        Assert.Equal("a changed plan\n", Content());
+
+        var (versions, error) = await ana.VersionsAsync("plan.txt");
+        Assert.Null(error);
+        Assert.Equal(2, versions.Count);
+        Assert.True(versions[0].Current);
+        Assert.All(versions, v => Assert.StartsWith("From ", FileHistory.VersionLine(v)));
+        string? opened = null;
+        ana.Opening += f => opened = f;
+        await ana.OpenVersionAsync("plan.txt", "plan.txt", versions[1].Version);
+        Assert.Equal("plan.txt", Path.GetFileName(opened));
+        Assert.Equal("the plan\n", File.ReadAllText(opened!));
+        Assert.Equal("a changed plan\n", Content());
+        Assert.True(await ana.RestoreVersionAsync("plan.txt", versions[1].Version));
+        Assert.Equal("Restored", ana.Note);
+        Assert.Equal("the plan\n", Content());
+        Assert.Equal(3, (await ana.VersionsAsync("plan.txt")).Versions.Count);
+
+        await ana.DeleteAsync(ana.Files.Single(f => f.Name == "plan.txt"));
+        var (gone, _) = await ana.DeletedAsync("");
+        var d = gone.Single(g => g.Name == "plan.txt");
+        Assert.True(d.Mine);
+        Assert.StartsWith("Deleted ", FileHistory.DeletedLine(d, DateTime.Now));
+        Assert.True(await ana.UndeleteAsync("", d, gone));
+        Assert.Equal("Restored plan.txt", ana.Note);
+        Assert.Equal("the plan\n", Content());
+
+        // Two of one name deleted, beside a third.
+        var at = Path.Combine(root, "a.txt");
+        async Task Put(string words)
+        {
+            File.WriteAllText(at, words);
+            await a.Link.AskAsync(Request.Make("put", ("from", at), ("to", "")));
+        }
+        await Put("first\n");
+        await a.Link.AskAsync(Request.Make("move", ("from", "a.txt"), ("to", "keep.txt")));
+        foreach (var words in new[] { "second\n", "third\n" })
+        {
+            await Put(words);
+            await a.Link.AskAsync(Request.Make("remove", ("path", "a.txt")));
+        }
+        await a.Link.AskAsync(Request.Make("move", ("from", "keep.txt"), ("to", "a.txt")));
+        (gone, _) = await ana.DeletedAsync("");
+        Assert.Equal(2, gone.Count(g => g.Name == "a.txt"));
+        Assert.True(await ana.UndeleteAsync("", gone.First(g => g.Name == "a.txt"), gone));
+        Assert.StartsWith("Restored as a (", ana.Note);
+        (gone, _) = await ana.DeletedAsync("");
+        Assert.True(await ana.UndeleteAsync("", gone.Single(g => g.Name == "a.txt"), gone));
+        await Settled(ana);
+        Assert.Equal(3, ana.Files.Count(f => f.Name.StartsWith("a", StringComparison.Ordinal)));
+    }
+
     [SkippableFact]
     public async Task TwoPeopleMeetTalkAndCall()
     {

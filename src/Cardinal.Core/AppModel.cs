@@ -1814,6 +1814,100 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// A file's versions, the newest first, as `history` lists them, in any
+    /// folder of the one folder; or why not, in words.
+    /// </summary>
+    public async Task<(List<FileVersion> Versions, string? Error)> VersionsAsync(string path)
+    {
+        try
+        {
+            var reply = await service.AskAsync(Request.Make("history", ("path", path)));
+            var all = (reply["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!));
+            return (FileHistory.Shown(all), null);
+        }
+        catch (ServiceError e)
+        {
+            return ([], e.Message);
+        }
+        catch (IOException)
+        {
+            return ([], "Cardinal is not running");
+        }
+    }
+
+    /// <summary>
+    /// Opens an earlier version without bringing it back: `save` with its
+    /// `version` copies it out under the file's own name, and nothing in the
+    /// folder changes.
+    /// </summary>
+    public async Task OpenVersionAsync(string path, string name, long version)
+    {
+        var here = FileHistory.VersionFile(Kept("open"), path, version, name);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(here)!);
+        if (await Do(() => service.AskAsync(Request.Make("save", ("path", path), ("to", here), ("version", version)))))
+        {
+            Opening?.Invoke(here);
+        }
+    }
+
+    /// <summary>Brings an earlier version back; the one there now is kept among the versions.</summary>
+    public async Task<bool> RestoreVersionAsync(string path, long version)
+    {
+        var ok = await Do(() => service.AskAsync(Request.Make("restore", ("path", path), ("version", version))));
+        if (ok)
+        {
+            Note = "Restored";
+        }
+        await RefreshAsync();
+        return ok;
+    }
+
+    /// <summary>
+    /// What was deleted from the folder shown, the most recent first, as
+    /// `deleted` lists it (hidden names left out, as the service leaves
+    /// them); or why not, in words.
+    /// </summary>
+    public async Task<(List<DeletedFile> Files, string? Error)> DeletedAsync(string folder)
+    {
+        try
+        {
+            var reply = await service.AskAsync(Request.Make("deleted", ("path", folder)));
+            return ((reply["files"]?.AsArray() ?? []).Where(d => d != null).Select(d => DeletedFile.From(d!)).ToList(), null);
+        }
+        catch (ServiceError e)
+        {
+            return ([], e.Message);
+        }
+        catch (IOException)
+        {
+            return ([], "Cardinal is not running");
+        }
+    }
+
+    /// <summary>
+    /// Brings back something deleted from `folder`: by its name, and by its
+    /// id where more than one of that name was deleted there. Beside another
+    /// of its name it comes back under another, and the note says where.
+    /// </summary>
+    public async Task<bool> UndeleteAsync(string folder, DeletedFile d, IReadOnlyList<DeletedFile> listed)
+    {
+        var path = Words.Joined(folder, d.Name);
+        var request = Request.Make("undelete", ("path", path));
+        if (FileHistory.NeedsId(listed, d.Name))
+        {
+            request["id"] = Interface.Id(d.Id);
+        }
+        JsonNode? reply = null;
+        var ok = await Do(async () => reply = await service.AskAsync(request));
+        if (ok)
+        {
+            Note = FileHistory.UndeletedNote(d.Name, reply?["path"]?.GetValue<string>() ?? path);
+        }
+        await RefreshAsync();
+        return ok;
+    }
+
     public async Task NewFolderAsync(string name)
     {
         if (!string.IsNullOrWhiteSpace(name))

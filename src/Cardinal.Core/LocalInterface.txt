@@ -1,5 +1,5 @@
 The numbers of the local interface, as spec/apps.md gives them ("The local
-interface", Numbers to Events and frames; core asks 2fc7648, D89),
+interface", Numbers to Events and frames; core asks bd20dfe, D91),
 copied as the spec writes them. The window and scripts/wire.py read the rows
 of these tables, and the fields an error carries, and nothing else here.
 
@@ -194,7 +194,7 @@ longer answered with error 3.
 | 224 | `app-offers` | 1 `after` uint, 2 `limit` uint | 2 `offers` [*app offer*], 3 `more` bool, 4 `next` uint |
 | 225 | `app-join` | 1 `space` ref | 2 `space` bytes, 3 `name` text |
 | 226 | `wake` |  | 2 `checking` uint |
-| 227 | `deleted` | 1 `path` text, 2 `after` uint, 3 `limit` uint | 2 `files` [*deleted file*], 3 `path` text, 4 `more` bool, 5 `next` uint |
+| 227 | `deleted` | 1 `path` text, 2 `after` uint, 3 `limit` uint, 4 `hidden` bool | 2 `files` [*deleted file*], 3 `path` text, 4 `more` bool, 5 `next` uint |
 | 228 | `undelete` | 1 `path` text, 2 `id` ref | 2 `id` bytes, 3 `path` text |
 
 ##### What the program says

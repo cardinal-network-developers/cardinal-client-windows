@@ -1325,6 +1325,11 @@ public partial class MainWindow : Window
                 await model.ShareAsync(f, who.Id, who.Name, share.Message);
             }
         });
+        if (FileHistory.OffersVersions(f, model.Place))
+        {
+            var path = Words.Joined(model.Path, f.Name);
+            Add("Versions…", () => new VersionsWindow(model, f, path) { Owner = this }.ShowDialog());
+        }
         Add("Rename", async () =>
         {
             var name = NameWindow.Ask(this, "Rename", f.Name, "Rename");
