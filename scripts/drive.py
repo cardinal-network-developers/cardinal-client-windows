@@ -13,15 +13,35 @@ With a zip, the window and service in it are put in C:\\Cardinal first; with
 Cardinal.msi, it is installed, and the installed one is driven. Each
 run starts from nothing: the window, the service and their data on the VM are
 removed. The other person ("Sam") gets a home under a temporary directory.
+
+    scripts/drive.py --list                 the parts, with their areas, running nothing
+    scripts/drive.py Cardinal.msi           every part: the release run
+    DRIVE_ONLY=files,d89 scripts/drive.py Cardinal.msi    just those parts
+    DRIVE_AREA=groups scripts/drive.py Cardinal.msi       the parts of an area
+
+The areas are the node's words (scripts/test-tier in the node): basics,
+files, groups, recovery, contacts, reach, calls, settings, apps. The start
+(setup, an invitation, a message each way) is the smoke, and comes before
+the window's parts; DRIVE_ONLY=start runs it alone. video and group_video
+are scripts of their own (video.py, group_video.py), each putting the build
+in place again, run after the rest. Each part sets up what it needs, prints
+`TIME <part> <seconds>`, and the run ends with a table. A part that times
+out or stops fails, the window is started again on its data, and the drive
+goes on. With neither DRIVE_ONLY nor DRIVE_AREA the run is the release
+run, where a part that cannot run here fails, saying why (clipboard needs
+DRIVE_PAIRING, on a VM bridged to this computer's network); otherwise it is
+said as a skip.
 """
 import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -1781,10 +1801,16 @@ def free_port():
     return port
 
 
+# Every service started for a person, so that the drive's end stops what a
+# part that stopped half-way left running.
+LIVE = []
+
+
 class Person:
     """A service on this machine, which the VM reaches at 10.0.2.2."""
 
     def __init__(self, root, name):
+        LIVE.append(self)
         self.name = name
         self.home = Path(root) / name.lower()
         self.home.mkdir()
@@ -2059,125 +2085,292 @@ def d89(sam, root):
         lea.stop()
 
 
-def main():
-    zip_path = sys.argv[1] if len(sys.argv) > 1 else None
-    root = tempfile.mkdtemp(prefix="cw")
-    sam = None
-    try:
-        fresh(zip_path)
+def start(build, root):
+    """The smoke: Cardinal put in place afresh, its window set up with the
+    24 words, an invitation from Sam (a bad one first), and a message each
+    way. What it leaves is the conversation with Sam."""
+    fresh(build)
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
+    until(lambda: says("Welcome to Cardinal"), "the welcome page", 60)
+    check("the window starts its service and asks for setup", True)
+    log = ps("Get-Content (Join-Path $env:LOCALAPPDATA 'Cardinal window\\service.log') -ErrorAction SilentlyContinue")
+    check("the service keeps a log, where nothing else would", "daemon started" in log)
+    shot("windows-1-welcome")
+
+    act("set", "Your name", "Wren")
+    act("invoke", "This is my first device")
+    until(lambda: says("Write these 24 words down"), "the words", 20)
+    words = {}
+    for _, name, _ in screen():
+        m = re.match(r"(\d+)\. (\w+)$", name)
+        if m:
+            words[int(m[1])] = m[2]
+    check("the 24 words are shown", len(words) == 24)
+    shot("windows-2-words")
+    act("invoke", "I have written them down")
+    # Each question is said twice: above its field, and as the field's name.
+    asks = until(lambda: list(dict.fromkeys(int(m) for _, n, _ in screen()
+                                            for m in re.findall(r"Word number (\d+)", n))),
+                 "the check", 20)
+    act("edit", "0", words[asks[0]])
+    act("edit", "1", words[asks[1]])
+    act("invoke", "Finish")
+    until(lambda: says("New chat"), "the main window", 30)
+    check("setup finishes", True)
+
+    sam = Person(root, "Sam")
+    sam_words = words_of(sam.cli("init", "--yes", "--name", "Sam").stdout)
+    code = sam.cli("invite", "--address", f"10.0.2.2:{sam.port}", "--name", "Sam").stdout.strip()
+    # No chats yet: the empty list says so, with Invite someone.
+    check("with no chats, the list says so and offers Invite someone",
+          bool(says("No chats yet")) and bool(says("Invite someone")))
+    shot("windows-2b-empty")
+    # A bad invitation: said under the field, which keeps what was pasted.
+    use_invitation("this is not an invitation")
+    until(lambda: says("This isn't a Cardinal invitation. Ask them to send it again."), "the error, inline", 30)
+    check("a bad invitation says so under the field, and the field keeps it",
+          [v for k, n, v in screen() if k == "Edit" and n == "The invitation they sent you"] == ["this is not an invitation"])
+    check("and only that sentence says it: no second note in other words",
+          not [n for k, n, v in screen() if "not an invitation" in n.lower()])
+    use_invitation(code)
+    until(lambda: "connected" in sam.cli("contacts").stdout, "Sam's service sees the window's", 60)
+    check("an invitation pasted in the window connects", "trusted" in sam.cli("contacts").stdout)
+    them = sam.cli("contacts").stdout.split()[0]
+
+    sam.cli("say", them, "Hello from the other machine")
+    until(lambda: says("Hello from the other machine"), "the message in the list", 30)
+    check("a message arrives in the window", True)
+    act("invoke", "Sam, 1 unread: Hello from the other machine")
+    until(lambda: says("Your message"), "the conversation", 15)
+    act("set", "Your message", "Hello from Windows")
+    act("invoke", "Send")
+    until(lambda: "Hello from Windows" in sam.cli("messages", them).stdout, "the reply at Sam's", 30)
+    check("a message written in the window reaches the other person", True)
+    shot("windows-3-chat")
+    return {"sam": sam, "them": them, "sam_words": sam_words, "root": root}
+
+
+def window_shown():
+    """The window, on the desktop, with Chats: where a part that stopped,
+    or one that closed the window, left it."""
+    if running() != (1, 1):
         ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
-        until(lambda: says("Welcome to Cardinal"), "the welcome page", 60)
-        check("the window starts its service and asks for setup", True)
-        log = ps("Get-Content (Join-Path $env:LOCALAPPDATA 'Cardinal window\\service.log') -ErrorAction SilentlyContinue")
-        check("the service keeps a log, where nothing else would", "daemon started" in log)
-        shot("windows-1-welcome")
+        until(lambda: running() == (1, 1), "the window shown", 30)
+    until(lambda: says("Search chats"), "the window", 30)
 
-        act("set", "Your name", "Wren")
-        act("invoke", "This is my first device")
-        until(lambda: says("Write these 24 words down"), "the words", 20)
-        words = {}
-        for _, name, _ in screen():
-            m = re.match(r"(\d+)\. (\w+)$", name)
+
+def in_chat(f):
+    """A part that starts in the conversation with Sam, as the start leaves it."""
+    def run(c):
+        window_shown()
+        chat("Sam")
+        until(lambda: says("Your message"), "the conversation with Sam", 20)
+        close_details()
+        f(c)
+    return run
+
+
+def shown_first(f):
+    def run(c):
+        window_shown()
+        f(c)
+    return run
+
+
+def other_script(name):
+    """A part that is a script of its own, which puts the build in place and
+    sets the window up itself."""
+    def run(c):
+        script = HERE / "scripts" / f"{name}.py"
+        cmd = [sys.executable, str(script)] + ([c["build"]] if c["build"] else [])
+        print("running", " ".join(cmd), flush=True)
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             errors="replace", start_new_session=True)
+        timer = threading.Timer(OTHER_SECS, lambda: os.killpg(p.pid, signal.SIGKILL))
+        timer.start()
+        passed = failed = None
+        for line in p.stdout:
+            print("  " + line, end="", flush=True)
+            m = re.match(r"^(\d+) passed, (\d+) failed\s*$", line)
             if m:
-                words[int(m[1])] = m[2]
-        check("the 24 words are shown", len(words) == 24)
-        shot("windows-2-words")
-        act("invoke", "I have written them down")
-        # Each question is said twice: above its field, and as the field's name.
-        asks = until(lambda: list(dict.fromkeys(int(m) for _, n, _ in screen()
-                                                for m in re.findall(r"Word number (\d+)", n))),
-                     "the check", 20)
-        act("edit", "0", words[asks[0]])
-        act("edit", "1", words[asks[1]])
-        act("invoke", "Finish")
-        until(lambda: says("New chat"), "the main window", 30)
-        check("setup finishes", True)
+                passed, failed = int(m[1]), int(m[2])
+        code = p.wait()
+        hit = not timer.is_alive()
+        timer.cancel()
+        if hit:
+            raise TimeoutError(f"{name}.py took more than {OTHER_SECS} s")
+        if passed is None:
+            raise RuntimeError(f"{name}.py exited {code} with no summary line")
+        # Its checks, counted as this drive's.
+        results.extend([(f"{name}.py: a check", True)] * passed + [(f"{name}.py: a check failed", False)] * failed)
+        if code != 0 and not failed:
+            check(f"{name}.py exited {code}", False)
+    return run
 
-        sam = Person(root, "Sam")
-        sam_words = words_of(sam.cli("init", "--yes", "--name", "Sam").stdout)
-        code = sam.cli("invite", "--address", f"10.0.2.2:{sam.port}", "--name", "Sam").stdout.strip()
-        # No chats yet: the empty list says so, with Invite someone.
-        check("with no chats, the list says so and offers Invite someone",
-              bool(says("No chats yet")) and bool(says("Invite someone")))
-        shot("windows-2b-empty")
-        # A bad invitation: said under the field, which keeps what was pasted.
-        use_invitation("this is not an invitation")
-        until(lambda: says("This isn't a Cardinal invitation. Ask them to send it again."), "the error, inline", 30)
-        check("a bad invitation says so under the field, and the field keeps it",
-              [v for k, n, v in screen() if k == "Edit" and n == "The invitation they sent you"] == ["this is not an invitation"])
-        check("and only that sentence says it: no second note in other words",
-              not [n for k, n, v in screen() if "not an invitation" in n.lower()])
-        use_invitation(code)
-        until(lambda: "connected" in sam.cli("contacts").stdout, "Sam's service sees the window's", 60)
-        check("an invitation pasted in the window connects", "trusted" in sam.cli("contacts").stdout)
-        them = sam.cli("contacts").stdout.split()[0]
 
-        sam.cli("say", them, "Hello from the other machine")
-        until(lambda: says("Hello from the other machine"), "the message in the list", 30)
-        check("a message arrives in the window", True)
-        act("invoke", "Sam, 1 unread: Hello from the other machine")
-        until(lambda: says("Your message"), "the conversation", 15)
-        act("set", "Your message", "Hello from Windows")
-        act("invoke", "Send")
-        until(lambda: "Hello from Windows" in sam.cli("messages", them).stdout, "the reply at Sam's", 30)
-        check("a message written in the window reaches the other person", True)
-        shot("windows-3-chat")
-        # DRIVE_ONLY=guardians drives the guardians and a recovery alone;
-        # DRIVE_ONLY=recovering, the recovery alone; DRIVE_ONLY=succession,
-        # groups that move on alone.
-        only = os.environ.get("DRIVE_ONLY")
-        if only == "writing":
-            writing(sam, them)
-        if only == "history":
-            history()
-        if only == "hosting":
-            hosting(sam, them)
-        if only == "files":
-            files(sam)
-        if only == "file_history":
-            file_history(sam)
-        if only == "d89":
-            d89(sam, root)
-        if not only:
-            writing(sam, them)
-            names(sam, them, root)
-            text_size(sam, them)
-            notifications(sam, them)
-            closed(sam, them)
-            send_to(sam)
-            files(sam)
-            file_history(sam)
-            tray_send_to()
-            tray_at_login()
-            settings(sam, them)
-            hosting(sam, them)
-            history()
-            d89(sam, root)
-            # Pairing needs the new device to reach this one afterwards, which
-            # QEMU's own network does not allow: only with DRIVE_PAIRING set,
-            # on a VM whose network is bridged to the machine's.
-            if os.environ.get("DRIVE_PAIRING"):
-                clipboard(root)
-        if only in (None, "", "succession"):
-            succession(sam, root)
-        # After the rest: Sam is recovered on another device here.
-        if only in (None, "", "guardians"):
-            guardians(sam, sam_words, root)
-        # Last, as it starts the VM's Cardinal again from nothing.
-        if only in (None, "", "guardians", "recovering"):
-            recovering(root)
-    except (TimeoutError, RuntimeError) as e:
-        check(f"stopped: {e}", False)
-        shot("windows-stopped")
+class Part:
+    def __init__(self, name, areas, run, script=False, needs=()):
+        self.name, self.areas, self.run, self.script, self.needs = name, areas, run, script, needs
+
+
+OTHER_SECS = 1500
+# Every part, in the order a release run drives them, after the start (the
+# smoke). Each sets up what it needs, so that any runs alone. The areas are
+# the node's words (scripts/test-tier in the node). The `script` parts are
+# scripts of their own, run after this drive's window is done with.
+PARTS = [
+    Part("writing", ("basics",), in_chat(lambda c: writing(c["sam"], c["them"]))),
+    Part("names", ("basics", "contacts"), in_chat(lambda c: names(c["sam"], c["them"], c["root"]))),
+    Part("text_size", ("basics",), in_chat(lambda c: text_size(c["sam"], c["them"]))),
+    Part("notifications", ("basics",), in_chat(lambda c: notifications(c["sam"], c["them"]))),
+    Part("closed", ("basics",), in_chat(lambda c: closed(c["sam"], c["them"]))),
+    # Not shown first: Send to shows the window of the one running.
+    Part("send_to", ("files",), lambda c: send_to(c["sam"])),
+    Part("files", ("files",), shown_first(lambda c: files(c["sam"]))),
+    Part("file_history", ("files",), shown_first(lambda c: file_history(c["sam"]))),
+    Part("tray_send_to", ("files",), shown_first(lambda c: tray_send_to())),
+    Part("tray_at_login", ("basics",), shown_first(lambda c: tray_at_login())),
+    Part("clipboard", ("basics",), lambda c: clipboard(c["root"]), needs=("bridged",)),
+    Part("settings", ("settings", "reach"), in_chat(lambda c: settings(c["sam"], c["them"]))),
+    Part("hosting", ("reach",), in_chat(lambda c: hosting(c["sam"], c["them"]))),
+    Part("history", ("settings",), shown_first(lambda c: history())),
+    Part("d89", ("groups",), shown_first(lambda c: d89(c["sam"], c["root"]))),
+    Part("succession", ("groups",), shown_first(lambda c: succession(c["sam"], c["root"]))),
+    # After the rest: Sam is recovered on another device here.
+    Part("guardians", ("recovery",), shown_first(lambda c: guardians(c["sam"], c["sam_words"], c["root"]))),
+    # Last of the window's, as it starts the VM's Cardinal again from nothing.
+    Part("recovering", ("recovery",), lambda c: recovering(c["root"])),
+    Part("video", ("calls",), other_script("video"), script=True, needs=("gst",)),
+    Part("group_video", ("calls", "groups"), other_script("group_video"), script=True, needs=("gst",)),
+]
+AREAS = ("basics", "files", "groups", "recovery", "contacts", "reach", "calls", "settings", "apps")
+ROWS = []
+
+
+def chosen():
+    """The parts asked for, and whether this is a release run (every part)."""
+    words = lambda var: [w.strip() for w in os.environ.get(var, "").split(",") if w.strip()]
+    only, areas = words("DRIVE_ONLY"), words("DRIVE_AREA")
+    names_ = ["start"] + [p.name for p in PARTS]
+    for n in only:
+        if n not in names_:
+            raise SystemExit(f"DRIVE_ONLY: no part {n!r} (parts: {', '.join(names_)})")
+    for a in areas:
+        if a not in AREAS:
+            raise SystemExit(f"DRIVE_AREA: no area {a!r} (areas: {', '.join(AREAS)})")
+    if not only and not areas:
+        return PARTS, True
+    return [p for p in PARTS if p.name in only or set(p.areas) & set(areas)], False
+
+
+def cannot_run(p):
+    """Why a part cannot run here, or None."""
+    if "gst" in p.needs and not shutil.which("gst-launch-1.0"):
+        return "no gst-launch-1.0 on this computer"
+    # Pairing needs the new device to reach this one afterwards, which
+    # QEMU's own network does not allow: only with DRIVE_PAIRING set, on a
+    # VM whose network is bridged to the machine's.
+    if "bridged" in p.needs and not os.environ.get("DRIVE_PAIRING"):
+        return "pairing needs the VM's network bridged to this computer's (DRIVE_PAIRING=1)"
+    return None
+
+
+def row(name, secs, passed, failed, state, why=""):
+    ROWS.append((name, secs, passed, failed, state, why))
+    print(f"TIME {name} {secs:.0f}", flush=True)
+    if state != "ok":
+        print(f"{state} {name}: {why}", flush=True)
+
+
+def run_part(p, ctx):
+    """One part. One that times out or stops fails, the window is started
+    again on its data, and the drive goes on to the next."""
+    print(f"=== {p.name} ({','.join(p.areas)})", flush=True)
+    before, t0, why = len(results), time.monotonic(), ""
+    try:
+        p.run(ctx)
+    except (Exception, SystemExit) as e:
+        why = f"{'timed out' if isinstance(e, TimeoutError) else 'stopped'}: {type(e).__name__}: {e}"
+        check(f"{why} in {p.name}", False)
+        shot(f"windows-stopped-{p.name}")
+        if not p.script:
+            try:
+                test_router(False)
+                restart_window()
+            except Exception as again:
+                print(f"after {p.name}: {again}", flush=True)
+    mine = results[before:]
+    failed = [w for w, ok in mine if not ok]
+    if failed and not why:
+        why = f"{len(failed)} failed, the first: {failed[0]}"
+    if not mine:
+        why = "no checks made"
+    row(p.name, time.monotonic() - t0, len(mine) - len(failed), len(failed), "FAIL" if why else "ok", why)
+
+
+def main():
+    parts, release = chosen()
+    if "--list" in sys.argv[1:]:
+        print(f"{'start':<14} {'basics':<18} the smoke, before every part of this drive; DRIVE_ONLY=start alone")
+        for p in parts:
+            print(f"{p.name:<14} {','.join(p.areas):<18}" + (" (a script of its own)" if p.script else "")
+                  + (f" needs {', '.join(p.needs)}" if p.needs else ""))
+        return 0
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    build = args[0] if args else None
+    print(f"drive: {len(parts)} parts{' (release run)' if release else ''}: {', '.join(p.name for p in parts)}",
+          flush=True)
+    print(f"uptime: {subprocess.run(['uptime'], capture_output=True, text=True).stdout.strip()}", flush=True)
+    began = time.monotonic()
+    runnable = []
+    for p in parts:
+        why = cannot_run(p)
+        if why:
+            row(p.name, 0, 0, 0, "FAIL" if release else "SKIP", f"cannot run here: {why}")
+        else:
+            runnable.append(p)
+    mine = [p for p in runnable if not p.script]
+    want_start = mine or "start" in os.environ.get("DRIVE_ONLY", "").split(",")
+    root = tempfile.mkdtemp(prefix="cw")
+    ctx = {"build": build, "root": root}
+    try:
+        if want_start:
+            t0, before = time.monotonic(), len(results)
+            try:
+                ctx.update(start(build, root))
+                ok = True
+            except (Exception, SystemExit) as e:
+                ok = False
+                check(f"the start stopped: {type(e).__name__}: {e}", False)
+                shot("windows-stopped")
+            done = results[before:]
+            row("start", time.monotonic() - t0, sum(k for _, k in done), sum(not k for _, k in done),
+                "ok" if ok and all(k for _, k in done) else "FAIL", "" if ok else "the start stopped")
+            for p in mine:
+                if ok:
+                    run_part(p, ctx)
+                else:
+                    row(p.name, 0, 0, 0, "FAIL", "not run: the start failed")
     finally:
         test_router(False)
-        if sam:
-            sam.stop()
+        for p in LIVE:
+            if p.proc.poll() is None:
+                p.stop()
         ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force")
         shutil.rmtree(root, ignore_errors=True)
+    for p in runnable:
+        if p.script:
+            run_part(p, ctx)
+    print("\npart              s   checks   result")
+    for name, secs, passed, failed, state, why in ROWS:
+        print(f"{name:<14} {secs:>5.0f}  {passed:>4}/{failed:<3}  {state}" + (f"  {why}" if why else ""))
+    listed = [r for r in ROWS if r[0] != "start"]
+    print(f"\n{len([r for r in listed if r[4] == 'ok'])} parts passed, {len([r for r in listed if r[4] == 'FAIL'])} "
+          f"failed, {len([r for r in listed if r[4] == 'SKIP'])} skipped; {time.monotonic() - began:.0f} s")
+    print(f"uptime: {subprocess.run(['uptime'], capture_output=True, text=True).stdout.strip()}", flush=True)
     failed = [w for w, ok in results if not ok]
     print(f"{len(results) - len(failed)} passed, {len(failed)} failed")
-    return 1 if failed or not results else 0
+    return 1 if failed or not results or [r for r in ROWS if r[4] == "FAIL"] else 0
 
 
 if __name__ == "__main__":
