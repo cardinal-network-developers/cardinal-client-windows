@@ -391,6 +391,15 @@ def names(sam, them, root):
     click(box[0] + 40, box[1] + box[3] - 24)
     time.sleep(0.5)
     focused = uia("focused")
+    # The look is itself a PowerShell task in the session, and its own
+    # console window now and then has the keyboard as it looks: that is the
+    # probe, not the window, so the message is clicked and asked about again.
+    for _ in range(3):
+        if len(focused) > 1 and "powershell.exe" in focused[1]:
+            print(f"  the probe saw itself ({focused[1]}); again", flush=True)
+            click(box[0] + 40, box[1] + box[3] - 24)
+            time.sleep(0.5)
+            focused = uia("focused")
     check(f"a message takes the keyboard, heard as who, when and what ({focused[1] if len(focused) > 1 else '?'})",
           len(focused) > 1 and focused[1].startswith("DataItem|Sam"))
     # Each look through UI Automation starts a task in the session, which takes the
@@ -2156,7 +2165,9 @@ def window_shown():
     if running() != (1, 1):
         ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
         until(lambda: running() == (1, 1), "the window shown", 30)
-    until(lambda: says("Search chats"), "the window", 30)
+    # Files and Settings take the list's place: Chats on the rail brings it back.
+    act("invoke", "Chats")
+    until(lambda: says("Search chats"), "the window, on Chats", 30)
 
 
 def in_chat(f):
