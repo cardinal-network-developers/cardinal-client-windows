@@ -1433,6 +1433,17 @@ def file_history(sam):
     # with…, and in a shared folder Save to my files as well.
     versions_at = {False: 3, True: 4}
 
+    def top():
+        """Files, at the top of the one folder: Files on the rail again
+        leaves a folder as it is, so up from wherever it is."""
+        act("invoke", "Files")
+        time.sleep(0.5)
+        for _ in range(4):
+            if not [1 for k, n, v in screen() if k == "Button" and n == "Up one folder"]:
+                break
+            act("invoke", "Up one folder")
+            time.sleep(0.5)
+
     def into(name):
         click_on("ListItem", name)
         time.sleep(0.4)
@@ -1468,7 +1479,7 @@ def file_history(sam):
     # Ana's own files: a plan, then a second version of it.
     win_ask({"cmd": "put", "from": vm_file("plan.txt", "the plan"), "to": ""})
     win_ask({"cmd": "write", "from": vm_file("plan.txt", "a changed plan"), "path": "plan.txt"})
-    act("invoke", "Files")
+    top()
     until(lambda: says("plan.txt"), "plan.txt in Files", 30)
     versions("plan.txt", "Versions of plan.txt", "From ", "the plan")
     check("and opening it brings nothing back", saved("plan.txt") == "a changed plan")
@@ -1490,8 +1501,7 @@ def file_history(sam):
     (sam.home / "list.txt").write_text("eggs, milk")
     sam.ask({"cmd": "write", "from": str(sam.home / "list.txt"), "path": f"{theirs}/list.txt"})
     until(lambda: saved(f"{folder}/list.txt") == "eggs, milk", "Sam's version arrives", 60)
-    act("invoke", "Files")
-    time.sleep(0.5)
+    top()
     into("People")
     until(lambda: says(folder.split("/")[1]), "Sam's folder in People", 20)
     into(folder.split("/")[1])
@@ -1506,10 +1516,7 @@ def file_history(sam):
     time.sleep(0.5)
 
     # Deleted at the top of the files, then brought back.
-    # Up to the top: Files on the rail again leaves the folder as it is.
-    for _ in folder.split("/"):
-        act("invoke", "Up one folder")
-        time.sleep(0.5)
+    top()
     until(lambda: says("plan.txt"), "back at the top", 20)
     menu("What to do with plan.txt", 5)
     until(lambda: says("Delete plan.txt?"), "asked first", 20)
