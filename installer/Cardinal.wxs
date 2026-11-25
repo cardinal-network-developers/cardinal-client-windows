@@ -80,7 +80,8 @@
 
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Cardinal" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <Property Id="WixShellExecTarget" Value="[INSTALLFOLDER]Cardinal.exe" />
+    <!-- Where the window is, once the folder is known. -->
+    <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]Cardinal.exe" After="CostFinalize" Sequence="ui" />
     <CustomAction Id="OpenCardinal" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
   </Package>
 </Wix>
