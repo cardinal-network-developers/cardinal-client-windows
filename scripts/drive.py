@@ -1506,7 +1506,10 @@ def file_history(sam):
     time.sleep(0.5)
 
     # Deleted at the top of the files, then brought back.
-    act("invoke", "Files")
+    # Up to the top: Files on the rail again leaves the folder as it is.
+    for _ in folder.split("/"):
+        act("invoke", "Up one folder")
+        time.sleep(0.5)
     until(lambda: says("plan.txt"), "back at the top", 20)
     menu("What to do with plan.txt", 5)
     until(lambda: says("Delete plan.txt?"), "asked first", 20)
