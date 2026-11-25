@@ -1376,7 +1376,8 @@ def dropped_in(sam):
        r"$b.Save('C:\Users\cardinal\outside\beach.png', [System.Drawing.Imaging.ImageFormat]::Png); "
        r"Remove-Item C:\Users\cardinal\dropped.txt -ErrorAction SilentlyContinue")
     listed = lambda: [f["name"] for f in win_ask({"cmd": "files", "path": ""}).get("files", [])]
-    ps(r"""powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 powershell.exe """
+    ps(r"""powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 """
+       r"""C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe """
        r"""-Arguments '-STA -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Users\cardinal\drag_source.ps1 """
        r"""C:\Users\cardinal\dropped.txt C:\Users\cardinal\outside\beach.png C:\Users\cardinal\outside\Album'""")
     try:
