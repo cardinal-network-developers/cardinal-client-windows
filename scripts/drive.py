@@ -1522,9 +1522,11 @@ def file_history(sam):
     until(lambda: says("plan.txt"), "back at the top", 20)
     menu("What to do with plan.txt", 5)
     until(lambda: says("Delete plan.txt?"), "asked first", 20)
-    # Windows' own message box: its OK pressed by a real click.
-    ok = until(lambda: where("OK", "Button"), "its OK", 10)
-    click(*ok)
+    # Windows' own message box, which has Cancel first: OK by its keyboard.
+    time.sleep(0.5)
+    keys("KEY_LEFTSHIFT", "KEY_TAB")
+    time.sleep(0.3)
+    keys("KEY_SPACE")
     until(lambda: "plan.txt" not in names(), "deleted", 20)
     menu("More for this folder", 2)
     until(lambda: [1 for k, n, v in screen() if k == "Button" and n == "Restore plan.txt"], "Recently deleted lists it", 20)
