@@ -333,6 +333,7 @@ def main():
     png = Path(root) / "circle.png"
     circle_png(png)
     sam = media = None
+    capture = None
     try:
         if build and build.endswith(".msi"):
             # The window given, whatever was installed: an installer of the same version may leave it.
@@ -340,6 +341,8 @@ def main():
                "Get-CimInstance Win32_Product -Filter \"Name='Cardinal'\" | Invoke-CimMethod -MethodName Uninstall | Out-Null",
                timeout=600)
         drive.fresh(build)
+        # With DRIVE_CAPTURE, the replies the typed records read are kept (drive.Capture).
+        capture = drive.Capture()
         # The test picture for a camera: the window started with it set.
         # A .cmd that sets it and starts the window (quotes as [char]34: SSH mangles them).
         q = "[char]34"
@@ -614,6 +617,8 @@ def main():
         check(f"stopped: {e}", False)
         shot("video-stopped")
     finally:
+        if capture:
+            capture.end()
         if media:
             media.close()
         if sam:

@@ -1017,6 +1017,84 @@ def win_ask(req):
     return wire.ask_with(round_trip, req)
 
 
+class Capture:
+    """With DRIVE_CAPTURE=<file>, the VM's service's replies to what the
+    typed records' first piece reads (`hello`, `conversations`, `groups`,
+    `contacts`, `messages` of each conversation, `call`, `files` of the top
+    and of each folder in it), asked every few seconds while the window's
+    parts run, kept as they came, each different one once: a line of the
+    request's name, its message and the reply, in hex
+    (tests/Cardinal.Core.Tests/replies). Asking changes nothing on the VM.
+    Each turn is one PowerShell on the VM (capture.ps1), `call` every turn
+    and the rest every fourth."""
+
+    def __init__(self):
+        self.path = os.environ.get("DRIVE_CAPTURE")
+        self.stop = threading.Event()
+        self.seen = set()
+        self.thread = None
+        if self.path:
+            if Path(self.path).exists():
+                for line in Path(self.path).read_text().splitlines():
+                    self.seen.add(tuple(line.split("\t")[1:3]))
+            self.thread = threading.Thread(target=self.run, daemon=True)
+            self.thread.start()
+
+    def batch(self, reqs):
+        """Asks each once, as one page; the replies by name, None where none came or it said no."""
+        import base64
+        msgs = [wire.encode_request(r) for r in reqs]
+        try:
+            out = ps(r"powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cardinal\capture.ps1 -B64 "
+                     + ",".join(base64.b64encode(m).decode() for m in msgs), timeout=60)
+        except Exception:
+            return [None] * len(reqs)
+        lines = [l.strip() for l in out.lstrip("\ufeff").splitlines() if l.strip()]
+        said = []
+        for r, m, line in zip(reqs, msgs, lines + ["-"] * (len(msgs) - len(lines))):
+            if line == "-":
+                said.append(None)
+                continue
+            got = base64.b64decode(line)
+            key = (m.hex(), got.hex())
+            if key not in self.seen:
+                self.seen.add(key)
+                with open(self.path, "a") as f:
+                    f.write(f"{r['cmd']}\t{key[0]}\t{key[1]}\n")
+            try:
+                reply = wire.decode_reply(r["cmd"], got)
+            except Exception:
+                reply = None
+            said.append(reply if reply and reply.get("ok") else None)
+        return said
+
+    def run(self):
+        n = 0
+        while not self.stop.wait(4):
+            n += 1
+            if n % 4 != 1:
+                self.batch([{"cmd": "call"}])
+                continue
+            _, them, groups, _, top, _ = self.batch([{"cmd": "hello"}, {"cmd": "conversations"}, {"cmd": "groups"},
+                                                     {"cmd": "contacts"}, {"cmd": "files", "path": ""}, {"cmd": "call"}])
+            more = [{"cmd": "messages", "who": c["id"]} for c in (them or {}).get("conversations") or []]
+            more += [{"cmd": "messages", "group": g["group"]} for g in (groups or {}).get("groups") or []]
+            more += [{"cmd": "files", "path": f["name"]} for f in ((top or {}).get("files") or [])[:12] if f.get("folder")]
+            if more:
+                inside = self.batch(more)
+                # A folder of people's folders: each of theirs too.
+                deeper = [{"cmd": "files", "path": f"{q['path']}/{f['name']}"}
+                          for q, r in zip(more, inside) if q["cmd"] == "files" and r
+                          for f in (r.get("files") or [])[:12] if f.get("folder")]
+                if deeper:
+                    self.batch(deeper)
+
+    def end(self):
+        if self.thread:
+            self.stop.set()
+            self.thread.join(90)
+
+
 def toggled(name, kind="CheckBox"):
     """Whether the check box (or toggle button) of that name is on, as a
     screen reader hears it: On, Off, or None where there is none."""
@@ -1917,7 +1995,7 @@ def fresh(build):
        f"[string[]]('[daemon]', 'listen = ''0.0.0.0:{WIN_PORT}'''))")
     uia("toasts-clear")
     # The drive asks the VM's service, and looks at the window, through these, whatever copies were there.
-    for script in ("ask.ps1", "uia.ps1", "drag_source.ps1"):
+    for script in ("ask.ps1", "uia.ps1", "drag_source.ps1", "capture.ps1"):
         subprocess.run(["scp", "-q", "-P", "2222", str(HERE / "scripts" / "vm" / script),
                         f"cardinal@127.0.0.1:C:/Users/cardinal/{script}"], check=True, timeout=60)
     if build and build.endswith(".msi"):
@@ -2401,11 +2479,15 @@ def main():
             done = results[before:]
             row("start", time.monotonic() - t0, sum(k for _, k in done), sum(not k for _, k in done),
                 "ok" if ok and all(k for _, k in done) else "FAIL", "" if ok else "the start stopped")
-            for p in mine:
-                if ok:
-                    run_part(p, ctx)
-                else:
-                    row(p.name, 0, 0, 0, "FAIL", "not run: the start failed")
+            capture = Capture()
+            try:
+                for p in mine:
+                    if ok:
+                        run_part(p, ctx)
+                    else:
+                        row(p.name, 0, 0, 0, "FAIL", "not run: the start failed")
+            finally:
+                capture.end()
     finally:
         test_router(False)
         for p in LIVE:

@@ -257,8 +257,11 @@ def main():
     build = sys.argv[1] if len(sys.argv) > 1 else None
     root = tempfile.mkdtemp(prefix="cwg")
     people, media = [], []
+    capture = None
     try:
         drive.fresh(build)
+        # With DRIVE_CAPTURE, the replies the typed records read are kept (drive.Capture).
+        capture = drive.Capture()
         q = "[char]34"
         ps(rf"Set-Content C:\Users\cardinal\camera-test.cmd -Encoding ascii -Value "
            rf"('@set CARDINAL_UI_CAMERA=test', ('@start ' + {q} + {q} + ' ' + {q} + '{drive.APP}' + {q}))")
@@ -478,6 +481,8 @@ def main():
         check(f"stopped: {e!r}", False)
         shot("gv-stopped")
     finally:
+        if capture:
+            capture.end()
         for m in media:
             m.close()
         for p in people:
