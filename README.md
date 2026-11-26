@@ -178,6 +178,15 @@ reply is. `watch` and `call-media` are answered before their events and
 frames, so a call's sound starts only once the service says a call is under
 way.
 
+Some requests are typed already, and the rest are on their way
+(`src/Cardinal.Core/Wire/README.md`): records generated from the node's
+export of its tables (`interface/interface.bin`), written and read
+straight from the bytes, ids as bytes from the pipe to the record. Typed so
+far: `hello`, `conversations`, `contacts`, `groups`, `messages`, `say`,
+`mark-read`, the calls and `call-media`'s frames, and `files`. A service
+older than 0.1.27, whose replies they cannot read, is told plainly to
+update.
+
 A call with video between two people shows their picture in a room that
 grows with the window, filled: the middle kept at the room's shape
 (basics/video.md, viewports), with no bars. A click on it shows the whole
@@ -362,6 +371,12 @@ so it could not have been built, let alone checked, from Linux.
 pairs with: since node a1564d2 the pairing's info message carries the
 sender's role, and pairing with an older node fails.
     dotnet publish src/Cardinal.Windows -c Release -r win-x64 --self-contained
+
+Every build of Cardinal.Core first checks that the typed records
+(`src/Cardinal.Core/Wire/Records.cs`, `Asks.cs`) are what
+`interface/interface.bin` gives, and fails if not; after copying a newer
+node's export there, write them with `dotnet run --project generator --
+write .`.
 
 The installer, on Windows with WiX 5 (`dotnet tool install --global wix
 --version 5.0.2`), from that published folder:
