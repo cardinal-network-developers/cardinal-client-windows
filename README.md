@@ -2,7 +2,7 @@
 
 A WPF window on the Cardinal service, with Windows 11's own look (the Fluent
 theme in .NET 9) and its dark mode. It speaks the local interface every
-client speaks (`apps.md#the-local-interface`, `hello` api 2), over a named
+client speaks (`apps.md#the-local-interface`, `hello` api 2, or 3 with calls with several people), over a named
 pipe in message mode, and starts `cardinald.exe` if it is not running. There
 is no `cardinal` command on such a machine, so before starting it the window
 asks the program what data it would start on (`cardinald --store`). Where
@@ -459,5 +459,29 @@ again), and a camera going off takes that picture away (a face then reads
 "Bo: camera off"). The
 window's camera is its test picture (`CARDINAL_UI_CAMERA=test`): no camera
 or microphone is opened.
+
+Calls with several people (D92 to D94, `api` 3; nothing of it is offered by
+a service that says 2). New chat has New group call: two or more contacts,
+called in the group made for a call that holds just them and the person, or
+in a new one named by the names they suggest for themselves, the person's
+first, never a petname. Such groups are not among the chats: they are under
+Calls, below them, the most recent call on this device first, each shown by
+its people as the person names them, with how its last call ended, Call and
+More (Remove from calls…, which leaves as Leave group… does, saying that its
+messages and files go with it); one offered has Join and Decline, or "Missed
+group call from Ana". A group's ring is headed by who is calling, where the
+service says, and says "Group call with Bo and Cy", "Looked after by Ana",
+"Answering adds you to this group." where it does, and the hosts question,
+whose two answers take Answer's place; answering says `join`, and the toast
+only opens the window for such a ring. On a call between two, Add people
+picks contacts, says in one sheet what happens, ends the call and rings
+everyone in the group made for it. On a group call, Who is in it, among the
+call's buttons (in the compact row over video too), lists the group with
+each one's role, "On the call" or Ring, and Add people, greyed with "Only
+Ana can add people." for anyone not the owner or an admin. Details of a call
+group has Keep this group (a name, asked first: it cannot be undone), and
+of any group Make admin… beside each member, with Owner and Admin beside
+their names. The words are in `CallGroups.cs`, tested in CallGroupsTest; the
+drive's `call_groups` and `call_add` check each (`DRIVE_AREA=calls`).
 
 There is no file mount on Windows yet, so Files lists what is there and no more.
