@@ -539,6 +539,27 @@ public class TypedTest(ITestOutputHelper output)
         Assert.Contains("Update the service", Words.UpdateTheService);
     }
 
+    [SkippableFact]
+    public async Task TheWindowSaysToUpdateAServiceOlderThan0127AndNothingElse()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
+        foreach (var (version, refused) in new[] { ("0.1.26", true), ("0.1.27", false) })
+        {
+            await using var fake = new Fake(asked => asked.Uint(0) == 1
+                ? new Value.Record().With(0, 0).With(2, 3).With(3, version)
+                : new Value.Record().With(0, Interface.Failed).With(1, "not in this test"));
+            var app = new AppModel(ServiceLink.At(fake.Path));
+            await app.RefreshAsync();
+            Assert.Equal(refused, app.Away == Words.UpdateTheService);
+            // Refused, nothing more is asked of it.
+            Assert.Equal(refused, fake.Asked.All(a => a == "{0: 1}"));
+            if (refused)
+            {
+                Assert.Equal(Page.Away, app.Page);
+            }
+        }
+    }
+
     // ---- pages, typed, as by name ----
 
     private sealed class Fake : IAsyncDisposable
