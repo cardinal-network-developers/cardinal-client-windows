@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- The node's vectors of the base encoding (vectors/encoding.json there). -->
     <None Include="vectors/encoding.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Replies of a real service, kept by a drive (DRIVE_CAPTURE), read both ways (TypedTest). -->
+    <None Include="replies/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cardinal.Core\Cardinal.Core.csproj" />
