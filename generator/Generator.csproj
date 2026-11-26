@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Writes src/Cardinal.Core/Wire/Records.cs and Asks.cs from the node's
+    export (interface/interface.bin), read with this client's own reader of
+    the base encoding (Base.cs). Cardinal.Core's build runs it to check
+    them (CheckGenerated in Cardinal.Core.csproj). How to write them is at
+    the top of Generator.cs.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>generate</AssemblyName>
+    <RootNamespace>Cardinal.Generate</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Cardinal.Core/Base.cs" Link="Base.cs" />
+  </ItemGroup>
+</Project>

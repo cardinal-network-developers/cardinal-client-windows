@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -22,7 +23,12 @@ public class ServiceError(string message) : Exception(message)
     public long? At { get; init; }
 
     /// <summary>Of error 4 to a page: that item's id, in hex, where its records have one.</summary>
-    public string? Item { get; init; }
+    public string? Item { get => item ?? (ItemId is { } id ? Convert.ToHexStringLower(id) : null); init => item = value; }
+
+    private readonly string? item;
+
+    /// <summary>Of error 4 to a page, read typed: that item's id, as its bytes.</summary>
+    public byte[]? ItemId { get; init; }
 }
 
 /// <summary>
@@ -68,6 +74,50 @@ public abstract class Connection : IAsyncDisposable
         await SendAsync(message, ct);
         var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
         return Interface.Decode(spec, reply);
+    }
+
+    /// <summary>
+    /// Sends a request, typed, and reads its reply straight from the bytes.
+    /// Throws <see cref="ServiceError"/> if it says no, or where its reply is
+    /// not what the interface declares.
+    /// </summary>
+    public async Task<R> AskAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
+    {
+        byte[] message;
+        try
+        {
+            message = Wire.Encode(args);
+        }
+        catch (ArgumentException e)
+        {
+            // This window's mistake, said as the way by name said one.
+            throw new ServiceError($"{e.Message}.");
+        }
+        if (message.Length > Interface.MaxMessage)
+        {
+            throw new ServiceError("That is too much to send at once.");
+        }
+        await SendAsync(message, ct);
+        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
+        return Read(args, reply);
+    }
+
+    /// <summary>A reply, typed. Throws <see cref="ServiceError"/> where it says no or cannot be read.</summary>
+    internal static R Read<R>(Args<R> args, byte[] reply) where R : WireRecord
+    {
+        try
+        {
+            return Wire.Reply(args, reply);
+        }
+        catch (Malformed e)
+        {
+            throw new ServiceError($"The answer to {args.RequestName} was not one record ({e.Rule}).");
+        }
+        catch (NotAsDeclared e)
+        {
+            // Not that the service is away: it said something this window cannot read.
+            throw new ServiceError($"The answer to {args.RequestName} could not be read: {e.Message}.");
+        }
     }
 
     private static IOException TooLong() => new("The service sent a message larger than a message may be.");
@@ -143,6 +193,31 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
 
     /// <summary>The most pages one request is followed through, so that a list that keeps growing ends.</summary>
     public const int MostPages = 10_000;
+
+    /// <summary>The oldest service whose replies the typed records read: what it says, every later one says too.</summary>
+    public static readonly Version Oldest = new(0, 1, 27);
+
+    /// <summary>
+    /// Whether a service of this version (`hello`'s `version`: 0.1.27, or
+    /// with more after it, 0.1.28-rc1) is one this window can read; one
+    /// whose version cannot be read as numbers is taken as older.
+    /// </summary>
+    public static bool NewEnough(string version)
+    {
+        var parts = version.Split('.', 3);
+        if (parts.Length < 3)
+        {
+            return false;
+        }
+        static int? Number(string s)
+        {
+            var digits = new string(s.TakeWhile(char.IsAsciiDigit).ToArray());
+            return digits.Length > 0 && digits.Length <= 9 ? int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture) : null;
+        }
+        return Number(parts[0]) is { } major && Number(parts[1]) is { } minor && Number(parts[2]) is { } patch
+            && parts[0].All(char.IsAsciiDigit) && parts[1].All(char.IsAsciiDigit)
+            && new Version(major, minor, patch) >= Oldest;
+    }
 
     public static ServiceLink At(string path) => new(ct => OpenAsync(path, ct));
 
@@ -283,6 +358,62 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     }
 
     /// <summary>
+    /// Asks the service something, typed, as <see cref="AskAsync(JsonObject, CancellationToken)"/>
+    /// asks by name: an answer that comes in pages comes whole, every page
+    /// asked for in turn on one connection, unless the arguments ask for one
+    /// page themselves (a cursor or `limit`); an item too large for a message
+    /// on its own (error 4) is left out, counted in <see cref="LeftOut"/>, and
+    /// the rest asked for past it. Pages are put together by the request's
+    /// declaration (its `page` and `lists`), one way for every request.
+    /// </summary>
+    public async Task<R> AskAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
+    {
+        await using var channel = await open(ct);
+        if (!Wire.Paged(args))
+        {
+            return await channel.AskAsync(args, ct);
+        }
+        R? reply = null;
+        object? next = null;
+        ServiceError? tooLarge = null;
+        for (var pages = 0; pages < MostPages; pages++)
+        {
+            R page;
+            try
+            {
+                page = await channel.AskAsync(next == null ? args : Wire.From(args, next), ct);
+            }
+            catch (ServiceError e) when (Wire.Past(args, e) is { } past)
+            {
+                LeftOut++;
+                tooLarge = e;
+                next = past;
+                continue;
+            }
+            bool grew;
+            if (reply == null)
+            {
+                reply = page;
+                grew = true;
+            }
+            else
+            {
+                reply = Wire.Joined(args, reply, page, out grew);
+            }
+            if (Wire.NextOf(args, page) is not { } n || !grew)
+            {
+                break;
+            }
+            next = n;
+        }
+        // With every page too large, the reply is empty, as by name it was,
+        // where a reply can be; otherwise the last error is the answer.
+        return reply == null
+            ? Wire.Empty(args) ?? throw tooLarge ?? new ServiceError($"{args.RequestName}: no answer")
+            : Wire.Whole(args, reply);
+    }
+
+    /// <summary>
     /// Where to ask from to go on past the item an error 4 names: the place
     /// after it, or, back from the newest, the item itself, by its id.
     /// Nothing for any other error, or one that does not say which item.
@@ -311,6 +442,22 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
         try
         {
             await channel.AskAsync(request, ct);
+        }
+        catch
+        {
+            await channel.DisposeAsync();
+            throw;
+        }
+        return channel;
+    }
+
+    /// <summary>A stream, typed: the request, and its reply, which says whether it started.</summary>
+    public async Task<Connection> StreamAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
+    {
+        var channel = await open(ct);
+        try
+        {
+            await channel.AskAsync(args, ct);
         }
         catch
         {

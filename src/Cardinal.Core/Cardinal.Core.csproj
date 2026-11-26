@@ -15,4 +15,27 @@
     <!-- The numbers of the local interface, as apps.md writes them (Interface.cs). -->
     <EmbeddedResource Include="LocalInterface.txt" LogicalName="LocalInterface.txt" />
   </ItemGroup>
+  <!--
+    The typed records (Wire/Records.cs, Wire/Asks.cs) are generated from the
+    node's export, interface/interface.bin, by generator/. Every build checks
+    first that they are what it gives, and fails if not: write them anew
+    with `dotnet run project generator, write .` (Generator.cs says how).
+  -->
+  <PropertyGroup>
+    <CardinalRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</CardinalRoot>
+    <CardinalDotnet>$(DOTNET_HOST_PATH)</CardinalDotnet>
+    <CardinalDotnet Condition="'$(CardinalDotnet)' == ''">dotnet</CardinalDotnet>
+  </PropertyGroup>
+  <ItemGroup>
+    <CardinalGenerated Include="$(CardinalRoot)interface/interface.bin;$(CardinalRoot)interface/FROM;$(CardinalRoot)generator/*.cs;$(CardinalRoot)generator/Generator.csproj;Base.cs;Wire/Records.cs;Wire/Asks.cs" />
+  </ItemGroup>
+  <Target Name="CheckGenerated" BeforeTargets="BeforeBuild" Inputs="@(CardinalGenerated)" Outputs="$(IntermediateOutputPath)generated.checked">
+    <MSBuild Projects="$(CardinalRoot)generator/Generator.csproj" Targets="Build" Properties="Configuration=Release"
+             RemoveProperties="RuntimeIdentifier;SelfContained;TargetFramework;Platform;PublishDir;OutputPath;OutDir;_IsPublishing;PublishReadyToRun;PublishSingleFile">
+      <Output TaskParameter="TargetOutputs" ItemName="CardinalGenerator" />
+    </MSBuild>
+    <Exec Command="&quot;$(CardinalDotnet)&quot; &quot;@(CardinalGenerator)&quot; check &quot;$(CardinalRoot).&quot;" />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Touch Files="$(IntermediateOutputPath)generated.checked" AlwaysCreate="true" />
+  </Target>
 </Project>

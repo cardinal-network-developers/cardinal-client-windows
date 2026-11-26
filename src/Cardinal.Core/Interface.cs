@@ -240,6 +240,56 @@ public static class Interface
     /// <summary>A `ref` as the window shows or compares it: an id without its mark, text as it is.</summary>
     public static string Unmarked(string? r) => r is { Length: > 0 } && r[0] == Exact ? r[1..] : r ?? "";
 
+    /// <summary>
+    /// An id's bytes as the window's model holds them while it keys by hex:
+    /// the hex a person is shown, or the model compares. The typed records
+    /// hold the bytes themselves.
+    /// </summary>
+    public static string Hex(byte[] id) => Convert.ToHexStringLower(id);
+
+    /// <summary>
+    /// A `ref` as a typed request sends it, from one the window holds as
+    /// the way by name held it: an id it was given, marked (<see cref="Id"/>),
+    /// goes as that id's bytes; any other text as text.
+    /// </summary>
+    public static Typed.Ref AsRef(string held)
+    {
+        if (held.Length == 0 || held[0] != Exact)
+        {
+            return new Typed.Ref.Typed(held);
+        }
+        try
+        {
+            return new Typed.Ref.Id(Convert.FromHexString(held.AsSpan(1)));
+        }
+        catch (FormatException)
+        {
+            throw new ServiceError("An id should be the hex of bytes.");
+        }
+    }
+
+    /// <summary>An id the window was given, in hex, as a typed request names it: that id and nothing else.</summary>
+    public static Typed.Ref IdOf(string hex) => AsRef(Id(hex));
+
+    /// <summary>Whether an id's bytes are the id the window holds in hex (lower case, as it is given): nothing is made to tell.</summary>
+    public static bool Same(byte[] id, string? hex)
+    {
+        if (hex == null || hex.Length != id.Length * 2)
+        {
+            return false;
+        }
+        for (var i = 0; i < id.Length; i++)
+        {
+            if (Nibble(hex[2 * i]) != id[i] >> 4 || Nibble(hex[2 * i + 1]) != (id[i] & 15))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int Nibble(char c) => c is >= '0' and <= '9' ? c - '0' : c is >= 'a' and <= 'f' ? c - 'a' + 10 : -1;
+
     /// <summary>The events or frames of a stream: key 0, name and fields.</summary>
     public static IEnumerable<(long N, string Name, IReadOnlyList<FieldSpec> Fields)> Stream(string stream) =>
         Loaded.Value.Streams.Where(s => s.Stream == stream).Select(s => (s.N, s.Name, s.Fields));
