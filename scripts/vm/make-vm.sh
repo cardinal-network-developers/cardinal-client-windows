@@ -30,7 +30,7 @@ virt-install --connect qemu:///session \
   --disk path=$HOME/vm/cardinal-win.qcow2,size=80,bus=sata,format=qcow2 \
   --cdrom "$ISO" \
   --disk path=$HOME/vm/unattend.iso,device=cdrom,bus=sata \
-  --network none --clock offset=utc \
+  --network none --clock offset=utc,rtc_tickpolicy=catchup,pit_tickpolicy=delay,hpet_present=no \
   --qemu-commandline='-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:17171-:17171 -device e1000e,netdev=n0,bus=pcie.0,addr=0x10' \
   --graphics vnc,listen=127.0.0.1 --video vga \
   --noautoconsole --wait 0
