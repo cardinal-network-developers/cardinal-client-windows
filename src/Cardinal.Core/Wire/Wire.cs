@@ -469,6 +469,12 @@ public static class Wire
     public static R Reply<R>(Args<R> args, ReadOnlySpan<byte> message) where R : WireRecord =>
         (R)Reply(args.Request.Reply, message);
 
+    /// <summary>The reply to a request read off the wire (<see cref="Request"/>), for tests and tools that hold no type for it.</summary>
+    public static WireRecord ReplyOf(WireRecord request, ReadOnlySpan<byte> message) =>
+        request.WireDesc is RequestDesc q
+            ? Reply(q.ReplyDesc, message)
+            : throw new ArgumentException($"{request.WireName} is not a request's arguments");
+
     internal static WireRecord Reply(Desc desc, ReadOnlySpan<byte> message)
     {
         var r = new In(message);

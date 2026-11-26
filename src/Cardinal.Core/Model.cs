@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -163,6 +164,15 @@ public sealed record Person(
             c["nearby"]?.GetValue<bool>() ?? false,
             c["reach"] is JsonObject r ? Reach.From(r) : null);
     }
+
+    /// <summary>A conversation as `conversations` lists it, typed.</summary>
+    public static Person From(Records.Conversation c)
+    {
+        var last = c.Last;
+        var preview = last == null ? "No messages yet" : (last.Mine ? "You: " : "") + OneLine(last.Text);
+        return new Person(c.Name, Interface.Hex(c.Id), c.Trusted, c.Introductions, (int)c.Unread, preview, c.Connected,
+            c.Relayed, last?.Time, c.Picture, c.Own, c.Suggested, c.Nearby, Reach.From(c.Reach));
+    }
 }
 
 /// <summary>A group this person is in.</summary>
@@ -284,6 +294,32 @@ public sealed record Group(
                 .OfType<GroupChange>().ToList(),
         };
     }
+
+    /// <summary>A group as `groups` lists it, typed.</summary>
+    public static Group From(Records.Group g)
+    {
+        var last = g.Last;
+        var who = last?.Mine == true ? "You" : last?.From;
+        var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last.Text)}";
+        return new Group(g.Name, Interface.Hex(g.Group_), (int)g.Members, g.Admin, g.Introductions, (int)g.Unread, preview,
+            last?.Time, g.Public, Reach.From(g.Reach))
+        {
+            Was = g.Was is { } was ? Interface.Hex(was) : null,
+            Ended = g.Ended,
+            HeldBack = g.HeldBack,
+            NotPosted = g.NotPosted,
+            Moved = GroupChange.From(g.Moved),
+            SaysMoved = g.Moved != null,
+            Confirm = g.Confirm?.Select(Interface.Hex).ToList() ?? [],
+            ToConfirm = g.ToConfirm?.Select(GroupChange.From).OfType<GroupChange>().ToList() ?? [],
+            DidNotStand = g.DidNotStand.Select(Interface.Hex).ToList(),
+            Role = g.Role ?? "",
+            ForCall = g.ForCall == true,
+            LastCall = CallEnded.From(g.LastCall),
+            Said = last != null,
+            DidNotStandChanges = g.DidNotStandChanges.Select(GroupChange.From).OfType<GroupChange>().ToList(),
+        };
+    }
 }
 
 /// <summary>
@@ -328,6 +364,14 @@ public sealed record Reach(
                 r["said_no"]?.GetValue<bool>() ?? false,
                 Names(r["named"]));
     }
+
+    /// <summary>What a group's people are told, as `groups` and `call` say it, typed; nothing said is <see cref="Nothing"/>.</summary>
+    public static Reach From(Records.GroupReach? r) => r == null
+        ? Nothing
+        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo, r.Named ?? []);
+
+    /// <summary>What a contact is told, as `conversations` says it, typed: no question is asked of it.</summary>
+    public static Reach From(Records.ContactReach r) => new(r.Shared, false, [], [], [], false, r.Waiting, r.SaidNo, r.Named);
 
     /// <summary>The same if it says the same: the lists by what is in them.</summary>
     public bool Equals(Reach? other) =>
@@ -490,12 +534,21 @@ public sealed record Asking(
     /// A group offered. Where the service says the person must be asked
     /// first, joining takes their answer: with it or without it.
     /// </summary>
-    public static Asking Offer(JsonNode o)
+    public static Asking Offer(JsonNode o) => Offer(
+        o["group"]!.GetValue<string>(),
+        o["name"]?.GetValue<string>() ?? "",
+        Reach.From(o["reach"]),
+        o["from"]?.GetValue<string>() ?? "",
+        o["public"]?.GetValue<bool>() == true,
+        o["members"] is JsonValue m && m.TryGetValue<long>(out var n) ? n : null);
+
+    /// <summary>A group offered, as `groups` lists it, typed.</summary>
+    public static Asking Offer(Records.Offer o) =>
+        Offer(Interface.Hex(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Public, o.Members);
+
+    private static Asking Offer(string id, string name, Reach reach, string from, bool isPublic, long? members)
     {
-        var id = o["group"]!.GetValue<string>();
         var group = Interface.Id(id);
-        var name = o["name"]?.GetValue<string>() ?? "";
-        var reach = Reach.From(o["reach"]);
         var no = Answer.Of(Words.NoThanks, "group-decline", ("group", group));
         Answer[] answers = reach.Ask
             ?
@@ -505,9 +558,6 @@ public sealed record Asking(
                 no,
             ]
             : [Answer.First("Join", "group-join", ("group", group)), no];
-        var from = o["from"]?.GetValue<string>() ?? "";
-        var isPublic = o["public"]?.GetValue<bool>() == true;
-        var members = o["members"] is JsonValue m && m.TryGetValue<long>(out var n) ? n : (long?)null;
         return new Asking(
             "offer",
             id,
@@ -859,6 +909,31 @@ public sealed record Message(
         };
     }
 
+    /// <summary>A message as `messages` lists it, typed.</summary>
+    public static Message From(Records.Message m, string name, DateTime now, bool group = false)
+    {
+        var id = Interface.Hex(m.Id);
+        var reactions = m.Reactions.Select(r => new Reactions(r.Text, (int)r.Count, r.Mine, id)).ToList();
+        var files = m.Attachments.Select((a, i) => new Attached(a.Name, a.Size, i, id, a.Type, InGroup: group)).ToList();
+        var writer = m.Mine ? null : m.From;
+        return new Message(
+            id,
+            m.Mine,
+            m.Text,
+            m.Time,
+            m.State,
+            Words.MessageLine(m.Time, m.State, name, now, m.Edited),
+            m.ReplyTo is { } to ? Interface.Hex(to) : null,
+            m.Edited,
+            reactions,
+            null,
+            files,
+            writer)
+        {
+            Sender = m.Mine ? "You" : writer ?? name,
+        };
+    }
+
     /// <summary>The same message, drawn the same: reactions by what they say.</summary>
     public bool Equals(Message? other) =>
         other is not null && Id == other.Id && Mine == other.Mine && Text == other.Text
@@ -938,6 +1013,22 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
             f["group"]?.GetValue<string>(),
             f["size"]?.GetValue<long>(),
             f["time"]?.GetValue<long>());
+    }
+
+    /// <summary>A name in a folder, as `files` lists it, typed.</summary>
+    public static FileEntry From(Records.File f, DateTime now)
+    {
+        var facts = new List<string>();
+        if (!f.Folder && f.Size is { } size)
+        {
+            facts.Add(Words.Size(size));
+        }
+        if (!f.Folder && f.Time is { } time)
+        {
+            facts.Add(Words.When(time, now));
+        }
+        return new FileEntry(f.Name, f.Folder, string.Join(" · ", facts), f.Category ?? false,
+            f.Who is { } who ? Interface.Hex(who) : null, f.Group is { } g ? Interface.Hex(g) : null, f.Size, f.Time);
     }
 }
 
@@ -1024,6 +1115,10 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
         p?["name"]?.GetValue<string>(),
         p?["group"]?.GetValue<string>());
 
+    /// <summary>What a folder is, as `files` says it, typed.</summary>
+    public static Place From(Records.Place p) => new(p.Kind, p.Who is { } who ? Interface.Hex(who) : null, p.Name,
+        p.Group is { } g ? Interface.Hex(g) : null);
+
     /// <summary>The page's title, and the line under it.</summary>
     public (string Title, string Note) Heading(string path)
     {
@@ -1065,12 +1160,22 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
 public static class Words
 {
     /// <summary>
+    /// Said in place of everything where the service is older than any this
+    /// window can read (before 0.1.27): plainly, what to do.
+    /// </summary>
+    public const string UpdateTheService =
+        "Cardinal's service on this computer is older than this window. Update the service.";
+
+    /// <summary>
     /// That a device speaks a Cardinal this one cannot read, as the service
     /// says it (a device's `unreadable` `says`, a contact's `unreadable`), or
     /// nothing: it clears by itself once they sync.
     /// </summary>
     public static string Unreadable(JsonNode? said) =>
         said is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
+
+    /// <summary>The same, of what a typed record says.</summary>
+    public static string UnreadableOf(string? said) => said?.Trim() ?? "";
 
     /// <summary>Files that two devices changed apart, which are kept both ways.</summary>
     public static string TwoVersions(int n) => n switch
@@ -1665,11 +1770,15 @@ public static class Words
     /// How two people met, as the service remembers it, or nothing where there
     /// are no words for it.
     /// </summary>
-    public static string Met(JsonNode? met)
+    public static string Met(JsonNode? met) =>
+        Met(met?["how"]?.GetValue<string>(), met?["by"]?.GetValue<string>(), met?["group"]?.GetValue<string>());
+
+    /// <summary>The same, as `contacts` says it, typed.</summary>
+    public static string MetOf(Records.Met? met) => Met(met?.How, met?.By, met?.Group);
+
+    private static string Met(string? how, string? by, string? group)
     {
-        var by = met?["by"]?.GetValue<string>();
-        var group = met?["group"]?.GetValue<string>();
-        return met?["how"]?.GetValue<string>() switch
+        return how switch
         {
             "their invitation" => "You used their invitation",
             "your invitation" => "They used your invitation",

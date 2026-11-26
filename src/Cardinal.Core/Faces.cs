@@ -1,3 +1,5 @@
+using Cardinal.Core.Typed;
+
 namespace Cardinal.Core;
 
 /// <summary>Where a face is drawn, in pixels of the room for the call's video.</summary>
@@ -382,6 +384,21 @@ public sealed record CallVoice(string Voice, string Name, string Picture, bool Y
     /// <summary>The name under the face of <paramref name="voice"/>, as <paramref name="voices"/> names it.</summary>
     public static string NameOf(IReadOnlyDictionary<string, CallVoice> voices, string voice) =>
         voices.TryGetValue(voice, out var v) ? v.Shown : Unnamed;
+
+    /// <summary>The voices of a typed `call` reply's call, by voice.</summary>
+    public static Dictionary<string, CallVoice> OfVoices(IReadOnlyList<Records.Voice>? voices)
+    {
+        var all = new Dictionary<string, CallVoice>();
+        foreach (var v in voices ?? [])
+        {
+            var voice = Interface.Hex(v.Voice_);
+            if (voice.Length > 0)
+            {
+                all[voice] = new CallVoice(voice, v.Name, v.Picture ?? "", v.You, v.Contact, v.Camera);
+            }
+        }
+        return all;
+    }
 
     /// <summary>The voices of a `call` reply's call, by voice.</summary>
     public static Dictionary<string, CallVoice> Of(System.Text.Json.Nodes.JsonNode? voices)

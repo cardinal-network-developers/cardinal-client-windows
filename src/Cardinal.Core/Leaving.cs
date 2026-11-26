@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -42,6 +43,9 @@ public enum LeaveStep { None, Choose, Warn, Confirm }
 public sealed record Rejoin(string Group, string Name, long Members)
 {
     public static Rejoin From(JsonNode? r) => new(Str(r?["group"]), Str(r?["name"]), Long(r?["members"]));
+
+    /// <summary>The same, typed.</summary>
+    public static Rejoin From(Records.Rejoin r) => new(Interface.Hex(r.Group), r.Name, r.Members);
 
     public string Line => Words.People((int)Members);
 

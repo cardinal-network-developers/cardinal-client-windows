@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -13,7 +14,41 @@ public sealed record CallEnded(string How, long? At)
     public static CallEnded? From(JsonNode? e) =>
         e is JsonObject o ? new CallEnded(Str(o["how"]), o["at"] is JsonValue v && v.TryGetValue<long>(out var at) ? at : null) : null;
 
+    /// <summary>The same, typed.</summary>
+    public static CallEnded? From(Records.CallEnded? e) => e == null ? null : new CallEnded(e.How, e.At);
+
     public bool Missed => How == "missed";
+}
+
+/// <summary>
+/// What the window draws of the call under way, from the service's `call`:
+/// whether it is a group's, whether it offers and takes video (between
+/// two), the other side's camera, the line under its name and how many are
+/// on it. Worked out in one place, so that what is drawn is tested.
+/// </summary>
+public sealed record CallNow(bool InGroup, bool OffersVideo, bool TheyTakeVideo, bool? TheirCamera, string Standing, string Count)
+{
+    /// <summary>What a list of formats names: the video format, by its 32-byte name.</summary>
+    public static bool NamesVideo(IReadOnlyList<byte[]>? formats) =>
+        formats != null && formats.Any(f => f.AsSpan().SequenceEqual(Formats.VideoName));
+
+    public static CallNow Of(Records.Call call)
+    {
+        var state = call.State;
+        var group = call.Group != null;
+        // The service counts the devices this one links with; this person is on it too.
+        // How many the service can tell are on it; an older one says only
+        // how many this device is linked with.
+        var people = (int?)call.People ?? (int?)call.Linked + 1;
+        return new CallNow(
+            group,
+            NamesVideo(call.Offered),
+            state == "live" && !group && NamesVideo(call.TheyTake ?? call.Taken),
+            state == "live" && !group ? call.Camera : null,
+            // A group's ring says it is a group call in its own lines: "Is calling you" is not said too.
+            state == "ringing" && group ? "" : Words.CallLine(state, call.Seconds ?? 0),
+            state == "live" && people is { } n ? Words.OnTheCall(n) : "");
+    }
 }
 
 /// <summary>
@@ -196,11 +231,15 @@ public static class CallGroups
         new(g, null, g.Name, RowLine(g.LastCall, now), g.LastCall is { Missed: true }, g.LastCall);
 
     /// <summary>An offered one, as a row: its answers those of any offered group.</summary>
-    public static CallRow RowOf(JsonNode offer, string shown)
+    public static CallRow RowOf(JsonNode offer, string shown) =>
+        RowOf(CallEnded.From(offer["last_call"]), Str(offer["from"]), Asking.Offer(offer), shown);
+
+    /// <summary>The same, of an offer as `groups` lists it, typed.</summary>
+    public static CallRow RowOf(Records.Offer offer, string shown) =>
+        RowOf(CallEnded.From(offer.LastCall), offer.From, Asking.Offer(offer), shown);
+
+    private static CallRow RowOf(CallEnded? last, string from, Asking asked, string shown)
     {
-        var last = CallEnded.From(offer["last_call"]);
-        var from = Str(offer["from"]);
-        var asked = Asking.Offer(offer);
         var line = OfferedLine(from, last, shown);
         return new CallRow(null, asked with { Text = line, Group = shown }, shown, line, last is { Missed: true }, last);
     }
@@ -223,19 +262,31 @@ public static class CallGroups
     /// <summary>The caller's id, where a caller is given.</summary>
     public static string? CallerId(JsonNode? call) => Caller(call) != null ? StrOrNull(call?["caller"]?["id"]) : null;
 
+    /// <summary>A name in a sentence, of a member as a typed `call` names one: "you" for this person.</summary>
+    private static string? Named(Records.Member? m) => m?.You == true ? "you" : m?.Name is { Length: > 0 } n ? n : null;
+
+    /// <summary>Who is calling, of a typed `call`.</summary>
+    public static string? Caller(Records.Call? call) => call?.Caller is not { } c || c.You ? null : Named(c);
+
+    /// <summary>The caller's id, of a typed `call`, where a caller is given.</summary>
+    public static string? CallerId(Records.Call? call) => Caller(call) != null ? Interface.Hex(call!.Caller!.Id) : null;
+
     /// <summary>"A, B and C", for a sentence.</summary>
     public static string And(IReadOnlyList<string> names) =>
         names.Count <= 1 ? string.Join("", names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     /// <summary>The lines of a ring in a group, from `call` and who is in the group, as `group-members` says.</summary>
-    public static GroupRing RingOf(JsonNode? call, IEnumerable<Member> members)
+    public static GroupRing RingOf(JsonNode? call, IEnumerable<Member> members) => RingOf(CallerId(call), members,
+        Each(call?["admins"]).Select(Named).OfType<string>().ToList(), True(call?["joins"]), Reach.From(call?["reach"]));
+
+    /// <summary>The same, of a typed `call`.</summary>
+    public static GroupRing RingOf(Records.Call? call, IEnumerable<Member> members) => RingOf(CallerId(call), members,
+        (call?.Admins ?? []).Select(Named).OfType<string>().ToList(), call?.Joins == true, Reach.From(call?.Reach));
+
+    private static GroupRing RingOf(string? callerId, IEnumerable<Member> members, List<string> admins, bool joins, Reach reach)
     {
-        var callerId = CallerId(call);
         var others = members.Where(m => !m.You && Still(m) && m.Id != callerId).Select(m => m.Name).ToList();
         var with = others.Count == 0 ? GroupCall : $"{GroupCall} with {And(others)}";
-        var admins = Each(call?["admins"]).Select(Named).OfType<string>().ToList();
-        var joins = True(call?["joins"]);
-        var reach = Reach.From(call?["reach"]);
         return new GroupRing(
             with,
             admins.Count > 0 ? $"Looked after by {And(admins)}" : null,
@@ -245,6 +296,9 @@ public static class CallGroups
 
     /// <summary>Whether answering a ring must say whether to share the always-on device: the window asks, and sends neither answer unasked.</summary>
     public static bool RingAsks(JsonNode? call) => True(call?["joins"]) && True(call?["reach"]?["ask"]);
+
+    /// <summary>The same, of a typed `call`.</summary>
+    public static bool RingAsks(Records.Call? call) => call?.Joins == true && call.Reach?.Ask == true;
 
     /// <summary>Whether this person may add people to a group, and so to its call: its owner and its admins.</summary>
     public static bool MayAddPeople(string role) => role is "owner" or "admin";
@@ -307,11 +361,15 @@ public static class CallGroups
     /// by `call`'s voices (`identity`): everyone but this person, and nobody
     /// who left.
     /// </summary>
-    public static List<CallPerson> People(IEnumerable<Member> members, JsonNode? call)
-    {
-        var on = Each(call?["voices"]).Select(v => StrOrNull(v?["identity"])).OfType<string>().ToHashSet();
-        return members.Where(m => !m.You && Still(m)).Select(m => new CallPerson(m.Id, m.Name, on.Contains(m.Id), m.Contact, m.Role)).ToList();
-    }
+    public static List<CallPerson> People(IEnumerable<Member> members, JsonNode? call) =>
+        People(members, Each(call?["voices"]).Select(v => StrOrNull(v?["identity"])).OfType<string>().ToHashSet());
+
+    /// <summary>The same, of a typed `call`.</summary>
+    public static List<CallPerson> People(IEnumerable<Member> members, Records.Call? call) =>
+        People(members, (call?.Voices ?? []).Select(v => Interface.Hex(v.Identity)).ToHashSet());
+
+    private static List<CallPerson> People(IEnumerable<Member> members, HashSet<string> on) =>
+        members.Where(m => !m.You && Still(m)).Select(m => new CallPerson(m.Id, m.Name, on.Contains(m.Id), m.Contact, m.Role)).ToList();
 
     /// <summary>What a ring says, as its notification's title and body: in a group, that it is a group call, and who is calling where the service says (a ring passed on names no caller, and none is guessed: the group is said instead).</summary>
     public static (string Title, string Body) RingSays(Ring r) => (r.Group, r.Caller) switch

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -526,21 +527,26 @@ public static class Guardians
     /// `recovered_delay`, in seconds. A service that says neither is said as
     /// it says it.
     /// </summary>
-    public static string Recovered(string name, JsonNode? contact)
+    public static string Recovered(string name, JsonNode? contact) => Recovered(name, StrOrNull(contact?["recovered"]),
+        Maybe(contact?["recovered_seen"]), True(contact?["recovered_new_guardians"]), Maybe(contact?["recovered_delay"]));
+
+    /// <summary>The same, of a contact as `contacts` lists them, typed.</summary>
+    public static string RecoveredOf(string name, Records.Contact? contact) => Recovered(name, contact?.Recovered,
+        contact?.RecoveredSeen, contact?.RecoveredNewGuardians == true, contact?.RecoveredDelay);
+
+    private static string Recovered(string name, string? recovered, long? seen, bool isNew, long? wait)
     {
-        if (StrOrNull(contact?["recovered"]) is not { } r)
+        if (recovered is not { } r)
         {
             return "";
         }
-        var seen = Maybe(contact?["recovered_seen"]);
-        var isNew = True(contact?["recovered_new_guardians"]);
         if (seen == null && !isNew)
         {
             return $"{name} {r}";
         }
         // The guardians' wait, from its own field (`recovered_delay`, in
         // seconds); the text is not read for it.
-        var delay = Maybe(contact?["recovered_delay"]) is { } secs ? $", after {Wait(secs)}" : "";
+        var delay = wait is { } secs ? $", after {Wait(secs)}" : "";
         return isNew
             ? $"{name} was recovered by guardians{delay}. These guardians were new to this device when the recovery " +
               $"came. Check with {name} another way."

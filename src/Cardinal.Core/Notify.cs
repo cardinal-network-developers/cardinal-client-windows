@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -12,6 +13,23 @@ namespace Cardinal.Core;
 /// <summary>One message, as a notification shows it.</summary>
 public sealed record Said(string Id, bool Mine, string Text, long? Time, string? From)
 {
+    /// <summary>A message as `messages` lists it, typed: with no words it says what came with it instead.</summary>
+    public static Said Of(Records.Message m)
+    {
+        var text = m.Text;
+        var files = m.Attachments;
+        if (text.Trim().Length == 0 && files.Count > 0)
+        {
+            var first = files[0];
+            text = first.Type.StartsWith("image/", StringComparison.Ordinal) ? "Sent a picture" : first.Name;
+            if (files.Count > 1)
+            {
+                text = $"{text} and {files.Count - 1} more";
+            }
+        }
+        return new Said(Interface.Hex(m.Id), m.Mine, text, m.Time, m.Mine ? null : m.From);
+    }
+
     /// <summary>A message with no words says what came with it instead.</summary>
     public static Said Of(JsonNode m)
     {
@@ -83,6 +101,22 @@ public sealed record Ring(string Id, string Conversation, string Name, bool Grou
         // In a group, who rang, where the service says (never this person).
         return (new Ring(call["id"]?.GetValue<string>() ?? "", conversation,
             call["name"]?.GetValue<string>() ?? "Someone", group != null, CallGroups.Caller(call)), state);
+    }
+
+    /// <summary>
+    /// The same, of a typed `call`, by <paramref name="name"/>: the call's own
+    /// name, or the group's as it is shown (a group made for a call is named
+    /// by its people).
+    /// </summary>
+    public static (Ring Ring, string State)? Of(Records.Call? call, string? name)
+    {
+        if (call == null)
+        {
+            return null;
+        }
+        var conversation = call.Group is { } g ? $"group:{Interface.Hex(g)}" : $"who:{Interface.Hex(call.Who)}";
+        return (new Ring(Interface.Hex(call.Id), conversation, name ?? call.Name, call.Group != null, CallGroups.Caller(call)),
+            call.State);
     }
 }
 
@@ -198,7 +232,16 @@ public static class Notify
     /// the call ringing now, and the one missed, if any.
     /// </summary>
     public static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
-        string? declined, JsonNode? ended)
+        string? declined, JsonNode? ended) =>
+        MissedOrNot(rang, now, declined, ended?["id"]?.GetValue<string>(), ended?["how"]?.GetValue<string>());
+
+    /// <summary>The same, with how the call ended, typed.</summary>
+    public static (Ring? Ringing, Ring? Missed) MissedOrNotOf(Ring? rang, (Ring Ring, string State)? now,
+        string? declined, Records.CallEnded? ended) =>
+        MissedOrNot(rang, now, declined, ended is { } e ? Interface.Hex(e.Id) : null, ended?.How);
+
+    private static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
+        string? declined, string? endedId, string? endedHow)
     {
         if (now is { State: "ringing" } r)
         {
@@ -209,7 +252,7 @@ public static class Notify
             return (null, null);
         }
         var answered = now is { State: "live" } l && l.Ring.Id == rang.Id;
-        var how = ended?["id"]?.GetValue<string>() == rang.Id ? ended?["how"]?.GetValue<string>() : null;
+        var how = endedId == rang.Id ? endedHow : null;
         var notMissed = how != null && how != "missed";
         if (answered || notMissed || declined == rang.Id)
         {
@@ -361,8 +404,10 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
             {
                 try
                 {
-                    var reply = await service.AskAsync(Request.Make("messages", (talk.Key, Interface.Id(talk.Id))));
-                    messages = reply["messages"]?.AsArray().Select(m => Said.Of(m!)).ToList() ?? [];
+                    var reply = await service.AskAsync(talk is Group
+                        ? new Asks.Messages { Group = Interface.IdOf(talk.Id) }
+                        : new Asks.Messages { Who = Interface.IdOf(talk.Id) });
+                    messages = reply.Messages.Select(Said.Of).ToList();
                 }
                 catch (ServiceError)
                 {
@@ -426,7 +471,22 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
     public void Call(JsonNode? reply, string? open)
     {
         var now = Ring.Of(reply?["call"]);
-        var (ringingNow, missedNow) = Notify.MissedOrNot(rang, now, Declined, reply?["ended"]);
+        Called(now, Notify.MissedOrNot(rang, now, Declined, reply?["ended"]), open);
+    }
+
+    /// <summary>
+    /// The same, of a typed `call` reply, with the call's name as the window
+    /// shows it (<paramref name="name"/>; the call's own where null).
+    /// </summary>
+    public void Call(Records.CallReply? reply, string? name, string? open)
+    {
+        var now = Ring.Of(reply?.Call, name);
+        Called(now, Notify.MissedOrNotOf(rang, now, Declined, reply?.Ended), open);
+    }
+
+    private void Called((Ring Ring, string State)? now, (Ring? Ringing, Ring? Missed) told, string? open)
+    {
+        var (ringingNow, missedNow) = told;
         if (ringingNow != null && ringing != ringingNow.Id)
         {
             toasts.Ringing(ringingNow);

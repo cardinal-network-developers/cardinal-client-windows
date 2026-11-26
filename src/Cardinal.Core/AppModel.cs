@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -474,7 +475,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public string Identity { get; private set; } = "";
 
     /// <summary>The service's last `call` reply: the call under way, and how the last one ended.</summary>
-    public JsonNode? LastCall { get; private set; }
+    public Records.CallReply? LastCall { get; private set; }
+
+    /// <summary>The call under way's name as the window shows it: a group's as it is listed under Calls.</summary>
+    public string? LastCallName { get; private set; }
 
     /// <summary>The last call that ended, as first seen: null until the first look.</summary>
     private string? endedSeen;
@@ -525,7 +529,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Marks a conversation read, as Mark as read on a notification does.</summary>
     public async Task MarkReadAsync(Talk talk)
     {
-        await Do(() => service.AskAsync(Request.Make("mark-read", Whose(talk))));
+        await Do(() => service.AskAsync(MarkRead(talk)));
         await RefreshAsync();
     }
 
@@ -644,7 +648,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            await service.AskAsync(Request.Make("hello"));
+            await service.AskAsync(new Asks.Hello());
             return true;
         }
         catch (ChannelTaken)
@@ -829,13 +833,21 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var hello = await service.AskAsync(Request.Make("hello"));
+            var hello = await service.AskAsync(new Asks.Hello());
             // The interface this window was written for, or the one with
             // groups made for a call (D92 to D94), offered only from 3 on.
-            var api = hello["api"]?.GetValue<int>() ?? 0;
+            var api = hello.Api is >= 0 and <= int.MaxValue ? (int)hello.Api : 0;
             if (api < ServiceLink.Api || api > CallGroups.Api)
             {
                 Away = "Cardinal on this computer is a different version.";
+                Page = Page.Away;
+                return;
+            }
+            // The typed records read what a service of 0.1.27 or newer says,
+            // and no older one's.
+            if (!ServiceLink.NewEnough(hello.Version))
+            {
+                Away = Words.UpdateTheService;
                 Page = Page.Away;
                 return;
             }
@@ -1126,17 +1138,18 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             LastClip = null;
         }
-        LastCall = await service.AskAsync(Request.Make("call"));
-        var call = LastCall["call"];
+        LastCall = await service.AskAsync(new Asks.Call());
+        var call = LastCall.Call;
+        LastCallName = call?.Name;
         // A call this person made that met someone busy says so; any other
         // ending is plain to see. Not one that ended before the window looked.
-        var ended = LastCall["ended"];
-        var endedId = ended?["id"]?.GetValue<string>() ?? "";
+        var ended = LastCall.Ended;
+        var endedId = ended == null ? "" : Interface.Hex(ended.Id);
         var before = endedSeen;
         endedSeen = endedId;
-        if (before != null && before != endedId && ended?["how"]?.GetValue<string>() == "busy")
+        if (before != null && before != endedId && ended?.How == "busy")
         {
-            Note = $"{ended?["name"]?.GetValue<string>() ?? "They"} is on another call.";
+            Note = $"{ended.Name} is on another call.";
         }
         var was = CallState;
         if (call == null)
@@ -1158,28 +1171,24 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             }
             return;
         }
-        var state = call["state"]!.GetValue<string>();
+        var state = call.State;
         // A group made for a call is named as it is shown, here as anywhere,
         // and a group's ring is headed by who is calling, where the service says.
-        await DrawGroupCallAsync(call, state);
-        CallName = CallHeading(call, state);
+        var shown = await DrawGroupCallAsync(call, state);
+        LastCallName = shown;
+        CallName = CallHeading(call, state, shown);
+        var now = CallNow.Of(call);
         // Said before the call goes live, so that its sound starts as a group's.
-        CallInGroup = call["group"] != null;
+        CallInGroup = now.InGroup;
         // And whether it has video, so that its video starts with its sound.
-        static bool Names(JsonNode? list) => list is JsonArray l && l.Any(f => f?.GetValue<string>() == Formats.VideoHex);
-        var offersVideo = VideoHere && Names(call["offered"]);
+        var offersVideo = VideoHere && now.OffersVideo;
         CallHasVideo = state == "live" && (CallInGroup ? VideoHere : offersVideo);
-        CallTheyTakeVideo = state == "live" && !CallInGroup && Names(call["they_take"] ?? call["taken"]);
-        CallTheirCamera = state == "live" && !CallInGroup ? Cameras.Of(call["camera"]) : null;
-        CallVoices = CallVoice.Of(call["voices"]);
+        CallTheyTakeVideo = now.TheyTakeVideo;
+        CallTheirCamera = now.TheirCamera;
+        CallVoices = CallVoice.OfVoices(call.Voices);
         CallState = state;
-        // A group's ring says it is a group call in its own lines: "Is calling you" is not said too.
-        CallStanding = state == "ringing" && CallInGroup ? "" : Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
-        // The service counts the devices this one links with; this person is on it too.
-        // How many the service can tell are on it; an older one says only
-        // how many this device is linked with.
-        var people = call["people"]?.GetValue<int>() ?? call["linked"]?.GetValue<int>() + 1;
-        CallCount = state == "live" && people is { } n ? Words.OnTheCall(n) : "";
+        CallStanding = now.Standing;
+        CallCount = now.Count;
         // A live call stepped aside from stays aside; a ring always shows.
         if (!CallAside || state != "live")
         {
@@ -1198,15 +1207,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     private async Task LoadTalksAsync()
     {
-        var reply = await service.AskAsync(Request.Make("conversations"));
-        var people = reply["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
-        var listed = await service.AskAsync(Request.Make("groups"));
-        var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
+        var reply = await service.AskAsync(new Asks.Conversations());
+        var people = reply.Conversations.Select(Person.From).ToList();
+        var listed = await service.AskAsync(new Asks.Groups());
+        var groups = listed.Groups.Select(Group.From).ToList();
         // Groups made for a call are shown by their people, and listed under Calls.
-        var offered = listed["offers"]?.AsArray().Select(o => o!).ToList() ?? [];
+        var offered = listed.Offers;
         var calls = await NameCallGroupsAsync(groups, offered);
-        var offers = offered.Where(o => !Guardians.True(o["for_call"])).Select(Asking.Offer);
-        var rejoins = listed["rejoin"] is JsonArray back ? back.Select(Rejoin.From).Where(r => r.Group.Length > 0).ToList() : [];
+        var offers = offered.Where(o => o.ForCall != true).Select(Asking.Offer);
+        var rejoins = listed.Rejoin is { } back ? back.Select(Rejoin.From).Where(r => r.Group.Length > 0).ToList() : [];
         // Someone added to a group who can see where the always-on device
         // is: the person is told, and nothing waits for their answer.
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
@@ -1378,9 +1387,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
-        var reply = await service.AskAsync(Request.Make("messages", (key, Interface.Id(id))));
+        var reply = await service.AskAsync(new Asks.Messages { Who = group ? null : Interface.IdOf(id), Group = group ? Interface.IdOf(id) : null });
         var now = DateTime.Now;
-        var said = reply["messages"]!.AsArray().Select(m => Message.From(m!, name, now, group)).ToList();
+        var said = reply.Messages.Select(m => Message.From(m, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
             ? m
             : m with { Quote = Words.ReplyingTo(said.FirstOrDefault(o => o.Id == m.ReplyTo), name) }).ToList();
@@ -1404,7 +1413,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         if (talk.Unread > 0 && Looking)
         {
-            await service.AskAsync(Request.Make("mark-read", (key, Interface.Id(id))));
+            await service.AskAsync(MarkRead(talk));
         }
     }
 
@@ -1456,15 +1465,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>How this person met the one shown, as the service remembers it.</summary>
     private async Task LoadMetAsync(string id)
     {
-        var reply = await service.AskAsync(Request.Make("contacts"));
-        var them = reply["contacts"]!.AsArray().FirstOrDefault(c => c?["identity"]?.GetValue<string>() == id);
-        Met = Words.Met(them?["met"]);
+        var reply = await service.AskAsync(new Asks.Contacts());
+        var them = reply.Contacts.FirstOrDefault(c => Interface.Same(c.Identity, id));
+        Met = Words.MetOf(them?.Met);
         // Their guardians gave them back who they are: said quietly, in the
         // service's words, under their name.
-        RecoveredLine = Guardians.Recovered(Current?.Name ?? "", them);
+        RecoveredLine = Guardians.RecoveredOf(Current?.Name ?? "", them);
         // Their device speaks a Cardinal this one cannot read: the service's
         // sentence, plainly, until they sync.
-        UnreadableLine = Words.Unreadable(them?["unreadable"]);
+        UnreadableLine = Words.UnreadableOf(them?.Unreadable);
     }
 
     /// <summary>Whether the person shown can be reached now, and whether this device keeps in touch with them (D86).</summary>
@@ -1704,11 +1713,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task LoadFilesAsync()
     {
-        var reply = await service.AskAsync(Request.Make("files", ("path", Path)));
+        var reply = await service.AskAsync(new Asks.Files { Path = Path });
         var now = DateTime.Now;
         var folder = Path;
-        Replace(Files, reply["files"]!.AsArray().Select(f => WithThumb(folder, FileEntry.From(f!, now))).ToList());
-        Place = Place.From(reply["place"]);
+        Replace(Files, reply.Files.Select(f => WithThumb(folder, FileEntry.From(f, now))).ToList());
+        Place = Place.From(reply.Place);
         // Two devices changed a file apart: both versions are kept, and said.
         try
         {
@@ -1903,10 +1912,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Who a file can be shared with: name, id and category.</summary>
     public async Task<List<(string Name, string Id, string Category)>> SharableAsync()
     {
-        var reply = await service.AskAsync(Request.Make("contacts"));
-        return reply["contacts"]!.AsArray()
-            .Where(c => !(c!["refused"]?.GetValue<bool>() ?? false))
-            .Select(c => (c!["name"]!.GetValue<string>(), c["identity"]!.GetValue<string>(), c["category"]?.GetValue<string>() ?? "People"))
+        var reply = await service.AskAsync(new Asks.Contacts());
+        return reply.Contacts
+            .Where(c => !c.Refused)
+            .Select(c => (c.Name, Interface.Hex(c.Identity), c.Category))
             .OrderBy(c => c.Item3).ThenBy(c => c.Item1, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
@@ -2043,15 +2052,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>The path of the folder shared with someone, as the service lists each category's folders.</summary>
     public async Task<string?> SharedFolderAsync(string who)
     {
-        var top = await service.AskAsync(Request.Make("files", ("path", "")));
-        foreach (var c in top["files"]!.AsArray().Where(f => f!["category"]?.GetValue<bool>() ?? false))
+        var top = await service.AskAsync(new Asks.Files { Path = "" });
+        foreach (var c in top.Files.Where(f => f.Category ?? false))
         {
-            var category = c!["name"]!.GetValue<string>();
-            var inside = await service.AskAsync(Request.Make("files", ("path", category)));
-            var theirs = inside["files"]!.AsArray().FirstOrDefault(f => f!["who"]?.GetValue<string>() == who);
+            var category = c.Name;
+            var inside = await service.AskAsync(new Asks.Files { Path = category });
+            var theirs = inside.Files.FirstOrDefault(f => f.Who is { } w && Interface.Same(w, who));
             if (theirs != null)
             {
-                return Words.Joined(category, theirs["name"]!.GetValue<string>());
+                return Words.Joined(category, theirs.Name);
             }
         }
         return null;
@@ -2076,8 +2085,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // With a message it is sent, with whatever files there are.
         if (text.Length > 0)
         {
-            var attach = new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray());
-            ok = await Do(() => service.AskAsync(Request.Make("say", ("who", Interface.Id(who)), ("text", text), ("attach", attach))));
+            ok = await Do(() => service.AskAsync(new Asks.Say { Who = Interface.IdOf(who), Text = text, Attach = files.ToArray() }));
         }
         if (ok && copied.Count > 0)
         {
@@ -2171,15 +2179,19 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var whose = Whose(Current);
+        var talk = Current;
         var (to, changing) = (replying?.Id, editing?.Id);
-        var files = new JsonArray(attaching.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
+        var files = attaching.ToArray();
         StopDoing();
         SendNoFiles();
-        var request = changing != null
-            ? Request.Make("edit-message", whose, ("id", Interface.Id(changing)), ("text", text.Trim()))
-            : Request.Make("say", whose, ("text", text.Trim()), ("reply_to", to == null ? null : Interface.Id(to)), ("attach", files));
-        await Do(() => service.AskAsync(request));
+        if (changing != null)
+        {
+            await Do(() => service.AskAsync(Request.Make("edit-message", Whose(talk), ("id", Interface.Id(changing)), ("text", text.Trim()))));
+        }
+        else
+        {
+            await Do(() => service.AskAsync(Say(talk, text.Trim(), to, files)));
+        }
         await RefreshAsync();
     }
 
@@ -2968,10 +2980,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var v = await service.AskAsync(Request.Make("contacts"));
-            return Guardians.Each(v["contacts"])
-                .Where(c => Guardians.True(c?["trusted"]) && !Guardians.True(c?["refused"]))
-                .Select(c => Guardians.Str(c?["name"]))
+            var v = await service.AskAsync(new Asks.Contacts());
+            return v.Contacts
+                .Where(c => c.Trusted && !c.Refused)
+                .Select(c => c.Name)
                 .Where(n => n.Length > 0)
                 .ToList();
         }
@@ -3359,8 +3371,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             Note = Words.CallsOff(p.Name);
             return;
         }
-        var whose = Whose(Current);
-        await Do(() => service.AskAsync(WithFormats(Request.Make("call-start", whose), Current is Group)));
+        await Do(() => service.AskAsync(CallStart(Current)));
         await RefreshAsync();
     }
 
@@ -3372,19 +3383,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     public async Task AnswerAsync(bool? reach = null)
     {
-        var group = LastCall?["call"]?["group"] != null;
-        var request = WithFormats(Request.Make("call-answer"), group, video: false);
+        var group = LastCall?.Call?.Group != null;
         // Answering a ring that joins a group says the person was shown so
         // (`join`), and their answer about the always-on device where it was
         // asked; neither is sent unasked.
-        if (CallJoins)
-        {
-            request["join"] = true;
-        }
-        if (reach is { } r)
-        {
-            request["reach"] = r;
-        }
+        var request = new Asks.CallAnswer { FormatNames = FormatNames(group, video: false), Join = CallJoins ? true : null, Reach = reach };
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -3399,8 +3402,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     public async Task<bool> TakeVideoAsync(bool take)
     {
-        var request = Request.Make("call-answer");
-        request["format_names"] = take ? new JsonArray(Formats.Voice, Formats.Video) : new JsonArray(Formats.Voice);
+        var request = new Asks.CallAnswer { FormatNames = take ? [Formats.Voice, Formats.Video] : [Formats.Voice] };
         var done = await Do(() => service.AskAsync(request));
         if (done)
         {
@@ -3424,9 +3426,33 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         return request;
     }
 
+    /// <summary>The formats a call is started or answered with, as <see cref="WithFormats"/> says them, typed; none for a group's.</summary>
+    public IReadOnlyList<string>? FormatNames(bool group, bool video = true) =>
+        VideoHere && !group ? video ? [Formats.Voice, Formats.Video] : [Formats.Voice] : null;
+
+    /// <summary>A call started with the person or group shown, typed: between two, with what <see cref="FormatNames"/> says.</summary>
+    public Asks.CallStart CallStart(Talk talk) => talk is Group
+        ? new Asks.CallStart { Group = Interface.IdOf(talk.Id) }
+        : new Asks.CallStart { Who = Interface.IdOf(talk.Id), FormatNames = FormatNames(false) };
+
+    /// <summary>A conversation's messages marked read, typed: by `who` for a person, `group` for a group.</summary>
+    public static Asks.MarkRead MarkRead(Talk talk) => talk is Group
+        ? new Asks.MarkRead { Group = Interface.IdOf(talk.Id) }
+        : new Asks.MarkRead { Who = Interface.IdOf(talk.Id) };
+
+    /// <summary>Something said in a conversation, typed, with the files that go with it (none is an empty list, as by name).</summary>
+    public static Asks.Say Say(Talk talk, string text, string? replyTo, IReadOnlyList<string> attach) => new()
+    {
+        Who = talk is Group ? null : Interface.IdOf(talk.Id),
+        Group = talk is Group ? Interface.IdOf(talk.Id) : null,
+        Text = text,
+        ReplyTo = replyTo == null ? null : Interface.IdOf(replyTo),
+        Attach = attach,
+    };
+
     public async Task EndCallAsync()
     {
-        await Do(() => service.AskAsync(Request.Make("call-end")));
+        await Do(() => service.AskAsync(new Asks.CallEnd()));
         await RefreshAsync();
     }
 }

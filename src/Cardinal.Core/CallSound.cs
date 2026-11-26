@@ -1,6 +1,7 @@
 using Concentus;
 using Concentus.Enums;
 using Concentus.Structs;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -365,7 +366,7 @@ public sealed class CallLine : IAsyncDisposable
 
     /// <summary>The call's media, once the service says a call is under way; throws <see cref="ServiceError"/> if none is.</summary>
     public static async Task<CallLine> OpenAsync(ServiceLink service, bool group = false, CancellationToken ct = default) =>
-        new(await service.StreamAsync(Request.Make("call-media"), ct), group);
+        new(await service.StreamAsync(new Asks.CallMedia(), ct), group);
 
     /// <summary>Sends 20 ms of sound; in a group call, only while the person is speaking.</summary>
     public async Task SendAsync(short[] samples, CancellationToken ct = default)
@@ -396,47 +397,46 @@ public sealed class CallLine : IAsyncDisposable
         frame[3] = (byte)seq;
         Array.Copy(packet, 0, frame, 4, n);
         seq += 1;
-        await WriteAsync(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, frame), ct);
+        await WriteAsync(new Records.CallMedia.Audio(frame, null), ct);
     }
 
     /// <summary>Sends one RTP packet of video, as a frame of the video format.</summary>
     public Task SendVideoAsync(byte[] packet, CancellationToken ct = default) =>
-        WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
-            .With(Interface.FrameFormat, Formats.VideoName), ct);
+        WriteAsync(new Records.CallMedia.Frame(packet, Formats.VideoName, null, null), ct);
 
     /// <summary>In a group, one RTP packet of a picture of this <paramref name="size"/> (1 small, 2 large).</summary>
     public Task SendPictureAsync(byte[] packet, int size, CancellationToken ct = default) =>
-        WriteAsync(new Value.Record().With(0, Interface.Frame).With(Interface.FrameData, packet)
-            .With(Interface.FrameFormat, Formats.VideoName).With(Interface.FrameSize, size), ct);
+        WriteAsync(new Records.CallMedia.Frame(packet, Formats.VideoName, null, size), ct);
 
     /// <summary>In a group, the level asked of a sender, by its voice as hex: 0 none, 1 small, 2 large.</summary>
     public Task SendLevelAsync(string voice, int level, CancellationToken ct = default) =>
-        WriteAsync(new Value.Record().With(0, Interface.Level).With(Interface.LevelLevel, level)
-            .With(Interface.FrameFrom, Convert.FromHexString(voice)), ct);
+        WriteAsync(new Records.CallMedia.Level(level, Convert.FromHexString(voice)), ct);
 
     /// <summary>In a group, a key picture of that size asked of a sender.</summary>
     public Task SendKeyAsync(string voice, int size, CancellationToken ct = default) =>
-        WriteAsync(new Value.Record().With(0, Interface.Key).With(Interface.FrameFrom, Convert.FromHexString(voice))
-            .With(Interface.FrameSize, size), ct);
+        WriteAsync(new Records.CallMedia.Key(Convert.FromHexString(voice), size), ct);
 
     /// <summary>The window's word on whether this person's camera is on: `{0: 7, 1: on}` (basics/video.md, "Cameras").</summary>
     public static Value.Record CameraFrame(bool on) =>
         new Value.Record().With(0, Interface.Camera).With(Interface.CameraOn, on ? 1 : 0);
 
+    /// <summary>The same, typed: what is sent.</summary>
+    public static Records.CallMedia.Camera Camera(bool on) => new(on);
+
     /// <summary>Says whether this person's camera is on, as the call's connection opens and as it changes.</summary>
-    public Task SendCameraAsync(bool on, CancellationToken ct = default) => WriteAsync(CameraFrame(on), ct);
+    public Task SendCameraAsync(bool on, CancellationToken ct = default) => WriteAsync(Camera(on), ct);
 
     /// <summary>Says the shape of the area the window shows their video in, as width and height.</summary>
     public Task SendViewportAsync(int width, int height, CancellationToken ct = default) =>
-        WriteAsync(new Value.Record().With(0, Interface.Viewport).With(Interface.ViewportWidth, width)
-            .With(Interface.ViewportHeight, height), ct);
+        WriteAsync(new Records.CallMedia.Viewport(width, height, null), ct);
 
-    private async Task WriteAsync(Value.Record frame, CancellationToken ct)
+    private async Task WriteAsync(WireRecord frame, CancellationToken ct)
     {
+        var message = Wire.EncodeMessage(frame);
         await writing.WaitAsync(ct);
         try
         {
-            await stream.SendAsync(frame.Encode(), ct);
+            await stream.SendAsync(message, ct);
         }
         finally
         {
@@ -484,60 +484,51 @@ public sealed class CallLine : IAsyncDisposable
         var viewport = to.Viewport;
         while (await stream.ReceiveAsync(ct) is { } message)
         {
-            Value.Record said;
+            WireRecord? said;
             try
             {
-                said = Value.Decode(message) as Value.Record ?? new Value.Record();
+                said = Wire.Read(message, Records.CallMedia.Kinds);
             }
-            catch (Malformed)
+            catch (Exception e) when (e is Malformed or NotAsDeclared)
             {
+                // Broken, or not as the interface declares it: let go, as a broken one always was.
                 continue;
             }
-            var kind = said.Uint(0);
-            if (kind == Interface.Viewport)
+            switch (said)
             {
-                // A receiver's viewport: in a group, whose.
-                if (viewport != null && said[Interface.ViewportWidth] is Value.Int w && said[Interface.ViewportHeight] is Value.Int h)
-                {
-                    viewport(said[Interface.FrameFrom] is Value.Bytes v ? Convert.ToHexStringLower(v.B) : "", w.N, h.N);
-                }
-                continue;
+                case Records.CallMedia.Viewport v:
+                    // A receiver's viewport: in a group, whose.
+                    viewport?.Invoke(VoiceOf(v.From), v.Width, v.Height);
+                    continue;
+                case Records.CallMedia.Frame f:
+                    if (video != null && f.Format.AsSpan().SequenceEqual(Formats.VideoName))
+                    {
+                        video(VoiceOf(f.From), f.Size is >= 0 and <= 2 ? (int)f.Size : 0, f.Frame_);
+                    }
+                    continue;
+                case Records.CallMedia.Asked a:
+                    to.Asked?.Invoke(a.Small, a.Large);
+                    continue;
+                case Records.CallMedia.Key k:
+                    // Without `from`, a key picture asked of this window's own.
+                    if (k.From == null && k.Size is 1 or 2)
+                    {
+                        to.Key?.Invoke((int)k.Size);
+                    }
+                    continue;
+                case Records.CallMedia.Audio:
+                    break;
+                default:
+                    // A frame of a kind a later service sends is not sound.
+                    continue;
             }
-            if (kind == Interface.Frame)
-            {
-                if (video != null && said[Interface.FrameData] is Value.Bytes packet
-                    && said[Interface.FrameFormat] is Value.Bytes format && format.B.AsSpan().SequenceEqual(Formats.VideoName))
-                {
-                    var size = said[Interface.FrameSize] is Value.Int { N: >= 0 and <= 2 } z ? (int)z.N : 0;
-                    video(said[Interface.FrameFrom] is Value.Bytes v ? Convert.ToHexStringLower(v.B) : "", size, packet.B);
-                }
-                continue;
-            }
-            if (kind == Interface.Asked)
-            {
-                to.Asked?.Invoke(said[Interface.AskedSmall] is Value.Int { N: 1 }, said[Interface.AskedLarge] is Value.Int { N: 1 });
-                continue;
-            }
-            if (kind == Interface.Key)
-            {
-                // Without `from`, a key picture asked of this window's own.
-                if (said[Interface.FrameFrom] == null && said[Interface.FrameSize] is Value.Int { N: 1 or 2 } k)
-                {
-                    to.Key?.Invoke((int)k.N);
-                }
-                continue;
-            }
-            // A frame of a kind a later service sends is not sound.
-            if (kind != Interface.Audio || said[Interface.FrameData] is not Value.Bytes audio)
-            {
-                continue;
-            }
-            var frame = audio.B;
+            var audio = (Records.CallMedia.Audio)said;
+            var frame = audio.Audio_;
             if (frame.Length < 4)
             {
                 continue;
             }
-            var from = said[Interface.FrameFrom] is Value.Bytes whose ? Convert.ToHexStringLower(whose.B) : "";
+            var from = VoiceOf(audio.From);
             if (!voices.TryGetValue(from, out var voice))
             {
                 // Only a voice in a group comes and goes; one alone is as it always was.
@@ -549,6 +540,27 @@ public sealed class CallLine : IAsyncDisposable
             {
                 heard(from, pcm);
             }
+        }
+    }
+
+    /// <summary>The voices heard, as the window names them (their hex), each made once: none of it again for every frame.</summary>
+    private readonly Dictionary<ulong, string> voiceNames = [];
+
+    /// <summary>A frame's `from` as the window names the voice: "" between two people.</summary>
+    private string VoiceOf(byte[]? from)
+    {
+        if (from == null)
+        {
+            return "";
+        }
+        var key = System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(from);
+        lock (voiceNames)
+        {
+            if (!voiceNames.TryGetValue(key, out var name))
+            {
+                name = voiceNames[key] = Interface.Hex(from);
+            }
+            return name;
         }
     }
 

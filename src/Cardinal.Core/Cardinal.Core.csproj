@@ -8,6 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The proofs that the typed way says and reads what the way by name did. -->
+    <InternalsVisibleTo Include="Cardinal.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Concentus" Version="2.2.2" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
   </ItemGroup>
@@ -30,6 +34,10 @@
     <CardinalGenerated Include="$(CardinalRoot)interface/interface.bin;$(CardinalRoot)interface/FROM;$(CardinalRoot)generator/*.cs;$(CardinalRoot)generator/Generator.csproj;Base.cs;Wire/Records.cs;Wire/Asks.cs" />
   </ItemGroup>
   <Target Name="CheckGenerated" BeforeTargets="BeforeBuild" Inputs="@(CardinalGenerated)" Outputs="$(IntermediateOutputPath)generated.checked">
+    <!-- Restored first, on its own (a build of Core restores only what it references). -->
+    <MSBuild Projects="$(CardinalRoot)generator/Generator.csproj" Targets="Restore"
+             Properties="Configuration=Release;MSBuildRestoreSessionId=$([System.Guid]::NewGuid())"
+             RemoveProperties="RuntimeIdentifier;SelfContained;TargetFramework;Platform;PublishDir;OutputPath;OutDir;_IsPublishing;PublishReadyToRun;PublishSingleFile" />
     <MSBuild Projects="$(CardinalRoot)generator/Generator.csproj" Targets="Build" Properties="Configuration=Release"
              RemoveProperties="RuntimeIdentifier;SelfContained;TargetFramework;Platform;PublishDir;OutputPath;OutDir;_IsPublishing;PublishReadyToRun;PublishSingleFile">
       <Output TaskParameter="TargetOutputs" ItemName="CardinalGenerator" />

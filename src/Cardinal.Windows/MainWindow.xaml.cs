@@ -391,7 +391,7 @@ public partial class MainWindow : Window
                     : null;
                 // Groups made for a call are told of as any group, though listed under Calls.
                 await notices.LookAsync(model.Identity, [.. model.Talks, .. model.Groups.Where(g => g.ForCall)], open);
-                notices.Call(model.LastCall, open);
+                notices.Call(model.LastCall, model.LastCallName, open);
                 notices.Clip(model.LastClip);
             } while (tellAgain);
         }
@@ -930,9 +930,9 @@ public partial class MainWindow : Window
     private async void OnEndCall(object sender, RoutedEventArgs e)
     {
         // Declined here, a ring was not missed.
-        if (model.LastCall?["call"]?["state"]?.GetValue<string>() == "ringing")
+        if (model.LastCall?.Call is { State: "ringing" } ringing)
         {
-            notices.Declined = model.LastCall["call"]?["id"]?.GetValue<string>();
+            notices.Declined = Interface.Hex(ringing.Id);
         }
         await model.EndCallAsync();
     }

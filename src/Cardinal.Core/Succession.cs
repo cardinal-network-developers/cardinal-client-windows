@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -18,6 +19,13 @@ public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(
         Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
         StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]), StrOrNull(c["device"]) is { Length: > 0 } d ? d : null,
         StrOrNull(c["to"]));
+
+    /// <summary>The same, typed.</summary>
+    public static GroupChange? From(Records.GroupChange? c) => c == null ? null : new GroupChange(
+        c.TakenOut,
+        c.Roles.Select(r => (r.Name, r.From, r.To)).ToList(),
+        c.By, c.At, c.Group is { } g ? Interface.Hex(g) : null, c.Device is { Length: > 0 } d ? d : null,
+        c.To is { } to ? Interface.Hex(to) : null);
 
     /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
     public string What

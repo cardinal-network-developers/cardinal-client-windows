@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -84,7 +85,7 @@ public sealed partial class AppModel
     /// `Stored` (D92; clients.md). Who is in each is kept, to find the one that
     /// holds just the people wanted. The rows under Calls, in order.
     /// </summary>
-    private async Task<List<CallRow>> NameCallGroupsAsync(List<Group> groups, List<JsonNode> offers)
+    private async Task<List<CallRow>> NameCallGroupsAsync(List<Group> groups, IReadOnlyList<Records.Offer> offers)
     {
         var members = new Dictionary<string, List<Member>>();
         var now = DateTime.Now;
@@ -110,10 +111,10 @@ public sealed partial class AppModel
             groups[i] = g = g with { Stored = g.Name, Name = shown };
             rows.Add(CallGroups.RowOf(g, now));
         }
-        foreach (var o in offers.Where(o => Guardians.True(o["for_call"])))
+        foreach (var o in offers.Where(o => o.ForCall == true))
         {
-            var id = Guardians.Str(o["group"]);
-            var shown = Guardians.Str(o["name"]);
+            var id = Interface.Hex(o.Group);
+            var shown = o.Name;
             if (await MembersOfAsync(id) is { } ms)
             {
                 members[id] = ms;
@@ -143,34 +144,36 @@ public sealed partial class AppModel
     /// The call's heading: in a group's ring, who is calling where the service
     /// says, else the group as it is shown; otherwise its name.
     /// </summary>
-    private string CallHeading(JsonNode call, string state) =>
-        state == "ringing" && call["group"] != null && CallGroups.Caller(call) is { } caller
+    private static string CallHeading(Records.Call call, string state, string shown) =>
+        state == "ringing" && call.Group != null && CallGroups.Caller(call) is { } caller
             ? caller
-            : Guardians.Str(call["name"]);
+            : shown;
 
     /// <summary>
     /// What a call in a group says and offers beyond a call between two: its
     /// ring's lines while it rings; Add people while it is live, for whoever
     /// may add to the group, and who is in it with Ring. Between two, Add people.
+    /// The call's name as it is shown: a group's as it is listed under Calls.
     /// </summary>
-    private async Task DrawGroupCallAsync(JsonNode call, string state)
+    private async Task<string> DrawGroupCallAsync(Records.Call call, string state)
     {
-        var group = Guardians.StrOrNull(call["group"]);
+        var group = call.Group is { } g ? Interface.Hex(g) : null;
         CallGroupId = group;
-        CallWith = group == null ? Guardians.StrOrNull(call["who"]) : null;
+        CallWith = group == null ? Interface.Hex(call.Who) : null;
         List<Member> members = [];
+        var shown = call.Name;
         if (group != null)
         {
             // Joined or only offered, as it is listed under Calls.
             if (Calls.FirstOrDefault(r => r.Id == group) is { } row)
             {
-                call["name"] = row.Name;
+                shown = row.Name;
             }
             members = callMembers.TryGetValue(group, out var known) ? known
                 : callGroup is { } cg && cg.Group == group && state == "live" ? cg.Members
                 : await MembersOfAsync(group) ?? [];
             callGroup = (group, members);
-            callShown = Guardians.Str(call["name"]);
+            callShown = shown;
         }
         else
         {
@@ -182,7 +185,7 @@ public sealed partial class AppModel
         RingLookedAfter = ring?.Admins ?? "";
         RingJoins = ring?.Joins ?? "";
         RingAsk = ring?.Ask ?? "";
-        CallJoins = ringing && Guardians.True(call["joins"]);
+        CallJoins = ringing && call.Joins == true;
         RingAsks = ringing && CallGroups.RingAsks(call);
         Redraw(nameof(ShowsAnswer));
         // Add people, while it is live, for whoever may add to the group.
@@ -191,9 +194,10 @@ public sealed partial class AppModel
         var may = group == null || CallGroups.MayAddPeople(mine);
         AddPeopleShown = live;
         AddPeopleEnabled = live && may;
-        var admins = Guardians.Each(call["admins"]).Select(m => Guardians.StrOrNull(m?["name"])).OfType<string>().ToList();
+        var admins = (call.Admins ?? []).Select(m => m.Name).ToList();
         AddWhy = live && !may ? CallGroups.WhoAddsLine(admins) : "";
         ReplaceInPlace(CallPeople, live && group != null ? CallGroups.People(members, call) : []);
+        return shown;
     }
 
     /// <summary>The groups made for a call this person is in, with who is in each, as last listed.</summary>
@@ -245,12 +249,12 @@ public sealed partial class AppModel
             }
             group = Guardians.Str(made?["group"]);
         }
-        if (endFirst && !await Do(() => service.AskAsync(Request.Make("call-end"))))
+        if (endFirst && !await Do(() => service.AskAsync(new Asks.CallEnd())))
         {
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(Request.Make("call-start", ("group", Interface.Id(group)))));
+        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(group) }));
         await RefreshAsync();
     }
 
@@ -283,8 +287,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        var again = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
-        await Do(() => service.AskAsync(Request.Make("call-start", ("group", Interface.Id(g)), ("ring", again))));
+        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g), Ring = people.Select(Interface.IdOf).ToArray() }));
         await RefreshAsync();
     }
 
@@ -295,8 +298,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        await Do(() => service.AskAsync(Request.Make("call-start", ("group", Interface.Id(g)),
-            ("ring", new JsonArray(JsonValue.Create(Interface.Id(who.Id)))))));
+        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g), Ring = [Interface.IdOf(who.Id)] }));
         await RefreshAsync();
     }
 
@@ -308,7 +310,7 @@ public sealed partial class AppModel
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(Request.Make("call-start", ("group", Interface.Id(g.Id)))));
+        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g.Id) }));
         await RefreshAsync();
     }
 
