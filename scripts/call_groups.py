@@ -454,8 +454,13 @@ def call_add(c):
         end_window_call()
 
         # Eli's group call: Wren looks after nothing there.
-        bg = eli.ask({"cmd": "group-create", "name": "Eli, Wren, Fay", "people": ["Wren", "Fay"],
-                     "for_call": True})["group"]
+        # Eli knows Fay too, so that the group he makes holds the three.
+        meet(fay, eli)
+        made_by_eli = eli.ask({"cmd": "group-create", "name": "Eli, Wren, Fay", "people": ["Wren", "Fay"],
+                               "for_call": True})
+        if "group" not in made_by_eli:
+            raise RuntimeError(f"Eli's group-create: {made_by_eli}")
+        bg = made_by_eli["group"]
         until(lambda: offer(win_ask, bg), "Wren offered Eli's group", 60)
         eli.ask({"cmd": "call-start", "group": bg})
         until(lambda: win_call().get("state") == "ringing", "Eli's group rings", 60)
