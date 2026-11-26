@@ -149,7 +149,8 @@ public class SuccessionTest
         Assert.Equal("Bo is now an admin in Choir.", Succession.RoleChangedLine("Bo", "admin", "Choir"));
         Assert.Equal("Take Bo out of Choir?", Succession.TakeOutTitle("Bo", "Choir"));
         Assert.Equal("Choir carries on without Bo, for everyone else. Bo keeps what they already have from it, and will " +
-                     "not see anything new. They are told the group ended for them.", Succession.TakeOutSays("Bo", "Choir"));
+                     "not see anything new. They are told the group ended for them. This replaces Choir for everyone, and a call " +
+                     "under way in it ends.", Succession.TakeOutSays("Bo", "Choir"));
         Assert.Equal("Taken out: Bo, Cy", Succession.TakenOutOf(["Bo", "Cy"]));
     }
 

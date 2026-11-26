@@ -201,6 +201,14 @@ public sealed record Group(
     public IReadOnlyList<GroupChange> DidNotStandChanges { get; init; } = [];
     /// <summary>This person's role in it, where the service says (`role`); empty where it does not.</summary>
     public string Role { get; init; } = "";
+    /// <summary>A group made for a call (D92): listed with calls, not with groups.</summary>
+    public bool ForCall { get; init; }
+    /// <summary>The last call in it that ended on this device, and how: this device's own (D92).</summary>
+    public CallEnded? LastCall { get; init; }
+    /// <summary>For a group made for a call, the name it was made with: `Name` is then what this person calls its people.</summary>
+    public string? Stored { get; init; }
+    /// <summary>Whether anything has been said in it.</summary>
+    public bool Said { get; init; }
 
     /// <summary>Whether this person can still write here: not in a group that ended for them.</summary>
     public bool Open => Ended == null;
@@ -211,7 +219,7 @@ public sealed record Group(
         && HeldBack == o.HeldBack && NotPosted == o.NotPosted && Equals(Moved, o.Moved) && SaysMoved == o.SaysMoved
         && Confirm.SequenceEqual(o.Confirm) && ToConfirm.SequenceEqual(o.ToConfirm)
         && DidNotStand.SequenceEqual(o.DidNotStand) && DidNotStandChanges.SequenceEqual(o.DidNotStandChanges)
-        && Role == o.Role;
+        && Role == o.Role && ForCall == o.ForCall && Equals(LastCall, o.LastCall) && Stored == o.Stored && Said == o.Said;
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Members, Unread, Preview, Ended, HeldBack);
 
@@ -269,6 +277,9 @@ public sealed record Group(
             ToConfirm = Guardians.Each(g["to_confirm"]).Select(GroupChange.From).OfType<GroupChange>().ToList(),
             DidNotStand = Guardians.Strings(g["did_not_stand"]),
             Role = Guardians.Str(g["role"]),
+            ForCall = Guardians.True(g["for_call"]),
+            LastCall = CallEnded.From(g["last_call"]),
+            Said = last != null,
             DidNotStandChanges = Guardians.Each(g["did_not_stand_changes"]).Select(GroupChange.From)
                 .OfType<GroupChange>().ToList(),
         };
@@ -352,6 +363,11 @@ public sealed record Member(
 
     public bool CanChangeRole => RolesOffered.Count > 0;
 
+    /// <summary>Make admin…: for the owner and admins, of a member who is not one yet.</summary>
+    public bool CanMakeAdmin { get; init; }
+
+    public string MakeAdminName => $"Make {Name} an admin";
+
     /// <summary>
     /// How what this person writes gets to them, from this device's own view
     /// (D89): `contact`, `host`, `through` another member (named in
@@ -367,10 +383,11 @@ public sealed record Member(
     /// <summary>Beneath the name: how they are reached, in words, or nothing.</summary>
     public string ReachLine => Leaving.ReachWords(this);
 
-    /// <summary>Beside the name: Admin or Reader, as GTK says it; nothing for a member.</summary>
+    /// <summary>Beside the name: Owner, Admin or Reader, as GTK says it; nothing for a member.</summary>
     public string RoleLabel => Role switch
     {
-        "owner" or "admin" => "Admin",
+        "owner" => "Owner",
+        "admin" => "Admin",
         "reader" => "Reader",
         _ => "",
     };
@@ -385,7 +402,7 @@ public sealed record Member(
     public bool Equals(Member? o) => o is not null && Name == o.Name && Shown == o.Shown && Id == o.Id && You == o.You
         && Contact == o.Contact && Role == o.Role && Introduce == o.Introduce && Removable == o.Removable
         && Meetable == o.Meetable && Left == o.Left && TakenOut == o.TakenOut && CanTakeOut == o.CanTakeOut
-        && RolesOffered.SequenceEqual(o.RolesOffered) && Reach == o.Reach && Through == o.Through
+        && RolesOffered.SequenceEqual(o.RolesOffered) && CanMakeAdmin == o.CanMakeAdmin && Reach == o.Reach && Through == o.Through
         && ReachesYou == o.ReachesYou;
 
     public override int GetHashCode() => HashCode.Combine(Name, Id, Role, CanTakeOut, Reach);

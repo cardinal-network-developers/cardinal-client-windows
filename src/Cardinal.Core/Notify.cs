@@ -68,7 +68,7 @@ public sealed record Notice(NoticeKind Kind, Shown? Shown = null, bool Alert = f
 public sealed record Decision(Notice Notice, IReadOnlySet<string> Told);
 
 /// <summary>A call, as the service says it, as far as ringing goes.</summary>
-public sealed record Ring(string Id, string Conversation, string Name)
+public sealed record Ring(string Id, string Conversation, string Name, bool Group = false, string? Caller = null)
 {
     /// <summary>From the service's `call`, with its state; nothing where there is no call.</summary>
     public static (Ring Ring, string State)? Of(JsonNode? call)
@@ -80,8 +80,9 @@ public sealed record Ring(string Id, string Conversation, string Name)
         }
         var group = call["group"]?.GetValue<string>();
         var conversation = group != null ? $"group:{group}" : $"who:{call["who"]?.GetValue<string>()}";
+        // In a group, who rang, where the service says (never this person).
         return (new Ring(call["id"]?.GetValue<string>() ?? "", conversation,
-            call["name"]?.GetValue<string>() ?? "Someone"), state);
+            call["name"]?.GetValue<string>() ?? "Someone", group != null, CallGroups.Caller(call)), state);
     }
 }
 

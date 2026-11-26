@@ -116,7 +116,9 @@ public sealed class ChooseWindow : Window
     public List<string> Chosen => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Id).ToList();
 
     /// <param name="named">Whether it asks for a name: a new group's.</param>
-    public ChooseWindow(string title, string button, bool named, List<(string Name, string Id, string Category)> all)
+    /// <param name="atLeast">How many must be ticked first: two for a group call.</param>
+    public ChooseWindow(string title, string button, bool named, List<(string Name, string Id, string Category)> all,
+        int atLeast = 0)
     {
         Title = title;
         Width = 380;
@@ -125,7 +127,7 @@ public sealed class ChooseWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         System.Windows.Automation.AutomationProperties.SetName(name, "Name");
         System.Windows.Automation.AutomationProperties.SetName(search, "Find someone");
-        var ok = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = !named };
+        var ok = new Button { Content = button, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsEnabled = !named && atLeast == 0 };
         ok.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90 };
         // A group needs a name; people can be added to it later.
@@ -135,6 +137,12 @@ public sealed class ChooseWindow : Window
             var box = new CheckBox { Content = p.Name, Margin = new Thickness(0, 3, 0, 3) };
             boxes.Add((box, p.Name, p.Id));
             people.Children.Add(box);
+            // Only once as many are ticked as it takes.
+            if (atLeast > 0)
+            {
+                box.Checked += (_, _) => ok.IsEnabled = Chosen.Count >= atLeast;
+                box.Unchecked += (_, _) => ok.IsEnabled = Chosen.Count >= atLeast;
+            }
         }
         search.TextChanged += (_, _) =>
         {
@@ -182,7 +190,15 @@ public sealed class GroupChangeWindow : Window
     /// <summary>The role chosen, where roles were offered.</summary>
     public string? Role { get; private set; }
 
-    public GroupChangeWindow(string title, string says, string answer, IReadOnlyList<string>? roles = null, string now = "")
+    /// <summary>The name typed, where one was asked for.</summary>
+    public string? Named => named?.Text.Trim();
+
+    private readonly TextBox? named;
+
+    /// <param name="group">Where a lower role is offered, the group it replaces, said with it.</param>
+    /// <param name="name">Where a name is asked for (Keep this group), the one to start with.</param>
+    public GroupChangeWindow(string title, string says, string answer, IReadOnlyList<string>? roles = null, string now = "",
+        string group = "", string? name = null)
     {
         Title = title;
         Width = 420;
@@ -191,6 +207,14 @@ public sealed class GroupChangeWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var col = new StackPanel { Margin = new Thickness(16) };
         col.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        if (name != null)
+        {
+            named = new TextBox { Text = name, Margin = new Thickness(0, 0, 0, 10) };
+            named.SelectAll();
+            System.Windows.Automation.AutomationProperties.SetName(named, "Name");
+            col.Children.Add(new TextBlock { Text = "Name", Margin = new Thickness(0, 0, 0, 4) });
+            col.Children.Add(named);
+        }
         col.Children.Add(new TextBlock { Text = says, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         var choices = new List<(RadioButton, string)>();
         foreach (var (role, called, what) in Cardinal.Core.Succession.Roles.Where(r => roles?.Contains(r.Role) == true))
@@ -201,7 +225,9 @@ public sealed class GroupChangeWindow : Window
         }
         if (roles?.Contains("reader") == true)
         {
-            col.Children.Add(new TextBlock { Text = Cardinal.Core.Succession.LowerRoleSays, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) });
+            col.Children.Add(new TextBlock { Text = group.Length > 0
+                ? $"{Cardinal.Core.Succession.LowerRoleSays} {Cardinal.Core.CallGroups.ReplacesLine(group)}"
+                : Cardinal.Core.Succession.LowerRoleSays, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) });
         }
         var yes = new Button { Content = answer, IsDefault = true, MinWidth = 90, Margin = new Thickness(8, 0, 0, 0) };
         yes.Click += (_, _) =>
@@ -215,7 +241,7 @@ public sealed class GroupChangeWindow : Window
         buttons.Children.Add(yes);
         col.Children.Add(buttons);
         Content = col;
-        Loaded += (_, _) => Keyboard.Focus(cancel);
+        Loaded += (_, _) => Keyboard.Focus(named ?? (IInputElement)cancel);
     }
 }
 
@@ -410,5 +436,96 @@ public sealed class HostWindow : Window
         col.Children.Add(buttons);
         Content = col;
         Loaded += (_, _) => Keyboard.Focus(envelopes);
+    }
+}
+
+/// <summary>
+/// Who is in it, on a group call: who is in the group, each with their role
+/// mark and "On the call", or Ring beside a contact who is not; and Add
+/// people, greyed with who may where this person may not (as the Android
+/// window has it, for all three). Over the call, so it is there while video
+/// is on and nothing is stacked below the picture. It follows the call as it
+/// changes.
+/// </summary>
+public sealed class PeopleOnCallWindow : Window
+{
+    /// <summary>Add people was chosen: the picker comes next.</summary>
+    public bool Adding { get; private set; }
+
+    public PeopleOnCallWindow(Cardinal.Core.AppModel model, string group, Func<Cardinal.Core.CallPerson, Task> ring)
+    {
+        Title = group;
+        Width = 380;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var col = new StackPanel { Margin = new Thickness(16) };
+        col.Children.Add(new TextBlock { Text = group, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var list = new StackPanel();
+        System.Windows.Automation.AutomationProperties.SetName(list, Cardinal.Core.CallGroups.WhoIsInIt);
+        void Fill()
+        {
+            list.Children.Clear();
+            foreach (var p in model.CallPeople)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3), MinHeight = 32 };
+                if (p.CanRing)
+                {
+                    var b = new Button { Content = Cardinal.Core.CallGroups.Ring, MinWidth = 72, Margin = new Thickness(12, 0, 0, 0) };
+                    System.Windows.Automation.AutomationProperties.SetName(b, p.RingName);
+                    b.Click += async (_, _) => await ring(p);
+                    DockPanel.SetDock(b, Dock.Right);
+                    row.Children.Add(b);
+                }
+                else if (p.Standing.Length > 0)
+                {
+                    var on = new TextBlock { Text = p.Standing, Opacity = 0.7, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                    DockPanel.SetDock(on, Dock.Right);
+                    row.Children.Add(on);
+                }
+                row.Children.Add(new TextBlock { Text = p.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                list.Children.Add(row);
+            }
+        }
+        Fill();
+        System.Collections.Specialized.NotifyCollectionChangedEventHandler again = (_, _) => Fill();
+        model.CallPeople.CollectionChanged += again;
+        col.Children.Add(list);
+        var add = new Button { Content = Cardinal.Core.CallGroups.AddPeople, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 12, 0, 0), IsEnabled = model.AddPeopleEnabled };
+        add.Click += (_, _) =>
+        {
+            Adding = true;
+            DialogResult = true;
+        };
+        col.Children.Add(add);
+        var why = new TextBlock { Text = model.AddWhy, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
+        why.Visibility = model.AddWhy.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        col.Children.Add(why);
+        System.ComponentModel.PropertyChangedEventHandler changed = (_, e) =>
+        {
+            if (e.PropertyName is nameof(Cardinal.Core.AppModel.AddPeopleEnabled) or nameof(Cardinal.Core.AppModel.AddWhy))
+            {
+                add.IsEnabled = model.AddPeopleEnabled;
+                why.Text = model.AddWhy;
+                why.Visibility = model.AddWhy.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            // The call over: nothing left to list.
+            if (e.PropertyName == nameof(Cardinal.Core.AppModel.CallState) && model.CallState != "live" && IsVisible)
+            {
+                Close();
+            }
+        };
+        model.PropertyChanged += changed;
+        Closed += (_, _) =>
+        {
+            model.CallPeople.CollectionChanged -= again;
+            model.PropertyChanged -= changed;
+        };
+        var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        buttons.Children.Add(close);
+        col.Children.Add(buttons);
+        Content = new ScrollViewer { Content = col, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 560 };
+        Loaded += (_, _) => Keyboard.Focus(close);
     }
 }

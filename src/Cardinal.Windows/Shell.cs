@@ -167,7 +167,7 @@ public partial class MainWindow
                 }
                 if (model.Page == CorePage.Call)
                 {
-                    CallTalk = model.Talks.FirstOrDefault(t => t.Name == model.CallName) ?? new Person(model.CallName, model.CallName, true, true, 0, "");
+                    DrawCallTalk();
                 }
                 KeepDraft();
                 SyncRail();
@@ -190,6 +190,9 @@ public partial class MainWindow
                 EndCallWords = model.CallState == "ringing" ? "Decline" : Words.EndButton(model.CallInGroup);
                 AutomationProperties.SetName(EndCallButton, EndCallWords);
                 Announce(CallStandingLine);
+                break;
+            case nameof(AppModel.CallName) when model.Page == CorePage.Call:
+                DrawCallTalk();
                 break;
             case nameof(AppModel.CallStanding):
                 Announce(CallStandingLine);
@@ -466,6 +469,8 @@ public partial class MainWindow
             new ActionMenu.Item("Invite someone", () => OpenAdd(invite: true), Glyph: "\uE8FA"),
             new ActionMenu.Item("Use an invitation", () => OpenAdd(invite: false), Glyph: "\uE71B"),
             new ActionMenu.Item("New group", () => OnNewGroup(NewChat, new RoutedEventArgs()), Glyph: "\uE902"),
+            // Offered once the service says it can (`api` 3).
+            .. (model.CallGroupsHere ? new[] { new ActionMenu.Item(CallGroups.NewGroupCall, OnNewGroupCall, Glyph: "\uE717") } : []),
         ], "New chat");
     }
 

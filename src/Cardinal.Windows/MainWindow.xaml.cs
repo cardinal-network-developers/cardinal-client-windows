@@ -389,7 +389,8 @@ public partial class MainWindow : Window
                 var open = IsActive && model.Page == CorePage.Chat && model.Current != null
                     ? Telling.IdOf(model.Current)
                     : null;
-                await notices.LookAsync(model.Identity, [.. model.Talks], open);
+                // Groups made for a call are told of as any group, though listed under Calls.
+                await notices.LookAsync(model.Identity, [.. model.Talks, .. model.Groups.Where(g => g.ForCall)], open);
                 notices.Call(model.LastCall, open);
                 notices.Clip(model.LastClip);
             } while (tellAgain);
@@ -442,13 +443,26 @@ public partial class MainWindow : Window
         Activate();
         if (Arg("answer") != null)
         {
-            await model.AnswerAsync();
+            // Where answering joins a group, the window says so first, and
+            // asks there about the always-on device where it must: the
+            // notification only opens it, and answers nothing.
+            if (!model.CallJoins)
+            {
+                await model.AnswerAsync();
+            }
             return;
         }
         var to = Arg("callback") ?? Arg("open");
         if (to != null && model.TalkOf(to) is { } t)
         {
-            PeopleList.SelectedItem = t;
+            if (t is Group { ForCall: true } g)
+            {
+                OpenCallGroup(g);
+            }
+            else
+            {
+                PeopleList.SelectedItem = t;
+            }
             if (Arg("callback") != null)
             {
                 await model.CallAsync();
@@ -593,6 +607,165 @@ public partial class MainWindow : Window
         {
             await model.GroupNoteAsync(n);
         }
+    }
+
+    // ---- Calls with several people (D92 to D94) ----
+
+    /// <summary>New group call: two or more contacts, called in the group made for a call that holds just them and this person, or in a new one.</summary>
+    private async void OnNewGroupCall()
+    {
+        var choose = new ChooseWindow(CallGroups.NewGroupCall, "Call", false, model.Callable(), atLeast: 2) { Owner = this };
+        if (choose.ShowDialog() == true && choose.Chosen.Count >= 2)
+        {
+            await model.StartGroupCallAsync(choose.Chosen);
+        }
+    }
+
+    private async void OnAnswerSharing(object sender, RoutedEventArgs e) => await model.AnswerAsync(reach: true);
+
+    private async void OnAnswerNotSharing(object sender, RoutedEventArgs e) => await model.AnswerAsync(reach: false);
+
+    /// <summary>
+    /// Add people, on a call: between two, pick who else, then one sheet says
+    /// what happens, and on yes everyone is rung in the group made for the
+    /// call; in a group, pick contacts who are not in it, say that they can
+    /// read what it holds, then add them and ring them alone into its call.
+    /// </summary>
+    private async void OnAddToCall(object sender, RoutedEventArgs e)
+    {
+        var people = model.AddableToCall();
+        if (model.CallGroupId == null)
+        {
+            if (model.CallOther is not { } other)
+            {
+                return;
+            }
+            var pick = new ChooseWindow("Add people to this call", CallGroups.AddPeople, false, people, atLeast: 1) { Owner = this };
+            if (pick.ShowDialog() != true || pick.Chosen.Count == 0)
+            {
+                return;
+            }
+            var names = people.Where(p => pick.Chosen.Contains(p.Id)).Select(p => p.Name).ToList();
+            if (new GroupChangeWindow(CallGroups.WidenTitle, CallGroups.WidenSays(other.Name, names), CallGroups.Widen)
+                { Owner = this }.ShowDialog() == true)
+            {
+                await model.WidenCallAsync(pick.Chosen);
+            }
+            return;
+        }
+        var group = model.CallShown;
+        var choose = new ChooseWindow($"Add people to {group}", CallGroups.AddPeople, false, people, atLeast: 1) { Owner = this };
+        if (choose.ShowDialog() != true || choose.Chosen.Count == 0)
+        {
+            return;
+        }
+        var added = people.Where(p => choose.Chosen.Contains(p.Id)).Select(p => p.Name).ToList();
+        if (new GroupChangeWindow(CallGroups.AddToCallTitle(group), CallGroups.AddToCallSays(added, group), CallGroups.AddAndRing)
+            { Owner = this }.ShowDialog() == true)
+        {
+            await model.AddToGroupCallAsync(choose.Chosen);
+        }
+    }
+
+    /// <summary>
+    /// The call's people button: between two, Add people; on a group call,
+    /// Who is in it, with Ring and Add people there.
+    /// </summary>
+    private void OnCallPeople(object sender, RoutedEventArgs e)
+    {
+        if (model.CallGroupId == null)
+        {
+            OnAddToCall(sender, e);
+            return;
+        }
+        var w = new PeopleOnCallWindow(model, model.CallShown, model.RingAsync) { Owner = this };
+        if (w.ShowDialog() == true && w.Adding)
+        {
+            OnAddToCall(sender, e);
+        }
+    }
+
+    /// <summary>Make admin…: says what an admin can do, and that it is not taken back but by replacing the group.</summary>
+    private async void OnMakeAdmin(object sender, RoutedEventArgs e)
+    {
+        if (MemberOf(sender) is { } m && model.Current is { } g
+            && new GroupChangeWindow(CallGroups.MakeAdminTitle(m.Name), CallGroups.MakeAdminSays(m.Name, g.Name), CallGroups.MakeAdmin)
+                { Owner = this }.ShowDialog() == true)
+        {
+            await model.MakeAdminAsync(m);
+        }
+    }
+
+    /// <summary>Keep this group: asks for its name, the one it was made with to start with, and says it cannot be undone.</summary>
+    private async void OnKeepGroup(object sender, RoutedEventArgs e)
+    {
+        if (model.Current is not Group g)
+        {
+            return;
+        }
+        var w = new GroupChangeWindow(CallGroups.KeepTitle, CallGroups.KeepSays, CallGroups.Keep, name: g.Stored ?? g.Name)
+            { Owner = this };
+        if (w.ShowDialog() == true)
+        {
+            await model.KeepAsync(w.Named ?? "");
+        }
+    }
+
+    private static CallRow? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as CallRow;
+
+    /// <summary>A group made for a call opens as any group does: its conversation, and its files from there.</summary>
+    private void OpenCallGroup(Group g)
+    {
+        PeopleList.UnselectAll();
+        About.IsChecked = false;
+        model.Show(CorePage.Chat, g);
+        pinned = true;
+        ShowContent(true);
+        Dispatcher.BeginInvoke(() => Draft.Focus(), DispatcherPriority.Loaded);
+    }
+
+    private void OnCallRowOpen(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender)?.Group is { } g)
+        {
+            OpenCallGroup(g);
+        }
+    }
+
+    private async void OnCallRowCall(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } r)
+        {
+            await model.CallAgainAsync(r);
+        }
+    }
+
+    /// <summary>More, on a row under Calls: Remove from calls…, which is leaving, asked as any leaving is, in its Details.</summary>
+    private void OnCallRowMore(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender)?.Group is not { } g || sender is not UIElement at)
+        {
+            return;
+        }
+        ActionMenu.Show(at, System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        [
+            new ActionMenu.Item($"{CallGroups.RemoveFromCalls}…", async () =>
+            {
+                OpenCallGroup(g);
+                await model.RefreshAsync();
+                About.IsChecked = true;
+                OnAskLeave(at, new RoutedEventArgs());
+            }, Critical: true, Glyph: "\uE738"),
+        ], $"More about {g.Name}");
+    }
+
+    /// <summary>Who the call is with, for its picture: a person, or the group as shown.</summary>
+    private void DrawCallTalk()
+    {
+        CallTalk = model.Talks.FirstOrDefault(t => t.Name == model.CallName)
+            ?? model.Groups.FirstOrDefault(t => t.Name == model.CallName)
+            ?? (Talk?)model.People.FirstOrDefault(t => t.Name == model.CallName)
+            ?? new Person(model.CallName, model.CallName, true, true, 0, "");
     }
 
     private async void OnAddPeople(object sender, RoutedEventArgs e)

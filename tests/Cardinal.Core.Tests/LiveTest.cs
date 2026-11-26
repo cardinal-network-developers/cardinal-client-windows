@@ -790,7 +790,10 @@ public class LiveTest(ITestOutputHelper output)
         Assert.False(ben.CanAddPeople);
         await Settled(carol);
         Assert.True(carol.Members.Where(m => !m.You).All(m => m.CanTakeOut && m.CanChangeRole));
-        Assert.Equal(["reader", "member", "admin"], carol.Members.First(m => !m.You).RolesOffered);
+        // Make admin is a button of its own (D92's group-role); Change role… offers the rest.
+        Assert.Equal(["reader", "member"], carol.Members.First(m => !m.You).RolesOffered);
+        Assert.True(carol.Members.Where(m => !m.You).All(m => m.CanMakeAdmin));
+        Assert.DoesNotContain(ben.Members, m => m.CanMakeAdmin);
         Assert.DoesNotContain(carol.Members.Where(m => m.You), m => m.CanTakeOut || m.CanChangeRole);
         // Only its owner takes someone out: the service says so in words,
         // which are shown, and nobody is taken out.
@@ -801,14 +804,19 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal(3, carol.Groups.Single().Members);
         Assert.Empty(carol.GroupNotes);
 
-        // Carol calls everyone; both ring with the group's name, and answer.
+        // Carol calls everyone; both ring headed by Carol, saying it is a
+        // group call, with whom, and who looks after it (api 3), and answer.
         await carol.CallAsync();
         Assert.Equal("Ringing", carol.CallStanding);
         foreach (var them in new[] { ana, ben })
         {
             await Until(async () => { await them.RefreshAsync(); return them.Page == Page.Call; }, "it rings");
-            Assert.Equal("Garden", them.CallName);
-            Assert.Equal("Is calling you", them.CallStanding);
+            Assert.Equal("Carol", them.CallName);
+            Assert.Equal("", them.CallStanding);
+            Assert.Equal($"Group call with {(them == ana ? "Ben" : "Ana")}", them.RingWith);
+            Assert.Equal("Looked after by Carol", them.RingLookedAfter);
+            Assert.Equal("", them.RingJoins);
+            Assert.True(them.ShowsAnswer);
             Assert.True(them.CallInGroup);
             Assert.Equal("Leave call", them.EndButton);
             await them.AnswerAsync();

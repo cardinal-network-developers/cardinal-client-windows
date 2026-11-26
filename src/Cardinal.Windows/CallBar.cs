@@ -65,7 +65,31 @@ public partial class MainWindow
                 PlaceCallBar();
             }
         };
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AppModel.AddPeopleShown) or nameof(AppModel.CallInGroup))
+            {
+                ShowAdd();
+            }
+        };
         SizeChanged += (_, _) => PlaceCallBar();
+        ShowAdd();
+    }
+
+    /// <summary>
+    /// The call's people button: between two, Add people ("Add" in the
+    /// compact row over video); on a group call, Who is in it, which opens
+    /// who is in the group over the call, with Ring and Add people there, so
+    /// that nothing is stacked below the picture.
+    /// </summary>
+    private void ShowAdd()
+    {
+        var group = model.CallGroupId != null;
+        var name = group ? CallGroups.WhoIsInIt : CallGroups.AddPeople;
+        AddPeopleButton.Content = group ? CallGroups.WhoIsInIt : barCompact ? CallGroups.AddShort : CallGroups.AddPeople;
+        AddPeopleButton.Tag = group ? "\uE716" : "\uE8FA";
+        AddPeopleButton.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(AddPeopleButton, name);
     }
 
     /// <summary>The buttons where they belong: on the picture of a live call with video, else under the name.</summary>
@@ -94,6 +118,7 @@ public partial class MainWindow
             SizeVideoRoom(((FrameworkElement)CallPage.Parent).RenderSize);
         }
         barPortrait = compact ? portrait : null;
+        ShowAdd();
         CallBar.Background = compact ? new SolidColorBrush(Color.FromArgb(0xB8, 0x18, 0x18, 0x18)) : null;
         CallBar.Padding = compact ? new Thickness(portrait ? 4 : 6, 3, portrait ? 4 : 6, 3) : new Thickness(0);
         CallBar.Margin = compact ? new Thickness(0, 0, 0, CallControls.Gap) : new Thickness(0);

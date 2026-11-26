@@ -343,6 +343,71 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            <!-- Groups made for a call are not among the chats: they are listed with
+                                 calls, the most recent call first (clients.md, the layout; D92). A row
+                                 opens the group; Call calls it again; More has Remove from calls. One
+                                 offered has Join and No thanks, as any group offered has. -->
+                            <StackPanel x:Name="CallsPart" Margin="8,4,8,8" Visibility="{Binding Calls.Count, Converter={StaticResource ShownIfAny}}">
+                                <TextBlock Text="{x:Static core:CallGroups.Calls}" Style="{StaticResource Heading}" Margin="8,4,0,6"
+                                           AutomationProperties.HeadingLevel="Level2" />
+                                <local:PlainItems x:Name="CallsList" ItemsSource="{Binding Calls}" Focusable="False"
+                                                  AutomationProperties.Name="{x:Static core:CallGroups.Calls}">
+                                    <local:PlainItems.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="8,6" CornerRadius="4" Background="Transparent">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <local:Avatar DockPanel.Dock="Left" Talk="{Binding Face}" Size="40" Margin="0,0,12,0" />
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" Click="OnCallRowMore"
+                                                                AutomationProperties.Name="{Binding MoreName}" ToolTip="{Binding MoreName}" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsGroup, Converter={StaticResource ShownIfAny}}" />
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE717;" Click="OnCallRowCall"
+                                                                AutomationProperties.Name="{Binding CallName}" ToolTip="{Binding CallName}" VerticalAlignment="Center"
+                                                                IsEnabled="{Binding CanCall}"
+                                                                Visibility="{Binding IsGroup, Converter={StaticResource ShownIfAny}}" />
+                                                        <Button Click="OnCallRowOpen" Style="{StaticResource Subtle}" HorizontalContentAlignment="Left" Padding="0"
+                                                                AutomationProperties.Name="{Binding}" IsEnabled="{Binding IsGroup}" Background="Transparent" BorderThickness="0">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Line}" FontSize="{DynamicResource CaptionSize}" TextWrapping="Wrap">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Missed}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </DockPanel>
+                                                    <StackPanel DataContext="{Binding Offer}" Margin="52,4,0,0"
+                                                                Visibility="{Binding Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}">
+                                                        <TextBlock Text="{Binding Question}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                                   Visibility="{Binding Question, Converter={StaticResource ShownIfAny}}" />
+                                                        <local:PlainItems ItemsSource="{Binding Answers}" Focusable="False">
+                                                            <local:PlainItems.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel />
+                                                                </ItemsPanelTemplate>
+                                                            </local:PlainItems.ItemsPanel>
+                                                            <local:PlainItems.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Content="{Binding Words}" Click="OnAnswerWaiting" MinWidth="72" Margin="0,0,8,6"
+                                                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                                                </DataTemplate>
+                                                            </local:PlainItems.ItemTemplate>
+                                                        </local:PlainItems>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </local:PlainItems.ItemTemplate>
+                                </local:PlainItems>
+                            </StackPanel>
                             <!-- Groups this person left and may come back to, each with Rejoin (D89). -->
                             <StackPanel Margin="16,8,16,12" Visibility="{Binding Rejoins.Count, Converter={StaticResource ShownIfAny}}">
                                 <TextBlock Text="{x:Static core:Leaving.GroupsYouLeft}" Style="{StaticResource Heading}" Margin="0,0,0,6" />
@@ -1283,6 +1348,24 @@
                                AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding CallStanding}" x:Name="CallStandingLine" />
                     <TextBlock Text="{Binding CallCount}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,2,0,0"
                                Visibility="{Binding CallCount, Converter={StaticResource ShownIfAny}}" />
+                    <!-- A ring in a group: that it is one and who else is in it, who looks after
+                         it, whether answering joins it; and where the always-on device must be
+                         asked about, the question, answered by the two buttons under it. -->
+                    <StackPanel x:Name="RingLines" HorizontalAlignment="Center" MaxWidth="460" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding RingWith}" Style="{StaticResource Body}" TextAlignment="Center" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Visibility="{Binding RingWith, Converter={StaticResource ShownIfAny}}" />
+                        <TextBlock Text="{Binding RingLookedAfter}" Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Margin="0,4,0,0" Visibility="{Binding RingLookedAfter, Converter={StaticResource ShownIfAny}}" />
+                        <TextBlock Text="{Binding RingJoins}" Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Margin="0,4,0,0" Visibility="{Binding RingJoins, Converter={StaticResource ShownIfAny}}" />
+                        <TextBlock Text="{Binding RingAsk}" Style="{StaticResource Dim}" TextAlignment="Center" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="{Binding RingAsk, Converter={StaticResource ShownIfAny}}" />
+                        <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="{Binding RingAsks, Converter={StaticResource ShownIfAny}}">
+                            <Button Content="{x:Static core:CallGroups.AnswerSharing}" Click="OnAnswerSharing" Style="{DynamicResource AccentButtonStyle}"
+                                    MinWidth="120" Margin="0,0,8,0" />
+                            <Button Content="{x:Static core:CallGroups.AnswerNotSharing}" Click="OnAnswerNotSharing" MinWidth="120" />
+                        </WrapPanel>
+                    </StackPanel>
                     <Border x:Name="CallBarGap" Height="18" />
                     <!-- The call's buttons. On a call with video they sit in one compact
                          row on the bottom of the picture, slimmer in a tall window, and
@@ -1349,7 +1432,7 @@
                             </StackPanel.Resources>
                             <Button Content="Answer" Tag="&#xE717;" Click="OnAnswer" Style="{StaticResource CallButton}"
                                     Background="{DynamicResource CallAnswerBrush}" Foreground="White" BorderBrush="Transparent"
-                                    ToolTip="Answer" Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=ringing}" />
+                                    ToolTip="Answer" Visibility="{Binding ShowsAnswer, Converter={StaticResource ShownIfAny}}" />
                             <ToggleButton x:Name="Mute" Style="{StaticResource CallToggle}" Content="Mute" Tag="&#xE720;" Checked="OnMute" Unchecked="OnMute"
                                           ToolTip="Mute (Ctrl+Shift+M)"
                                           Visibility="{Binding CallState, Converter={StaticResource ShownOn}, ConverterParameter=live}" />
@@ -1363,6 +1446,13 @@
                             <Button x:Name="VideoButton" Style="{StaticResource CallButton}" Content="Show video" Tag="&#xE7B3;" Click="OnShowVideo"
                                     ToolTip="See the others' video on this call"
                                     Visibility="{Binding CallHasVideo, Converter={StaticResource ShownIfAny}}" />
+                            <!-- Between two, Add people: the call becomes a group call. On a group call,
+                                 Who is in it: who is in the group, each on the call or with Ring, and Add
+                                 people there, for whoever may add. In the compact row over video too. -->
+                            <Button x:Name="AddPeopleButton" Style="{StaticResource CallButton}" Content="{x:Static core:CallGroups.AddPeople}"
+                                    Tag="&#xE8FA;" Click="OnCallPeople" AutomationProperties.Name="{x:Static core:CallGroups.AddPeople}"
+                                    ToolTip="{x:Static core:CallGroups.AddPeople}"
+                                    Visibility="{Binding AddPeopleShown, Converter={StaticResource ShownIfAny}}" />
                             <Button x:Name="EndCallButton" Style="{StaticResource CallButton}" Content="{Binding EndCallWords, ElementName=Self}" Tag="&#xE778;" Click="OnEndCall"
                                     Background="{DynamicResource CallEndBrush}" Foreground="White" BorderBrush="Transparent"
                                     ToolTip="End call (Ctrl+Shift+H)" />
@@ -1600,6 +1690,9 @@
                                             <WrapPanel Margin="0,4,0,0">
                                                 <Button Content="Ask to meet" Click="OnAskToMeet" Margin="0,0,6,4"
                                                         Visibility="{Binding Meetable, Converter={StaticResource ShownIfAny}}" />
+                                                <Button Content="Make admin…" Click="OnMakeAdmin" Margin="0,0,6,4"
+                                                        AutomationProperties.Name="{Binding MakeAdminName}"
+                                                        Visibility="{Binding CanMakeAdmin, Converter={StaticResource ShownIfAny}}" />
                                                 <Button Content="Change role…" Click="OnChangeRole" Margin="0,0,6,4"
                                                         AutomationProperties.Name="{Binding ChangeRoleName}"
                                                         Visibility="{Binding CanChangeRole, Converter={StaticResource ShownIfAny}}" />
@@ -1617,6 +1710,9 @@
                                        Visibility="{Binding TakenOutLine, Converter={StaticResource ShownIfAny}}" />
                             <Button Content="Add people" Click="OnAddPeople" HorizontalAlignment="Left" Margin="0,4,0,0"
                                     Visibility="{Binding CanAddPeople, Converter={StaticResource ShownIfAny}}" />
+                            <!-- A group made for a call, for its owner and admins: kept as an ordinary group, for good. -->
+                            <Button Content="{x:Static core:CallGroups.KeepGroup}" Click="OnKeepGroup" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    Visibility="{Binding CanKeep, Converter={StaticResource ShownIfAny}}" />
                             <local:Choice Turned="OnShareHere" Margin="0,14,0,6"
                                           Visibility="{Binding Current.ShowsSharing, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}"
                                           IsChecked="{Binding Current.SaidYes, Mode=OneWay, FallbackValue=False}">
@@ -1633,6 +1729,10 @@
                             <Border x:Name="LeaveAsk" Style="{StaticResource InfoBar}" Margin="0,8,0,0"
                                     Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Choose|Warn|Confirm}">
                                 <StackPanel>
+                                    <!-- A group made for a call that holds messages or files: they go with it. -->
+                                    <TextBlock Text="{Binding LeaveNote}" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding LeaveNote, Converter={StaticResource ShownIfAny}}" />
                                     <StackPanel Visibility="{Binding LeaveStep, Converter={StaticResource ShownOn}, ConverterParameter=Choose}">
                                         <TextBlock x:Name="WhoLooksAfterText" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,0,0,4"
                                                    AutomationProperties.HeadingLevel="Level3" />

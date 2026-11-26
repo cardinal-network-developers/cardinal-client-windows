@@ -108,11 +108,13 @@ public sealed class Toasts : IToasts
 
     public void Ringing(Ring ring)
     {
+        // In a group: that it is a group call, and who is calling where the service says.
+        var (title, body) = CallGroups.RingSays(ring);
         var content = new ToastContentBuilder()
             .SetToastScenario(ToastScenario.IncomingCall)
             .AddArgument("open", ring.Conversation)
-            .AddText(Notify.RingingLine(ring.Name))
-            .AddText("Cardinal call")
+            .AddText(title)
+            .AddText(body)
             .AddAudio(new Uri("ms-winsoundevent:Notification.Looping.Call"), loop: true)
             .AddButton(new ToastButton().SetContent("Answer").AddArgument("answer", ring.Id))
             .AddButton(new ToastButton().SetContent("Decline").AddArgument("decline", ring.Id)
@@ -151,7 +153,7 @@ public sealed class Toasts : IToasts
     {
         new ToastContentBuilder()
             .AddArgument("open", ring.Conversation)
-            .AddText(Notify.MissedCallLine(ring.Name))
+            .AddText(CallGroups.MissedLine(ring))
             .AddButton(new ToastButton().SetContent("Call back").AddArgument("callback", ring.Conversation))
             .Show(t =>
             {

@@ -20,7 +20,7 @@ public enum SetupStep { Start, Words, Check, Device, Pairing, Recover, Reading, 
 /// the service says something changed, so it cannot drift from the service. It
 /// holds no opinion of its own: the window draws this and nothing more.
 /// </summary>
-public sealed class AppModel(ServiceLink service, ServiceProgram? program = null) : INotifyPropertyChanged
+public sealed partial class AppModel(ServiceLink service, ServiceProgram? program = null) : INotifyPropertyChanged
 {
     private Page shownPage = Page.Nobody;
     private Page page = Page.Away;
@@ -410,7 +410,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public string SecondAsked => asked.Length == 2 ? $"Word number {asked[1] + 1}" : "";
     public string CallName { get => callName; private set => Set(ref callName, value); }
     public string CallStanding { get => callLine; private set => Set(ref callLine, value); }
-    public string CallState { get => callState; private set => Set(ref callState, value); }
+    public string CallState { get => callState; private set { Set(ref callState, value); Redraw(nameof(ShowsAnswer)); } }
     /// <summary>How many are on a group call, while it is live.</summary>
     public string CallCount { get => callCount; private set => Set(ref callCount, value); }
 
@@ -518,7 +518,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     public event Action? Refreshed;
 
     /// <summary>The conversation of this id (<see cref="Telling.IdOf"/>), if listed.</summary>
-    public Talk? TalkOf(string telling) => Talks.FirstOrDefault(t => Telling.IdOf(t) == telling);
+    public Talk? TalkOf(string telling) =>
+        Talks.FirstOrDefault(t => Telling.IdOf(t) == telling) ?? Groups.FirstOrDefault(t => Telling.IdOf(t) == telling);
 
     /// <summary>Marks a conversation read, as Mark as read on a notification does.</summary>
     public async Task MarkReadAsync(Talk talk)
@@ -828,7 +829,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         try
         {
             var hello = await service.AskAsync(Request.Make("hello"));
-            if (hello["api"]?.GetValue<int>() != ServiceLink.Api)
+            // The interface this window was written for, or the one with
+            // groups made for a call (D92 to D94), offered only from 3 on.
+            var api = hello["api"]?.GetValue<int>() ?? 0;
+            if (api < ServiceLink.Api || api > CallGroups.Api)
             {
                 Away = "Cardinal on this computer is a different version.";
                 Page = Page.Away;
@@ -859,14 +863,15 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             NotSaved = Words.NotSaved(status);
             retention = status["retention"]?.GetValue<string>() ?? "";
             Network = Network.From(status["network"]);
+            Api = api;
             Metered = Guardians.True(status["conditions"]?["metered"]);
             await LookForNewDevicesAsync(status);
             if (Page is Page.Away or Page.Setup or Page.Refused)
             {
                 Page = shownPage;
             }
-            await LoadCallAsync();
             await LoadTalksAsync();
+            await LoadCallAsync();
             await LoadKeptAsync();
             switch (shownPage)
             {
@@ -1141,6 +1146,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             CallTheyTakeVideo = false;
             CallTheirCamera = null;
             CallAside = false;
+            NoGroupCall();
             if (Page == Page.Call)
             {
                 Page = shownPage;
@@ -1152,7 +1158,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
             return;
         }
         var state = call["state"]!.GetValue<string>();
-        CallName = call["name"]!.GetValue<string>();
+        // A group made for a call is named as it is shown, here as anywhere,
+        // and a group's ring is headed by who is calling, where the service says.
+        await DrawGroupCallAsync(call, state);
+        CallName = CallHeading(call, state);
         // Said before the call goes live, so that its sound starts as a group's.
         CallInGroup = call["group"] != null;
         // And whether it has video, so that its video starts with its sound.
@@ -1163,7 +1172,8 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         CallTheirCamera = state == "live" && !CallInGroup ? Cameras.Of(call["camera"]) : null;
         CallVoices = CallVoice.Of(call["voices"]);
         CallState = state;
-        CallStanding = Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
+        // A group's ring says it is a group call in its own lines: "Is calling you" is not said too.
+        CallStanding = state == "ringing" && CallInGroup ? "" : Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0);
         // The service counts the devices this one links with; this person is on it too.
         // How many the service can tell are on it; an older one says only
         // how many this device is linked with.
@@ -1191,7 +1201,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         var people = reply["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
         var listed = await service.AskAsync(Request.Make("groups"));
         var groups = listed["groups"]!.AsArray().Select(g => Group.From(g!)).ToList();
-        var offers = listed["offers"]?.AsArray().Select(o => Asking.Offer(o!)) ?? [];
+        // Groups made for a call are shown by their people, and listed under Calls.
+        var offered = listed["offers"]?.AsArray().Select(o => o!).ToList() ?? [];
+        var calls = await NameCallGroupsAsync(groups, offered);
+        var offers = offered.Where(o => !Guardians.True(o["for_call"])).Select(Asking.Offer);
         var rejoins = listed["rejoin"] is JsonArray back ? back.Select(Rejoin.From).Where(r => r.Group.Length > 0).ToList() : [];
         // Someone added to a group who can see where the always-on device
         // is: the person is told, and nothing waits for their answer.
@@ -1207,11 +1220,12 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         catch (ServiceError)
         {
         }
-        var now = Talk.Merged(people, groups, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+        var now = Talk.Merged(people, groups.Where(g => !g.ForCall), DateTimeOffset.Now.ToUnixTimeMilliseconds());
         Replace(People, people);
         Replace(Groups, groups);
         Replace(Talks, now);
         Replace(Rejoins, rejoins);
+        Replace(Calls, calls);
         Asking[] refusing = stillSees == null ? [] : [stillSees];
         // An offer to keep this person's messages is a card in its own
         // conversation only, and a notification: never here too.
@@ -1225,11 +1239,13 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         Replace(NewDevices, NewDevices.Select(d => d with { Groups = Ticks(d, groups) }).ToList());
         if (Current != null)
         {
-            var same = now.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
+            // A group made for a call is open as any group is, though not among the chats.
+            var all = Talk.Merged(people, groups, 0);
+            var same = all.FirstOrDefault(t => t.Key == Current.Key && t.Id == Current.Id);
             // A group open here that moved on is open under its new id: the same group.
             if (same == null && Current is Group && Succession.MovedTo(groups, Current.Id) is { } moved)
             {
-                same = now.FirstOrDefault(t => t.Key == "group" && t.Id == moved);
+                same = all.FirstOrDefault(t => t.Key == "group" && t.Id == moved);
             }
             if (same == null)
             {
@@ -1412,7 +1428,10 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             Removable = false,
             CanTakeOut = Succession.MayTakeOut(mine, m.Role, m.You),
-            RolesOffered = m.You ? [] : Succession.RolesOffered(mine, m.Role),
+            // Make admin is its own button; Change role… offers the rest.
+            CanMakeAdmin = CallGroupsHere && CallGroups.MayMakeAdmin(mine, m.Role, m.You),
+            RolesOffered = m.You ? [] : WithoutAdmin(Succession.RolesOffered(mine, m.Role), m.Role,
+                CallGroupsHere && CallGroups.MayMakeAdmin(mine, m.Role, m.You)),
             // Asking to meet goes through an admin, if the group introduces
             // its members and this one is to be introduced.
             Meetable = g.Introductions && m.Introduce && !m.Contact && !m.You && m.Shown != null
@@ -1420,6 +1439,17 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         }).ToList();
         Replace(Members, members);
         NoRouteLine = string.Join("\n", Leaving.NoRoute(members, g.Name));
+    }
+
+    /// <summary>The roles Change role… offers where Make admin is offered beside it: the rest, or none where only the role they have is left.</summary>
+    private static List<string> WithoutAdmin(List<string> roles, string theirs, bool makeAdmin)
+    {
+        if (!makeAdmin)
+        {
+            return roles;
+        }
+        var rest = roles.Where(r => r != "admin").ToList();
+        return rest.All(r => r == theirs) ? [] : rest;
     }
 
     /// <summary>How this person met the one shown, as the service remembers it.</summary>
@@ -2581,6 +2611,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
         {
             ask = LeaveAsk.Plain(g.Id, g.Name);
         }
+        await NoteLeavingAsync(g);
         chosenAdmins = [];
         LeavingAsk = ask;
         LeaveStep = Leaving.First(ask);
@@ -2589,6 +2620,7 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// <summary>Cancel, at any step: nothing is left.</summary>
     public void StopLeaving()
     {
+        LeaveNote = "";
         LeavingAsk = null;
         LeaveStep = LeaveStep.None;
         chosenAdmins = [];
@@ -3337,10 +3369,22 @@ public sealed class AppModel(ServiceLink service, ServiceProgram? program = null
     /// (<see cref="TakeVideoAsync"/>). This person's camera is off until they
     /// turn it on, and is sent only once the other side takes video.
     /// </summary>
-    public async Task AnswerAsync()
+    public async Task AnswerAsync(bool? reach = null)
     {
         var group = LastCall?["call"]?["group"] != null;
-        await Do(() => service.AskAsync(WithFormats(Request.Make("call-answer"), group, video: false)));
+        var request = WithFormats(Request.Make("call-answer"), group, video: false);
+        // Answering a ring that joins a group says the person was shown so
+        // (`join`), and their answer about the always-on device where it was
+        // asked; neither is sent unasked.
+        if (CallJoins)
+        {
+            request["join"] = true;
+        }
+        if (reach is { } r)
+        {
+            request["reach"] = r;
+        }
+        await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
 

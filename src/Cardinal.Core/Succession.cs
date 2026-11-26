@@ -122,7 +122,7 @@ public static class Succession
 
     public static string TakeOutSays(string who, string group) =>
         $"{group} carries on without {who}, for everyone else. {who} keeps what they already have from it, and will " +
-        "not see anything new. They are told the group ended for them.";
+        "not see anything new. They are told the group ended for them. " + CallGroups.ReplacesLine(group);
 
     public static string TakenOutLine(string who, string group) => $"{who} is out of {group}. It carries on without them.";
 
