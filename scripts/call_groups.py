@@ -28,14 +28,15 @@ the chats. Make admin… beside Cy says what an admin can do, makes her one,
 and Bo sees it; each member's role is beside their name. Remove from calls…
 asks as leaving does, and leaves.
 
-call_add: Bo calls Wren. Add people on the call, Cy: one sheet says a group
-call with Bo and Cy is started, this call ends, and everyone, Bo included,
-is rung and joins by answering; on yes the call ends and both are rung in a
+call_add (with Eli, Fay and Gus, so that no name is the call_groups part's):
+Eli calls Wren. Add people on the call, Fay: one sheet says a group call
+with Eli and Fay is started, this call ends, and everyone, Eli included, is
+rung and joins by answering; on yes the call ends and both are rung in a
 group made for the call. Who is in it lists them with "On the call" and Add
-people; Dee added there is told of first ("Dee can read what …") and rung
-alone into the call under way. Cy leaves the call: Ring Cy rings her alone.
-In Bo's group call, Wren being no admin, Who is in it greys Add people and
-says "Only Bo can add people."
+people; Gus added there is told of first ("Gus can read what …") and rung
+alone into the call under way. Fay leaves the call: Ring Fay rings her
+alone. In Eli's group call, Wren being no admin, Who is in it greys Add
+people and says "Only Eli can add people."
 """
 import os
 import re
@@ -172,8 +173,9 @@ def call_groups(c):
         check("New group call: Call waits for two people", waited and bool(says("New group call")))
         act("invoke", "Cy")
         time.sleep(0.5)
+        before = {g["group"] for g in groups(win_ask)["groups"]}
         act("invoke", "Call")
-        made = lambda: [g for g in groups(win_ask)["groups"] if g.get("for_call")]
+        made = lambda: [g for g in groups(win_ask)["groups"] if g.get("for_call") and g["group"] not in before]
         until(made, "a group made for the call", 30)
         g = made()[0]
         gid = g["group"]
@@ -255,6 +257,9 @@ def call_groups(c):
               and not [n for k, n, v in screen() if k == "Button" and n == "Answer"])
         keep_shot("windows-cg-ringing-asks")
         act("invoke", "Answer without sharing it")
+        # The new always-on device's question, answered: not now.
+        if says("with your groups?"):
+            act("invoke", "Not now")
         until(lambda: group(win_ask, g1), "the window joins", 30)
         check("Answer without sharing it joins Wren, not sharing it",
               (group(win_ask, g1).get("reach") or {}).get("shared") is False)
@@ -290,6 +295,8 @@ def call_groups(c):
         check(f"most recent call first, the one never called here last ({at})",
               None not in at and at == sorted(at) and len(set(at)) == 4)
         check("none of them among the chats", not [n for k, n, v in screen() if k == "ListItem" and n.startswith(shown)])
+        # The list's foot in sight, for the picture.
+        drive.wheel(10, x=320, y=500)
         keep_shot("windows-cg-calls-list")
 
         # Keep this group, on the one never called.
@@ -355,45 +362,46 @@ def call_groups(c):
 
 def call_add(c):
     root = c["root"]
-    bo, cy, dee = everyone = people(root, "ca", ("Bo", "Cy", "Dee"))
+    eli, fay, gus = everyone = people(root, "ca", ("Eli", "Fay", "Gus"))
     try:
         for p in everyone:
             window_meets(p)
-        until(lambda: says("Dee"), "Dee in the window", 30)
+        until(lambda: says("Gus"), "Gus in the window", 30)
 
         # A call between two.
-        bo.ask({"cmd": "call-start", "who": "Wren"})
-        until(lambda: win_call().get("state") == "ringing", "Bo rings the window", 60)
+        eli.ask({"cmd": "call-start", "who": "Wren"})
+        until(lambda: win_call().get("state") == "ringing", "Eli rings the window", 60)
         first = win_call()["id"]
         act("invoke", "Answer")
-        until(lambda: the_call(bo).get("state") == "live", "live", 30)
+        until(lambda: the_call(eli).get("state") == "live", "live", 30)
         until(lambda: says("Add people"), "Add people on the call", 20)
         check("a call between two has Add people among its buttons", not says("Who is in it"))
         act("invoke", "Add people")
         until(lambda: says("Add people to this call"), "the picker", 20)
-        act("invoke", "Cy")
+        act("invoke", "Fay")
         time.sleep(0.5)
         act("invoke", "Add people")
-        sheet = ("A group call with Bo and Cy is started, and this call ends. Everyone, Bo included, is rung and "
+        sheet = ("A group call with Eli and Fay is started, and this call ends. Everyone, Eli included, is rung and "
                  "joins by answering.")
         until(lambda: says("Start a group call?"), "the sheet", 20)
         check("one sheet says what happens, before anything is done",
               bool(says(sheet)) and win_call().get("group") is None and win_call().get("state") == "live")
         keep_shot("windows-cg-add-people")
+        before = {g["group"] for g in groups(win_ask)["groups"]}
         act("invoke", "Start group call")
-        made = lambda: [g for g in groups(win_ask)["groups"] if g.get("for_call")]
+        made = lambda: [g for g in groups(win_ask)["groups"] if g.get("for_call") and g["group"] not in before]
         until(made, "a group made for the call", 30)
         gid = made()[0]["group"]
         check(f"on yes, a group made for the call holds the three ({made()[0]['name']})",
-              made()[0]["members"] == 3 and made()[0]["name"] == "Wren, Bo, Cy")
+              made()[0]["members"] == 3 and made()[0]["name"] == "Wren, Eli, Fay")
         until(lambda: win_call().get("group") == gid, "the window calls the group", 30)
         check("the call between two ends, and the group's starts", win_call().get("id") != first)
-        for p in (bo, cy):
+        for p in (eli, fay):
             until(lambda: the_call(p).get("state") == "ringing" and the_call(p).get("group") == gid,
                   f"{p.name} rung in the group", 60)
-        check("Bo, who was on the call, is rung in the group, and so is Cy; each joins by answering",
-              the_call(bo).get("joins") is True and the_call(cy).get("joins") is True)
-        for p in (bo, cy):
+        check("Eli, who was on the call, is rung in the group, and so is Fay; each joins by answering",
+              the_call(eli).get("joins") is True and the_call(fay).get("joins") is True)
+        for p in (eli, fay):
             answer(p)
             until(lambda: the_call(p).get("state") == "live", f"{p.name} on the group call", 30)
         call_id = win_call()["id"]
@@ -405,58 +413,58 @@ def call_add(c):
               not [n for k, n, v in screen() if k == "Button" and n == "Add people"])
         act("invoke", "Who is in it")
         until(lambda: len(says("On the call")) >= 2, "who is on the call", 30)
-        check("Who is in it lists Bo and Cy, each on the call", bool(says("Bo")) and bool(says("Cy")))
+        check("Who is in it lists Eli and Fay, each on the call", bool(says("Eli")) and bool(says("Fay")))
         keep_shot("windows-cg-who-is-in-it")
         act("invoke", "Add people")
         until(lambda: says(f"Add people to {shown}"), "the picker", 20)
-        act("invoke", "Dee")
+        act("invoke", "Gus")
         time.sleep(0.5)
         act("invoke", "Add people")
         until(lambda: says(f"Add people to {shown}?"), "the sheet", 20)
         check("adding says that whoever is added can read what the group holds",
-              bool(says(f"Dee can read what {shown} already holds, its messages and files.")))
+              bool(says(f"Gus can read what {shown} already holds, its messages and files.")))
         keep_shot("windows-cg-add-to-group")
         act("invoke", "Add and ring")
-        until(lambda: the_call(dee).get("state") == "ringing", "Dee rung", 90)
-        rd = the_call(dee)
-        check("Dee is added and rung into the call under way, by Wren",
+        until(lambda: the_call(gus).get("state") == "ringing", "Gus rung", 90)
+        rd = the_call(gus)
+        check("Gus is added and rung into the call under way, by Wren",
               rd.get("group") == gid and rd.get("joins") is True and rd.get("id") == call_id
               and (rd.get("caller") or {}).get("name") == "Wren")
-        check("nobody else is rung again", all(the_call(p).get("state") == "live" for p in (bo, cy)))
-        answer(dee)
-        until(lambda: the_call(dee).get("state") == "live", "Dee on the call", 30)
+        check("nobody else is rung again", all(the_call(p).get("state") == "live" for p in (eli, fay)))
+        answer(gus)
+        until(lambda: the_call(gus).get("state") == "live", "Gus on the call", 30)
 
-        # Cy leaves the call: Ring rings her alone.
-        cy.ask({"cmd": "call-end"})
-        until(lambda: not the_call(cy), "Cy off the call", 30)
+        # Fay leaves the call: Ring rings her alone.
+        fay.ask({"cmd": "call-end"})
+        until(lambda: not the_call(fay), "Fay off the call", 30)
         act("invoke", "Who is in it")
-        until(lambda: says("Ring Cy"), "Ring beside Cy", 60)
-        check("Ring is beside Cy once she is off the call", True)
+        until(lambda: says("Ring Fay"), "Ring beside Fay", 60)
+        check("Ring is beside Fay once she is off the call", True)
         keep_shot("windows-cg-ring")
-        act("invoke", "Ring Cy")
-        until(lambda: the_call(cy).get("state") == "ringing", "Cy rung again", 60)
+        act("invoke", "Ring Fay")
+        until(lambda: the_call(fay).get("state") == "ringing", "Fay rung again", 60)
         check("Ring rings her into the call under way",
-              the_call(cy).get("id") == call_id and the_call(cy).get("group") == gid)
-        check("and nobody else", all(the_call(p).get("state") == "live" for p in (bo, dee)))
+              the_call(fay).get("id") == call_id and the_call(fay).get("group") == gid)
+        check("and nobody else", all(the_call(p).get("state") == "live" for p in (eli, gus)))
         act("invoke", "Close")
-        answer(cy)
-        until(lambda: the_call(cy).get("state") == "live", "Cy back", 30)
-        for p in (bo, cy, dee):
+        answer(fay)
+        until(lambda: the_call(fay).get("state") == "live", "Fay back", 30)
+        for p in (eli, fay, gus):
             p.ask({"cmd": "call-end"})
         end_window_call()
 
-        # Bo's group call: Wren looks after nothing there.
-        bg = bo.ask({"cmd": "group-create", "name": "Bo, Wren, Cy", "people": ["Wren", "Cy"],
+        # Eli's group call: Wren looks after nothing there.
+        bg = eli.ask({"cmd": "group-create", "name": "Eli, Wren, Fay", "people": ["Wren", "Fay"],
                      "for_call": True})["group"]
-        until(lambda: offer(win_ask, bg), "Wren offered Bo's group", 60)
-        bo.ask({"cmd": "call-start", "group": bg})
-        until(lambda: win_call().get("state") == "ringing", "Bo's group rings", 60)
+        until(lambda: offer(win_ask, bg), "Wren offered Eli's group", 60)
+        eli.ask({"cmd": "call-start", "group": bg})
+        until(lambda: win_call().get("state") == "ringing", "Eli's group rings", 60)
         until(lambda: says("Answer"), "Answer", 20)
         act("invoke", "Answer")
-        until(lambda: win_call().get("state") == "live", "Wren on Bo's call", 30)
+        until(lambda: win_call().get("state") == "live", "Wren on Eli's call", 30)
         until(lambda: says("Who is in it"), "Who is in it", 30)
         act("invoke", "Who is in it")
-        until(lambda: says("Only Bo can add people."), "who can add", 30)
+        until(lambda: says("Only Eli can add people."), "who can add", 30)
         check("Wren, no admin there, is told who can add people", True)
         try:
             act("invoke", "Add people")
@@ -466,7 +474,7 @@ def call_add(c):
         check("and Add people cannot be pressed", greyed)
         keep_shot("windows-cg-not-an-admin")
         act("invoke", "Close")
-        bo.ask({"cmd": "call-end"})
+        eli.ask({"cmd": "call-end"})
         end_window_call()
     finally:
         try:

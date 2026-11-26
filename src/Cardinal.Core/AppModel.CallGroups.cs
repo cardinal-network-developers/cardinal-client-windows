@@ -161,10 +161,10 @@ public sealed partial class AppModel
         List<Member> members = [];
         if (group != null)
         {
-            var shown = Groups.FirstOrDefault(g => g.Id == group);
-            if (shown is { ForCall: true })
+            // Joined or only offered, as it is listed under Calls.
+            if (Calls.FirstOrDefault(r => r.Id == group) is { } row)
             {
-                call["name"] = shown.Name;
+                call["name"] = row.Name;
             }
             members = callMembers.TryGetValue(group, out var known) ? known
                 : callGroup is { } cg && cg.Group == group && state == "live" ? cg.Members

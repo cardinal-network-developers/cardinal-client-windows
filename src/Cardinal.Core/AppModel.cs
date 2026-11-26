@@ -235,6 +235,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         ReaderLine = reader ? Succession.ReaderLine(Current!.Name) : "";
         Redraw(nameof(CurrentOpen));
         Redraw(nameof(CanAddPeople));
+        Redraw(nameof(CanKeep));
     }
 
     /// <summary>Whether this person has any always-on device, as last listed.</summary>
