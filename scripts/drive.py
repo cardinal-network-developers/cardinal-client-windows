@@ -1790,12 +1790,15 @@ def clipboard(root):
         check("and the choice is clear again", toggled("Let it manage your other devices") == "Off")
         win = lambda: next((d for d in laptop.ask({"cmd": "status"}).get("devices", []) if not d.get("this")), {})
         until(lambda: win().get("online"), "the laptop and the window's computer connected", 60)
-        # Joined, it reconnects as a member: to where the window's computer
-        # says it listens, at the address it came from, which the VM's
-        # network forwards (WIN_PORT).
-        back = lambda: f"127.0.0.1:{WIN_PORT}), outgoing" in (laptop.home / "log").read_text(errors="replace")
-        check(f"the laptop reaches the window's computer itself, at 127.0.0.1:{WIN_PORT}",
-              until(back, "the laptop's own connection", 30))
+        # Either may have dialled the other just now. Started again on
+        # another port, the laptop can be connected only by dialling the
+        # window's computer itself: where it said it listens, at the address
+        # it came from (127.0.0.1), which the VM's network forwards (WIN_PORT).
+        laptop.restart_elsewhere()
+        until(lambda: win().get("online"), "the laptop connected again", 60)
+        log = (laptop.home / "log").read_text(errors="replace")
+        check(f"started again elsewhere, the laptop reaches the window's computer itself, at 127.0.0.1:{WIN_PORT}",
+              f"127.0.0.1:{WIN_PORT}), outgoing" in log.split("stopped")[-1])
 
         uia("toasts-clear")
         laptop.cli("clip", "copy", "the result: 42\nand more")
@@ -1855,11 +1858,22 @@ class Person:
         env = {**os.environ, "CARDINAL_HOME": str(self.home),
                "CARDINAL_SOCKET": str(self.home / "control.sock"), **(env or {})}
         self.env = env
+        self.begin("wb")
+
+    def begin(self, mode):
         self.proc = subprocess.Popen(
-            [BIN, "daemon", "--no-mount", "--no-discovery", "--name", name.lower(),
+            [BIN, "daemon", "--no-mount", "--no-discovery", "--name", self.name.lower(),
              "--listen", f"127.0.0.1:{self.port}"],
-            env=env, stdout=open(self.home / "log", "wb"), stderr=subprocess.STDOUT)
-        until(lambda: self.cli("status", check=False).returncode == 0, f"{name}'s service", 20)
+            env=self.env, stdout=open(self.home / "log", mode), stderr=subprocess.STDOUT)
+        until(lambda: self.cli("status", check=False).returncode == 0, f"{self.name}'s service", 20)
+
+    def restart_elsewhere(self):
+        """Stopped and started again on its data, listening on another port:
+        where the VM knew it is gone, so only this service's own dialling
+        can connect it to the VM again."""
+        self.stop()
+        self.port = free_port()
+        self.begin("ab")
 
     def cli(self, *args, check=True):
         r = subprocess.run([BIN, *args], env=self.env, capture_output=True, text=True, timeout=60)
