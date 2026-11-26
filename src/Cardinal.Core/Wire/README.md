@@ -128,5 +128,22 @@ beside the typed ones (Model.cs mostly) for the tests. In order:
 
 Until then the old tree lives beside the new path: every request not yet
 converted still goes through `Interface.Encode`/`Decode`, so both are in
-the DLL (Cardinal.Core.dll 693,248 bytes on main, 992,256 with the records;
-the published window 234.51 MB, 234.88 MB).
+the DLL.
+
+## What it costs, and gives
+
+Measured 2026-11-26 (`TypedTest.Bench`, `CARDINAL_BENCH=1`, Release, on
+Saint Joseph; the window's own reading, no pipe): a folder of 5,000 in five
+pages, read, put together and made into FileEntry, 20.3 ms and 23.0 MB
+allocated by name, 3.2 ms and 3.3 MB typed (the reading alone 5.5 ms,
+12.3 MB against 0.42 ms, 0.88 MB); 300 conversations made into Person,
+1.19 ms and 3.2 MB by name, 0.14 ms and 0.31 MB typed.
+
+Size: Cardinal.Core.dll 693,248 bytes on main, 992,256 with the records
+(+43%: metadata +191 KB, IL +107 KB, for about 370 generated classes and
+2,000 fields; the records alone, before any request was converted, were
++280 KB). The published window: 234,513,297 bytes, 234,875,953 (+0.15%);
+its zip +108 KB. To come back: `LocalInterface.txt` (35 KB) and the
+converter by name when the tree goes; the layouts as UTF-8 rather than
+.NET's UTF-16 strings (about 24 KB); the arguments' maker, which only the
+tests' services and paging use (about 9 KB of IL).
