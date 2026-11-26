@@ -7,9 +7,21 @@ evaluation ISO, which runs 90 days:
     scripts/vm/make-vm.sh ~/vm/win11-eval.iso
 
 It has a TPM 2.0 (swtpm), Secure Boot, a SATA disk and an e1000e card, so
-Windows needs no drivers of ours. Networking is QEMU's own: the VM reaches
-this machine as 10.0.2.2, and this machine reaches its SSH server at
-127.0.0.1:2222 only. Setup makes a local account `cardinal` (an
+Windows needs no drivers of ours. Networking is QEMU's own (user
+networking), so nothing is bound or sent on this machine's network cards but
+what the VM itself sends out: the VM reaches this machine as 10.0.2.2, and
+this machine reaches the VM at two ports of its own 127.0.0.1 only, 2222 for
+its SSH server and 17171 for the port its Cardinal service listens on in the
+drive (`WIN_PORT` in `scripts/drive.py`, which writes it to the service's
+config.toml). A test device on this machine that the VM reached comes from
+127.0.0.1 as far as the device can tell, and finds the VM again there at the
+port the VM's service says it listens on: so a device added from the window
+reconnects to it, as on one network. Multicast does not pass, so the VM and
+this machine do not find each other by discovery. The clock is UTC, as
+Windows is set up here: with libvirt's default for Windows (the host's local
+time) and a Windows in UTC, Windows' clock was off by the host's offset, and
+whatever two devices order by time (the shared clipboard: the later copy
+wins) went wrong. Setup makes a local account `cardinal` (an
 administrator, signed in at start), an SSH server that takes this user's key
 and gives PowerShell, and turns off sleep and the lock screen.
 

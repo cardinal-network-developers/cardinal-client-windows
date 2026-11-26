@@ -3,6 +3,15 @@
 # installs it from the ISO given, unattended, with a local account `cardinal`
 # (password made here, kept in ~/vm/password), an SSH server that takes this
 # user's key, and no sleep or lock screen. Then: ssh -p 2222 cardinal@127.0.0.1
+#
+# Its network is QEMU's own (user networking): nothing is bound or sent on
+# this machine's network cards but what the VM itself sends out. This
+# machine's 127.0.0.1:2222 reaches the VM's SSH, and 127.0.0.1:17171 the
+# port its Cardinal service listens on in the drive (scripts/drive.py,
+# WIN_PORT), so that a test device here can reach it back. The clock is UTC,
+# as the Windows set up here is (autounattend.xml); with libvirt's default
+# for Windows, the host's local time, Windows' UTC was off by the host's
+# offset from UTC.
 set -euo pipefail
 ISO=${1:?the Windows 11 ISO}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -21,8 +30,8 @@ virt-install --connect qemu:///session \
   --disk path=$HOME/vm/cardinal-win.qcow2,size=80,bus=sata,format=qcow2 \
   --cdrom "$ISO" \
   --disk path=$HOME/vm/unattend.iso,device=cdrom,bus=sata \
-  --network none \
-  --qemu-commandline='-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 -device e1000e,netdev=n0,bus=pcie.0,addr=0x10' \
+  --network none --clock offset=utc \
+  --qemu-commandline='-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:17171-:17171 -device e1000e,netdev=n0,bus=pcie.0,addr=0x10' \
   --graphics vnc,listen=127.0.0.1 --video vga \
   --noautoconsole --wait 0
 # UEFI asks for a key to boot from the DVD: press one for a while.

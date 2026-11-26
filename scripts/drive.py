@@ -28,9 +28,13 @@ in place again, run after the rest. Each part sets up what it needs, prints
 `TIME <part> <seconds>`, and the run ends with a table. A part that times
 out or stops fails, the window is started again on its data, and the drive
 goes on. With neither DRIVE_ONLY nor DRIVE_AREA the run is the release
-run, where a part that cannot run here fails, saying why (clipboard needs
-DRIVE_PAIRING, on a VM bridged to this computer's network); otherwise it is
-said as a skip.
+run, where a part that cannot run here fails, saying why (video and
+group_video need gst-launch-1.0); otherwise it is said as a skip.
+
+The VM's service listens on WIN_PORT, which the VM's network forwards from
+this machine's 127.0.0.1 (make-vm.sh), so a device here that was reached
+from the VM reaches it back where it came from, as on one network: a
+device added from the window (clipboard) reconnects to it.
 """
 import json
 import os
@@ -55,6 +59,11 @@ sys.modules.setdefault("drive", sys.modules[__name__])
 HERE = Path(__file__).resolve().parent.parent
 BIN = os.environ.get("CARDINAL_BIN", str(HERE.parent / "node/target/debug/cardinal"))
 OUT = Path(os.environ.get("DRIVE_SHOTS", HERE / "shots"))
+# The VM's service listens here, and the VM's network forwards this port of
+# this machine's 127.0.0.1 to it (make-vm.sh): a service here that the VM
+# reached finds it again at 127.0.0.1 and the port it says it listens on.
+# Not 7171, which this machine's own service may hold.
+WIN_PORT = 17171
 VM = ["ssh", "-p", "2222", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "cardinal@127.0.0.1"]
 DOMAIN = "cardinal-win"
 results = []
@@ -1136,7 +1145,7 @@ def settings(sam, them):
               bool(says(header)) if header else not says("Connected nearby"))
 
         # This computer made an always-on device: About Sam says whether he is told where it is.
-        made = win_ask({"cmd": "host", "addresses": ["10.0.2.15:7171"]})
+        made = win_ask({"cmd": "host", "addresses": [f"10.0.2.15:{WIN_PORT}"]})
         check(f"this computer is made an always-on device ({made.get('error', 'ok')})", made.get("ok"))
         reach = lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("reach") or {}
         details(open_connection=True)
@@ -1744,7 +1753,10 @@ def clipboard(root):
     # Started at login just before, it has no window: started again, it shows it.
     ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
     until(lambda: running() == (1, 1), "the window", 20)
-    laptop = Person(root, "Laptop")
+    # Its pairing code is advertised on loopback only: `cardinal pair` says it
+    # by multicast DNS even with discovery off, and this machine's network is
+    # a real one.
+    laptop = Person(root, "Laptop", env={"CARDINAL_TEST_MDNS_INTERFACE": "127.0.0.1"})
     try:
         shower = subprocess.Popen([BIN, "pair"], env=laptop.env, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True)
@@ -1776,21 +1788,33 @@ def clipboard(root):
         own = next((d for d in laptop.ask({"cmd": "status"}).get("devices", []) if d.get("this")), {})
         check(f"ticked, it joins as an admin ({own.get('power')})", own.get("power") == "admin")
         check("and the choice is clear again", toggled("Let it manage your other devices") == "Off")
+        win = lambda: next((d for d in laptop.ask({"cmd": "status"}).get("devices", []) if not d.get("this")), {})
+        until(lambda: win().get("online"), "the laptop and the window's computer connected", 60)
+        # Joined, it reconnects as a member: to where the window's computer
+        # says it listens, at the address it came from, which the VM's
+        # network forwards (WIN_PORT).
+        back = lambda: f"127.0.0.1:{WIN_PORT}), outgoing" in (laptop.home / "log").read_text(errors="replace")
+        check(f"the laptop reaches the window's computer itself, at 127.0.0.1:{WIN_PORT}",
+              until(back, "the laptop's own connection", 30))
 
         uia("toasts-clear")
         laptop.cli("clip", "copy", "the result: 42\nand more")
         copied = lambda: [x for x in toasts() if x[0] == "clip"]
         up = until(copied, "the copy told of", 30)
         check(f"a copy on another device is told of ({up[0][2]})",
-              up[0][2][0].startswith("Copied on") and up[0][2][1] == "the result: 42…")
+              up[0][2][0].startswith("Copied on") and plain(up[0][2][1]).rstrip(".?") == "the result: 42")
         click(*BANNER["Copy here"])
         held = lambda: (uia("getclip") + ["", ""])[1]
         until(lambda: held() == "the result: 42\\nand more", "on this computer's clipboard", 20)
         check("Copy here puts it on this computer's clipboard", True)
 
         uia("setclip", "from Windows")
+        act("invoke", "Chats")
+        until(lambda: says("Search chats"), "the window, on Chats", 20)
         click_on("Edit", "Search chats")
+        time.sleep(0.5)
         keys("KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_C")
+        until(lambda: says("Copied to your other device."), "the window says it copied it", 20)
         until(lambda: laptop.ask({"cmd": "clip"}).get("text") == "from Windows", "the laptop has it", 20)
         check("Ctrl+Shift+C sends this computer's clipboard to the other devices", True)
     finally:
@@ -1822,14 +1846,14 @@ LIVE = []
 class Person:
     """A service on this machine, which the VM reaches at 10.0.2.2."""
 
-    def __init__(self, root, name):
+    def __init__(self, root, name, env=None):
         LIVE.append(self)
         self.name = name
         self.home = Path(root) / name.lower()
         self.home.mkdir()
         self.port = free_port()
         env = {**os.environ, "CARDINAL_HOME": str(self.home),
-               "CARDINAL_SOCKET": str(self.home / "control.sock")}
+               "CARDINAL_SOCKET": str(self.home / "control.sock"), **(env or {})}
         self.env = env
         self.proc = subprocess.Popen(
             [BIN, "daemon", "--no-mount", "--no-discovery", "--name", name.lower(),
@@ -1873,6 +1897,10 @@ def fresh(build):
        "Start-Sleep 1; "
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
+    # Where the service listens: the port the VM's network forwards (WIN_PORT).
+    ps(r"New-Item -Force -ItemType Directory (Join-Path $env:APPDATA cardinal) | Out-Null; "
+       r"[IO.File]::WriteAllLines((Join-Path $env:APPDATA 'cardinal\config.toml'), "
+       f"[string[]]('[daemon]', 'listen = ''0.0.0.0:{WIN_PORT}'''))")
     uia("toasts-clear")
     # The drive asks the VM's service, and looks at the window, through these, whatever copies were there.
     for script in ("ask.ps1", "uia.ps1", "drag_source.ps1"):
@@ -2245,7 +2273,7 @@ PARTS = [
     Part("file_history", ("files",), shown_first(lambda c: file_history(c["sam"]))),
     Part("tray_send_to", ("files",), shown_first(lambda c: tray_send_to())),
     Part("tray_at_login", ("basics",), shown_first(lambda c: tray_at_login())),
-    Part("clipboard", ("basics",), lambda c: clipboard(c["root"]), needs=("bridged",)),
+    Part("clipboard", ("basics",), lambda c: clipboard(c["root"])),
     Part("settings", ("settings", "reach"), in_chat(lambda c: settings(c["sam"], c["them"]))),
     Part("hosting", ("reach",), in_chat(lambda c: hosting(c["sam"], c["them"]))),
     Part("history", ("settings",), shown_first(lambda c: history())),
@@ -2285,11 +2313,6 @@ def cannot_run(p):
     """Why a part cannot run here, or None."""
     if "gst" in p.needs and not shutil.which("gst-launch-1.0"):
         return "no gst-launch-1.0 on this computer"
-    # Pairing needs the new device to reach this one afterwards, which
-    # QEMU's own network does not allow: only with DRIVE_PAIRING set, on a
-    # VM whose network is bridged to the machine's.
-    if "bridged" in p.needs and not os.environ.get("DRIVE_PAIRING"):
-        return "pairing needs the VM's network bridged to this computer's (DRIVE_PAIRING=1)"
     return None
 
 
