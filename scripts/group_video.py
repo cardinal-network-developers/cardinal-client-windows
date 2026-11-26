@@ -229,7 +229,7 @@ def tags_under_buttons():
     names = {n for n in faces()}
     tags = [(n, b) for k, n, _, b in s if k == "Text" and n in names and b[2] > 0]
     buttons = [b for k, n, _, b in s if k == "Button" and n in ("Mute", "Camera", "Hide video", "Show video",
-                                                                "Leave call") and b[2] > 0]
+                                                                "Who is in it", "Leave call") and b[2] > 0]
     meet = lambda a, b: a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
     return [n for n, t in tags if any(meet(t, b) for b in buttons)]
 
@@ -344,6 +344,27 @@ def main():
         under = tags_under_buttons()
         shot("gv-1-grid")
         check(f"the call's buttons cover no face's name tag ({under})", not under)
+        # Who is in it is in the compact row, which fits over the faces, and
+        # nothing is stacked below them; its list opens over the call.
+        s_ = screen(boxes=True)
+        row = {n: b for k, n, _, b in s_ if k == "Button" and b[2] > 0
+               and n in ("Mute", "Camera", "Hide video", "Who is in it", "Leave call")}
+        room = [b for _, b in faces().values()]
+        left, right = min(b[0] for b in room), max(b[0] + b[2] for b in room)
+        who = row.get("Who is in it")
+        check(f"Who is in it is in the compact row ({who}, {row.get('Mute')})",
+              who is not None and "Mute" in row and abs(who[1] - row["Mute"][1]) < 12)
+        check(f"and the row fits within the faces ({left}..{right}: {sorted(b[0] for b in row.values())})",
+              min(b[0] for b in row.values()) >= left - 2 and max(b[0] + b[2] for b in row.values()) <= right + 2)
+        check("nothing is stacked below the faces: no Add people button, no list of people",
+              not [n for k, n, _, b in s_ if k == "Button" and n == "Add people"] and not drive.says("On the call"))
+        act("invoke", "Who is in it")
+        until(lambda: len(drive.says("On the call")) >= 3, "who is in it, over the call", 20)
+        check("Who is in it opens over the call, each of the three on it, with Add people",
+              bool(drive.says("Add people")))
+        shot("gv-who-is-in-it")
+        act("invoke", "Close")
+        time.sleep(1)
 
         # Bo and Cy fall silent: Ana has the floor.
         mb.speaking = mc.speaking = False

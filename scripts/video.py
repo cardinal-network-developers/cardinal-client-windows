@@ -59,6 +59,10 @@ VIDEO = "5f9a87a001479485126e0c7c2b6dd8f2efbd5ffafb72960cdd48f021f9142df4"
 SNOW = ("videotestsrc is-live=true pattern=snow ! video/x-raw,width=640,height=360,framerate=15/1 ! "
         "vp8enc deadline=1 cpu-used=8 target-bitrate=500000 keyframe-max-dist=30 ! "
         "rtpvp8pay mtu=1000 pt=96 ! rtpstreampay ! fdsink fd=1")
+# A black and a white picture, for the row's readability over either.
+PLAIN = ("videotestsrc is-live=true pattern={pattern} ! video/x-raw,width=640,height=360,framerate=15/1 ! "
+         "vp8enc deadline=1 cpu-used=8 target-bitrate=300000 keyframe-max-dist=15 ! "
+         "rtpvp8pay mtu=1000 pt=96 ! rtpstreampay ! fdsink fd=1")
 SEND = ("videotestsrc is-live=true pattern=smpte ! video/x-raw,width=640,height=360,framerate=15/1 ! "
         "vp8enc deadline=1 cpu-used=8 target-bitrate=500000 keyframe-max-dist=30 ! "
         "rtpvp8pay mtu=1000 pt=96 ! rtpstreampay ! fdsink fd=1")
@@ -447,6 +451,31 @@ def main():
         check(f"on the picture, the call's buttons are one compact row at its bottom ({bar})",
               all(bar) and len({b[1] for b in bar}) == 1 and all(b[3] <= 72 for b in bar)
               and all(box[1] + box[3] * 0.6 < b[1] and b[1] + b[3] <= box[1] + box[3] for b in bar))
+        # Add people is in the row too ("Add" under its icon), and every button fits on the picture.
+        add = element("Add people", "Button")
+        check(f"Add people is in the compact row, on the picture ({add})",
+              add is not None and abs((add[1] + add[3] / 2) - (bar[0][1] + bar[0][3] / 2)) < 12
+              and bool(says("Add")))
+        row = [b for b in bar + [add] if b]
+        check(f"and the row fits within the picture ({box}, from {min(b[0] for b in row)} to "
+              f"{max(b[0] + b[2] for b in row)})",
+              min(b[0] for b in row) >= box[0] and max(b[0] + b[2] for b in row) <= box[0] + box[2])
+        check("nothing is stacked below the picture: no list of people, no line saying who may add",
+              not says("Who is in the group") and not says("can add people"))
+        # Readable over any picture: its backdrop dark and translucent, its words light, over black and white.
+        for name, pattern in (("dark", 2), ("light", 3)):
+            media.send_video(PLAIN.format(pattern=pattern))
+            time.sleep(3)
+            drive.move(box[0] + box[2] // 2, box[1] + box[3] // 3)
+            time.sleep(0.5)
+            shot(f"video-row-over-{name}")
+            # Beside Mute's circle, inside the row: the backdrop, whatever the picture.
+            back = brightness(drive.OUT / f"video-row-over-{name}.png", (bar[0][0] + 1, bar[0][1] + 4, 12, 22))
+            check(f"over a {name} picture the row's backdrop is dark, under light words ({back:.0f})", back < 110)
+        media.send_video(SNOW)
+        time.sleep(2)
+        drive.move(box[0] + box[2] // 2, box[1] + box[3] // 3)
+        time.sleep(0.5)
         # End call's red circle, at the top middle of its button (its word is under it).
         end = (bar[-1][0] + bar[-1][2] // 2 - 14, bar[-1][1] + 4, 28, 28)
         out = brightness(drive.OUT / "video-4-compact-controls.png", end)
@@ -463,6 +492,11 @@ def main():
         time.sleep(3)
         t = element("Their camera", "Image")
         tall = [element(n, "Button") for n in ("Mute", "Camera", "Hide video", "End call")]
+        tall_add = element("Add people", "Button")
+        check(f"in a tall window Add people is in the row and it fits on the picture ({tall_add}, {t})",
+              tall_add is not None and all(tall) and abs(tall_add[1] - tall[0][1]) < 12
+              and min(b[0] for b in tall + [tall_add]) >= t[0]
+              and max(b[0] + b[2] for b in tall + [tall_add]) <= t[0] + t[2])
         drive.move(t[0] + t[2] // 2, t[1] + 60)
         time.sleep(0.5)
         shot("video-7-tall-controls")

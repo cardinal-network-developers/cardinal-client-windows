@@ -48,6 +48,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wire  # noqa: E402
 
+# Parts in scripts of their own that `import drive` (call_groups.py) share this
+# run's checks and helpers, not a second copy of them.
+sys.modules.setdefault("drive", sys.modules[__name__])
+
 HERE = Path(__file__).resolve().parent.parent
 BIN = os.environ.get("CARDINAL_BIN", str(HERE.parent / "node/target/debug/cardinal"))
 OUT = Path(os.environ.get("DRIVE_SHOTS", HERE / "shots"))
@@ -2247,6 +2251,9 @@ PARTS = [
     Part("history", ("settings",), shown_first(lambda c: history())),
     Part("d89", ("groups",), shown_first(lambda c: d89(c["sam"], c["root"]))),
     Part("succession", ("groups",), shown_first(lambda c: succession(c["sam"], c["root"]))),
+    # Calls with several people (D92 to D94), in call_groups.py.
+    Part("call_groups", ("calls", "groups"), shown_first(lambda c: __import__("call_groups").call_groups(c))),
+    Part("call_add", ("calls", "groups"), shown_first(lambda c: __import__("call_groups").call_add(c))),
     # After the rest: Sam is recovered on another device here.
     Part("guardians", ("recovery",), shown_first(lambda c: guardians(c["sam"], c["sam_words"], c["root"]))),
     # Last of the window's, as it starts the VM's Cardinal again from nothing.
