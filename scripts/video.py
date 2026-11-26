@@ -463,18 +463,20 @@ def main():
         check("nothing is stacked below the picture: no list of people, no line saying who may add",
               not says("Who is in the group") and not says("can add people"))
         # Readable over any picture: its backdrop dark and translucent, its words light, over black and white.
-        for name, pattern in (("dark", 2), ("light", 3)):
+        for i, (name, pattern) in enumerate((("dark", 2), ("light", 3))):
             media.send_video(PLAIN.format(pattern=pattern))
             time.sleep(3)
-            drive.move(box[0] + box[2] // 2, box[1] + box[3] // 3)
+            # A pointer that moves brings the row back; one put where it was does not.
+            drive.move(box[0] + box[2] // 2 + 40 * (i + 1), box[1] + box[3] // 3 + 10 * (i + 1))
             time.sleep(0.5)
             shot(f"video-row-over-{name}")
             # Beside Mute's circle, inside the row: the backdrop, whatever the picture.
             back = brightness(drive.OUT / f"video-row-over-{name}.png", (bar[0][0] + 1, bar[0][1] + 4, 12, 22))
             check(f"over a {name} picture the row's backdrop is dark, under light words ({back:.0f})", back < 110)
-        media.send_video(SNOW)
-        time.sleep(2)
-        drive.move(box[0] + box[2] // 2, box[1] + box[3] // 3)
+        # Sam's circle again, as it was.
+        media.send_video(CIRCLE.format(png=png))
+        time.sleep(3)
+        drive.move(box[0] + box[2] // 2 - 30, box[1] + box[3] // 3 - 10)
         time.sleep(0.5)
         # End call's red circle, at the top middle of its button (its word is under it).
         end = (bar[-1][0] + bar[-1][2] // 2 - 14, bar[-1][1] + 4, 28, 28)
