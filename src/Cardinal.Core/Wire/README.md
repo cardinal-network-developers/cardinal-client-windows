@@ -192,6 +192,12 @@ of bytes is `Ref.NotHex`: refused when the request is sent, in the words
 the way by name refused it then, so that an answer can be made before it
 is given.
 
+And what the service's program writes (`--store`, `--clear`,
+`Wire.Said`), read as strictly: a `--store` without what it is declared
+always to say is taken as nothing to refuse, as one that cannot be read
+is. With that, every request the window asks is typed, and no reply is
+read by name anywhere in the window.
+
 Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
 107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
 Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept

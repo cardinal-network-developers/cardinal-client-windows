@@ -509,6 +509,13 @@ public static class Wire
             ? Reply(q.ReplyDesc, message)
             : throw new ArgumentException($"{request.WireName} is not a request's arguments");
 
+    /// <summary>
+    /// What the service's program wrote when asked with an option
+    /// (`--store`, `--clear`): one record, numbered as a reply is, read as
+    /// strictly. One that says it was not done throws <see cref="ServiceError"/>.
+    /// </summary>
+    internal static R Said<R>(Desc<R> option, ReadOnlySpan<byte> said) where R : WireRecord => (R)Reply(option, said);
+
     internal static WireRecord Reply(Desc desc, ReadOnlySpan<byte> message)
     {
         var r = new In(message);

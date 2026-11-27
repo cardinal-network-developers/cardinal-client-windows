@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
+using Cardinal.Core.Typed;
+
 namespace Cardinal.Core;
 
 /// <summary>
@@ -81,17 +83,13 @@ public sealed class ServiceProgram(
         const string notRemoved = "Cardinal's data could not be removed.";
         try
         {
-            // What is not one record says nothing of why.
-            Interface.Record(said ?? [], "--clear");
+            Wire.Said(Descs.P_CLEAR, said ?? []);
+            return null;
         }
-        catch (ServiceError)
+        // What is not one record, or not as declared, says nothing of why.
+        catch (Exception e) when (e is Malformed or NotAsDeclared)
         {
             return notRemoved;
-        }
-        try
-        {
-            Interface.DecodeProgram("--clear", said!);
-            return null;
         }
         catch (ServiceError e)
         {

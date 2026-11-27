@@ -747,13 +747,17 @@ public sealed record Store(
     {
         try
         {
-            return From(Interface.DecodeProgram("--store", said));
+            return From(Wire.Said(Descs.P_STORE, said));
         }
-        catch (ServiceError)
+        catch (Exception e) when (e is ServiceError or Malformed or NotAsDeclared)
         {
             return new Store("");
         }
     }
+
+    /// <summary>What `--store` wrote, typed.</summary>
+    public static Store From(Records.Program.Store s) => new(s.Store_, s.WrittenBy ?? "", s.Refusal ?? "", s.Holds.Identity,
+        s.Holds.Spaces, s.Holds.Bytes + s.Holds.UnsavedBytes, s.Holds.Local);
 
     public static Store From(JsonNode s)
     {

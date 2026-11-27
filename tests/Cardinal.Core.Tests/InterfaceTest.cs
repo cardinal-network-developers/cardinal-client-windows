@@ -173,12 +173,23 @@ public class PagesTest
     [Fact]
     public void TheProgramSaysWhatIsThereInOneRecord()
     {
-        var earlier = Store.Said(new Value.Record().With(0, 0)
-            .With(2, new Value.Record().With(1, 300).With(2, Value.Of(true)).With(3, 2).With(7, 4).With(9, 20))
-            .With(3, "An earlier version wrote this.").With(4, "other").With(5, "earlier").Encode());
+        // What it holds, every field of it, as the program writes it (the export's *data held*).
+        static Value.Record Holds(long bytes = 0, bool identity = false, long local = 0, long spaces = 0, long unsaved = 0) =>
+            new Value.Record().With(1, bytes).With(2, Value.Of(identity)).With(3, local).With(4, 0).With(5, 0)
+                .With(6, Value.Of(false)).With(7, spaces).With(8, 0).With(9, unsaved);
+        var said = new Value.Record().With(0, 0).With(2, Holds(300, true, 2, 4, 20))
+            .With(3, "An earlier version wrote this.").With(4, "other").With(5, "earlier").Encode();
+        var earlier = Store.Said(said);
         Assert.Equal(new Store("other", "earlier", "An earlier version wrote this.", true, 4, 320, 2), earlier);
         Assert.True(earlier.Earlier);
-        Assert.Equal(new Store("current"), Store.Said(new Value.Record().With(0, 0).With(4, "current").Encode()));
+        // Read typed, it is what it was read by name.
+        Assert.Equal(Store.From(Interface.DecodeProgram("--store", said)), earlier);
+        var current = new Value.Record().With(0, 0).With(2, Holds()).With(4, "current").Encode();
+        Assert.Equal(new Store("current"), Store.Said(current));
+        Assert.Equal(Store.From(Interface.DecodeProgram("--store", current)), Store.Said(current));
+        // Read strictly: one without what it is declared always to say is not
+        // read, and is taken as nothing to refuse, as one that cannot be read is.
+        Assert.Equal(new Store(""), Store.Said(new Value.Record().With(0, 0).With(4, "current").Encode()));
         // What cannot be read refuses nothing: the service says for itself.
         Assert.Equal(new Store(""), Store.Said(System.Text.Encoding.UTF8.GetBytes("""{"store": "other"}""")));
         Assert.Equal(new Store(""), Store.Said([]));
