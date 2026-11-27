@@ -254,7 +254,7 @@ public sealed partial class AppModel
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(group) }));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(group))));
         await RefreshAsync();
     }
 
@@ -287,7 +287,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g), Ring = people.Select(Interface.IdOf).ToArray() }));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g), ring: people.Select(Interface.IdOf).ToArray())));
         await RefreshAsync();
     }
 
@@ -298,7 +298,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g), Ring = [Interface.IdOf(who.Id)] }));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g), ring: [Interface.IdOf(who.Id)])));
         await RefreshAsync();
     }
 
@@ -310,7 +310,7 @@ public sealed partial class AppModel
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(new Asks.CallStart { Group = Interface.IdOf(g.Id) }));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g.Id))));
         await RefreshAsync();
     }
 

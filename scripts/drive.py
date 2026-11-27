@@ -438,6 +438,15 @@ def names(sam, them, root):
     act("invoke", "Remove picture")
     until(lambda: not says("Remove picture"), "the picture cleared", 20)
     check("Remove picture takes it away", True)
+    # The person's name back as setup gave it: the parts after this one
+    # (call_groups, call_add) know her as Wren.
+    settings_part("Profile")
+    until(lambda: [v for k, n, v in screen() if k == "Edit" and n == "Your name" and v == "Wren Tester"],
+          "the name as changed", 20)
+    act("set", "Your name", "Wren")
+    act("invoke", "Save")
+    until(lambda: win_ask({"cmd": "me"}).get("name") == "Wren", "the name back", 20)
+    check("and the person's name is back as it was", True)
 
 
 def text_size(sam, them):

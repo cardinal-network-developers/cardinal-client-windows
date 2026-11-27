@@ -43,13 +43,15 @@ namespace Cardinal.Generate;
 
 internal sealed record TypeOf(string Is, TypeOf? Item, string? Record, long? Size);
 
-internal sealed record FieldOf(bool Gone, long N, string Name, bool Optional, TypeOf Type);
+internal sealed record FieldOf(bool Gone, long N, string Name, bool Optional, TypeOf Type, string? Form = null);
 
 internal sealed record ListOf(string? Id, string Name);
 
 internal sealed record RequestOf(
     IReadOnlyList<FieldOf> Args, bool Gone, IReadOnlyList<ListOf> Lists, long N, string Name, bool Own,
-    string Page, IReadOnlyList<FieldOf> Reply, bool Stream);
+    string Page, IReadOnlyList<FieldOf> Reply, bool Stream, bool Tooling, IReadOnlyList<string> OnePage);
+
+internal sealed record StatusOf(long N, string Name);
 
 internal sealed record MessageOf(IReadOnlyList<FieldOf> Fields, long N, string Name);
 
@@ -65,6 +67,14 @@ internal sealed class Export
     public readonly IReadOnlyList<RecordOf> Records;
     public readonly IReadOnlyList<RequestOf> Requests;
     public readonly long Version;
+    public readonly long MaxMessage;
+    public readonly IReadOnlyList<StatusOf> Statuses;
+    public readonly string MinService;
+    public readonly string UnnamedStatus;
+    public readonly FieldOf Why;
+
+    /// <summary>The export's own schema this generator reads (export.rs `SCHEMA`): another stops it.</summary>
+    public const long Schema = 1;
 
     public Export(byte[] bin)
     {
@@ -77,6 +87,35 @@ internal sealed class Export
             Recs(r, 1, "record.fields").Select(FieldOf).ToList(), Text(r, 2, "record.name"))).ToList();
         Requests = Recs(top, 6, "interface.requests").Select(RequestOf).ToList();
         Version = Uint(top, 7, "interface.version");
+        var schema = Uint(top, 11, "interface.schema");
+        if (schema != Schema)
+        {
+            throw new InvalidDataException($"the export's schema is {schema}, and this generator reads {Schema}: " +
+                "change the generator as export.rs says");
+        }
+        // The layout of a message, which Wire.cs reads as these numbers.
+        var layout = top[8] as Value.Record ?? throw Wrong("interface.layout", "a record");
+        foreach (var (k, name, want) in new (ulong, string, long)[]
+        {
+            (1, "arguments_from", 1), (2, "fields_from", 2), (3, "kind", 0), (4, "number", 0), (5, "status", 0),
+            (6, "stream_fields_from", 1), (7, "why", 1),
+        })
+        {
+            var got = Uint(layout, k, $"layout.{name}");
+            if (got != want)
+            {
+                throw new InvalidDataException($"the export's layout gives {name} {got}, and Wire.cs reads it as {want}");
+            }
+        }
+        MaxMessage = Uint(top, 9, "interface.max_message");
+        Statuses = Recs(top, 10, "interface.statuses").Select(r => new StatusOf(Uint(r, 1, "status.n"), Text(r, 2, "status.name"))).ToList();
+        MinService = Text(top, 12, "interface.min_service");
+        UnnamedStatus = Text(top, 13, "interface.unnamed_status");
+        Why = top[14] is Value.Record w ? FieldOf(w) : throw Wrong("interface.why", "a record");
+        if (Why.Gone || Why.N != 1 || Why.Optional || Why.Type.Is != "text")
+        {
+            throw new InvalidDataException("the export's why is not key 1, text, always there: Wire.cs reads it so");
+        }
     }
 
     private static Exception Wrong(string at, string what) =>
@@ -97,6 +136,14 @@ internal sealed class Export
     private static bool Bool(Value.Record r, ulong k, string at) =>
         r[k] is Value.Int { N: 0 or 1 } i ? i.N == 1 : throw Wrong(at, "a bool");
 
+    private static IReadOnlyList<string> OptTexts(Value.Record r, ulong k, string at) =>
+        r[k] switch
+        {
+            null => [],
+            Value.List l => l.Items.Select(x => x is Value.Text t ? t.S : throw Wrong(at, "a list of text")).ToList(),
+            _ => throw Wrong(at, "a list"),
+        };
+
     private static IEnumerable<Value.Record> Recs(Value.Record r, ulong k, string at) =>
         r[k] is Value.List l
             ? l.Items.Select(x => x as Value.Record ?? throw Wrong(at, "a list of records"))
@@ -112,7 +159,8 @@ internal sealed class Export
     {
         var name = Text(r, 3, "field.name");
         return new(Bool(r, 1, $"{name}.gone"), Uint(r, 2, $"{name}.n"), name, Bool(r, 4, $"{name}.optional"),
-            r[5] is Value.Record t ? TypeOf(t, $"{name}.type") : throw Wrong($"{name}.type", "a record"));
+            r[5] is Value.Record t ? TypeOf(t, $"{name}.type") : throw Wrong($"{name}.type", "a record"),
+            OptText(r, 7, $"{name}.form"));
     }
 
     private static RequestOf RequestOf(Value.Record r)
@@ -127,7 +175,9 @@ internal sealed class Export
             Bool(r, 6, $"{name}.own"),
             Text(r, 7, $"{name}.page"),
             Recs(r, 8, $"{name}.reply").Select(FieldOf).ToList(),
-            Bool(r, 9, $"{name}.stream"));
+            Bool(r, 9, $"{name}.stream"),
+            r[13] != null && Bool(r, 13, $"{name}.tooling"),
+            OptTexts(r, 12, $"{name}.one_page"));
     }
 
     private static MessageOf MessageOf(Value.Record r)
@@ -149,7 +199,7 @@ internal sealed class Generator(byte[] bin, string from)
     [
         "Wire", "WireRecord", "Args", "Desc", "MessageDesc", "RequestDesc", "FieldDesc", "FieldType", "Slot", "Maker",
         "Ref", "Kind", "Scalar", "Done", "Page", "NotAsDeclared", "Records", "Asks", "Descs", "CallMedia",
-        "Watch", "Program", "Object", "String", "Array", "Type", "Exception", "WireValues",
+        "Watch", "Program", "Object", "String", "Array", "Type", "Exception", "WireValues", "Statuses",
     ];
 
     /// <summary>A record's, a request's or a message's name as a class: `call ended` CallEnded, `call-start` CallStart.</summary>
@@ -181,6 +231,8 @@ internal sealed class Generator(byte[] bin, string from)
     /// <summary>A constructor's parameter: the member's name, lower first, `@` where C# keeps the word.</summary>
     private static string Param(string member)
     {
+        // A member named as its class ends in `_`; its parameter need not.
+        member = member.TrimEnd('_');
         var p = char.ToLowerInvariant(member[0]) + member[1..];
         return Keywords.Contains(p) ? "@" + p : p;
     }
@@ -200,9 +252,50 @@ internal sealed class Generator(byte[] bin, string from)
 
     private Dictionary<string, string> RecordClass => recordClass ??= MakeRecordClasses();
 
+    /// <summary>
+    /// The requests a window asks: every one answered but the node's tooling
+    /// (inspection and measuring, export.rs `tooling`), which no window asks,
+    /// left out with what only it holds.
+    /// </summary>
+    private IEnumerable<RequestOf> Asked => export.Requests.Where(q => !q.Gone && !q.Tooling);
+
+    private List<RecordOf>? held;
+
+    /// <summary>The records what is generated holds: of the requests asked, the frames, the events, the program and an error.</summary>
+    private List<RecordOf> Held => held ??= MakeHeld();
+
+    private List<RecordOf> MakeHeld()
+    {
+        var byName = export.Records.ToDictionary(r => r.Name);
+        var seen = new HashSet<string>();
+        void Walk(TypeOf t)
+        {
+            if (t.Item != null)
+            {
+                Walk(t.Item);
+            }
+            if (t.Record is { } name && seen.Add(name))
+            {
+                foreach (var f in (byName.GetValueOrDefault(name) ?? throw new InvalidDataException($"no record {name}")).Fields)
+                {
+                    Walk(f.Type);
+                }
+            }
+        }
+        var fields = Asked.SelectMany(q => q.Args.Concat(q.Reply))
+            .Concat(export.Program.SelectMany(p => p.Reply))
+            .Concat(export.Events.Concat(export.Frames).SelectMany(m => m.Fields))
+            .Concat(export.Error);
+        foreach (var f in fields)
+        {
+            Walk(f.Type);
+        }
+        return export.Records.Where(r => seen.Contains(r.Name)).ToList();
+    }
+
     private Dictionary<string, string> MakeRecordClasses()
     {
-        var m = export.Records.ToDictionary(r => r.Name, r => ClassName(r.Name));
+        var m = Held.ToDictionary(r => r.Name, r => ClassName(r.Name));
         var clash = m.Values.GroupBy(v => v).Where(g => g.Count() > 1).Select(g => g.Key)
             .Concat(m.Values.Where(Taken.Contains)).ToList();
         if (clash.Count > 0)
@@ -372,8 +465,13 @@ internal sealed class Generator(byte[] bin, string from)
     }
 
     /// <summary>
-    /// A request's arguments: every one may be left out, so each is a field
-    /// this window sets (`new Asks.Files { Path = p }`), null until then.
+    /// A request's arguments: every one may be left out, and each is given by
+    /// name where the request is made (`new Asks.Files(path: p)`), null where
+    /// left out. A request is made whole and never changed after: its fields
+    /// are readonly, so nothing sets one later, and nothing given to one
+    /// request can go with another. An argument given by its place alone,
+    /// where two of one type could swap places, fails
+    /// TypedTest.EveryRequestIsMadeWithItsArgumentsNamed.
     /// </summary>
     private void ArgsClass(RequestOf q, string cls, string reply, string desc)
     {
@@ -400,24 +498,41 @@ internal sealed class Generator(byte[] bin, string from)
         for (var i = 0; i < live.Count; i++)
         {
             o.Append($"        /// <summary>{Doc(live[i])}</summary>\n");
-            o.Append($"        public {CsType(live[i].Type, true)} {members[i]};\n");
+            o.Append($"        public readonly {CsType(live[i].Type, true)} {members[i]};\n");
         }
         if (live.Count > 0)
         {
             o.Append('\n');
         }
-        o.Append($"        public {cls}() : base(Descs.{desc})\n        {{\n        }}\n\n");
+        var ps = string.Join(", ", live.Select((f, i) => $"{CsType(f.Type, true)} {Param(members[i])} = null"));
+        o.Append($"        public {cls}({ps}) : base(Descs.{desc})\n        {{\n");
+        for (var i = 0; i < live.Count; i++)
+        {
+            o.Append($"            {members[i]} = {Param(members[i])};\n");
+        }
+        o.Append("        }\n\n");
         WireValues(o, "    ", live, members);
         o.Append("    }\n");
         var id = makers["ArgsMaker"].Count;
-        var sets = string.Join(", ", live.Select((f, i) => $"{members[i]} = {Unpack(f with { Optional = true }, i)}"));
-        makers["ArgsMaker"].Add($"{id} => new Asks.{cls} {{ {sets} }},");
+        var sets = string.Join(", ", live.Select((f, i) => $"{Param(members[i])}: {Unpack(f with { Optional = true }, i)}"));
+        makers["ArgsMaker"].Add($"{id} => new Asks.{cls}({sets}),");
         var page = "Page." + char.ToUpperInvariant(q.Page[0]) + q.Page[1..];
         var lists = string.Join(",", q.Lists.Select(l => l.Name));
+        foreach (var a in q.OnePage)
+        {
+            if (!live.Any(f => f.Name == a))
+            {
+                throw new InvalidDataException($"{q.Name} asks one page by {a}, which it has no argument of");
+            }
+        }
+        if (q.Page == "before" && live.FirstOrDefault(f => f.Name == "before") is not { Type.Is: "ref", Form: "id" })
+        {
+            throw new InvalidDataException($"{q.Name} pages back from the newest without `before` an id: Wire.cs pages so");
+        }
         var replyDesc = reply == "Done" ? "Desc.Done" : $"{desc}_REPLY";
         descs.Append($"    internal static readonly RequestDesc<{reply}> {desc} = new({q.N}, {Quoted(q.Name)}, {page}, " +
-            $"{Quoted(lists)}, {replyDesc}, {(q.Stream ? "true" : "false")}, {(q.Own ? "true" : "false")}, " +
-            $"{Quoted(Layout(live))}, ArgsMaker.One, {id});\n");
+            $"{Quoted(lists)}, {Quoted(string.Join(",", q.OnePage))}, {replyDesc}, {(q.Stream ? "true" : "false")}, " +
+            $"{(q.Own ? "true" : "false")}, {Quoted(Layout(live))}, ArgsMaker.One, {id});\n");
     }
 
     private void Streams(string name, string doc, IReadOnlyList<MessageOf> messages, string prefix)
@@ -467,7 +582,7 @@ internal sealed class Generator(byte[] bin, string from)
             public static class Records
             {
             """);
-        foreach (var r in export.Records)
+        foreach (var r in Held)
         {
             records.Append('\n');
             var cls = RecordClass[r.Name];
@@ -491,6 +606,11 @@ internal sealed class Generator(byte[] bin, string from)
             if (q.Gone)
             {
                 asks.Append($"\n    // {q.N} `{q.Name}`: no longer answered\n");
+                continue;
+            }
+            if (q.Tooling)
+            {
+                asks.Append($"\n    // {q.N} `{q.Name}`: the node's tooling, which no window asks\n");
                 continue;
             }
             var cls = ClassName(q.Name);
@@ -546,7 +666,8 @@ internal sealed class Generator(byte[] bin, string from)
         {
             throw new InvalidDataException("an error's fields are numbered from 2, after its status and why");
         }
-        var errorLayout = string.Join("|", new[] { "1:why:?T", Layout(error) }.Where(s => s.Length > 0));
+        // Key 1, why: always there, and text (the export's `why`).
+        var errorLayout = string.Join("|", new[] { Layout([export.Why]), Layout(error) }.Where(s => s.Length > 0));
         descs.Append($"    internal static readonly Desc<Done> ERROR = new(\"error\", {Quoted(errorLayout)}, DoneMaker.One, 0);\n");
         records.Append("""
 
@@ -557,9 +678,22 @@ internal sealed class Generator(byte[] bin, string from)
 
             """);
         records.Append($"    internal const long Version = {export.Version};\n\n");
+        records.Append("    /// <summary>The most a message may be, either way, in bytes.</summary>\n");
+        records.Append($"    internal const int MaxMessage = {export.MaxMessage};\n\n");
+        records.Append("    /// <summary>The oldest service whose replies these records read, as `hello`'s `version` says it.</summary>\n");
+        records.Append($"    internal const string MinService = {Quoted(export.MinService)};\n\n");
+        records.Append("    /// <summary>What a refusal with no why is said as, where its status has no name.</summary>\n");
+        records.Append($"    internal const string UnnamedStatus = {Quoted(export.UnnamedStatus)};\n\n");
+        records.Append("    /// <summary>A status's name, as a tool shows it; null for one with none.</summary>\n");
+        records.Append("    internal static string? StatusName(long n) => n switch\n    {\n");
+        foreach (var st in export.Statuses)
+        {
+            records.Append($"        {st.N} => {Quoted(st.Name)},\n");
+        }
+        records.Append("        _ => null,\n    };\n\n");
         records.Append(descs);
         records.Append("\n    private static readonly Dictionary<string, Desc> ByName = new()\n    {\n");
-        foreach (var r in export.Records)
+        foreach (var r in Held)
         {
             records.Append($"        [{Quoted(r.Name)}] = R_{DescName(r.Name)},\n");
         }
@@ -575,11 +709,19 @@ internal sealed class Generator(byte[] bin, string from)
                 [
 
             """);
-        foreach (var q in export.Requests.Where(q => !q.Gone).OrderBy(q => q.N))
+        foreach (var q in Asked.OrderBy(q => q.N))
         {
             records.Append($"        Q_{DescName(q.Name)},\n");
         }
         records.Append("    ];\n}\n");
+        // The statuses by name, for the window: what a reply's key 0 says.
+        records.Append("\n/// <summary>Every status a reply's key 0 may be, by its name (`apps.md`, Errors).</summary>\n");
+        records.Append("public static class Statuses\n{\n");
+        foreach (var st in export.Statuses)
+        {
+            records.Append($"    public const long {ClassName(st.Name)} = {st.N};\n");
+        }
+        records.Append("}\n");
         foreach (var (name, cases) in makers)
         {
             records.Append($"\ninternal sealed class {name} : Maker\n{{\n");

@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node 4ded0c3 (main: Merge interface-crate), crates/interface/interface.bin; sha-256 894e3a0a3e95f296ed4206cf5ac4364a2149d3e8687f38572cfe176304ce6de7)
+// Generated from interface/interface.bin (node f03582c (branch interface-followups, the same wire as main 4320b4e), crates/interface/interface.bin; sha-256 f7e9a7fca2b6618710a666f7870c7036abd35199cdab1904c20b63ab51ff459c)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
@@ -127,31 +127,6 @@ public static class Records
             v[6] = Slot.Of(Program);
             v[7] = Slot.Of(Revoked);
             v[8] = Slot.Of(ThisDevice);
-        }
-    }
-
-    /// <summary>*attached log*</summary>
-    public sealed class AttachedLog : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `entries` uint</summary>
-        public readonly long Entries;
-        /// <summary>3 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-
-        public AttachedLog(long bytes, long entries, byte[] id) : base(Descs.R_ATTACHED_LOG)
-        {
-            Bytes = bytes;
-            Entries = entries;
-            Id = id;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Entries);
-            v[2] = Slot.Of(Id);
         }
     }
 
@@ -889,31 +864,6 @@ public static class Records
         }
     }
 
-    /// <summary>*encryption key*</summary>
-    public sealed class EncryptionKey : WireRecord
-    {
-        /// <summary>1 `entry` bytes (32)</summary>
-        public readonly byte[] Entry;
-        /// <summary>2 `len` uint</summary>
-        public readonly long Len;
-        /// <summary>3 `x25519` bytes (32)</summary>
-        public readonly byte[] X25519;
-
-        public EncryptionKey(byte[] entry, long len, byte[] x25519) : base(Descs.R_ENCRYPTION_KEY)
-        {
-            Entry = entry;
-            Len = len;
-            X25519 = x25519;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Entry);
-            v[1] = Slot.Of(Len);
-            v[2] = Slot.Of(X25519);
-        }
-    }
-
     /// <summary>*endpoint*</summary>
     public sealed class Endpoint : WireRecord
     {
@@ -926,9 +876,9 @@ public static class Records
         /// <summary>4 `why_not` text, optional</summary>
         public readonly string? WhyNot;
 
-        public Endpoint(string endpoint_, bool local, bool tried, string? whyNot) : base(Descs.R_ENDPOINT)
+        public Endpoint(string endpoint, bool local, bool tried, string? whyNot) : base(Descs.R_ENDPOINT)
         {
-            Endpoint_ = endpoint_;
+            Endpoint_ = endpoint;
             Local = local;
             Tried = tried;
             WhyNot = whyNot;
@@ -940,120 +890,6 @@ public static class Records
             v[1] = Slot.Of(Local);
             v[2] = Slot.Of(Tried);
             v[3] = Slot.Of(WhyNot);
-        }
-    }
-
-    /// <summary>*entry*</summary>
-    public sealed class Entry : WireRecord
-    {
-        /// <summary>1 `accepted` bool, optional</summary>
-        public readonly bool? Accepted;
-        /// <summary>2 `author` bytes (32), optional</summary>
-        public readonly byte[]? Author;
-        /// <summary>3 `author_ok` bool, optional</summary>
-        public readonly bool? AuthorOk;
-        /// <summary>4 `bytes` uint, optional</summary>
-        public readonly long? Bytes;
-        /// <summary>5 `entry` bytes (32), optional</summary>
-        public readonly byte[]? Entry_;
-        /// <summary>6 `epoch` bytes (16), optional</summary>
-        public readonly byte[]? Epoch;
-        /// <summary>7 `genesis` bool, optional</summary>
-        public readonly bool? Genesis;
-        /// <summary>8 `open_key` bool, optional</summary>
-        public readonly bool? OpenKey;
-        /// <summary>9 `parents` [bytes (32)], optional</summary>
-        public readonly IReadOnlyList<byte[]>? Parents;
-        /// <summary>10 `position` uint, optional</summary>
-        public readonly long? Position;
-        /// <summary>11 `sealed_id` bytes (32), optional</summary>
-        public readonly byte[]? SealedId;
-        /// <summary>12 `signer` bytes (32), optional</summary>
-        public readonly byte[]? Signer;
-        /// <summary>13 `starts_epoch` bool, optional</summary>
-        public readonly bool? StartsEpoch;
-        /// <summary>14 `time` uint, optional</summary>
-        public readonly long? Time;
-        /// <summary>15 `unwitnessed` bool, optional</summary>
-        public readonly bool? Unwitnessed;
-        /// <summary>16 `valid` bool, optional</summary>
-        public readonly bool? Valid;
-        /// <summary>17 `weigh` *weight*</summary>
-        public readonly Records.Weight Weigh;
-        /// <summary>18 `wraps` uint, optional</summary>
-        public readonly long? Wraps;
-
-        public Entry(bool? accepted, byte[]? author, bool? authorOk, long? bytes, byte[]? entry_, byte[]? epoch, bool? genesis, bool? openKey, IReadOnlyList<byte[]>? parents, long? position, byte[]? sealedId, byte[]? signer, bool? startsEpoch, long? time, bool? unwitnessed, bool? valid, Records.Weight weigh, long? wraps) : base(Descs.R_ENTRY)
-        {
-            Accepted = accepted;
-            Author = author;
-            AuthorOk = authorOk;
-            Bytes = bytes;
-            Entry_ = entry_;
-            Epoch = epoch;
-            Genesis = genesis;
-            OpenKey = openKey;
-            Parents = parents;
-            Position = position;
-            SealedId = sealedId;
-            Signer = signer;
-            StartsEpoch = startsEpoch;
-            Time = time;
-            Unwitnessed = unwitnessed;
-            Valid = valid;
-            Weigh = weigh;
-            Wraps = wraps;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Accepted);
-            v[1] = Slot.Of(Author);
-            v[2] = Slot.Of(AuthorOk);
-            v[3] = Slot.Of(Bytes);
-            v[4] = Slot.Of(Entry_);
-            v[5] = Slot.Of(Epoch);
-            v[6] = Slot.Of(Genesis);
-            v[7] = Slot.Of(OpenKey);
-            v[8] = Slot.Of(Parents);
-            v[9] = Slot.Of(Position);
-            v[10] = Slot.Of(SealedId);
-            v[11] = Slot.Of(Signer);
-            v[12] = Slot.Of(StartsEpoch);
-            v[13] = Slot.Of(Time);
-            v[14] = Slot.Of(Unwitnessed);
-            v[15] = Slot.Of(Valid);
-            v[16] = Slot.Of(Weigh);
-            v[17] = Slot.Of(Wraps);
-        }
-    }
-
-    /// <summary>*epoch*</summary>
-    public sealed class Epoch : WireRecord
-    {
-        /// <summary>1 `entries` uint</summary>
-        public readonly long Entries;
-        /// <summary>2 `held` bool</summary>
-        public readonly bool Held;
-        /// <summary>3 `id` bytes (16)</summary>
-        public readonly byte[] Id;
-        /// <summary>4 `started_by` *started by*, optional</summary>
-        public readonly Records.StartedBy? StartedBy;
-
-        public Epoch(long entries, bool held, byte[] id, Records.StartedBy? startedBy) : base(Descs.R_EPOCH)
-        {
-            Entries = entries;
-            Held = held;
-            Id = id;
-            StartedBy = startedBy;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Entries);
-            v[1] = Slot.Of(Held);
-            v[2] = Slot.Of(Id);
-            v[3] = Slot.Of(StartedBy);
         }
     }
 
@@ -1206,13 +1042,13 @@ public static class Records
         /// <summary>21 `last_call` *call ended*, optional</summary>
         public readonly Records.CallEnded? LastCall;
 
-        public Group(bool admin, IReadOnlyList<byte[]> didNotStand, IReadOnlyList<Records.GroupChange> didNotStandChanges, string? ended, byte[] group_, long heldBack, bool introductions, Records.LastMessage? last, long members, Records.GroupChange? moved, string name, long notPosted, bool @public, Records.GroupReach reach, string? role, long unread, byte[]? was, IReadOnlyList<byte[]>? confirm, IReadOnlyList<Records.GroupChange>? toConfirm, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_GROUP)
+        public Group(bool admin, IReadOnlyList<byte[]> didNotStand, IReadOnlyList<Records.GroupChange> didNotStandChanges, string? ended, byte[] group, long heldBack, bool introductions, Records.LastMessage? last, long members, Records.GroupChange? moved, string name, long notPosted, bool @public, Records.GroupReach reach, string? role, long unread, byte[]? was, IReadOnlyList<byte[]>? confirm, IReadOnlyList<Records.GroupChange>? toConfirm, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_GROUP)
         {
             Admin = admin;
             DidNotStand = didNotStand;
             DidNotStandChanges = didNotStandChanges;
             Ended = ended;
-            Group_ = group_;
+            Group_ = group;
             HeldBack = heldBack;
             Introductions = introductions;
             Last = last;
@@ -1735,120 +1571,6 @@ public static class Records
         }
     }
 
-    /// <summary>*identity*</summary>
-    public sealed class Identity : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `contested` bool</summary>
-        public readonly bool Contested;
-        /// <summary>3 `encryption_key` *encryption key*, optional</summary>
-        public readonly Records.EncryptionKey? EncryptionKey;
-        /// <summary>4 `encryption_keys_held` uint</summary>
-        public readonly long EncryptionKeysHeld;
-        /// <summary>5 `entries` uint</summary>
-        public readonly long Entries;
-        /// <summary>6 `frozen` bool</summary>
-        public readonly bool Frozen;
-        /// <summary>7 `heads` [bytes (32)]</summary>
-        public readonly IReadOnlyList<byte[]> Heads;
-        /// <summary>8 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-        /// <summary>9 `keys` [*key*]</summary>
-        public readonly IReadOnlyList<Records.Key> Keys;
-        /// <summary>10 `recovery_policies` uint</summary>
-        public readonly long RecoveryPolicies;
-        /// <summary>11 `removed` [bytes (32)]</summary>
-        public readonly IReadOnlyList<byte[]> Removed;
-
-        public Identity(long bytes, bool contested, Records.EncryptionKey? encryptionKey, long encryptionKeysHeld, long entries, bool frozen, IReadOnlyList<byte[]> heads, byte[] id, IReadOnlyList<Records.Key> keys, long recoveryPolicies, IReadOnlyList<byte[]> removed) : base(Descs.R_IDENTITY)
-        {
-            Bytes = bytes;
-            Contested = contested;
-            EncryptionKey = encryptionKey;
-            EncryptionKeysHeld = encryptionKeysHeld;
-            Entries = entries;
-            Frozen = frozen;
-            Heads = heads;
-            Id = id;
-            Keys = keys;
-            RecoveryPolicies = recoveryPolicies;
-            Removed = removed;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Contested);
-            v[2] = Slot.Of(EncryptionKey);
-            v[3] = Slot.Of(EncryptionKeysHeld);
-            v[4] = Slot.Of(Entries);
-            v[5] = Slot.Of(Frozen);
-            v[6] = Slot.Of(Heads);
-            v[7] = Slot.Of(Id);
-            v[8] = Slot.Of(Keys);
-            v[9] = Slot.Of(RecoveryPolicies);
-            v[10] = Slot.Of(Removed);
-        }
-    }
-
-    /// <summary>*identity entry*</summary>
-    public sealed class IdentityEntry : WireRecord
-    {
-        /// <summary>1 `body` uint</summary>
-        public readonly long Body;
-        /// <summary>2 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>3 `header` *value*</summary>
-        public readonly Records.Value Header;
-        /// <summary>4 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-        /// <summary>5 `in_effect` bool</summary>
-        public readonly bool InEffect;
-        /// <summary>6 `ops` [*op*]</summary>
-        public readonly IReadOnlyList<Records.Op> Ops;
-        /// <summary>7 `parents` [bytes (32)]</summary>
-        public readonly IReadOnlyList<byte[]> Parents;
-        /// <summary>8 `signatures` uint</summary>
-        public readonly long Signatures;
-        /// <summary>9 `signer` bytes (32)</summary>
-        public readonly byte[] Signer;
-        /// <summary>10 `signer_power` text, optional</summary>
-        public readonly string? SignerPower;
-        /// <summary>11 `valid` bool</summary>
-        public readonly bool Valid;
-
-        public IdentityEntry(long body, long bytes, Records.Value header, byte[] id, bool inEffect, IReadOnlyList<Records.Op> ops, IReadOnlyList<byte[]> parents, long signatures, byte[] signer, string? signerPower, bool valid) : base(Descs.R_IDENTITY_ENTRY)
-        {
-            Body = body;
-            Bytes = bytes;
-            Header = header;
-            Id = id;
-            InEffect = inEffect;
-            Ops = ops;
-            Parents = parents;
-            Signatures = signatures;
-            Signer = signer;
-            SignerPower = signerPower;
-            Valid = valid;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Body);
-            v[1] = Slot.Of(Bytes);
-            v[2] = Slot.Of(Header);
-            v[3] = Slot.Of(Id);
-            v[4] = Slot.Of(InEffect);
-            v[5] = Slot.Of(Ops);
-            v[6] = Slot.Of(Parents);
-            v[7] = Slot.Of(Signatures);
-            v[8] = Slot.Of(Signer);
-            v[9] = Slot.Of(SignerPower);
-            v[10] = Slot.Of(Valid);
-        }
-    }
-
     /// <summary>*inspection*</summary>
     public sealed class Inspection : WireRecord
     {
@@ -2017,80 +1739,6 @@ public static class Records
         }
     }
 
-    /// <summary>*key*</summary>
-    public sealed class Key : WireRecord
-    {
-        /// <summary>1 `added_in` bytes (32)</summary>
-        public readonly byte[] AddedIn;
-        /// <summary>2 `key` bytes (32)</summary>
-        public readonly byte[] Key_;
-        /// <summary>3 `link_key` *link key*, optional</summary>
-        public readonly Records.LinkKey? LinkKey;
-        /// <summary>4 `name` text, optional</summary>
-        public readonly string? Name;
-        /// <summary>5 `power` text</summary>
-        public readonly string Power;
-        /// <summary>6 `recovery_key` uint, optional</summary>
-        public readonly long? RecoveryKey;
-        /// <summary>7 `this_device` bool</summary>
-        public readonly bool ThisDevice;
-
-        public Key(byte[] addedIn, byte[] key_, Records.LinkKey? linkKey, string? name, string power, long? recoveryKey, bool thisDevice) : base(Descs.R_KEY)
-        {
-            AddedIn = addedIn;
-            Key_ = key_;
-            LinkKey = linkKey;
-            Name = name;
-            Power = power;
-            RecoveryKey = recoveryKey;
-            ThisDevice = thisDevice;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(AddedIn);
-            v[1] = Slot.Of(Key_);
-            v[2] = Slot.Of(LinkKey);
-            v[3] = Slot.Of(Name);
-            v[4] = Slot.Of(Power);
-            v[5] = Slot.Of(RecoveryKey);
-            v[6] = Slot.Of(ThisDevice);
-        }
-    }
-
-    /// <summary>*kind count*</summary>
-    public sealed class KindCount : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `conflicts` uint</summary>
-        public readonly long Conflicts;
-        /// <summary>3 `deleted` uint</summary>
-        public readonly long Deleted;
-        /// <summary>4 `kind` kind</summary>
-        public readonly Kind Kind;
-        /// <summary>5 `nodes` uint</summary>
-        public readonly long Nodes;
-
-        public KindCount(long bytes, long conflicts, long deleted, Kind kind, long nodes) : base(Descs.R_KIND_COUNT)
-        {
-            Bytes = bytes;
-            Conflicts = conflicts;
-            Deleted = deleted;
-            Kind = kind;
-            Nodes = nodes;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Conflicts);
-            v[2] = Slot.Of(Deleted);
-            v[3] = Slot.Of(Kind);
-            v[4] = Slot.Of(Nodes);
-        }
-    }
-
     /// <summary>*known path*</summary>
     public sealed class KnownPath : WireRecord
     {
@@ -2158,27 +1806,6 @@ public static class Records
             v[1] = Slot.Of(Mine);
             v[2] = Slot.Of(Text);
             v[3] = Slot.Of(Time);
-        }
-    }
-
-    /// <summary>*link key*</summary>
-    public sealed class LinkKey : WireRecord
-    {
-        /// <summary>1 `len` uint</summary>
-        public readonly long Len;
-        /// <summary>2 `x25519` bytes (32)</summary>
-        public readonly byte[] X25519;
-
-        public LinkKey(long len, byte[] x25519) : base(Descs.R_LINK_KEY)
-        {
-            Len = len;
-            X25519 = x25519;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Len);
-            v[1] = Slot.Of(X25519);
         }
     }
 
@@ -2461,166 +2088,6 @@ public static class Records
         }
     }
 
-    /// <summary>*node*</summary>
-    public sealed class Node : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `children` uint</summary>
-        public readonly long Children;
-        /// <summary>3 `created` uint, optional</summary>
-        public readonly long? Created;
-        /// <summary>4 `created_in` bytes (32)</summary>
-        public readonly byte[] CreatedIn;
-        /// <summary>5 `creator` bytes (32)</summary>
-        public readonly byte[] Creator;
-        /// <summary>6 `delete_conflict` bool</summary>
-        public readonly bool DeleteConflict;
-        /// <summary>7 `deleted` bool</summary>
-        public readonly bool Deleted;
-        /// <summary>8 `fields` [[uint]]</summary>
-        public readonly IReadOnlyList<IReadOnlyList<long>> Fields;
-        /// <summary>9 `id` bytes (16)</summary>
-        public readonly byte[] Id;
-        /// <summary>10 `kind` kind</summary>
-        public readonly Kind Kind;
-        /// <summary>11 `name` text</summary>
-        public readonly string Name;
-        /// <summary>12 `parent` bytes (16)</summary>
-        public readonly byte[] Parent;
-        /// <summary>13 `position` uint, optional</summary>
-        public readonly long? Position;
-
-        public Node(long bytes, long children, long? created, byte[] createdIn, byte[] creator, bool deleteConflict, bool deleted, IReadOnlyList<IReadOnlyList<long>> fields, byte[] id, Kind kind, string name, byte[] parent, long? position) : base(Descs.R_NODE)
-        {
-            Bytes = bytes;
-            Children = children;
-            Created = created;
-            CreatedIn = createdIn;
-            Creator = creator;
-            DeleteConflict = deleteConflict;
-            Deleted = deleted;
-            Fields = fields;
-            Id = id;
-            Kind = kind;
-            Name = name;
-            Parent = parent;
-            Position = position;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Children);
-            v[2] = Slot.Of(Created);
-            v[3] = Slot.Of(CreatedIn);
-            v[4] = Slot.Of(Creator);
-            v[5] = Slot.Of(DeleteConflict);
-            v[6] = Slot.Of(Deleted);
-            v[7] = Slot.Of(Fields);
-            v[8] = Slot.Of(Id);
-            v[9] = Slot.Of(Kind);
-            v[10] = Slot.Of(Name);
-            v[11] = Slot.Of(Parent);
-            v[12] = Slot.Of(Position);
-        }
-    }
-
-    /// <summary>*node field*</summary>
-    public sealed class NodeField : WireRecord
-    {
-        /// <summary>1 `conflict` bool</summary>
-        public readonly bool Conflict;
-        /// <summary>2 `k` uint</summary>
-        public readonly long K;
-        /// <summary>3 `values` [*node value*]</summary>
-        public readonly IReadOnlyList<Records.NodeValue> Values_;
-
-        public NodeField(bool conflict, long k, IReadOnlyList<Records.NodeValue> values_) : base(Descs.R_NODE_FIELD)
-        {
-            Conflict = conflict;
-            K = k;
-            Values_ = values_;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Conflict);
-            v[1] = Slot.Of(K);
-            v[2] = Slot.Of(Values_);
-        }
-    }
-
-    /// <summary>*node history*</summary>
-    public sealed class NodeHistory : WireRecord
-    {
-        /// <summary>1 `accepted` bool</summary>
-        public readonly bool Accepted;
-        /// <summary>2 `author` bytes (32)</summary>
-        public readonly byte[] Author;
-        /// <summary>3 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>4 `entry` bytes (32)</summary>
-        public readonly byte[] Entry;
-        /// <summary>5 `index` uint</summary>
-        public readonly long Index;
-        /// <summary>6 `op` uint, optional</summary>
-        public readonly long? Op;
-        /// <summary>7 `time` uint, optional</summary>
-        public readonly long? Time;
-        /// <summary>8 `valid` bool</summary>
-        public readonly bool Valid;
-
-        public NodeHistory(bool accepted, byte[] author, long bytes, byte[] entry, long index, long? op, long? time, bool valid) : base(Descs.R_NODE_HISTORY)
-        {
-            Accepted = accepted;
-            Author = author;
-            Bytes = bytes;
-            Entry = entry;
-            Index = index;
-            Op = op;
-            Time = time;
-            Valid = valid;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Accepted);
-            v[1] = Slot.Of(Author);
-            v[2] = Slot.Of(Bytes);
-            v[3] = Slot.Of(Entry);
-            v[4] = Slot.Of(Index);
-            v[5] = Slot.Of(Op);
-            v[6] = Slot.Of(Time);
-            v[7] = Slot.Of(Valid);
-        }
-    }
-
-    /// <summary>*node value*</summary>
-    public sealed class NodeValue : WireRecord
-    {
-        /// <summary>1 `entry` bytes (32)</summary>
-        public readonly byte[] Entry;
-        /// <summary>2 `op` uint</summary>
-        public readonly long Op;
-        /// <summary>3 `v` *value*</summary>
-        public readonly Records.Value V;
-
-        public NodeValue(byte[] entry, long op, Records.Value v) : base(Descs.R_NODE_VALUE)
-        {
-            Entry = entry;
-            Op = op;
-            V = v;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Entry);
-            v[1] = Slot.Of(Op);
-            v[2] = Slot.Of(V);
-        }
-    }
-
     /// <summary>*offer*</summary>
     public sealed class Offer : WireRecord
     {
@@ -2717,72 +2184,6 @@ public static class Records
         {
             v[0] = Slot.Of(Bytes);
             v[1] = Slot.Of(Files);
-        }
-    }
-
-    /// <summary>*op*</summary>
-    public sealed class Op : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `creates` bytes (16), optional</summary>
-        public readonly byte[]? Creates;
-        /// <summary>3 `index` uint, optional</summary>
-        public readonly long? Index;
-        /// <summary>4 `kind` kind, optional</summary>
-        public readonly Kind? Kind;
-        /// <summary>5 `op` *value*</summary>
-        public readonly Records.Value Op_;
-        /// <summary>6 `reach` bool, optional</summary>
-        public readonly bool? Reach;
-
-        public Op(long bytes, byte[]? creates, long? index, Kind? kind, Records.Value op_, bool? reach) : base(Descs.R_OP)
-        {
-            Bytes = bytes;
-            Creates = creates;
-            Index = index;
-            Kind = kind;
-            Op_ = op_;
-            Reach = reach;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Creates);
-            v[2] = Slot.Of(Index);
-            v[3] = Slot.Of(Kind);
-            v[4] = Slot.Of(Op_);
-            v[5] = Slot.Of(Reach);
-        }
-    }
-
-    /// <summary>*other log*</summary>
-    public sealed class OtherLog : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `entries` uint</summary>
-        public readonly long Entries;
-        /// <summary>3 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-        /// <summary>4 `name` text, optional</summary>
-        public readonly string? Name;
-
-        public OtherLog(long bytes, long entries, byte[] id, string? name) : base(Descs.R_OTHER_LOG)
-        {
-            Bytes = bytes;
-            Entries = entries;
-            Id = id;
-            Name = name;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Entries);
-            v[2] = Slot.Of(Id);
-            v[3] = Slot.Of(Name);
         }
     }
 
@@ -2890,31 +2291,6 @@ public static class Records
         }
     }
 
-    /// <summary>*policy*</summary>
-    public sealed class Policy : WireRecord
-    {
-        /// <summary>1 `history_shared` bool</summary>
-        public readonly bool HistoryShared;
-        /// <summary>2 `public` bool</summary>
-        public readonly bool Public;
-        /// <summary>3 `rotate_after` uint</summary>
-        public readonly long RotateAfter;
-
-        public Policy(bool historyShared, bool @public, long rotateAfter) : base(Descs.R_POLICY)
-        {
-            HistoryShared = historyShared;
-            Public = @public;
-            RotateAfter = rotateAfter;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(HistoryShared);
-            v[1] = Slot.Of(Public);
-            v[2] = Slot.Of(RotateAfter);
-        }
-    }
-
     /// <summary>*progress*</summary>
     public sealed class Progress : WireRecord
     {
@@ -2949,35 +2325,6 @@ public static class Records
             v[3] = Slot.Of(FilesPending);
             v[4] = Slot.Of(LastError);
             v[5] = Slot.Of(Rate);
-        }
-    }
-
-    /// <summary>*reach node*</summary>
-    public sealed class ReachNode : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `fields` [*node field*]</summary>
-        public readonly IReadOnlyList<Records.NodeField> Fields;
-        /// <summary>3 `id` bytes (16)</summary>
-        public readonly byte[] Id;
-        /// <summary>4 `identity` bytes (32), optional</summary>
-        public readonly byte[]? Identity;
-
-        public ReachNode(long bytes, IReadOnlyList<Records.NodeField> fields, byte[] id, byte[]? identity) : base(Descs.R_REACH_NODE)
-        {
-            Bytes = bytes;
-            Fields = fields;
-            Id = id;
-            Identity = identity;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Fields);
-            v[2] = Slot.Of(Id);
-            v[3] = Slot.Of(Identity);
         }
     }
 
@@ -3204,27 +2551,6 @@ public static class Records
         }
     }
 
-    /// <summary>*root*</summary>
-    public sealed class Root : WireRecord
-    {
-        /// <summary>1 `children` uint</summary>
-        public readonly long Children;
-        /// <summary>2 `id` bytes (16)</summary>
-        public readonly byte[] Id;
-
-        public Root(long children, byte[] id) : base(Descs.R_ROOT)
-        {
-            Children = children;
-            Id = id;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Children);
-            v[1] = Slot.Of(Id);
-        }
-    }
-
     /// <summary>*router*</summary>
     public sealed class Router : WireRecord
     {
@@ -3299,61 +2625,6 @@ public static class Records
         }
     }
 
-    /// <summary>*shape*</summary>
-    public sealed class Shape : WireRecord
-    {
-        /// <summary>1 `here` bool, optional</summary>
-        public readonly bool? Here;
-        /// <summary>2 `id` bytes (32), optional</summary>
-        public readonly byte[]? Id;
-        /// <summary>3 `is` text</summary>
-        public readonly string Is;
-        /// <summary>4 `levels` uint, optional</summary>
-        public readonly long? Levels;
-        /// <summary>5 `size` uint, optional</summary>
-        public readonly long? Size;
-
-        public Shape(bool? here, byte[]? id, string @is, long? levels, long? size) : base(Descs.R_SHAPE)
-        {
-            Here = here;
-            Id = id;
-            Is = @is;
-            Levels = levels;
-            Size = size;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Here);
-            v[1] = Slot.Of(Id);
-            v[2] = Slot.Of(Is);
-            v[3] = Slot.Of(Levels);
-            v[4] = Slot.Of(Size);
-        }
-    }
-
-    /// <summary>*signature*</summary>
-    public sealed class Signature : WireRecord
-    {
-        // 2 `signature` uint: no longer used, never sent, passed over when read
-        /// <summary>1 `key` bytes (32)</summary>
-        public readonly byte[] Key;
-        /// <summary>3 `signature` bytes</summary>
-        public readonly byte[] Signature_;
-
-        public Signature(byte[] key, byte[] signature_) : base(Descs.R_SIGNATURE)
-        {
-            Key = key;
-            Signature_ = signature_;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Key);
-            v[1] = Slot.Of(Signature_);
-        }
-    }
-
     /// <summary>*space*</summary>
     public sealed class Space : WireRecord
     {
@@ -3384,124 +2655,6 @@ public static class Records
             v[2] = Slot.Of(Kind);
             v[3] = Slot.Of(SetAside);
             v[4] = Slot.Of(Valid);
-        }
-    }
-
-    /// <summary>*space held*</summary>
-    public sealed class SpaceHeld : WireRecord
-    {
-        /// <summary>1 `account` bool</summary>
-        public readonly bool Account;
-        /// <summary>2 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>3 `entries` uint, optional</summary>
-        public readonly long? Entries;
-        /// <summary>4 `epochs` uint, optional</summary>
-        public readonly long? Epochs;
-        /// <summary>5 `files` bool</summary>
-        public readonly bool Files;
-        /// <summary>6 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-        /// <summary>7 `label` text, optional</summary>
-        public readonly string? Label;
-        /// <summary>8 `members` uint, optional</summary>
-        public readonly long? Members;
-        /// <summary>9 `my_role` uint, optional</summary>
-        public readonly long? MyRole;
-        /// <summary>10 `nodes` uint, optional</summary>
-        public readonly long? Nodes;
-        /// <summary>11 `opened` bool</summary>
-        public readonly bool Opened;
-        /// <summary>12 `pending` uint</summary>
-        public readonly long Pending;
-        /// <summary>13 `profile` kind, optional</summary>
-        public readonly Kind? Profile;
-        /// <summary>14 `sealed` uint</summary>
-        public readonly long Sealed;
-        /// <summary>15 `successor` bytes (32), optional</summary>
-        public readonly byte[]? Successor;
-        /// <summary>16 `valid` uint, optional</summary>
-        public readonly long? Valid;
-
-        public SpaceHeld(bool account, long bytes, long? entries, long? epochs, bool files, byte[] id, string? label, long? members, long? myRole, long? nodes, bool opened, long pending, Kind? profile, long @sealed, byte[]? successor, long? valid) : base(Descs.R_SPACE_HELD)
-        {
-            Account = account;
-            Bytes = bytes;
-            Entries = entries;
-            Epochs = epochs;
-            Files = files;
-            Id = id;
-            Label = label;
-            Members = members;
-            MyRole = myRole;
-            Nodes = nodes;
-            Opened = opened;
-            Pending = pending;
-            Profile = profile;
-            Sealed = @sealed;
-            Successor = successor;
-            Valid = valid;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Account);
-            v[1] = Slot.Of(Bytes);
-            v[2] = Slot.Of(Entries);
-            v[3] = Slot.Of(Epochs);
-            v[4] = Slot.Of(Files);
-            v[5] = Slot.Of(Id);
-            v[6] = Slot.Of(Label);
-            v[7] = Slot.Of(Members);
-            v[8] = Slot.Of(MyRole);
-            v[9] = Slot.Of(Nodes);
-            v[10] = Slot.Of(Opened);
-            v[11] = Slot.Of(Pending);
-            v[12] = Slot.Of(Profile);
-            v[13] = Slot.Of(Sealed);
-            v[14] = Slot.Of(Successor);
-            v[15] = Slot.Of(Valid);
-        }
-    }
-
-    /// <summary>*space member*</summary>
-    public sealed class SpaceMember : WireRecord
-    {
-        /// <summary>1 `added_by` bytes (32), optional</summary>
-        public readonly byte[]? AddedBy;
-        /// <summary>2 `identity` bytes (32)</summary>
-        public readonly byte[] Identity;
-        /// <summary>3 `left` bool</summary>
-        public readonly bool Left;
-        /// <summary>4 `log_held` bool</summary>
-        public readonly bool LogHeld;
-        /// <summary>5 `name` text, optional</summary>
-        public readonly string? Name;
-        /// <summary>6 `reach_node` bytes (16)</summary>
-        public readonly byte[] ReachNode;
-        /// <summary>7 `role` uint</summary>
-        public readonly long Role;
-
-        public SpaceMember(byte[]? addedBy, byte[] identity, bool left, bool logHeld, string? name, byte[] reachNode, long role) : base(Descs.R_SPACE_MEMBER)
-        {
-            AddedBy = addedBy;
-            Identity = identity;
-            Left = left;
-            LogHeld = logHeld;
-            Name = name;
-            ReachNode = reachNode;
-            Role = role;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(AddedBy);
-            v[1] = Slot.Of(Identity);
-            v[2] = Slot.Of(Left);
-            v[3] = Slot.Of(LogHeld);
-            v[4] = Slot.Of(Name);
-            v[5] = Slot.Of(ReachNode);
-            v[6] = Slot.Of(Role);
         }
     }
 
@@ -3571,52 +2724,6 @@ public static class Records
         }
     }
 
-    /// <summary>*started by*</summary>
-    public sealed class StartedBy : WireRecord
-    {
-        /// <summary>1 `author` bytes (32)</summary>
-        public readonly byte[] Author;
-        /// <summary>2 `entry` bytes (32)</summary>
-        public readonly byte[] Entry;
-        /// <summary>3 `time` uint, optional</summary>
-        public readonly long? Time;
-
-        public StartedBy(byte[] author, byte[] entry, long? time) : base(Descs.R_STARTED_BY)
-        {
-            Author = author;
-            Entry = entry;
-            Time = time;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Author);
-            v[1] = Slot.Of(Entry);
-            v[2] = Slot.Of(Time);
-        }
-    }
-
-    /// <summary>*stats*</summary>
-    public sealed class Stats : WireRecord
-    {
-        /// <summary>1 `appended` uint</summary>
-        public readonly long Appended;
-        /// <summary>2 `recomputed` uint</summary>
-        public readonly long Recomputed;
-
-        public Stats(long appended, long recomputed) : base(Descs.R_STATS)
-        {
-            Appended = appended;
-            Recomputed = recomputed;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Appended);
-            v[1] = Slot.Of(Recomputed);
-        }
-    }
-
     /// <summary>*step*</summary>
     public sealed class Step : WireRecord
     {
@@ -3642,60 +2749,6 @@ public static class Records
         }
     }
 
-    /// <summary>*store*</summary>
-    public sealed class Store : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `objects` uint</summary>
-        public readonly long Objects;
-
-        public Store(long bytes, long objects) : base(Descs.R_STORE)
-        {
-            Bytes = bytes;
-            Objects = objects;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Objects);
-        }
-    }
-
-    /// <summary>*stuck item*</summary>
-    public sealed class StuckItem : WireRecord
-    {
-        /// <summary>1 `dirty` text</summary>
-        public readonly string Dirty;
-        /// <summary>2 `kind` text</summary>
-        public readonly string Kind;
-        /// <summary>3 `opens` uint</summary>
-        public readonly long Opens;
-        /// <summary>4 `path` text</summary>
-        public readonly string Path;
-        /// <summary>5 `staged` bool</summary>
-        public readonly bool Staged;
-
-        public StuckItem(string dirty, string kind, long opens, string path, bool staged) : base(Descs.R_STUCK_ITEM)
-        {
-            Dirty = dirty;
-            Kind = kind;
-            Opens = opens;
-            Path = path;
-            Staged = staged;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Dirty);
-            v[1] = Slot.Of(Kind);
-            v[2] = Slot.Of(Opens);
-            v[3] = Slot.Of(Path);
-            v[4] = Slot.Of(Staged);
-        }
-    }
-
     /// <summary>*succession*</summary>
     public sealed class Succession : WireRecord
     {
@@ -3714,72 +2767,6 @@ public static class Records
         {
             v[0] = Slot.Of(Id);
             v[1] = Slot.Of(Space);
-        }
-    }
-
-    /// <summary>*this device*</summary>
-    public sealed class ThisDevice : WireRecord
-    {
-        /// <summary>1 `key` bytes (32)</summary>
-        public readonly byte[] Key;
-        /// <summary>2 `link_x25519` bytes (32)</summary>
-        public readonly byte[] LinkX25519;
-        /// <summary>3 `name` text, optional</summary>
-        public readonly string? Name;
-
-        public ThisDevice(byte[] key, byte[] linkX25519, string? name) : base(Descs.R_THIS_DEVICE)
-        {
-            Key = key;
-            LinkX25519 = linkX25519;
-            Name = name;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Key);
-            v[1] = Slot.Of(LinkX25519);
-            v[2] = Slot.Of(Name);
-        }
-    }
-
-    /// <summary>*tree item*</summary>
-    public sealed class TreeItem : WireRecord
-    {
-        /// <summary>1 `dirty` bool</summary>
-        public readonly bool Dirty;
-        /// <summary>2 `ino` uint</summary>
-        public readonly long Ino;
-        /// <summary>3 `kind` text</summary>
-        public readonly string Kind;
-        /// <summary>4 `local` bool</summary>
-        public readonly bool Local;
-        /// <summary>5 `node` bytes (6), optional</summary>
-        public readonly byte[]? Node;
-        /// <summary>6 `path` text</summary>
-        public readonly string Path;
-        /// <summary>7 `size` uint</summary>
-        public readonly long Size;
-
-        public TreeItem(bool dirty, long ino, string kind, bool local, byte[]? node, string path, long size) : base(Descs.R_TREE_ITEM)
-        {
-            Dirty = dirty;
-            Ino = ino;
-            Kind = kind;
-            Local = local;
-            Node = node;
-            Path = path;
-            Size = size;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Dirty);
-            v[1] = Slot.Of(Ino);
-            v[2] = Slot.Of(Kind);
-            v[3] = Slot.Of(Local);
-            v[4] = Slot.Of(Node);
-            v[5] = Slot.Of(Path);
-            v[6] = Slot.Of(Size);
         }
     }
 
@@ -3820,109 +2807,6 @@ public static class Records
         }
     }
 
-    /// <summary>*unshown node*</summary>
-    public sealed class UnshownNode : WireRecord
-    {
-        /// <summary>1 `name` text</summary>
-        public readonly string Name;
-        /// <summary>2 `node` bytes (6)</summary>
-        public readonly byte[] Node;
-
-        public UnshownNode(string name, byte[] node) : base(Descs.R_UNSHOWN_NODE)
-        {
-            Name = name;
-            Node = node;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Name);
-            v[1] = Slot.Of(Node);
-        }
-    }
-
-    /// <summary>*value*</summary>
-    public sealed class Value : WireRecord
-    {
-        /// <summary>1 `cut` bool, optional</summary>
-        public readonly bool? Cut;
-        /// <summary>2 `fields` [*value field*], optional</summary>
-        public readonly IReadOnlyList<Records.ValueField>? Fields;
-        /// <summary>3 `data` bytes, optional</summary>
-        public readonly byte[]? Data;
-        /// <summary>4 `inner` *value*, optional</summary>
-        public readonly Records.Value? Inner;
-        /// <summary>5 `items` [*value*], optional</summary>
-        public readonly IReadOnlyList<Records.Value>? Items;
-        /// <summary>6 `len` uint, optional</summary>
-        public readonly long? Len;
-        /// <summary>7 `n` uint, optional</summary>
-        public readonly long? N;
-        /// <summary>8 `shape` *shape*, optional</summary>
-        public readonly Records.Shape? Shape;
-        /// <summary>9 `t` text</summary>
-        public readonly string T;
-        /// <summary>10 `v` int or text, optional</summary>
-        public readonly Scalar? V;
-        /// <summary>11 `what` text, optional</summary>
-        public readonly string? What;
-        /// <summary>12 `withheld` text, optional</summary>
-        public readonly string? Withheld;
-
-        public Value(bool? cut, IReadOnlyList<Records.ValueField>? fields, byte[]? data, Records.Value? inner, IReadOnlyList<Records.Value>? items, long? len, long? n, Records.Shape? shape, string t, Scalar? v, string? what, string? withheld) : base(Descs.R_VALUE)
-        {
-            Cut = cut;
-            Fields = fields;
-            Data = data;
-            Inner = inner;
-            Items = items;
-            Len = len;
-            N = n;
-            Shape = shape;
-            T = t;
-            V = v;
-            What = what;
-            Withheld = withheld;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Cut);
-            v[1] = Slot.Of(Fields);
-            v[2] = Slot.Of(Data);
-            v[3] = Slot.Of(Inner);
-            v[4] = Slot.Of(Items);
-            v[5] = Slot.Of(Len);
-            v[6] = Slot.Of(N);
-            v[7] = Slot.Of(Shape);
-            v[8] = Slot.Of(T);
-            v[9] = Slot.Of(V);
-            v[10] = Slot.Of(What);
-            v[11] = Slot.Of(Withheld);
-        }
-    }
-
-    /// <summary>*value field*</summary>
-    public sealed class ValueField : WireRecord
-    {
-        /// <summary>1 `k` uint</summary>
-        public readonly long K;
-        /// <summary>2 `v` *value*</summary>
-        public readonly Records.Value V;
-
-        public ValueField(long k, Records.Value v) : base(Descs.R_VALUE_FIELD)
-        {
-            K = k;
-            V = v;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(K);
-            v[1] = Slot.Of(V);
-        }
-    }
-
     /// <summary>*version*</summary>
     public sealed class Version : WireRecord
     {
@@ -3941,14 +2825,14 @@ public static class Records
         /// <summary>7 `by` text, optional</summary>
         public readonly string? By;
 
-        public Version(bool? current, string device, bool? here, long? size, long? time, long? version_, string? by) : base(Descs.R_VERSION)
+        public Version(bool? current, string device, bool? here, long? size, long? time, long? version, string? by) : base(Descs.R_VERSION)
         {
             Current = current;
             Device = device;
             Here = here;
             Size = size;
             Time = time;
-            Version_ = version_;
+            Version_ = version;
             By = by;
         }
 
@@ -3982,13 +2866,13 @@ public static class Records
         /// <summary>7 `camera` bool</summary>
         public readonly bool Camera;
 
-        public Voice(bool contact, byte[] identity, string name, string? picture, byte[] voice_, bool you, bool camera) : base(Descs.R_VOICE)
+        public Voice(bool contact, byte[] identity, string name, string? picture, byte[] voice, bool you, bool camera) : base(Descs.R_VOICE)
         {
             Contact = contact;
             Identity = identity;
             Name = name;
             Picture = picture;
-            Voice_ = voice_;
+            Voice_ = voice;
             You = you;
             Camera = camera;
         }
@@ -4002,80 +2886,6 @@ public static class Records
             v[4] = Slot.Of(Voice_);
             v[5] = Slot.Of(You);
             v[6] = Slot.Of(Camera);
-        }
-    }
-
-    /// <summary>*weighed op*</summary>
-    public sealed class WeighedOp : WireRecord
-    {
-        /// <summary>1 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>2 `kind` kind, optional</summary>
-        public readonly Kind? Kind;
-        /// <summary>3 `op` kind, optional</summary>
-        public readonly Kind? Op;
-        /// <summary>4 `reach` bool, optional</summary>
-        public readonly bool? Reach;
-
-        public WeighedOp(long bytes, Kind? kind, Kind? op, bool? reach) : base(Descs.R_WEIGHED_OP)
-        {
-            Bytes = bytes;
-            Kind = kind;
-            Op = op;
-            Reach = reach;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Kind);
-            v[2] = Slot.Of(Op);
-            v[3] = Slot.Of(Reach);
-        }
-    }
-
-    /// <summary>*weight*</summary>
-    public sealed class Weight : WireRecord
-    {
-        /// <summary>1 `aead` uint</summary>
-        public readonly long Aead;
-        /// <summary>2 `ciphertext` uint</summary>
-        public readonly long Ciphertext;
-        /// <summary>3 `fields` uint, optional</summary>
-        public readonly long? Fields;
-        /// <summary>4 `header` uint</summary>
-        public readonly long Header;
-        /// <summary>5 `ops` [*weighed op*], optional</summary>
-        public readonly IReadOnlyList<Records.WeighedOp>? Ops;
-        /// <summary>6 `sealed` uint</summary>
-        public readonly long Sealed;
-        /// <summary>7 `signature` uint, optional</summary>
-        public readonly long? Signature;
-        /// <summary>8 `wraps` uint</summary>
-        public readonly long Wraps;
-
-        public Weight(long aead, long ciphertext, long? fields, long header, IReadOnlyList<Records.WeighedOp>? ops, long @sealed, long? signature, long wraps) : base(Descs.R_WEIGHT)
-        {
-            Aead = aead;
-            Ciphertext = ciphertext;
-            Fields = fields;
-            Header = header;
-            Ops = ops;
-            Sealed = @sealed;
-            Signature = signature;
-            Wraps = wraps;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Aead);
-            v[1] = Slot.Of(Ciphertext);
-            v[2] = Slot.Of(Fields);
-            v[3] = Slot.Of(Header);
-            v[4] = Slot.Of(Ops);
-            v[5] = Slot.Of(Sealed);
-            v[6] = Slot.Of(Signature);
-            v[7] = Slot.Of(Wraps);
         }
     }
 
@@ -6758,595 +5568,6 @@ public static class Records
         }
     }
 
-    /// <summary>What `inspect-on` answers, from key 2.</summary>
-    public sealed class InspectOnReply : WireRecord
-    {
-        /// <summary>2 `token` bytes (32)</summary>
-        public readonly byte[] Token;
-        /// <summary>3 `until` uint</summary>
-        public readonly long Until;
-
-        public InspectOnReply(byte[] token, long until) : base(Descs.Q_INSPECT_ON_REPLY)
-        {
-            Token = token;
-            Until = until;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Until);
-        }
-    }
-
-    /// <summary>What `inspect-off` answers, from key 2.</summary>
-    public sealed class InspectOffReply : WireRecord
-    {
-        /// <summary>2 `was_on` bool</summary>
-        public readonly bool WasOn;
-
-        public InspectOffReply(bool wasOn) : base(Descs.Q_INSPECT_OFF_REPLY)
-        {
-            WasOn = wasOn;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(WasOn);
-        }
-    }
-
-    /// <summary>What `inspect` answers, from key 2.</summary>
-    public sealed class InspectReply : WireRecord
-    {
-        /// <summary>2 `device` *this device*</summary>
-        public readonly Records.ThisDevice Device;
-        /// <summary>3 `identity` *identity*, optional</summary>
-        public readonly Records.Identity? Identity;
-        /// <summary>4 `others` [*other log*]</summary>
-        public readonly IReadOnlyList<Records.OtherLog> Others;
-        /// <summary>5 `spaces` [*space held*]</summary>
-        public readonly IReadOnlyList<Records.SpaceHeld> Spaces;
-        /// <summary>6 `store` *store*</summary>
-        public readonly Records.Store Store;
-        /// <summary>7 `version` text</summary>
-        public readonly string Version;
-        /// <summary>8 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>9 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectReply(Records.ThisDevice device, Records.Identity? identity, IReadOnlyList<Records.OtherLog> others, IReadOnlyList<Records.SpaceHeld> spaces, Records.Store store, string version, bool more, long? next) : base(Descs.Q_INSPECT_REPLY)
-        {
-            Device = device;
-            Identity = identity;
-            Others = others;
-            Spaces = spaces;
-            Store = store;
-            Version = version;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Device);
-            v[1] = Slot.Of(Identity);
-            v[2] = Slot.Of(Others);
-            v[3] = Slot.Of(Spaces);
-            v[4] = Slot.Of(Store);
-            v[5] = Slot.Of(Version);
-            v[6] = Slot.Of(More);
-            v[7] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-identity` answers, from key 2.</summary>
-    public sealed class InspectIdentityReply : WireRecord
-    {
-        /// <summary>2 `attached` [*attached log*], optional</summary>
-        public readonly IReadOnlyList<Records.AttachedLog>? Attached;
-        /// <summary>3 `entries` [*identity entry*], optional</summary>
-        public readonly IReadOnlyList<Records.IdentityEntry>? Entries;
-        /// <summary>4 `id` bytes (32), optional</summary>
-        public readonly byte[]? Id;
-        /// <summary>5 `stalled` [bytes (32)], optional</summary>
-        public readonly IReadOnlyList<byte[]>? Stalled;
-        /// <summary>6 `value` *value*, optional</summary>
-        public readonly Records.Value? Value;
-        /// <summary>7 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>8 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectIdentityReply(IReadOnlyList<Records.AttachedLog>? attached, IReadOnlyList<Records.IdentityEntry>? entries, byte[]? id, IReadOnlyList<byte[]>? stalled, Records.Value? value, bool more, long? next) : base(Descs.Q_INSPECT_IDENTITY_REPLY)
-        {
-            Attached = attached;
-            Entries = entries;
-            Id = id;
-            Stalled = stalled;
-            Value = value;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Attached);
-            v[1] = Slot.Of(Entries);
-            v[2] = Slot.Of(Id);
-            v[3] = Slot.Of(Stalled);
-            v[4] = Slot.Of(Value);
-            v[5] = Slot.Of(More);
-            v[6] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-space` answers, from key 2.</summary>
-    public sealed class InspectSpaceReply : WireRecord
-    {
-        /// <summary>2 `account` bool</summary>
-        public readonly bool Account;
-        /// <summary>3 `bytes` uint</summary>
-        public readonly long Bytes;
-        /// <summary>4 `conflicts` uint, optional</summary>
-        public readonly long? Conflicts;
-        /// <summary>5 `created` uint, optional</summary>
-        public readonly long? Created;
-        /// <summary>6 `creator` bytes (32), optional</summary>
-        public readonly byte[]? Creator;
-        /// <summary>7 `current_epoch` bytes (16), optional</summary>
-        public readonly byte[]? CurrentEpoch;
-        /// <summary>8 `entries` uint, optional</summary>
-        public readonly long? Entries;
-        /// <summary>9 `epochs` [*epoch*], optional</summary>
-        public readonly IReadOnlyList<Records.Epoch>? Epochs;
-        /// <summary>10 `files` bool</summary>
-        public readonly bool Files;
-        /// <summary>11 `heads` [bytes (32)], optional</summary>
-        public readonly IReadOnlyList<byte[]>? Heads;
-        /// <summary>12 `id` bytes (32)</summary>
-        public readonly byte[] Id;
-        /// <summary>13 `kinds` [*kind count*], optional</summary>
-        public readonly IReadOnlyList<Records.KindCount>? Kinds;
-        /// <summary>14 `label` text, optional</summary>
-        public readonly string? Label;
-        /// <summary>15 `members` [*space member*], optional</summary>
-        public readonly IReadOnlyList<Records.SpaceMember>? Members;
-        /// <summary>16 `my_role` uint, optional</summary>
-        public readonly long? MyRole;
-        /// <summary>17 `nodes` uint, optional</summary>
-        public readonly long? Nodes;
-        /// <summary>18 `opened` bool</summary>
-        public readonly bool Opened;
-        /// <summary>19 `owner` bytes (32), optional</summary>
-        public readonly byte[]? Owner;
-        /// <summary>20 `pending` uint</summary>
-        public readonly long Pending;
-        /// <summary>21 `policy` *policy*, optional</summary>
-        public readonly Records.Policy? Policy;
-        /// <summary>22 `profile` kind, optional</summary>
-        public readonly Kind? Profile;
-        /// <summary>23 `reach` [*reach node*], optional</summary>
-        public readonly IReadOnlyList<Records.ReachNode>? Reach;
-        /// <summary>24 `rejected` uint, optional</summary>
-        public readonly long? Rejected;
-        /// <summary>25 `root` *root*, optional</summary>
-        public readonly Records.Root? Root;
-        /// <summary>26 `sealed` uint</summary>
-        public readonly long Sealed;
-        /// <summary>27 `stats` *stats*, optional</summary>
-        public readonly Records.Stats? Stats;
-        /// <summary>28 `successor` bytes (32), optional</summary>
-        public readonly byte[]? Successor;
-        /// <summary>29 `unwitnessed` uint, optional</summary>
-        public readonly long? Unwitnessed;
-        /// <summary>30 `valid` uint, optional</summary>
-        public readonly long? Valid;
-        /// <summary>31 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>32 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectSpaceReply(bool account, long bytes, long? conflicts, long? created, byte[]? creator, byte[]? currentEpoch, long? entries, IReadOnlyList<Records.Epoch>? epochs, bool files, IReadOnlyList<byte[]>? heads, byte[] id, IReadOnlyList<Records.KindCount>? kinds, string? label, IReadOnlyList<Records.SpaceMember>? members, long? myRole, long? nodes, bool opened, byte[]? owner, long pending, Records.Policy? policy, Kind? profile, IReadOnlyList<Records.ReachNode>? reach, long? rejected, Records.Root? root, long @sealed, Records.Stats? stats, byte[]? successor, long? unwitnessed, long? valid, bool more, long? next) : base(Descs.Q_INSPECT_SPACE_REPLY)
-        {
-            Account = account;
-            Bytes = bytes;
-            Conflicts = conflicts;
-            Created = created;
-            Creator = creator;
-            CurrentEpoch = currentEpoch;
-            Entries = entries;
-            Epochs = epochs;
-            Files = files;
-            Heads = heads;
-            Id = id;
-            Kinds = kinds;
-            Label = label;
-            Members = members;
-            MyRole = myRole;
-            Nodes = nodes;
-            Opened = opened;
-            Owner = owner;
-            Pending = pending;
-            Policy = policy;
-            Profile = profile;
-            Reach = reach;
-            Rejected = rejected;
-            Root = root;
-            Sealed = @sealed;
-            Stats = stats;
-            Successor = successor;
-            Unwitnessed = unwitnessed;
-            Valid = valid;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Account);
-            v[1] = Slot.Of(Bytes);
-            v[2] = Slot.Of(Conflicts);
-            v[3] = Slot.Of(Created);
-            v[4] = Slot.Of(Creator);
-            v[5] = Slot.Of(CurrentEpoch);
-            v[6] = Slot.Of(Entries);
-            v[7] = Slot.Of(Epochs);
-            v[8] = Slot.Of(Files);
-            v[9] = Slot.Of(Heads);
-            v[10] = Slot.Of(Id);
-            v[11] = Slot.Of(Kinds);
-            v[12] = Slot.Of(Label);
-            v[13] = Slot.Of(Members);
-            v[14] = Slot.Of(MyRole);
-            v[15] = Slot.Of(Nodes);
-            v[16] = Slot.Of(Opened);
-            v[17] = Slot.Of(Owner);
-            v[18] = Slot.Of(Pending);
-            v[19] = Slot.Of(Policy);
-            v[20] = Slot.Of(Profile);
-            v[21] = Slot.Of(Reach);
-            v[22] = Slot.Of(Rejected);
-            v[23] = Slot.Of(Root);
-            v[24] = Slot.Of(Sealed);
-            v[25] = Slot.Of(Stats);
-            v[26] = Slot.Of(Successor);
-            v[27] = Slot.Of(Unwitnessed);
-            v[28] = Slot.Of(Valid);
-            v[29] = Slot.Of(More);
-            v[30] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-entries` answers, from key 2.</summary>
-    public sealed class InspectEntriesReply : WireRecord
-    {
-        // 3 `offset` uint: no longer used, never sent, passed over when read
-        /// <summary>2 `entries` [*entry*]</summary>
-        public readonly IReadOnlyList<Records.Entry> Entries;
-        /// <summary>4 `pending` uint, optional</summary>
-        public readonly long? Pending;
-        /// <summary>5 `total` uint</summary>
-        public readonly long Total;
-        /// <summary>6 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>7 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectEntriesReply(IReadOnlyList<Records.Entry> entries, long? pending, long total, bool more, long? next) : base(Descs.Q_INSPECT_ENTRIES_REPLY)
-        {
-            Entries = entries;
-            Pending = pending;
-            Total = total;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Entries);
-            v[1] = Slot.Of(Pending);
-            v[2] = Slot.Of(Total);
-            v[3] = Slot.Of(More);
-            v[4] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-entry` answers, from key 2.</summary>
-    public sealed class InspectEntryReply : WireRecord
-    {
-        /// <summary>2 `accepted` bool, optional</summary>
-        public readonly bool? Accepted;
-        /// <summary>3 `children` [bytes (32)], optional</summary>
-        public readonly IReadOnlyList<byte[]>? Children;
-        /// <summary>4 `entry` bytes (32), optional</summary>
-        public readonly byte[]? Entry;
-        /// <summary>5 `header` *value*, optional</summary>
-        public readonly Records.Value? Header;
-        /// <summary>6 `ops` [*op*], optional</summary>
-        public readonly IReadOnlyList<Records.Op>? Ops;
-        /// <summary>7 `position` uint, optional</summary>
-        public readonly long? Position;
-        /// <summary>8 `sealed` *value*, optional</summary>
-        public readonly Records.Value? Sealed;
-        /// <summary>9 `sealed_id` bytes (32), optional</summary>
-        public readonly byte[]? SealedId;
-        /// <summary>10 `signatures` [*signature*], optional</summary>
-        public readonly IReadOnlyList<Records.Signature>? Signatures;
-        /// <summary>11 `valid` bool, optional</summary>
-        public readonly bool? Valid;
-        /// <summary>12 `weigh` *weight*, optional</summary>
-        public readonly Records.Weight? Weigh;
-        /// <summary>13 `value` *value*, optional</summary>
-        public readonly Records.Value? Value;
-        /// <summary>14 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>15 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectEntryReply(bool? accepted, IReadOnlyList<byte[]>? children, byte[]? entry, Records.Value? header, IReadOnlyList<Records.Op>? ops, long? position, Records.Value? @sealed, byte[]? sealedId, IReadOnlyList<Records.Signature>? signatures, bool? valid, Records.Weight? weigh, Records.Value? value, bool more, long? next) : base(Descs.Q_INSPECT_ENTRY_REPLY)
-        {
-            Accepted = accepted;
-            Children = children;
-            Entry = entry;
-            Header = header;
-            Ops = ops;
-            Position = position;
-            Sealed = @sealed;
-            SealedId = sealedId;
-            Signatures = signatures;
-            Valid = valid;
-            Weigh = weigh;
-            Value = value;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Accepted);
-            v[1] = Slot.Of(Children);
-            v[2] = Slot.Of(Entry);
-            v[3] = Slot.Of(Header);
-            v[4] = Slot.Of(Ops);
-            v[5] = Slot.Of(Position);
-            v[6] = Slot.Of(Sealed);
-            v[7] = Slot.Of(SealedId);
-            v[8] = Slot.Of(Signatures);
-            v[9] = Slot.Of(Valid);
-            v[10] = Slot.Of(Weigh);
-            v[11] = Slot.Of(Value);
-            v[12] = Slot.Of(More);
-            v[13] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-nodes` answers, from key 2.</summary>
-    public sealed class InspectNodesReply : WireRecord
-    {
-        // 3 `offset` uint: no longer used, never sent, passed over when read
-        /// <summary>2 `nodes` [*node*]</summary>
-        public readonly IReadOnlyList<Records.Node> Nodes;
-        /// <summary>4 `total` uint</summary>
-        public readonly long Total;
-        /// <summary>5 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>6 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectNodesReply(IReadOnlyList<Records.Node> nodes, long total, bool more, long? next) : base(Descs.Q_INSPECT_NODES_REPLY)
-        {
-            Nodes = nodes;
-            Total = total;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Nodes);
-            v[1] = Slot.Of(Total);
-            v[2] = Slot.Of(More);
-            v[3] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `inspect-node` answers, from key 2.</summary>
-    public sealed class InspectNodeReply : WireRecord
-    {
-        /// <summary>2 `bytes` uint, optional</summary>
-        public readonly long? Bytes;
-        /// <summary>3 `children` uint, optional</summary>
-        public readonly long? Children;
-        /// <summary>4 `created` uint, optional</summary>
-        public readonly long? Created;
-        /// <summary>5 `created_in` bytes (32), optional</summary>
-        public readonly byte[]? CreatedIn;
-        /// <summary>6 `creator` bytes (32), optional</summary>
-        public readonly byte[]? Creator;
-        /// <summary>7 `delete_conflict` bool, optional</summary>
-        public readonly bool? DeleteConflict;
-        /// <summary>8 `deleted` bool, optional</summary>
-        public readonly bool? Deleted;
-        /// <summary>9 `fields` [[uint]], optional</summary>
-        public readonly IReadOnlyList<IReadOnlyList<long>>? Fields;
-        /// <summary>10 `history` [*node history*], optional</summary>
-        public readonly IReadOnlyList<Records.NodeHistory>? History;
-        /// <summary>11 `id` bytes (16), optional</summary>
-        public readonly byte[]? Id;
-        /// <summary>12 `kind` kind, optional</summary>
-        public readonly Kind? Kind;
-        /// <summary>13 `name` text, optional</summary>
-        public readonly string? Name;
-        /// <summary>14 `parent` bytes (16), optional</summary>
-        public readonly byte[]? Parent;
-        /// <summary>15 `position` uint, optional</summary>
-        public readonly long? Position;
-        /// <summary>16 `special` text, optional</summary>
-        public readonly string? Special;
-        /// <summary>17 `values` [*node field*], optional</summary>
-        public readonly IReadOnlyList<Records.NodeField>? Values_;
-        /// <summary>18 `value` *value*, optional</summary>
-        public readonly Records.Value? Value;
-        /// <summary>19 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>20 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public InspectNodeReply(long? bytes, long? children, long? created, byte[]? createdIn, byte[]? creator, bool? deleteConflict, bool? deleted, IReadOnlyList<IReadOnlyList<long>>? fields, IReadOnlyList<Records.NodeHistory>? history, byte[]? id, Kind? kind, string? name, byte[]? parent, long? position, string? special, IReadOnlyList<Records.NodeField>? values_, Records.Value? value, bool more, long? next) : base(Descs.Q_INSPECT_NODE_REPLY)
-        {
-            Bytes = bytes;
-            Children = children;
-            Created = created;
-            CreatedIn = createdIn;
-            Creator = creator;
-            DeleteConflict = deleteConflict;
-            Deleted = deleted;
-            Fields = fields;
-            History = history;
-            Id = id;
-            Kind = kind;
-            Name = name;
-            Parent = parent;
-            Position = position;
-            Special = special;
-            Values_ = values_;
-            Value = value;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Bytes);
-            v[1] = Slot.Of(Children);
-            v[2] = Slot.Of(Created);
-            v[3] = Slot.Of(CreatedIn);
-            v[4] = Slot.Of(Creator);
-            v[5] = Slot.Of(DeleteConflict);
-            v[6] = Slot.Of(Deleted);
-            v[7] = Slot.Of(Fields);
-            v[8] = Slot.Of(History);
-            v[9] = Slot.Of(Id);
-            v[10] = Slot.Of(Kind);
-            v[11] = Slot.Of(Name);
-            v[12] = Slot.Of(Parent);
-            v[13] = Slot.Of(Position);
-            v[14] = Slot.Of(Special);
-            v[15] = Slot.Of(Values_);
-            v[16] = Slot.Of(Value);
-            v[17] = Slot.Of(More);
-            v[18] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `debug-tree` answers, from key 2.</summary>
-    public sealed class DebugTreeReply : WireRecord
-    {
-        /// <summary>2 `deleted` uint, optional</summary>
-        public readonly long? Deleted;
-        /// <summary>3 `epoch` bytes (16), optional</summary>
-        public readonly byte[]? Epoch;
-        /// <summary>4 `heads` bytes (16)</summary>
-        public readonly byte[] Heads;
-        /// <summary>5 `items` [*tree item*], optional</summary>
-        public readonly IReadOnlyList<Records.TreeItem>? Items;
-        /// <summary>6 `mounted` bool</summary>
-        public readonly bool Mounted;
-        /// <summary>7 `pending` bool, optional</summary>
-        public readonly bool? Pending;
-        /// <summary>8 `settle` uint, optional</summary>
-        public readonly long? Settle;
-        /// <summary>9 `state` bytes (8), optional</summary>
-        public readonly byte[]? State;
-        /// <summary>10 `stuck` [*stuck item*], optional</summary>
-        public readonly IReadOnlyList<Records.StuckItem>? Stuck;
-        /// <summary>11 `unshown` [*unshown node*], optional</summary>
-        public readonly IReadOnlyList<Records.UnshownNode>? Unshown;
-        /// <summary>12 `more` bool</summary>
-        public readonly bool More;
-        /// <summary>13 `next` uint, optional</summary>
-        public readonly long? Next;
-
-        public DebugTreeReply(long? deleted, byte[]? epoch, byte[] heads, IReadOnlyList<Records.TreeItem>? items, bool mounted, bool? pending, long? settle, byte[]? state, IReadOnlyList<Records.StuckItem>? stuck, IReadOnlyList<Records.UnshownNode>? unshown, bool more, long? next) : base(Descs.Q_DEBUG_TREE_REPLY)
-        {
-            Deleted = deleted;
-            Epoch = epoch;
-            Heads = heads;
-            Items = items;
-            Mounted = mounted;
-            Pending = pending;
-            Settle = settle;
-            State = state;
-            Stuck = stuck;
-            Unshown = unshown;
-            More = more;
-            Next = next;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Deleted);
-            v[1] = Slot.Of(Epoch);
-            v[2] = Slot.Of(Heads);
-            v[3] = Slot.Of(Items);
-            v[4] = Slot.Of(Mounted);
-            v[5] = Slot.Of(Pending);
-            v[6] = Slot.Of(Settle);
-            v[7] = Slot.Of(State);
-            v[8] = Slot.Of(Stuck);
-            v[9] = Slot.Of(Unshown);
-            v[10] = Slot.Of(More);
-            v[11] = Slot.Of(Next);
-        }
-    }
-
-    /// <summary>What `speedtest` answers, from key 2.</summary>
-    public sealed class SpeedtestReply : WireRecord
-    {
-        /// <summary>2 `device` text</summary>
-        public readonly string Device;
-        /// <summary>3 `ms` uint</summary>
-        public readonly long Ms;
-        /// <summary>4 `receive` uint</summary>
-        public readonly long Receive;
-        /// <summary>5 `received_bytes` uint</summary>
-        public readonly long ReceivedBytes;
-        /// <summary>6 `rtt_median_us` uint</summary>
-        public readonly long RttMedianUs;
-        /// <summary>7 `rtt_min_us` uint</summary>
-        public readonly long RttMinUs;
-        /// <summary>8 `send` uint</summary>
-        public readonly long Send;
-        /// <summary>9 `sent_bytes` uint</summary>
-        public readonly long SentBytes;
-
-        public SpeedtestReply(string device, long ms, long receive, long receivedBytes, long rttMedianUs, long rttMinUs, long send, long sentBytes) : base(Descs.Q_SPEEDTEST_REPLY)
-        {
-            Device = device;
-            Ms = ms;
-            Receive = receive;
-            ReceivedBytes = receivedBytes;
-            RttMedianUs = rttMedianUs;
-            RttMinUs = rttMinUs;
-            Send = send;
-            SentBytes = sentBytes;
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Device);
-            v[1] = Slot.Of(Ms);
-            v[2] = Slot.Of(Receive);
-            v[3] = Slot.Of(ReceivedBytes);
-            v[4] = Slot.Of(RttMedianUs);
-            v[5] = Slot.Of(RttMinUs);
-            v[6] = Slot.Of(Send);
-            v[7] = Slot.Of(SentBytes);
-        }
-    }
-
     /// <summary>What `app-questions` answers, from key 2.</summary>
     public sealed class AppQuestionsReply : WireRecord
     {
@@ -7521,9 +5742,9 @@ public static class Records
             /// <summary>3 `from` bytes (8), optional</summary>
             public readonly byte[]? From;
 
-            public Audio(byte[] audio_, byte[]? from) : base(Descs.F_AUDIO)
+            public Audio(byte[] audio, byte[]? from) : base(Descs.F_AUDIO)
             {
-                Audio_ = audio_;
+                Audio_ = audio;
                 From = from;
             }
 
@@ -7546,9 +5767,9 @@ public static class Records
             /// <summary>4 `size` uint, optional</summary>
             public readonly long? Size;
 
-            public Frame(byte[] frame_, byte[] format, byte[]? from, long? size) : base(Descs.F_FRAME)
+            public Frame(byte[] frame, byte[] format, byte[]? from, long? size) : base(Descs.F_FRAME)
             {
-                Frame_ = frame_;
+                Frame_ = frame;
                 Format = format;
                 From = from;
                 Size = size;
@@ -7596,9 +5817,9 @@ public static class Records
             /// <summary>3 `from` bytes (8), optional</summary>
             public readonly byte[]? From;
 
-            public Level(long level_, byte[]? from) : base(Descs.F_LEVEL)
+            public Level(long level, byte[]? from) : base(Descs.F_LEVEL)
             {
-                Level_ = level_;
+                Level_ = level;
                 From = from;
             }
 
@@ -7657,9 +5878,9 @@ public static class Records
             /// <summary>1 `camera` bool</summary>
             public readonly bool Camera_;
 
-            public Camera(bool camera_) : base(Descs.F_CAMERA)
+            public Camera(bool camera) : base(Descs.F_CAMERA)
             {
-                Camera_ = camera_;
+                Camera_ = camera;
             }
 
             internal override void WireValues(Slot[] v)
@@ -7711,11 +5932,11 @@ public static class Records
             /// <summary>5 `written_by` text, optional</summary>
             public readonly string? WrittenBy;
 
-            public Store(Records.DataHeld holds, string? refusal, string store_, string? writtenBy) : base(Descs.P_STORE)
+            public Store(Records.DataHeld holds, string? refusal, string store, string? writtenBy) : base(Descs.P_STORE)
             {
                 Holds = holds;
                 Refusal = refusal;
-                Store_ = store_;
+                Store_ = store;
                 WrittenBy = writtenBy;
             }
 
@@ -7748,364 +5969,331 @@ internal static class Descs
     /// <summary>The interface these records are of, as `hello` answers it.</summary>
     internal const long Version = 3;
 
+    /// <summary>The most a message may be, either way, in bytes.</summary>
+    internal const int MaxMessage = 262144;
+
+    /// <summary>The oldest service whose replies these records read, as `hello`'s `version` says it.</summary>
+    internal const string MinService = "0.1.27";
+
+    /// <summary>What a refusal with no why is said as, where its status has no name.</summary>
+    internal const string UnnamedStatus = "failed";
+
+    /// <summary>A status's name, as a tool shows it; null for one with none.</summary>
+    internal static string? StatusName(long n) => n switch
+    {
+        0 => "ok",
+        1 => "failed",
+        2 => "malformed",
+        3 => "unknown request",
+        4 => "too large",
+        5 => "needs words",
+        6 => "needs for",
+        _ => null,
+    };
+
     internal static readonly Desc<Records.AppOffer> R_APP_OFFER = new("app offer", "1:application:?T|2:from:T|3:name:T|4:sentence:?T|5:space:B32", RecordMaker.One, 0);
     internal static readonly Desc<Records.AppQuestion> R_APP_QUESTION = new("app question", "1:asks:T|2:id:U|3:name:T|4:program:T|5:role:?T|6:what:T", RecordMaker.One, 1);
     internal static readonly Desc<Records.Approval> R_APPROVAL = new("approval", "1:change:O|2:covers:T|3:device:?T|4:family:B32|5:id:B16|6:name:T|7:program:T|8:revoked:O|9:this_device:O", RecordMaker.One, 2);
-    internal static readonly Desc<Records.AttachedLog> R_ATTACHED_LOG = new("attached log", "1:bytes:U|2:entries:U|3:id:B32", RecordMaker.One, 3);
-    internal static readonly Desc<Records.Attachment> R_ATTACHMENT = new("attachment", "1:name:T|2:size:?U|3:type:T", RecordMaker.One, 4);
-    internal static readonly Desc<Records.Bluetooth> R_BLUETOOTH = new("bluetooth", "1:available:?O|2:channels_in:U|3:error:?T|4:mode:T|5:on:O|6:psm:?U|7:radio:?T|8:recognized:U|9:seen:U|10:why_not:?T|11:windows:U|12:too_old:?O", RecordMaker.One, 5);
-    internal static readonly Desc<Records.Call> R_CALL = new("call", "1:frames:?@frames|2:group:?B32|3:id:B16|4:linked:?U|5:name:T|6:offered:?LB32|7:people:?U|8:picture:?T|9:seconds:?U|10:state:T|11:taken:?LB32|12:who:B8|13:voices:?L@voice|14:they_take:?LB32|15:camera:?O|16:caller:?@member|17:admins:?L@member|18:joins:?O|19:reach:?@group reach|20:for_call:?O", RecordMaker.One, 6);
-    internal static readonly Desc<Records.CallEnded> R_CALL_ENDED = new("call ended", "1:group:?B32|2:how:T|3:id:B16|4:name:T|5:who:B8|6:at:?U", RecordMaker.One, 7);
-    internal static readonly Desc<Records.Conditions> R_CONDITIONS = new("conditions", "1:helps:O|2:metered:O|3:plugged_in:?O", RecordMaker.One, 8);
-    internal static readonly Desc<Records.Conflict> R_CONFLICT = new("conflict", "1:copies:LT|2:delete_conflict:O|3:path:T|4:versions:L@version", RecordMaker.One, 9);
-    internal static readonly Desc<Records.Contact> R_CONTACT = new("contact", "1:category:T|2:connected:O|3:identity:B8|4:introductions:O|5:met:?@met|6:name:T|7:nearby:O|8:own:O|9:picture:?T|10:recovered:?T|11:refused:O|12:relayed:O|13:suggested:?T|14:trusted:O|15:recovered_seen:?U|16:recovered_new_guardians:?O|17:recovered_delay:?U|18:unreadable:?T", RecordMaker.One, 10);
-    internal static readonly Desc<Records.ContactReach> R_CONTACT_REACH = new("contact reach", "1:named:LT|2:said_no:O|3:shared:O|4:waiting:O", RecordMaker.One, 11);
-    internal static readonly Desc<Records.ContactsDevice> R_CONTACT_S_DEVICE = new("contact's device", "1:addr:?T|2:bytes_received:?U|3:bytes_sent:?U|4:carrier:?T|5:heard_ms_ago:?U|6:kept_in_touch:O|7:key:B8|8:online:O|9:open_for_s:?U|10:opened_by:?T|11:packets_dropped:?U|12:packets_lost:?U|13:route:?T|14:rtt_ms:?U|15:they_see_you_at:?T|16:through:?T|17:unreadable:?@unreadable|18:kept_alive_s:?U|19:path:?@known path|20:neighbour:O", RecordMaker.One, 12);
-    internal static readonly Desc<Records.Conversation> R_CONVERSATION = new("conversation", "1:connected:O|2:id:B8|3:introductions:O|4:last:?@last message|5:name:T|6:nearby:O|7:own:O|8:picture:?T|9:reach:@contact reach|10:relayed:O|11:suggested:?T|12:trusted:O|13:unread:U", RecordMaker.One, 13);
-    internal static readonly Desc<Records.Copies> R_COPIES = new("copies", "1:blobs:U|2:count:U|3:eligible:U|4:holders:L@holder|5:interval_ms:U|6:now:U|7:older_than_ms:U", RecordMaker.One, 14);
-    internal static readonly Desc<Records.DataHeld> R_DATA_HELD = new("data held", "1:bytes:U|2:identity:O|3:local:U|4:local_bytes:U|5:objects:U|6:other:O|7:spaces:U|8:unsaved:U|9:unsaved_bytes:U", RecordMaker.One, 15);
-    internal static readonly Desc<Records.DeletedFile> R_DELETED_FILE = new("deleted file", "1:by:?T|2:folder:O|3:id:B16|4:mine:?O|5:name:T|6:size:?U|7:time:?U", RecordMaker.One, 16);
-    internal static readonly Desc<Records.Device> R_DEVICE = new("device", "1:addr:?T|2:carrier:?T|3:fetch:?@fetch|4:key:B8|5:name:T|6:online:O|7:power:T|8:this:O|9:through:?T|10:unreadable:?@unreadable|11:dials:?U|12:redial_s:?U", RecordMaker.One, 17);
-    internal static readonly Desc<Records.EncryptionKey> R_ENCRYPTION_KEY = new("encryption key", "1:entry:B32|2:len:U|3:x25519:B32", RecordMaker.One, 18);
-    internal static readonly Desc<Records.Endpoint> R_ENDPOINT = new("endpoint", "1:endpoint:T|2:local:O|3:tried:O|4:why_not:?T", RecordMaker.One, 19);
-    internal static readonly Desc<Records.Entry> R_ENTRY = new("entry", "1:accepted:?O|2:author:?B32|3:author_ok:?O|4:bytes:?U|5:entry:?B32|6:epoch:?B16|7:genesis:?O|8:open_key:?O|9:parents:?LB32|10:position:?U|11:sealed_id:?B32|12:signer:?B32|13:starts_epoch:?O|14:time:?U|15:unwitnessed:?O|16:valid:?O|17:weigh:@weight|18:wraps:?U", RecordMaker.One, 20);
-    internal static readonly Desc<Records.Epoch> R_EPOCH = new("epoch", "1:entries:U|2:held:O|3:id:B16|4:started_by:?@started by", RecordMaker.One, 21);
-    internal static readonly Desc<Records.Fetch> R_FETCH = new("fetch", "1:latency_ms:U|2:rate:U|3:received:U|4:replies:U", RecordMaker.One, 22);
-    internal static readonly Desc<Records.File> R_FILE = new("file", "1:added_by:?T|2:category:?O|3:folder:O|4:mine:?O|5:name:T|6:size:?U|7:time:?U|8:versions:?U|9:who:?B8|10:group:?B32", RecordMaker.One, 23);
-    internal static readonly Desc<Records.Frames> R_FRAMES = new("frames", "1:in:U|2:new:U", RecordMaker.One, 24);
-    internal static readonly Desc<Records.Group> R_GROUP = new("group", "1:admin:O|2:did_not_stand:LB32|3:did_not_stand_changes:L@group change|4:ended:?T|5:group:B32|6:held_back:U|7:introductions:O|8:last:?@last message|9:members:U|10:moved:?@group change|11:name:T|12:not_posted:U|13:public:O|14:reach:@group reach|15:role:?T|16:unread:U|17:was:?B32|18:confirm:?LB32|19:to_confirm:?L@group change|20:for_call:?O|21:last_call:?@call ended", RecordMaker.One, 25);
-    internal static readonly Desc<Records.GroupChange> R_GROUP_CHANGE = new("group change", "1:at:?U|2:by:?T|3:group:?B32|4:roles:L@role change|5:seen:?U|6:taken_out:LT|7:device:?T|8:to:?B32", RecordMaker.One, 26);
-    internal static readonly Desc<Records.GroupReach> R_GROUP_REACH = new("group reach", "1:added:LT|2:ask:O|3:public:O|4:said_no:O|5:set:O|6:shared:O|7:waiting:O|8:what:LT|9:who:LT|10:named:?LT", RecordMaker.One, 27);
-    internal static readonly Desc<Records.GroupShown> R_GROUP_SHOWN = new("group shown", "1:group:B32|2:name:T|3:what:LT", RecordMaker.One, 28);
-    internal static readonly Desc<Records.Guarded> R_GUARDED = new("guarded", "1:account_copy:O|2:changes:L@guardian change|3:delay:U|4:delay_text:T|5:guardians:U|6:helpers:U|7:id:B32|8:name:T|9:never:LT|10:persona:B32|11:persona_at:?T|12:recoveries:L@recovery|13:threshold:U|14:waiting:U|15:warning:?T", RecordMaker.One, 29);
-    internal static readonly Desc<Records.GuardianChange> R_GUARDIAN_CHANGE = new("guardian change", "1:caution:?T|2:confirm_delay:U|3:confirm_delay_text:T|4:confirm_from_ms:?U|5:confirmed:U|6:confirmed_by_me:?O|7:delay:U|8:delay_text:T|9:fingerprint:T|10:guardians:U|11:id:B|12:in_effect:?O|13:names:?LT|14:needed:?U|15:never:?O|16:objected:O|17:threshold:U|18:waits_until_ms:?U", RecordMaker.One, 30);
-    internal static readonly Desc<Records.Holder> R_HOLDER = new("holder", "1:checking:O|2:counted:O|3:key:B8|4:last_check:?U|5:last_fail:?U|6:last_pass:?U|7:missed:U|8:name:T|9:online:O|10:reason:?T|11:state:T|12:this:O", RecordMaker.One, 31);
-    internal static readonly Desc<Records.Host> R_HOST = new("host", "1:addresses:LT|3:name:T|4:key:B32", RecordMaker.One, 32);
-    internal static readonly Desc<Records.Hostable> R_HOSTABLE = new("hostable", "1:name:T|2:outside:O|3:sees:T|4:services:LT", RecordMaker.One, 33);
-    internal static readonly Desc<Records.Hosting> R_HOSTING = new("hosting", "1:accepted:O|2:devices:LT|3:ended:O|4:envelopes:?U|5:mine:O|6:name:T|7:relay_bytes:?U|8:sees:T|9:waiting:?U|10:who:B32|11:serving:L@hostable|12:offered_at:?U|13:after:?B16|14:accepted_at:?U|15:ended_at:?U|16:ended_by:?B32|17:declined:O", RecordMaker.One, 34);
-    internal static readonly Desc<Records.Identity> R_IDENTITY = new("identity", "1:bytes:U|2:contested:O|3:encryption_key:?@encryption key|4:encryption_keys_held:U|5:entries:U|6:frozen:O|7:heads:LB32|8:id:B32|9:keys:L@key|10:recovery_policies:U|11:removed:LB32", RecordMaker.One, 35);
-    internal static readonly Desc<Records.IdentityEntry> R_IDENTITY_ENTRY = new("identity entry", "1:body:U|2:bytes:U|3:header:@value|4:id:B32|5:in_effect:O|6:ops:L@op|7:parents:LB32|8:signatures:U|9:signer:B32|10:signer_power:?T|11:valid:O", RecordMaker.One, 36);
-    internal static readonly Desc<Records.Inspection> R_INSPECTION = new("inspection", "1:on:O|2:until:?U", RecordMaker.One, 37);
-    internal static readonly Desc<Records.Introduction> R_INTRODUCTION = new("introduction", "1:from:T|2:group:?T|3:id:B16|4:kind:T|5:name:T|6:note:?T", RecordMaker.One, 38);
-    internal static readonly Desc<Records.Invitation> R_INVITATION = new("invitation", "1:cancelled:O|2:expired:O|3:hosts_only:O|4:id:B16|5:made:?U|6:name:?T|7:outstanding:O|8:used:U|9:uses:U", RecordMaker.One, 39);
-    internal static readonly Desc<Records.KeptChange> R_KEPT_CHANGE = new("kept change", "1:at:?U|2:by:T|3:can_undo:O|4:device:?T|5:group:B32|6:handed_to:?T|7:name:T|8:roles:L@role change|9:taken_out:LT|10:to:B32|11:undo:T|12:undone:?B32", RecordMaker.One, 40);
-    internal static readonly Desc<Records.Key> R_KEY = new("key", "1:added_in:B32|2:key:B32|3:link_key:?@link key|4:name:?T|5:power:T|6:recovery_key:?U|7:this_device:O", RecordMaker.One, 41);
-    internal static readonly Desc<Records.KindCount> R_KIND_COUNT = new("kind count", "1:bytes:U|2:conflicts:U|3:deleted:U|4:kind:K|5:nodes:U", RecordMaker.One, 42);
-    internal static readonly Desc<Records.KnownPath> R_KNOWN_PATH = new("known path", "1:addr:T|2:checking:O|3:confirmed_s_ago:?U|4:misses:U|5:next_check_s:U|6:probes:U|7:wait_s:U", RecordMaker.One, 43);
-    internal static readonly Desc<Records.LastMessage> R_LAST_MESSAGE = new("last message", "1:from:?T|2:mine:O|3:text:T|4:time:?U", RecordMaker.One, 44);
-    internal static readonly Desc<Records.LinkKey> R_LINK_KEY = new("link key", "1:len:U|2:x25519:B32", RecordMaker.One, 45);
-    internal static readonly Desc<Records.LostDevice> R_LOST_DEVICE = new("lost device", "1:key:B8|2:name:?T|3:set_aside:?U", RecordMaker.One, 46);
-    internal static readonly Desc<Records.Member> R_MEMBER = new("member", "1:contact:O|2:id:B8|3:introduce:O|4:left:O|5:name:T|6:own:?O|7:picture:?T|8:role:T|9:shown:?T|10:suggested:?T|11:taken_out:?O|12:you:O|13:reach:?T|14:reaches_you:?O|15:through:?T", RecordMaker.One, 47);
-    internal static readonly Desc<Records.Message> R_MESSAGE = new("message", "1:attachments:L@attachment|2:edited:O|3:from:?T|4:id:B16|5:mine:O|6:picture:?T|7:reactions:L@reaction|8:read_by:?U|9:reply_to:?B16|10:state:?T|11:text:T|12:time:?U", RecordMaker.One, 48);
-    internal static readonly Desc<Records.Met> R_MET = new("met", "1:by:?T|2:group:?T|3:how:T|4:via:?T", RecordMaker.One, 49);
-    internal static readonly Desc<Records.Nearby> R_NEARBY = new("nearby", "1:they_give_secret:O|2:you_give_secret:O", RecordMaker.One, 50);
-    internal static readonly Desc<Records.Network> R_NETWORK = new("network", "1:answered:?O|2:ask:O|3:known:O|4:mine:O|5:name:?T|6:router:?T|7:routers:O", RecordMaker.One, 51);
-    internal static readonly Desc<Records.NoLongerNeeded> R_NO_LONGER_NEEDED = new("no longer needed", "1:at_ms:U|2:id:B32|3:name:T|4:text:T", RecordMaker.One, 52);
-    internal static readonly Desc<Records.Node> R_NODE = new("node", "1:bytes:U|2:children:U|3:created:?U|4:created_in:B32|5:creator:B32|6:delete_conflict:O|7:deleted:O|8:fields:LLU|9:id:B16|10:kind:K|11:name:T|12:parent:B16|13:position:?U", RecordMaker.One, 53);
-    internal static readonly Desc<Records.NodeField> R_NODE_FIELD = new("node field", "1:conflict:O|2:k:U|3:values:L@node value", RecordMaker.One, 54);
-    internal static readonly Desc<Records.NodeHistory> R_NODE_HISTORY = new("node history", "1:accepted:O|2:author:B32|3:bytes:U|4:entry:B32|5:index:U|6:op:?U|7:time:?U|8:valid:O", RecordMaker.One, 55);
-    internal static readonly Desc<Records.NodeValue> R_NODE_VALUE = new("node value", "1:entry:B32|2:op:U|3:v:@value", RecordMaker.One, 56);
-    internal static readonly Desc<Records.Offer> R_OFFER = new("offer", "1:from:T|2:group:B32|3:members:U|4:name:T|5:public:O|6:reach:@group reach|7:for_call:?O|8:last_call:?@call ended", RecordMaker.One, 57);
-    internal static readonly Desc<Records.OldVersions> R_OLD_VERSIONS = new("old versions", "1:at:?U|2:bytes:?U|3:keep:T|4:only_here:?@only here|5:unchecked:?O", RecordMaker.One, 58);
-    internal static readonly Desc<Records.OnlyHere> R_ONLY_HERE = new("only here", "1:bytes:U|2:files:U", RecordMaker.One, 59);
-    internal static readonly Desc<Records.Op> R_OP = new("op", "1:bytes:U|2:creates:?B16|3:index:?U|4:kind:?K|5:op:@value|6:reach:?O", RecordMaker.One, 60);
-    internal static readonly Desc<Records.OtherLog> R_OTHER_LOG = new("other log", "1:bytes:U|2:entries:U|3:id:B32|4:name:?T", RecordMaker.One, 61);
-    internal static readonly Desc<Records.PairAgain> R_PAIR_AGAIN = new("pair again", "1:key:B8|2:name:?T", RecordMaker.One, 62);
-    internal static readonly Desc<Records.Pairing> R_PAIRING = new("pairing", "1:admin:?T|2:code:?T|3:error:?T|4:state:T|5:power:?T", RecordMaker.One, 63);
-    internal static readonly Desc<Records.Peer> R_PEER = new("peer", "1:addr:T|2:device:?T", RecordMaker.One, 64);
-    internal static readonly Desc<Records.Place> R_PLACE = new("place", "1:kind:T|2:name:?T|3:who:?B8|4:group:?B32", RecordMaker.One, 65);
-    internal static readonly Desc<Records.Policy> R_POLICY = new("policy", "1:history_shared:O|2:public:O|3:rotate_after:U", RecordMaker.One, 66);
-    internal static readonly Desc<Records.Progress> R_PROGRESS = new("progress", "1:bytes_fetched:U|2:bytes_pending:U|3:bytes_wanted:U|4:files_pending:U|5:last_error:?T|6:rate:U", RecordMaker.One, 67);
-    internal static readonly Desc<Records.ReachNode> R_REACH_NODE = new("reach node", "1:bytes:U|2:fields:L@node field|3:id:B16|4:identity:?B32", RecordMaker.One, 68);
-    internal static readonly Desc<Records.ReachSeen> R_REACH_SEEN = new("reach seen", "1:device:?B8|2:endpoints:L@endpoint|3:host:B8|4:session:O|5:this_device:O", RecordMaker.One, 69);
-    internal static readonly Desc<Records.Reaction> R_REACTION = new("reaction", "1:count:U|2:mine:O|3:text:T", RecordMaker.One, 70);
-    internal static readonly Desc<Records.Recovery> R_RECOVERY = new("recovery", "1:caution:?T|2:confirm_from_ms:?U|3:confirmed:U|4:confirmed_by_me:?O|5:endorsed:U|6:endorsed_by_me:?O|7:fingerprint:T|8:id:?B32|9:in_effect:O|10:keeps_keys:?O|11:objected:O|12:pending:?O", RecordMaker.One, 71);
-    internal static readonly Desc<Records.Redial> R_REDIAL = new("redial", "1:alone:O|2:helps:O|3:sparing:?@sparing", RecordMaker.One, 72);
-    internal static readonly Desc<Records.Rejoin> R_REJOIN = new("rejoin", "1:group:B32|2:members:U|3:name:T", RecordMaker.One, 73);
-    internal static readonly Desc<Records.RelayedFor> R_RELAYED_FOR = new("relayed for", "1:a:T|2:a_id:B8|3:b:T|4:b_id:B8", RecordMaker.One, 74);
-    internal static readonly Desc<Records.RoleChange> R_ROLE_CHANGE = new("role change", "1:from:T|2:name:T|3:to:T", RecordMaker.One, 75);
-    internal static readonly Desc<Records.Root> R_ROOT = new("root", "1:children:U|2:id:B16", RecordMaker.One, 76);
-    internal static readonly Desc<Records.Router> R_ROUTER = new("router", "1:error:?T|2:everywhere:O|3:external:?T|4:named:LT|5:network:@network|6:on:O|7:protocol:?T|8:seconds_left:?U|9:this_device:O", RecordMaker.One, 77);
-    internal static readonly Desc<Records.SetAside> R_SET_ASIDE = new("set aside", "1:entry:B8|2:space:B8|3:time_ms:?U", RecordMaker.One, 78);
-    internal static readonly Desc<Records.Shape> R_SHAPE = new("shape", "1:here:?O|2:id:?B32|3:is:T|4:levels:?U|5:size:?U", RecordMaker.One, 79);
-    internal static readonly Desc<Records.Signature> R_SIGNATURE = new("signature", "1:key:B32|3:signature:B", RecordMaker.One, 80);
-    internal static readonly Desc<Records.Space> R_SPACE = new("space", "1:entries:U|2:id:B8|3:kind:T|4:set_aside:U|5:valid:U", RecordMaker.One, 81);
-    internal static readonly Desc<Records.SpaceHeld> R_SPACE_HELD = new("space held", "1:account:O|2:bytes:U|3:entries:?U|4:epochs:?U|5:files:O|6:id:B32|7:label:?T|8:members:?U|9:my_role:?U|10:nodes:?U|11:opened:O|12:pending:U|13:profile:?K|14:sealed:U|15:successor:?B32|16:valid:?U", RecordMaker.One, 82);
-    internal static readonly Desc<Records.SpaceMember> R_SPACE_MEMBER = new("space member", "1:added_by:?B32|2:identity:B32|3:left:O|4:log_held:O|5:name:?T|6:reach_node:B16|7:role:U", RecordMaker.One, 83);
-    internal static readonly Desc<Records.SpaceUsage> R_SPACE_USAGE = new("space usage", "1:full:O|2:history_bytes:U|3:history_days:?U|4:live_bytes:U|5:log_bytes:U|6:name:T|7:retention:T|8:space:B32", RecordMaker.One, 84);
-    internal static readonly Desc<Records.Sparing> R_SPARING = new("sparing", "1:next_s:U|2:wait_s:U", RecordMaker.One, 85);
-    internal static readonly Desc<Records.StartedBy> R_STARTED_BY = new("started by", "1:author:B32|2:entry:B32|3:time:?U", RecordMaker.One, 86);
-    internal static readonly Desc<Records.Stats> R_STATS = new("stats", "1:appended:U|2:recomputed:U", RecordMaker.One, 87);
-    internal static readonly Desc<Records.Step> R_STEP = new("step", "1:at:U|2:ok:?O|3:text:T", RecordMaker.One, 88);
-    internal static readonly Desc<Records.Store> R_STORE = new("store", "1:bytes:U|2:objects:U", RecordMaker.One, 89);
-    internal static readonly Desc<Records.StuckItem> R_STUCK_ITEM = new("stuck item", "1:dirty:T|2:kind:T|3:opens:U|4:path:T|5:staged:O", RecordMaker.One, 90);
-    internal static readonly Desc<Records.Succession> R_SUCCESSION = new("succession", "1:id:T|2:space:T", RecordMaker.One, 91);
-    internal static readonly Desc<Records.ThisDevice> R_THIS_DEVICE = new("this device", "1:key:B32|2:link_x25519:B32|3:name:?T", RecordMaker.One, 92);
-    internal static readonly Desc<Records.TreeItem> R_TREE_ITEM = new("tree item", "1:dirty:O|2:ino:U|3:kind:T|4:local:O|5:node:?B6|6:path:T|7:size:U", RecordMaker.One, 93);
-    internal static readonly Desc<Records.Unreadable> R_UNREADABLE = new("unreadable", "1:reason:T|2:retry_in_s:U|3:says:T|4:since:U|5:theirs:O|6:version:?T", RecordMaker.One, 94);
-    internal static readonly Desc<Records.UnshownNode> R_UNSHOWN_NODE = new("unshown node", "1:name:T|2:node:B6", RecordMaker.One, 95);
-    internal static readonly Desc<Records.Value> R_VALUE = new("value", "1:cut:?O|2:fields:?L@value field|3:data:?B|4:inner:?@value|5:items:?L@value|6:len:?U|7:n:?U|8:shape:?@shape|9:t:T|10:v:?S|11:what:?T|12:withheld:?T", RecordMaker.One, 96);
-    internal static readonly Desc<Records.ValueField> R_VALUE_FIELD = new("value field", "1:k:U|2:v:@value", RecordMaker.One, 97);
-    internal static readonly Desc<Records.Version> R_VERSION = new("version", "1:current:?O|2:device:T|3:here:?O|4:size:?U|5:time:?U|6:version:?U|7:by:?T", RecordMaker.One, 98);
-    internal static readonly Desc<Records.Voice> R_VOICE = new("voice", "1:contact:O|2:identity:B8|3:name:T|4:picture:?T|5:voice:B8|6:you:O|7:camera:O", RecordMaker.One, 99);
-    internal static readonly Desc<Records.WeighedOp> R_WEIGHED_OP = new("weighed op", "1:bytes:U|2:kind:?K|3:op:?K|4:reach:?O", RecordMaker.One, 100);
-    internal static readonly Desc<Records.Weight> R_WEIGHT = new("weight", "1:aead:U|2:ciphertext:U|3:fields:?U|4:header:U|5:ops:?L@weighed op|6:sealed:U|7:signature:?U|8:wraps:U", RecordMaker.One, 101);
+    internal static readonly Desc<Records.Attachment> R_ATTACHMENT = new("attachment", "1:name:T|2:size:?U|3:type:T", RecordMaker.One, 3);
+    internal static readonly Desc<Records.Bluetooth> R_BLUETOOTH = new("bluetooth", "1:available:?O|2:channels_in:U|3:error:?T|4:mode:T|5:on:O|6:psm:?U|7:radio:?T|8:recognized:U|9:seen:U|10:why_not:?T|11:windows:U|12:too_old:?O", RecordMaker.One, 4);
+    internal static readonly Desc<Records.Call> R_CALL = new("call", "1:frames:?@frames|2:group:?B32|3:id:B16|4:linked:?U|5:name:T|6:offered:?LB32|7:people:?U|8:picture:?T|9:seconds:?U|10:state:T|11:taken:?LB32|12:who:B8|13:voices:?L@voice|14:they_take:?LB32|15:camera:?O|16:caller:?@member|17:admins:?L@member|18:joins:?O|19:reach:?@group reach|20:for_call:?O", RecordMaker.One, 5);
+    internal static readonly Desc<Records.CallEnded> R_CALL_ENDED = new("call ended", "1:group:?B32|2:how:T|3:id:B16|4:name:T|5:who:B8|6:at:?U", RecordMaker.One, 6);
+    internal static readonly Desc<Records.Conditions> R_CONDITIONS = new("conditions", "1:helps:O|2:metered:O|3:plugged_in:?O", RecordMaker.One, 7);
+    internal static readonly Desc<Records.Conflict> R_CONFLICT = new("conflict", "1:copies:LT|2:delete_conflict:O|3:path:T|4:versions:L@version", RecordMaker.One, 8);
+    internal static readonly Desc<Records.Contact> R_CONTACT = new("contact", "1:category:T|2:connected:O|3:identity:B8|4:introductions:O|5:met:?@met|6:name:T|7:nearby:O|8:own:O|9:picture:?T|10:recovered:?T|11:refused:O|12:relayed:O|13:suggested:?T|14:trusted:O|15:recovered_seen:?U|16:recovered_new_guardians:?O|17:recovered_delay:?U|18:unreadable:?T", RecordMaker.One, 9);
+    internal static readonly Desc<Records.ContactReach> R_CONTACT_REACH = new("contact reach", "1:named:LT|2:said_no:O|3:shared:O|4:waiting:O", RecordMaker.One, 10);
+    internal static readonly Desc<Records.ContactsDevice> R_CONTACT_S_DEVICE = new("contact's device", "1:addr:?T|2:bytes_received:?U|3:bytes_sent:?U|4:carrier:?T|5:heard_ms_ago:?U|6:kept_in_touch:O|7:key:B8|8:online:O|9:open_for_s:?U|10:opened_by:?T|11:packets_dropped:?U|12:packets_lost:?U|13:route:?T|14:rtt_ms:?U|15:they_see_you_at:?T|16:through:?T|17:unreadable:?@unreadable|18:kept_alive_s:?U|19:path:?@known path|20:neighbour:O", RecordMaker.One, 11);
+    internal static readonly Desc<Records.Conversation> R_CONVERSATION = new("conversation", "1:connected:O|2:id:B8|3:introductions:O|4:last:?@last message|5:name:T|6:nearby:O|7:own:O|8:picture:?T|9:reach:@contact reach|10:relayed:O|11:suggested:?T|12:trusted:O|13:unread:U", RecordMaker.One, 12);
+    internal static readonly Desc<Records.Copies> R_COPIES = new("copies", "1:blobs:U|2:count:U|3:eligible:U|4:holders:L@holder|5:interval_ms:U|6:now:U|7:older_than_ms:U", RecordMaker.One, 13);
+    internal static readonly Desc<Records.DataHeld> R_DATA_HELD = new("data held", "1:bytes:U|2:identity:O|3:local:U|4:local_bytes:U|5:objects:U|6:other:O|7:spaces:U|8:unsaved:U|9:unsaved_bytes:U", RecordMaker.One, 14);
+    internal static readonly Desc<Records.DeletedFile> R_DELETED_FILE = new("deleted file", "1:by:?T|2:folder:O|3:id:B16|4:mine:?O|5:name:T|6:size:?U|7:time:?U", RecordMaker.One, 15);
+    internal static readonly Desc<Records.Device> R_DEVICE = new("device", "1:addr:?T|2:carrier:?T|3:fetch:?@fetch|4:key:B8|5:name:T|6:online:O|7:power:T|8:this:O|9:through:?T|10:unreadable:?@unreadable|11:dials:?U|12:redial_s:?U", RecordMaker.One, 16);
+    internal static readonly Desc<Records.Endpoint> R_ENDPOINT = new("endpoint", "1:endpoint:T|2:local:O|3:tried:O|4:why_not:?T", RecordMaker.One, 17);
+    internal static readonly Desc<Records.Fetch> R_FETCH = new("fetch", "1:latency_ms:U|2:rate:U|3:received:U|4:replies:U", RecordMaker.One, 18);
+    internal static readonly Desc<Records.File> R_FILE = new("file", "1:added_by:?T|2:category:?O|3:folder:O|4:mine:?O|5:name:T|6:size:?U|7:time:?U|8:versions:?U|9:who:?B8|10:group:?B32", RecordMaker.One, 19);
+    internal static readonly Desc<Records.Frames> R_FRAMES = new("frames", "1:in:U|2:new:U", RecordMaker.One, 20);
+    internal static readonly Desc<Records.Group> R_GROUP = new("group", "1:admin:O|2:did_not_stand:LB32|3:did_not_stand_changes:L@group change|4:ended:?T|5:group:B32|6:held_back:U|7:introductions:O|8:last:?@last message|9:members:U|10:moved:?@group change|11:name:T|12:not_posted:U|13:public:O|14:reach:@group reach|15:role:?T|16:unread:U|17:was:?B32|18:confirm:?LB32|19:to_confirm:?L@group change|20:for_call:?O|21:last_call:?@call ended", RecordMaker.One, 21);
+    internal static readonly Desc<Records.GroupChange> R_GROUP_CHANGE = new("group change", "1:at:?U|2:by:?T|3:group:?B32|4:roles:L@role change|5:seen:?U|6:taken_out:LT|7:device:?T|8:to:?B32", RecordMaker.One, 22);
+    internal static readonly Desc<Records.GroupReach> R_GROUP_REACH = new("group reach", "1:added:LT|2:ask:O|3:public:O|4:said_no:O|5:set:O|6:shared:O|7:waiting:O|8:what:LT|9:who:LT|10:named:?LT", RecordMaker.One, 23);
+    internal static readonly Desc<Records.GroupShown> R_GROUP_SHOWN = new("group shown", "1:group:B32|2:name:T|3:what:LT", RecordMaker.One, 24);
+    internal static readonly Desc<Records.Guarded> R_GUARDED = new("guarded", "1:account_copy:O|2:changes:L@guardian change|3:delay:U|4:delay_text:T|5:guardians:U|6:helpers:U|7:id:B32|8:name:T|9:never:LT|10:persona:B32|11:persona_at:?T|12:recoveries:L@recovery|13:threshold:U|14:waiting:U|15:warning:?T", RecordMaker.One, 25);
+    internal static readonly Desc<Records.GuardianChange> R_GUARDIAN_CHANGE = new("guardian change", "1:caution:?T|2:confirm_delay:U|3:confirm_delay_text:T|4:confirm_from_ms:?U|5:confirmed:U|6:confirmed_by_me:?O|7:delay:U|8:delay_text:T|9:fingerprint:T|10:guardians:U|11:id:B|12:in_effect:?O|13:names:?LT|14:needed:?U|15:never:?O|16:objected:O|17:threshold:U|18:waits_until_ms:?U", RecordMaker.One, 26);
+    internal static readonly Desc<Records.Holder> R_HOLDER = new("holder", "1:checking:O|2:counted:O|3:key:B8|4:last_check:?U|5:last_fail:?U|6:last_pass:?U|7:missed:U|8:name:T|9:online:O|10:reason:?T|11:state:T|12:this:O", RecordMaker.One, 27);
+    internal static readonly Desc<Records.Host> R_HOST = new("host", "1:addresses:LT|3:name:T|4:key:B32", RecordMaker.One, 28);
+    internal static readonly Desc<Records.Hostable> R_HOSTABLE = new("hostable", "1:name:T|2:outside:O|3:sees:T|4:services:LT", RecordMaker.One, 29);
+    internal static readonly Desc<Records.Hosting> R_HOSTING = new("hosting", "1:accepted:O|2:devices:LT|3:ended:O|4:envelopes:?U|5:mine:O|6:name:T|7:relay_bytes:?U|8:sees:T|9:waiting:?U|10:who:B32|11:serving:L@hostable|12:offered_at:?U|13:after:?B16|14:accepted_at:?U|15:ended_at:?U|16:ended_by:?B32|17:declined:O", RecordMaker.One, 30);
+    internal static readonly Desc<Records.Inspection> R_INSPECTION = new("inspection", "1:on:O|2:until:?U", RecordMaker.One, 31);
+    internal static readonly Desc<Records.Introduction> R_INTRODUCTION = new("introduction", "1:from:T|2:group:?T|3:id:B16|4:kind:T|5:name:T|6:note:?T", RecordMaker.One, 32);
+    internal static readonly Desc<Records.Invitation> R_INVITATION = new("invitation", "1:cancelled:O|2:expired:O|3:hosts_only:O|4:id:B16|5:made:?U|6:name:?T|7:outstanding:O|8:used:U|9:uses:U", RecordMaker.One, 33);
+    internal static readonly Desc<Records.KeptChange> R_KEPT_CHANGE = new("kept change", "1:at:?U|2:by:T|3:can_undo:O|4:device:?T|5:group:B32|6:handed_to:?T|7:name:T|8:roles:L@role change|9:taken_out:LT|10:to:B32|11:undo:T|12:undone:?B32", RecordMaker.One, 34);
+    internal static readonly Desc<Records.KnownPath> R_KNOWN_PATH = new("known path", "1:addr:T|2:checking:O|3:confirmed_s_ago:?U|4:misses:U|5:next_check_s:U|6:probes:U|7:wait_s:U", RecordMaker.One, 35);
+    internal static readonly Desc<Records.LastMessage> R_LAST_MESSAGE = new("last message", "1:from:?T|2:mine:O|3:text:T|4:time:?U", RecordMaker.One, 36);
+    internal static readonly Desc<Records.LostDevice> R_LOST_DEVICE = new("lost device", "1:key:B8|2:name:?T|3:set_aside:?U", RecordMaker.One, 37);
+    internal static readonly Desc<Records.Member> R_MEMBER = new("member", "1:contact:O|2:id:B8|3:introduce:O|4:left:O|5:name:T|6:own:?O|7:picture:?T|8:role:T|9:shown:?T|10:suggested:?T|11:taken_out:?O|12:you:O|13:reach:?T|14:reaches_you:?O|15:through:?T", RecordMaker.One, 38);
+    internal static readonly Desc<Records.Message> R_MESSAGE = new("message", "1:attachments:L@attachment|2:edited:O|3:from:?T|4:id:B16|5:mine:O|6:picture:?T|7:reactions:L@reaction|8:read_by:?U|9:reply_to:?B16|10:state:?T|11:text:T|12:time:?U", RecordMaker.One, 39);
+    internal static readonly Desc<Records.Met> R_MET = new("met", "1:by:?T|2:group:?T|3:how:T|4:via:?T", RecordMaker.One, 40);
+    internal static readonly Desc<Records.Nearby> R_NEARBY = new("nearby", "1:they_give_secret:O|2:you_give_secret:O", RecordMaker.One, 41);
+    internal static readonly Desc<Records.Network> R_NETWORK = new("network", "1:answered:?O|2:ask:O|3:known:O|4:mine:O|5:name:?T|6:router:?T|7:routers:O", RecordMaker.One, 42);
+    internal static readonly Desc<Records.NoLongerNeeded> R_NO_LONGER_NEEDED = new("no longer needed", "1:at_ms:U|2:id:B32|3:name:T|4:text:T", RecordMaker.One, 43);
+    internal static readonly Desc<Records.Offer> R_OFFER = new("offer", "1:from:T|2:group:B32|3:members:U|4:name:T|5:public:O|6:reach:@group reach|7:for_call:?O|8:last_call:?@call ended", RecordMaker.One, 44);
+    internal static readonly Desc<Records.OldVersions> R_OLD_VERSIONS = new("old versions", "1:at:?U|2:bytes:?U|3:keep:T|4:only_here:?@only here|5:unchecked:?O", RecordMaker.One, 45);
+    internal static readonly Desc<Records.OnlyHere> R_ONLY_HERE = new("only here", "1:bytes:U|2:files:U", RecordMaker.One, 46);
+    internal static readonly Desc<Records.PairAgain> R_PAIR_AGAIN = new("pair again", "1:key:B8|2:name:?T", RecordMaker.One, 47);
+    internal static readonly Desc<Records.Pairing> R_PAIRING = new("pairing", "1:admin:?T|2:code:?T|3:error:?T|4:state:T|5:power:?T", RecordMaker.One, 48);
+    internal static readonly Desc<Records.Peer> R_PEER = new("peer", "1:addr:T|2:device:?T", RecordMaker.One, 49);
+    internal static readonly Desc<Records.Place> R_PLACE = new("place", "1:kind:T|2:name:?T|3:who:?B8|4:group:?B32", RecordMaker.One, 50);
+    internal static readonly Desc<Records.Progress> R_PROGRESS = new("progress", "1:bytes_fetched:U|2:bytes_pending:U|3:bytes_wanted:U|4:files_pending:U|5:last_error:?T|6:rate:U", RecordMaker.One, 51);
+    internal static readonly Desc<Records.ReachSeen> R_REACH_SEEN = new("reach seen", "1:device:?B8|2:endpoints:L@endpoint|3:host:B8|4:session:O|5:this_device:O", RecordMaker.One, 52);
+    internal static readonly Desc<Records.Reaction> R_REACTION = new("reaction", "1:count:U|2:mine:O|3:text:T", RecordMaker.One, 53);
+    internal static readonly Desc<Records.Recovery> R_RECOVERY = new("recovery", "1:caution:?T|2:confirm_from_ms:?U|3:confirmed:U|4:confirmed_by_me:?O|5:endorsed:U|6:endorsed_by_me:?O|7:fingerprint:T|8:id:?B32|9:in_effect:O|10:keeps_keys:?O|11:objected:O|12:pending:?O", RecordMaker.One, 54);
+    internal static readonly Desc<Records.Redial> R_REDIAL = new("redial", "1:alone:O|2:helps:O|3:sparing:?@sparing", RecordMaker.One, 55);
+    internal static readonly Desc<Records.Rejoin> R_REJOIN = new("rejoin", "1:group:B32|2:members:U|3:name:T", RecordMaker.One, 56);
+    internal static readonly Desc<Records.RelayedFor> R_RELAYED_FOR = new("relayed for", "1:a:T|2:a_id:B8|3:b:T|4:b_id:B8", RecordMaker.One, 57);
+    internal static readonly Desc<Records.RoleChange> R_ROLE_CHANGE = new("role change", "1:from:T|2:name:T|3:to:T", RecordMaker.One, 58);
+    internal static readonly Desc<Records.Router> R_ROUTER = new("router", "1:error:?T|2:everywhere:O|3:external:?T|4:named:LT|5:network:@network|6:on:O|7:protocol:?T|8:seconds_left:?U|9:this_device:O", RecordMaker.One, 59);
+    internal static readonly Desc<Records.SetAside> R_SET_ASIDE = new("set aside", "1:entry:B8|2:space:B8|3:time_ms:?U", RecordMaker.One, 60);
+    internal static readonly Desc<Records.Space> R_SPACE = new("space", "1:entries:U|2:id:B8|3:kind:T|4:set_aside:U|5:valid:U", RecordMaker.One, 61);
+    internal static readonly Desc<Records.SpaceUsage> R_SPACE_USAGE = new("space usage", "1:full:O|2:history_bytes:U|3:history_days:?U|4:live_bytes:U|5:log_bytes:U|6:name:T|7:retention:T|8:space:B32", RecordMaker.One, 62);
+    internal static readonly Desc<Records.Sparing> R_SPARING = new("sparing", "1:next_s:U|2:wait_s:U", RecordMaker.One, 63);
+    internal static readonly Desc<Records.Step> R_STEP = new("step", "1:at:U|2:ok:?O|3:text:T", RecordMaker.One, 64);
+    internal static readonly Desc<Records.Succession> R_SUCCESSION = new("succession", "1:id:T|2:space:T", RecordMaker.One, 65);
+    internal static readonly Desc<Records.Unreadable> R_UNREADABLE = new("unreadable", "1:reason:T|2:retry_in_s:U|3:says:T|4:since:U|5:theirs:O|6:version:?T", RecordMaker.One, 66);
+    internal static readonly Desc<Records.Version> R_VERSION = new("version", "1:current:?O|2:device:T|3:here:?O|4:size:?U|5:time:?U|6:version:?U|7:by:?T", RecordMaker.One, 67);
+    internal static readonly Desc<Records.Voice> R_VOICE = new("voice", "1:contact:O|2:identity:B8|3:name:T|4:picture:?T|5:voice:B8|6:you:O|7:camera:O", RecordMaker.One, 68);
     internal static readonly Desc<Records.HelloReply> Q_HELLO_REPLY = new("hello reply", "2:api:U|3:version:T", ReplyMaker.One, 0);
-    internal static readonly RequestDesc<Records.HelloReply> Q_HELLO = new(1, "hello", Page.Whole, "", Q_HELLO_REPLY, false, false, "", ArgsMaker.One, 0);
+    internal static readonly RequestDesc<Records.HelloReply> Q_HELLO = new(1, "hello", Page.Whole, "", "", Q_HELLO_REPLY, false, false, "", ArgsMaker.One, 0);
     internal static readonly Desc<Records.StatusReply> Q_STATUS_REPLY = new("status reply", "2:bluetooth:@bluetooth|3:carrying_calls:U|4:conditions:@conditions|5:conflicts:U|6:copies:?@copies|7:devices:L@device|8:files_ready:O|9:home:T|10:hosts:?U|11:identity:?B8|12:identity_id:?B32|13:inspection:@inspection|14:left_behind:LT|15:listen:T|16:mount:?T|17:mount_unavailable:?T|18:mounted:?T|19:moved_from:?U|20:name:T|21:network:@network|22:not_saved:U|23:not_saved_undone:U|24:old:@old versions|25:pairing:?@pairing|26:peers:LT|27:pending_changes:O|28:progress:@progress|29:read_markers:O|30:removed:O|31:retention:T|32:router:@router|33:spaces:L@space|34:uptime_s:U|35:more:O|36:next:?U|37:redial:@redial|38:always_on:LT", ReplyMaker.One, 1);
-    internal static readonly RequestDesc<Records.StatusReply> Q_STATUS = new(2, "status", Page.After, "devices,left_behind,peers,spaces,always_on", Q_STATUS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 1);
-    internal static readonly RequestDesc<Done> Q_WATCH = new(3, "watch", Page.Whole, "", Desc.Done, true, false, "1:window:?O", ArgsMaker.One, 2);
-    internal static readonly RequestDesc<Done> Q_STOP = new(4, "stop", Page.Whole, "", Desc.Done, false, true, "", ArgsMaker.One, 3);
-    internal static readonly RequestDesc<Done> Q_RELOAD = new(5, "reload", Page.Whole, "", Desc.Done, false, true, "", ArgsMaker.One, 4);
+    internal static readonly RequestDesc<Records.StatusReply> Q_STATUS = new(2, "status", Page.After, "devices,left_behind,peers,spaces,always_on", "after,limit", Q_STATUS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 1);
+    internal static readonly RequestDesc<Done> Q_WATCH = new(3, "watch", Page.Whole, "", "", Desc.Done, true, false, "1:window:?O", ArgsMaker.One, 2);
+    internal static readonly RequestDesc<Done> Q_STOP = new(4, "stop", Page.Whole, "", "", Desc.Done, false, true, "", ArgsMaker.One, 3);
+    internal static readonly RequestDesc<Done> Q_RELOAD = new(5, "reload", Page.Whole, "", "", Desc.Done, false, true, "", ArgsMaker.One, 4);
     internal static readonly Desc<Records.ConditionsReply> Q_CONDITIONS_REPLY = new("conditions reply", "2:helps:O|3:metered:O|4:plugged_in:?O", ReplyMaker.One, 2);
-    internal static readonly RequestDesc<Records.ConditionsReply> Q_CONDITIONS = new(6, "conditions", Page.Whole, "", Q_CONDITIONS_REPLY, false, false, "1:plugged_in:?O|2:metered:?O", ArgsMaker.One, 5);
+    internal static readonly RequestDesc<Records.ConditionsReply> Q_CONDITIONS = new(6, "conditions", Page.Whole, "", "", Q_CONDITIONS_REPLY, false, false, "1:plugged_in:?O|2:metered:?O", ArgsMaker.One, 5);
     internal static readonly Desc<Records.NetworkChangedReply> Q_NETWORK_CHANGED_REPLY = new("network-changed reply", "2:checking:U", ReplyMaker.One, 3);
-    internal static readonly RequestDesc<Records.NetworkChangedReply> Q_NETWORK_CHANGED = new(7, "network-changed", Page.Whole, "", Q_NETWORK_CHANGED_REPLY, false, false, "1:why:?T", ArgsMaker.One, 6);
+    internal static readonly RequestDesc<Records.NetworkChangedReply> Q_NETWORK_CHANGED = new(7, "network-changed", Page.Whole, "", "", Q_NETWORK_CHANGED_REPLY, false, false, "1:why:?T", ArgsMaker.One, 6);
     internal static readonly Desc<Records.SetupBeginReply> Q_SETUP_BEGIN_REPLY = new("setup-begin reply", "2:ask:LU|3:words:LT", ReplyMaker.One, 4);
-    internal static readonly RequestDesc<Records.SetupBeginReply> Q_SETUP_BEGIN = new(8, "setup-begin", Page.Whole, "", Q_SETUP_BEGIN_REPLY, false, false, "", ArgsMaker.One, 7);
+    internal static readonly RequestDesc<Records.SetupBeginReply> Q_SETUP_BEGIN = new(8, "setup-begin", Page.Whole, "", "", Q_SETUP_BEGIN_REPLY, false, false, "", ArgsMaker.One, 7);
     internal static readonly Desc<Records.SetupFinishReply> Q_SETUP_FINISH_REPLY = new("setup-finish reply", "2:device:T|3:name:T", ReplyMaker.One, 5);
-    internal static readonly RequestDesc<Records.SetupFinishReply> Q_SETUP_FINISH = new(9, "setup-finish", Page.Whole, "", Q_SETUP_FINISH_REPLY, false, false, "1:name:?T|2:answers:?LT|3:device:?T", ArgsMaker.One, 8);
+    internal static readonly RequestDesc<Records.SetupFinishReply> Q_SETUP_FINISH = new(9, "setup-finish", Page.Whole, "", "", Q_SETUP_FINISH_REPLY, false, false, "1:name:?T|2:answers:?LT|3:device:?T", ArgsMaker.One, 8);
     internal static readonly Desc<Records.MeReply> Q_ME_REPLY = new("me reply", "2:name:T|3:set:O", ReplyMaker.One, 6);
-    internal static readonly RequestDesc<Records.MeReply> Q_ME = new(10, "me", Page.Whole, "", Q_ME_REPLY, false, false, "1:name:?T", ArgsMaker.One, 9);
+    internal static readonly RequestDesc<Records.MeReply> Q_ME = new(10, "me", Page.Whole, "", "", Q_ME_REPLY, false, false, "1:name:?T", ArgsMaker.One, 9);
     internal static readonly Desc<Records.DevicesReply> Q_DEVICES_REPLY = new("devices reply", "2:devices:L@device|3:more:O|4:next:?U", ReplyMaker.One, 7);
-    internal static readonly RequestDesc<Records.DevicesReply> Q_DEVICES = new(11, "devices", Page.After, "devices", Q_DEVICES_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 10);
+    internal static readonly RequestDesc<Records.DevicesReply> Q_DEVICES = new(11, "devices", Page.After, "devices", "after,limit", Q_DEVICES_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 10);
     internal static readonly Desc<Records.DeviceRenameReply> Q_DEVICE_RENAME_REPLY = new("device-rename reply", "2:key:B8|3:name:T", ReplyMaker.One, 8);
-    internal static readonly RequestDesc<Records.DeviceRenameReply> Q_DEVICE_RENAME = new(12, "device-rename", Page.Whole, "", Q_DEVICE_RENAME_REPLY, false, false, "1:device:?R|2:name:?T", ArgsMaker.One, 11);
+    internal static readonly RequestDesc<Records.DeviceRenameReply> Q_DEVICE_RENAME = new(12, "device-rename", Page.Whole, "", "", Q_DEVICE_RENAME_REPLY, false, false, "1:device:?R|2:name:?T", ArgsMaker.One, 11);
     internal static readonly Desc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE_REPLY = new("remove-device reply", "2:dropped:U|3:name:T", ReplyMaker.One, 9);
-    internal static readonly RequestDesc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE = new(13, "remove-device", Page.Whole, "", Q_REMOVE_DEVICE_REPLY, false, true, "1:who:?R|2:lost:?O|3:words:?T", ArgsMaker.One, 12);
+    internal static readonly RequestDesc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE = new(13, "remove-device", Page.Whole, "", "", Q_REMOVE_DEVICE_REPLY, false, true, "1:who:?R|2:lost:?O|3:words:?T", ArgsMaker.One, 12);
     internal static readonly Desc<Records.PairShowReply> Q_PAIR_SHOW_REPLY = new("pair-show reply", "2:addrs:LT|3:code:T", ReplyMaker.One, 10);
-    internal static readonly RequestDesc<Records.PairShowReply> Q_PAIR_SHOW = new(14, "pair-show", Page.Whole, "", Q_PAIR_SHOW_REPLY, false, false, "2:device:?T", ArgsMaker.One, 13);
+    internal static readonly RequestDesc<Records.PairShowReply> Q_PAIR_SHOW = new(14, "pair-show", Page.Whole, "", "", Q_PAIR_SHOW_REPLY, false, false, "2:device:?T", ArgsMaker.One, 13);
     internal static readonly Desc<Records.PairStatusReply> Q_PAIR_STATUS_REPLY = new("pair-status reply", "2:admin:?T|3:code:?T|4:error:?T|5:files:?O|6:state:T|7:power:?T", ReplyMaker.One, 11);
-    internal static readonly RequestDesc<Records.PairStatusReply> Q_PAIR_STATUS = new(15, "pair-status", Page.Whole, "", Q_PAIR_STATUS_REPLY, false, false, "", ArgsMaker.One, 14);
+    internal static readonly RequestDesc<Records.PairStatusReply> Q_PAIR_STATUS = new(15, "pair-status", Page.Whole, "", "", Q_PAIR_STATUS_REPLY, false, false, "", ArgsMaker.One, 14);
     internal static readonly Desc<Records.PairTypeReply> Q_PAIR_TYPE_REPLY = new("pair-type reply", "2:name:T", ReplyMaker.One, 12);
-    internal static readonly RequestDesc<Records.PairTypeReply> Q_PAIR_TYPE = new(16, "pair-type", Page.Whole, "", Q_PAIR_TYPE_REPLY, false, false, "1:code:?T|2:at:?T|3:admin:?O|4:words:?T|5:device:?T", ArgsMaker.One, 15);
+    internal static readonly RequestDesc<Records.PairTypeReply> Q_PAIR_TYPE = new(16, "pair-type", Page.Whole, "", "", Q_PAIR_TYPE_REPLY, false, false, "1:code:?T|2:at:?T|3:admin:?O|4:words:?T|5:device:?T", ArgsMaker.One, 15);
     internal static readonly Desc<Records.ContactsReply> Q_CONTACTS_REPLY = new("contacts reply", "2:contacts:L@contact|3:more:O|4:next:?U", ReplyMaker.One, 13);
-    internal static readonly RequestDesc<Records.ContactsReply> Q_CONTACTS = new(30, "contacts", Page.After, "contacts", Q_CONTACTS_REPLY, false, true, "1:all:?O|2:after:?U|3:limit:?U", ArgsMaker.One, 16);
+    internal static readonly RequestDesc<Records.ContactsReply> Q_CONTACTS = new(30, "contacts", Page.After, "contacts", "after,limit", Q_CONTACTS_REPLY, false, true, "1:all:?O|2:after:?U|3:limit:?U", ArgsMaker.One, 16);
     internal static readonly Desc<Records.ContactReply> Q_CONTACT_REPLY = new("contact reply", "2:category:?T|3:name:?T|4:own:?O|5:picture:?T|6:reach:?L@group shown|7:suggested:?T|8:named:?T", ReplyMaker.One, 14);
-    internal static readonly RequestDesc<Records.ContactReply> Q_CONTACT = new(31, "contact", Page.Whole, "", Q_CONTACT_REPLY, false, false, "1:who:?R|2:setting:?T|3:name:?T|4:picture:?T|5:category:?T|6:host:?T", ArgsMaker.One, 17);
+    internal static readonly RequestDesc<Records.ContactReply> Q_CONTACT = new(31, "contact", Page.Whole, "", "", Q_CONTACT_REPLY, false, false, "1:who:?R|2:setting:?T|3:name:?T|4:picture:?T|5:category:?T|6:host:?T", ArgsMaker.One, 17);
     internal static readonly Desc<Records.ContactStatusReply> Q_CONTACT_STATUS_REPLY = new("contact-status reply", "2:devices:L@contact's device|3:direct_sessions:O|4:identity:B8|5:in_use_for_s:?U|6:introductions:O|7:last_look:L@step|8:look_every_s:U|9:looked_for:T|10:looked_s_ago:?U|11:looking:O|12:looking_since:?U|13:looks_without_session:U|14:name:T|15:nearby:@nearby|16:nearby_tries:L@step|17:own:O|18:refused:O|19:router:@router|20:sessions:L@step|21:suggested:?T|22:their_reach:L@reach seen|23:trusted:O|24:your_reach:L@reach seen|25:more:O|26:next:?U", ReplyMaker.One, 15);
-    internal static readonly RequestDesc<Records.ContactStatusReply> Q_CONTACT_STATUS = new(32, "contact-status", Page.After, "devices,last_look,nearby_tries,sessions,their_reach,your_reach", Q_CONTACT_STATUS_REPLY, false, false, "1:who:?R|2:look:?O|3:at:?T|4:after:?U|5:limit:?U", ArgsMaker.One, 18);
+    internal static readonly RequestDesc<Records.ContactStatusReply> Q_CONTACT_STATUS = new(32, "contact-status", Page.After, "devices,last_look,nearby_tries,sessions,their_reach,your_reach", "after,limit", Q_CONTACT_STATUS_REPLY, false, false, "1:who:?R|2:look:?O|3:at:?T|4:after:?U|5:limit:?U", ArgsMaker.One, 18);
     internal static readonly Desc<Records.ConversationsReply> Q_CONVERSATIONS_REPLY = new("conversations reply", "2:conversations:L@conversation|3:more:O|4:next:?U", ReplyMaker.One, 16);
-    internal static readonly RequestDesc<Records.ConversationsReply> Q_CONVERSATIONS = new(33, "conversations", Page.After, "conversations", Q_CONVERSATIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 19);
+    internal static readonly RequestDesc<Records.ConversationsReply> Q_CONVERSATIONS = new(33, "conversations", Page.After, "conversations", "after,limit", Q_CONVERSATIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 19);
     internal static readonly Desc<Records.MessagesReply> Q_MESSAGES_REPLY = new("messages reply", "2:group:?B32|3:messages:L@message|4:name:?T|5:more:O|6:next:?B16", ReplyMaker.One, 17);
-    internal static readonly RequestDesc<Records.MessagesReply> Q_MESSAGES = new(34, "messages", Page.Before, "messages", Q_MESSAGES_REPLY, false, false, "1:who:?R|2:group:?R|3:before:?R|4:limit:?U", ArgsMaker.One, 20);
+    internal static readonly RequestDesc<Records.MessagesReply> Q_MESSAGES = new(34, "messages", Page.Before, "messages", "before,limit", Q_MESSAGES_REPLY, false, false, "1:who:?R|2:group:?R|3:before:?R|4:limit:?U", ArgsMaker.One, 20);
     internal static readonly Desc<Records.SayReply> Q_SAY_REPLY = new("say reply", "2:reachable:?O", ReplyMaker.One, 18);
-    internal static readonly RequestDesc<Records.SayReply> Q_SAY = new(35, "say", Page.Whole, "", Q_SAY_REPLY, false, false, "1:who:?R|2:text:?T|3:reply_to:?R|4:attach:?LT|5:group:?R", ArgsMaker.One, 21);
+    internal static readonly RequestDesc<Records.SayReply> Q_SAY = new(35, "say", Page.Whole, "", "", Q_SAY_REPLY, false, false, "1:who:?R|2:text:?T|3:reply_to:?R|4:attach:?LT|5:group:?R", ArgsMaker.One, 21);
     internal static readonly Desc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT_REPLY = new("save-attachment reply", "2:path:T|3:size:U", ReplyMaker.One, 19);
-    internal static readonly RequestDesc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT = new(36, "save-attachment", Page.Whole, "", Q_SAVE_ATTACHMENT_REPLY, false, false, "1:who:?R|2:id:?R|3:index:?U|4:to:?T|5:group:?R", ArgsMaker.One, 22);
-    internal static readonly RequestDesc<Done> Q_EDIT_MESSAGE = new(37, "edit-message", Page.Whole, "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:text:?T|4:group:?R", ArgsMaker.One, 23);
-    internal static readonly RequestDesc<Done> Q_DELETE_MESSAGE = new(38, "delete-message", Page.Whole, "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:group:?R", ArgsMaker.One, 24);
-    internal static readonly RequestDesc<Done> Q_REACT = new(39, "react", Page.Whole, "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:text:?T|4:group:?R", ArgsMaker.One, 25);
+    internal static readonly RequestDesc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT = new(36, "save-attachment", Page.Whole, "", "", Q_SAVE_ATTACHMENT_REPLY, false, false, "1:who:?R|2:id:?R|3:index:?U|4:to:?T|5:group:?R", ArgsMaker.One, 22);
+    internal static readonly RequestDesc<Done> Q_EDIT_MESSAGE = new(37, "edit-message", Page.Whole, "", "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:text:?T|4:group:?R", ArgsMaker.One, 23);
+    internal static readonly RequestDesc<Done> Q_DELETE_MESSAGE = new(38, "delete-message", Page.Whole, "", "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:group:?R", ArgsMaker.One, 24);
+    internal static readonly RequestDesc<Done> Q_REACT = new(39, "react", Page.Whole, "", "", Desc.Done, false, false, "1:who:?R|2:id:?R|3:text:?T|4:group:?R", ArgsMaker.One, 25);
     internal static readonly Desc<Records.MarkReadReply> Q_MARK_READ_REPLY = new("mark-read reply", "2:kept:O|3:marked:O|4:why:?T", ReplyMaker.One, 20);
-    internal static readonly RequestDesc<Records.MarkReadReply> Q_MARK_READ = new(40, "mark-read", Page.Whole, "", Q_MARK_READ_REPLY, false, false, "1:who:?R|2:group:?R", ArgsMaker.One, 26);
+    internal static readonly RequestDesc<Records.MarkReadReply> Q_MARK_READ = new(40, "mark-read", Page.Whole, "", "", Q_MARK_READ_REPLY, false, false, "1:who:?R|2:group:?R", ArgsMaker.One, 26);
     internal static readonly Desc<Records.ReadMarkersReply> Q_READ_MARKERS_REPLY = new("read-markers reply", "2:on:O", ReplyMaker.One, 21);
-    internal static readonly RequestDesc<Records.ReadMarkersReply> Q_READ_MARKERS = new(41, "read-markers", Page.Whole, "", Q_READ_MARKERS_REPLY, false, true, "1:on:?O", ArgsMaker.One, 27);
+    internal static readonly RequestDesc<Records.ReadMarkersReply> Q_READ_MARKERS = new(41, "read-markers", Page.Whole, "", "", Q_READ_MARKERS_REPLY, false, true, "1:on:?O", ArgsMaker.One, 27);
     internal static readonly Desc<Records.InviteReply> Q_INVITE_REPLY = new("invite reply", "2:code:T", ReplyMaker.One, 22);
-    internal static readonly RequestDesc<Records.InviteReply> Q_INVITE = new(42, "invite", Page.Whole, "", Q_INVITE_REPLY, false, false, "1:address:?T|2:name:?T|3:hosts_only:?O|4:no_introductions:?O", ArgsMaker.One, 28);
+    internal static readonly RequestDesc<Records.InviteReply> Q_INVITE = new(42, "invite", Page.Whole, "", "", Q_INVITE_REPLY, false, false, "1:address:?T|2:name:?T|3:hosts_only:?O|4:no_introductions:?O", ArgsMaker.One, 28);
     internal static readonly Desc<Records.AcceptReply> Q_ACCEPT_REPLY = new("accept reply", "2:name:T|3:recovery_of:?B32", ReplyMaker.One, 23);
-    internal static readonly RequestDesc<Records.AcceptReply> Q_ACCEPT = new(43, "accept", Page.Whole, "", Q_ACCEPT_REPLY, false, false, "1:code:?T|2:name:?T|3:via:?T|4:hosts_only:?O|5:no_introductions:?O|6:for:?R", ArgsMaker.One, 29);
+    internal static readonly RequestDesc<Records.AcceptReply> Q_ACCEPT = new(43, "accept", Page.Whole, "", "", Q_ACCEPT_REPLY, false, false, "1:code:?T|2:name:?T|3:via:?T|4:hosts_only:?O|5:no_introductions:?O|6:for:?R", ArgsMaker.One, 29);
     internal static readonly Desc<Records.InvitationsReply> Q_INVITATIONS_REPLY = new("invitations reply", "2:invitations:L@invitation|3:more:O|4:next:?U", ReplyMaker.One, 24);
-    internal static readonly RequestDesc<Records.InvitationsReply> Q_INVITATIONS = new(44, "invitations", Page.After, "invitations", Q_INVITATIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 30);
-    internal static readonly RequestDesc<Done> Q_CANCEL_INVITATION = new(45, "cancel-invitation", Page.Whole, "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 31);
+    internal static readonly RequestDesc<Records.InvitationsReply> Q_INVITATIONS = new(44, "invitations", Page.After, "invitations", "after,limit", Q_INVITATIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 30);
+    internal static readonly RequestDesc<Done> Q_CANCEL_INVITATION = new(45, "cancel-invitation", Page.Whole, "", "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 31);
     internal static readonly Desc<Records.IntroductionsReply> Q_INTRODUCTIONS_REPLY = new("introductions reply", "2:introductions:L@introduction|3:more:O|4:next:?U", ReplyMaker.One, 25);
-    internal static readonly RequestDesc<Records.IntroductionsReply> Q_INTRODUCTIONS = new(46, "introductions", Page.After, "introductions", Q_INTRODUCTIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 32);
-    internal static readonly RequestDesc<Done> Q_INTRODUCE = new(47, "introduce", Page.Whole, "", Desc.Done, false, false, "1:who:?R|2:to:?R|3:note:?T", ArgsMaker.One, 33);
+    internal static readonly RequestDesc<Records.IntroductionsReply> Q_INTRODUCTIONS = new(46, "introductions", Page.After, "introductions", "after,limit", Q_INTRODUCTIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 32);
+    internal static readonly RequestDesc<Done> Q_INTRODUCE = new(47, "introduce", Page.Whole, "", "", Desc.Done, false, false, "1:who:?R|2:to:?R|3:note:?T", ArgsMaker.One, 33);
     internal static readonly Desc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT_REPLY = new("introduction-accept reply", "2:name:?T|3:recovery_of:?B32", ReplyMaker.One, 26);
-    internal static readonly RequestDesc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT = new(48, "introduction-accept", Page.Whole, "", Q_INTRODUCTION_ACCEPT_REPLY, false, false, "1:id:?R", ArgsMaker.One, 34);
-    internal static readonly RequestDesc<Done> Q_INTRODUCTION_DECLINE = new(49, "introduction-decline", Page.Whole, "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 35);
+    internal static readonly RequestDesc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT = new(48, "introduction-accept", Page.Whole, "", "", Q_INTRODUCTION_ACCEPT_REPLY, false, false, "1:id:?R", ArgsMaker.One, 34);
+    internal static readonly RequestDesc<Done> Q_INTRODUCTION_DECLINE = new(49, "introduction-decline", Page.Whole, "", "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 35);
     internal static readonly Desc<Records.GroupsReply> Q_GROUPS_REPLY = new("groups reply", "2:groups:L@group|3:offers:L@offer|4:more:O|5:next:?U|6:rejoin:?L@rejoin", ReplyMaker.One, 27);
-    internal static readonly RequestDesc<Records.GroupsReply> Q_GROUPS = new(70, "groups", Page.After, "groups,offers,rejoin", Q_GROUPS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 36);
+    internal static readonly RequestDesc<Records.GroupsReply> Q_GROUPS = new(70, "groups", Page.After, "groups,offers,rejoin", "after,limit", Q_GROUPS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 36);
     internal static readonly Desc<Records.GroupCreateReply> Q_GROUP_CREATE_REPLY = new("group-create reply", "2:group:B32|3:name:T", ReplyMaker.One, 28);
-    internal static readonly RequestDesc<Records.GroupCreateReply> Q_GROUP_CREATE = new(71, "group-create", Page.Whole, "", Q_GROUP_CREATE_REPLY, false, false, "1:name:?T|2:people:?LR|3:for_call:?O|4:history:?O", ArgsMaker.One, 37);
+    internal static readonly RequestDesc<Records.GroupCreateReply> Q_GROUP_CREATE = new(71, "group-create", Page.Whole, "", "", Q_GROUP_CREATE_REPLY, false, false, "1:name:?T|2:people:?LR|3:for_call:?O|4:history:?O", ArgsMaker.One, 37);
     internal static readonly Desc<Records.GroupJoinReply> Q_GROUP_JOIN_REPLY = new("group-join reply", "2:group:?B32|3:name:?T|4:shared:?O|5:waiting:?O", ReplyMaker.One, 29);
-    internal static readonly RequestDesc<Records.GroupJoinReply> Q_GROUP_JOIN = new(72, "group-join", Page.Whole, "", Q_GROUP_JOIN_REPLY, false, false, "1:group:?R|2:reach:?O", ArgsMaker.One, 38);
-    internal static readonly RequestDesc<Done> Q_GROUP_DECLINE = new(73, "group-decline", Page.Whole, "", Desc.Done, false, false, "1:group:?R", ArgsMaker.One, 39);
+    internal static readonly RequestDesc<Records.GroupJoinReply> Q_GROUP_JOIN = new(72, "group-join", Page.Whole, "", "", Q_GROUP_JOIN_REPLY, false, false, "1:group:?R|2:reach:?O", ArgsMaker.One, 38);
+    internal static readonly RequestDesc<Done> Q_GROUP_DECLINE = new(73, "group-decline", Page.Whole, "", "", Desc.Done, false, false, "1:group:?R", ArgsMaker.One, 39);
     internal static readonly Desc<Records.GroupLeaveReply> Q_GROUP_LEAVE_REPLY = new("group-leave reply", "2:admins:LT", ReplyMaker.One, 30);
-    internal static readonly RequestDesc<Records.GroupLeaveReply> Q_GROUP_LEAVE = new(74, "group-leave", Page.Whole, "", Q_GROUP_LEAVE_REPLY, false, false, "1:group:?R|2:admins:?LR|3:anyway:?O", ArgsMaker.One, 40);
+    internal static readonly RequestDesc<Records.GroupLeaveReply> Q_GROUP_LEAVE = new(74, "group-leave", Page.Whole, "", "", Q_GROUP_LEAVE_REPLY, false, false, "1:group:?R|2:admins:?LR|3:anyway:?O", ArgsMaker.One, 40);
     internal static readonly Desc<Records.GroupReachReply> Q_GROUP_REACH_REPLY = new("group-reach reply", "2:shared:?O|3:waiting:?O|4:taken_out:?O", ReplyMaker.One, 31);
-    internal static readonly RequestDesc<Records.GroupReachReply> Q_GROUP_REACH = new(75, "group-reach", Page.Whole, "", Q_GROUP_REACH_REPLY, false, false, "1:group:?R|2:share:?O|3:host:?T", ArgsMaker.One, 41);
-    internal static readonly RequestDesc<Done> Q_GROUP_ADD = new(76, "group-add", Page.Whole, "", Desc.Done, false, false, "1:group:?R|2:people:?LR|3:shown:?T", ArgsMaker.One, 42);
+    internal static readonly RequestDesc<Records.GroupReachReply> Q_GROUP_REACH = new(75, "group-reach", Page.Whole, "", "", Q_GROUP_REACH_REPLY, false, false, "1:group:?R|2:share:?O|3:host:?T", ArgsMaker.One, 41);
+    internal static readonly RequestDesc<Done> Q_GROUP_ADD = new(76, "group-add", Page.Whole, "", "", Desc.Done, false, false, "1:group:?R|2:people:?LR|3:shown:?T", ArgsMaker.One, 42);
     internal static readonly Desc<Records.GroupRemoveReply> Q_GROUP_REMOVE_REPLY = new("group-remove reply", "2:group:B32|3:left_out:LB32|4:was:B32", ReplyMaker.One, 32);
-    internal static readonly RequestDesc<Records.GroupRemoveReply> Q_GROUP_REMOVE = new(77, "group-remove", Page.Whole, "", Q_GROUP_REMOVE_REPLY, false, false, "1:group:?R|2:who:?R", ArgsMaker.One, 43);
+    internal static readonly RequestDesc<Records.GroupRemoveReply> Q_GROUP_REMOVE = new(77, "group-remove", Page.Whole, "", "", Q_GROUP_REMOVE_REPLY, false, false, "1:group:?R|2:who:?R", ArgsMaker.One, 43);
     internal static readonly Desc<Records.GroupMembersReply> Q_GROUP_MEMBERS_REPLY = new("group-members reply", "2:group:B32|3:members:L@member|4:name:T|5:more:O|6:next:?U", ReplyMaker.One, 33);
-    internal static readonly RequestDesc<Records.GroupMembersReply> Q_GROUP_MEMBERS = new(78, "group-members", Page.After, "members", Q_GROUP_MEMBERS_REPLY, false, false, "1:group:?R|2:after:?U|3:limit:?U", ArgsMaker.One, 44);
-    internal static readonly RequestDesc<Done> Q_GROUP_SET = new(79, "group-set", Page.Whole, "", Desc.Done, false, false, "1:group:?R|2:name:?T|3:introductions:?O|4:for_call:?O", ArgsMaker.One, 45);
-    internal static readonly RequestDesc<Done> Q_GROUP_MEMBER = new(80, "group-member", Page.Whole, "", Desc.Done, false, false, "1:group:?R|2:who:?R|3:shown:?T|4:introduce:?O", ArgsMaker.One, 46);
+    internal static readonly RequestDesc<Records.GroupMembersReply> Q_GROUP_MEMBERS = new(78, "group-members", Page.After, "members", "after,limit", Q_GROUP_MEMBERS_REPLY, false, false, "1:group:?R|2:after:?U|3:limit:?U", ArgsMaker.One, 44);
+    internal static readonly RequestDesc<Done> Q_GROUP_SET = new(79, "group-set", Page.Whole, "", "", Desc.Done, false, false, "1:group:?R|2:name:?T|3:introductions:?O|4:for_call:?O", ArgsMaker.One, 45);
+    internal static readonly RequestDesc<Done> Q_GROUP_MEMBER = new(80, "group-member", Page.Whole, "", "", Desc.Done, false, false, "1:group:?R|2:who:?R|3:shown:?T|4:introduce:?O", ArgsMaker.One, 46);
     internal static readonly Desc<Records.GroupConnectReply> Q_GROUP_CONNECT_REPLY = new("group-connect reply", "2:asked:?O", ReplyMaker.One, 34);
-    internal static readonly RequestDesc<Records.GroupConnectReply> Q_GROUP_CONNECT = new(81, "group-connect", Page.Whole, "", Q_GROUP_CONNECT_REPLY, false, false, "1:group:?R|2:who:?R|3:note:?T", ArgsMaker.One, 47);
+    internal static readonly RequestDesc<Records.GroupConnectReply> Q_GROUP_CONNECT = new(81, "group-connect", Page.Whole, "", "", Q_GROUP_CONNECT_REPLY, false, false, "1:group:?R|2:who:?R|3:note:?T", ArgsMaker.One, 47);
     internal static readonly Desc<Records.GroupRoleReply> Q_GROUP_ROLE_REPLY = new("group-role reply", "2:group:B32|3:was:?B32", ReplyMaker.One, 35);
-    internal static readonly RequestDesc<Records.GroupRoleReply> Q_GROUP_ROLE = new(82, "group-role", Page.Whole, "", Q_GROUP_ROLE_REPLY, false, false, "1:group:?R|2:who:?R|3:role:?T", ArgsMaker.One, 48);
+    internal static readonly RequestDesc<Records.GroupRoleReply> Q_GROUP_ROLE = new(82, "group-role", Page.Whole, "", "", Q_GROUP_ROLE_REPLY, false, false, "1:group:?R|2:who:?R|3:role:?T", ArgsMaker.One, 48);
     internal static readonly Desc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN_REPLY = new("group-post-again reply", "2:posted:U", ReplyMaker.One, 36);
-    internal static readonly RequestDesc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN = new(83, "group-post-again", Page.Whole, "", Q_GROUP_POST_AGAIN_REPLY, false, true, "1:group:?R", ArgsMaker.One, 49);
-    internal static readonly RequestDesc<Done> Q_GROUP_MOVED_SEEN = new(84, "group-moved-seen", Page.Whole, "", Desc.Done, false, true, "1:group:?R", ArgsMaker.One, 50);
+    internal static readonly RequestDesc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN = new(83, "group-post-again", Page.Whole, "", "", Q_GROUP_POST_AGAIN_REPLY, false, true, "1:group:?R", ArgsMaker.One, 49);
+    internal static readonly RequestDesc<Done> Q_GROUP_MOVED_SEEN = new(84, "group-moved-seen", Page.Whole, "", "", Desc.Done, false, true, "1:group:?R", ArgsMaker.One, 50);
     internal static readonly Desc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE_REPLY = new("group-confirm-move reply", "2:kept:U", ReplyMaker.One, 37);
-    internal static readonly RequestDesc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE = new(85, "group-confirm-move", Page.Whole, "", Q_GROUP_CONFIRM_MOVE_REPLY, false, false, "1:group:?R|2:moves:?LB|3:to:?LB", ArgsMaker.One, 51);
+    internal static readonly RequestDesc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE = new(85, "group-confirm-move", Page.Whole, "", "", Q_GROUP_CONFIRM_MOVE_REPLY, false, false, "1:group:?R|2:moves:?LB|3:to:?LB", ArgsMaker.One, 51);
     internal static readonly Desc<Records.GroupLeavingReply> Q_GROUP_LEAVING_REPLY = new("group-leaving reply", "2:admins:LT|3:choose_admin:O|4:group:B32|5:name:T|6:relayed_for:L@relayed for", ReplyMaker.One, 38);
-    internal static readonly RequestDesc<Records.GroupLeavingReply> Q_GROUP_LEAVING = new(86, "group-leaving", Page.Whole, "", Q_GROUP_LEAVING_REPLY, false, false, "1:group:?R", ArgsMaker.One, 52);
+    internal static readonly RequestDesc<Records.GroupLeavingReply> Q_GROUP_LEAVING = new(86, "group-leaving", Page.Whole, "", "", Q_GROUP_LEAVING_REPLY, false, false, "1:group:?R", ArgsMaker.One, 52);
     internal static readonly Desc<Records.GroupRejoinReply> Q_GROUP_REJOIN_REPLY = new("group-rejoin reply", "2:group:B32|3:name:T", ReplyMaker.One, 39);
-    internal static readonly RequestDesc<Records.GroupRejoinReply> Q_GROUP_REJOIN = new(87, "group-rejoin", Page.Whole, "", Q_GROUP_REJOIN_REPLY, false, false, "1:group:?R", ArgsMaker.One, 53);
+    internal static readonly RequestDesc<Records.GroupRejoinReply> Q_GROUP_REJOIN = new(87, "group-rejoin", Page.Whole, "", "", Q_GROUP_REJOIN_REPLY, false, false, "1:group:?R", ArgsMaker.One, 53);
     internal static readonly Desc<Records.CallReply> Q_CALL_REPLY = new("call reply", "2:call:?@call|3:ended:?@call ended", ReplyMaker.One, 40);
-    internal static readonly RequestDesc<Records.CallReply> Q_CALL = new(100, "call", Page.Whole, "", Q_CALL_REPLY, false, false, "", ArgsMaker.One, 54);
-    internal static readonly RequestDesc<Done> Q_CALL_START = new(101, "call-start", Page.Whole, "", Desc.Done, false, false, "1:who:?R|2:group:?R|3:formats:?LB|4:format_names:?LT|5:ring:?LR", ArgsMaker.One, 55);
-    internal static readonly RequestDesc<Done> Q_CALL_ANSWER = new(102, "call-answer", Page.Whole, "", Desc.Done, false, false, "1:formats:?LB|2:format_names:?LT|3:reach:?O|4:join:?O", ArgsMaker.One, 56);
-    internal static readonly RequestDesc<Done> Q_CALL_END = new(103, "call-end", Page.Whole, "", Desc.Done, false, false, "", ArgsMaker.One, 57);
-    internal static readonly RequestDesc<Done> Q_CALL_MEDIA = new(104, "call-media", Page.Whole, "", Desc.Done, true, false, "", ArgsMaker.One, 58);
+    internal static readonly RequestDesc<Records.CallReply> Q_CALL = new(100, "call", Page.Whole, "", "", Q_CALL_REPLY, false, false, "", ArgsMaker.One, 54);
+    internal static readonly RequestDesc<Done> Q_CALL_START = new(101, "call-start", Page.Whole, "", "", Desc.Done, false, false, "1:who:?R|2:group:?R|3:formats:?LB|4:format_names:?LT|5:ring:?LR", ArgsMaker.One, 55);
+    internal static readonly RequestDesc<Done> Q_CALL_ANSWER = new(102, "call-answer", Page.Whole, "", "", Desc.Done, false, false, "1:formats:?LB|2:format_names:?LT|3:reach:?O|4:join:?O", ArgsMaker.One, 56);
+    internal static readonly RequestDesc<Done> Q_CALL_END = new(103, "call-end", Page.Whole, "", "", Desc.Done, false, false, "", ArgsMaker.One, 57);
+    internal static readonly RequestDesc<Done> Q_CALL_MEDIA = new(104, "call-media", Page.Whole, "", "", Desc.Done, true, false, "", ArgsMaker.One, 58);
     internal static readonly Desc<Records.ClipCopyReply> Q_CLIP_COPY_REPLY = new("clip-copy reply", "2:devices:U", ReplyMaker.One, 41);
-    internal static readonly RequestDesc<Records.ClipCopyReply> Q_CLIP_COPY = new(105, "clip-copy", Page.Whole, "", Q_CLIP_COPY_REPLY, false, false, "1:text:?T", ArgsMaker.One, 59);
+    internal static readonly RequestDesc<Records.ClipCopyReply> Q_CLIP_COPY = new(105, "clip-copy", Page.Whole, "", "", Q_CLIP_COPY_REPLY, false, false, "1:text:?T", ArgsMaker.One, 59);
     internal static readonly Desc<Records.ClipReply> Q_CLIP_REPLY = new("clip reply", "2:from:?T|3:here:?O|4:seconds:?U|5:text:?T", ReplyMaker.One, 42);
-    internal static readonly RequestDesc<Records.ClipReply> Q_CLIP = new(106, "clip", Page.Whole, "", Q_CLIP_REPLY, false, false, "", ArgsMaker.One, 60);
+    internal static readonly RequestDesc<Records.ClipReply> Q_CLIP = new(106, "clip", Page.Whole, "", "", Q_CLIP_REPLY, false, false, "", ArgsMaker.One, 60);
     internal static readonly Desc<Records.FilesReply> Q_FILES_REPLY = new("files reply", "2:files:L@file|3:path:T|4:place:@place|5:more:O|6:next:?U", ReplyMaker.One, 43);
-    internal static readonly RequestDesc<Records.FilesReply> Q_FILES = new(120, "files", Page.After, "files", Q_FILES_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U", ArgsMaker.One, 61);
+    internal static readonly RequestDesc<Records.FilesReply> Q_FILES = new(120, "files", Page.After, "files", "after,limit", Q_FILES_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U", ArgsMaker.One, 61);
     internal static readonly Desc<Records.MkdirReply> Q_MKDIR_REPLY = new("mkdir reply", "2:path:T", ReplyMaker.One, 44);
-    internal static readonly RequestDesc<Records.MkdirReply> Q_MKDIR = new(121, "mkdir", Page.Whole, "", Q_MKDIR_REPLY, false, false, "1:path:?T", ArgsMaker.One, 62);
+    internal static readonly RequestDesc<Records.MkdirReply> Q_MKDIR = new(121, "mkdir", Page.Whole, "", "", Q_MKDIR_REPLY, false, false, "1:path:?T", ArgsMaker.One, 62);
     internal static readonly Desc<Records.MoveReply> Q_MOVE_REPLY = new("move reply", "2:path:T", ReplyMaker.One, 45);
-    internal static readonly RequestDesc<Records.MoveReply> Q_MOVE = new(122, "move", Page.Whole, "", Q_MOVE_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 63);
+    internal static readonly RequestDesc<Records.MoveReply> Q_MOVE = new(122, "move", Page.Whole, "", "", Q_MOVE_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 63);
     internal static readonly Desc<Records.RemoveReply> Q_REMOVE_REPLY = new("remove reply", "2:path:T", ReplyMaker.One, 46);
-    internal static readonly RequestDesc<Records.RemoveReply> Q_REMOVE = new(123, "remove", Page.Whole, "", Q_REMOVE_REPLY, false, false, "1:path:?T", ArgsMaker.One, 64);
+    internal static readonly RequestDesc<Records.RemoveReply> Q_REMOVE = new(123, "remove", Page.Whole, "", "", Q_REMOVE_REPLY, false, false, "1:path:?T", ArgsMaker.One, 64);
     internal static readonly Desc<Records.CopyReply> Q_COPY_REPLY = new("copy reply", "2:path:T", ReplyMaker.One, 47);
-    internal static readonly RequestDesc<Records.CopyReply> Q_COPY = new(124, "copy", Page.Whole, "", Q_COPY_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 65);
+    internal static readonly RequestDesc<Records.CopyReply> Q_COPY = new(124, "copy", Page.Whole, "", "", Q_COPY_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 65);
     internal static readonly Desc<Records.PutReply> Q_PUT_REPLY = new("put reply", "2:path:T", ReplyMaker.One, 48);
-    internal static readonly RequestDesc<Records.PutReply> Q_PUT = new(125, "put", Page.Whole, "", Q_PUT_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 66);
+    internal static readonly RequestDesc<Records.PutReply> Q_PUT = new(125, "put", Page.Whole, "", "", Q_PUT_REPLY, false, false, "1:from:?T|2:to:?T", ArgsMaker.One, 66);
     internal static readonly Desc<Records.SaveReply> Q_SAVE_REPLY = new("save reply", "2:path:T|3:size:U", ReplyMaker.One, 49);
-    internal static readonly RequestDesc<Records.SaveReply> Q_SAVE = new(126, "save", Page.Whole, "", Q_SAVE_REPLY, false, false, "1:path:?T|2:to:?T|3:version:?U", ArgsMaker.One, 67);
+    internal static readonly RequestDesc<Records.SaveReply> Q_SAVE = new(126, "save", Page.Whole, "", "", Q_SAVE_REPLY, false, false, "1:path:?T|2:to:?T|3:version:?U", ArgsMaker.One, 67);
     internal static readonly Desc<Records.WriteReply> Q_WRITE_REPLY = new("write reply", "2:path:T", ReplyMaker.One, 50);
-    internal static readonly RequestDesc<Records.WriteReply> Q_WRITE = new(127, "write", Page.Whole, "", Q_WRITE_REPLY, false, false, "1:from:?T|2:path:?T", ArgsMaker.One, 68);
+    internal static readonly RequestDesc<Records.WriteReply> Q_WRITE = new(127, "write", Page.Whole, "", "", Q_WRITE_REPLY, false, false, "1:from:?T|2:path:?T", ArgsMaker.One, 68);
     internal static readonly Desc<Records.ShareReply> Q_SHARE_REPLY = new("share reply", "2:message:O|3:path:T", ReplyMaker.One, 51);
-    internal static readonly RequestDesc<Records.ShareReply> Q_SHARE = new(128, "share", Page.Whole, "", Q_SHARE_REPLY, false, false, "1:who:?R|2:paths:?LT|3:text:?T|4:group:?R", ArgsMaker.One, 69);
+    internal static readonly RequestDesc<Records.ShareReply> Q_SHARE = new(128, "share", Page.Whole, "", "", Q_SHARE_REPLY, false, false, "1:who:?R|2:paths:?LT|3:text:?T|4:group:?R", ArgsMaker.One, 69);
     internal static readonly Desc<Records.MountReply> Q_MOUNT_REPLY = new("mount reply", "2:path:T", ReplyMaker.One, 52);
-    internal static readonly RequestDesc<Records.MountReply> Q_MOUNT = new(129, "mount", Page.Whole, "", Q_MOUNT_REPLY, false, true, "1:path:?T", ArgsMaker.One, 70);
-    internal static readonly RequestDesc<Done> Q_UNMOUNT = new(130, "unmount", Page.Whole, "", Desc.Done, false, true, "", ArgsMaker.One, 71);
+    internal static readonly RequestDesc<Records.MountReply> Q_MOUNT = new(129, "mount", Page.Whole, "", "", Q_MOUNT_REPLY, false, true, "1:path:?T", ArgsMaker.One, 70);
+    internal static readonly RequestDesc<Done> Q_UNMOUNT = new(130, "unmount", Page.Whole, "", "", Desc.Done, false, true, "", ArgsMaker.One, 71);
     internal static readonly Desc<Records.FlushReply> Q_FLUSH_REPLY = new("flush reply", "2:entries:U", ReplyMaker.One, 53);
-    internal static readonly RequestDesc<Records.FlushReply> Q_FLUSH = new(131, "flush", Page.Whole, "", Q_FLUSH_REPLY, false, true, "", ArgsMaker.One, 72);
+    internal static readonly RequestDesc<Records.FlushReply> Q_FLUSH = new(131, "flush", Page.Whole, "", "", Q_FLUSH_REPLY, false, true, "", ArgsMaker.One, 72);
     internal static readonly Desc<Records.ConflictsReply> Q_CONFLICTS_REPLY = new("conflicts reply", "2:conflicts:L@conflict|3:more:O|4:next:?U", ReplyMaker.One, 54);
-    internal static readonly RequestDesc<Records.ConflictsReply> Q_CONFLICTS = new(132, "conflicts", Page.After, "conflicts", Q_CONFLICTS_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 73);
+    internal static readonly RequestDesc<Records.ConflictsReply> Q_CONFLICTS = new(132, "conflicts", Page.After, "conflicts", "after,limit", Q_CONFLICTS_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 73);
     internal static readonly Desc<Records.HistoryReply> Q_HISTORY_REPLY = new("history reply", "2:path:T|3:versions:L@version|4:more:O|5:next:?U", ReplyMaker.One, 55);
-    internal static readonly RequestDesc<Records.HistoryReply> Q_HISTORY = new(133, "history", Page.After, "versions", Q_HISTORY_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U", ArgsMaker.One, 74);
+    internal static readonly RequestDesc<Records.HistoryReply> Q_HISTORY = new(133, "history", Page.After, "versions", "after,limit", Q_HISTORY_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U", ArgsMaker.One, 74);
     internal static readonly Desc<Records.RestoreReply> Q_RESTORE_REPLY = new("restore reply", "2:path:T|3:version:U", ReplyMaker.One, 56);
-    internal static readonly RequestDesc<Records.RestoreReply> Q_RESTORE = new(134, "restore", Page.Whole, "", Q_RESTORE_REPLY, false, false, "1:path:?T|2:version:?U", ArgsMaker.One, 75);
+    internal static readonly RequestDesc<Records.RestoreReply> Q_RESTORE = new(134, "restore", Page.Whole, "", "", Q_RESTORE_REPLY, false, false, "1:path:?T|2:version:?U", ArgsMaker.One, 75);
     internal static readonly Desc<Records.PinReply> Q_PIN_REPLY = new("pin reply", "2:on_demand:O|3:path:T", ReplyMaker.One, 57);
-    internal static readonly RequestDesc<Records.PinReply> Q_PIN = new(135, "pin", Page.Whole, "", Q_PIN_REPLY, false, true, "1:path:?T", ArgsMaker.One, 76);
+    internal static readonly RequestDesc<Records.PinReply> Q_PIN = new(135, "pin", Page.Whole, "", "", Q_PIN_REPLY, false, true, "1:path:?T", ArgsMaker.One, 76);
     internal static readonly Desc<Records.UnpinReply> Q_UNPIN_REPLY = new("unpin reply", "2:on_demand:O|3:path:T", ReplyMaker.One, 58);
-    internal static readonly RequestDesc<Records.UnpinReply> Q_UNPIN = new(136, "unpin", Page.Whole, "", Q_UNPIN_REPLY, false, true, "1:path:?T", ArgsMaker.One, 77);
+    internal static readonly RequestDesc<Records.UnpinReply> Q_UNPIN = new(136, "unpin", Page.Whole, "", "", Q_UNPIN_REPLY, false, true, "1:path:?T", ArgsMaker.One, 77);
     internal static readonly Desc<Records.RetentionReply> Q_RETENTION_REPLY = new("retention reply", "2:retention:T", ReplyMaker.One, 59);
-    internal static readonly RequestDesc<Records.RetentionReply> Q_RETENTION = new(137, "retention", Page.Whole, "", Q_RETENTION_REPLY, false, true, "1:mode:?T", ArgsMaker.One, 78);
+    internal static readonly RequestDesc<Records.RetentionReply> Q_RETENTION = new(137, "retention", Page.Whole, "", "", Q_RETENTION_REPLY, false, true, "1:mode:?T", ArgsMaker.One, 78);
     internal static readonly Desc<Records.KeepOldReply> Q_KEEP_OLD_REPLY = new("keep-old reply", "2:keep:T", ReplyMaker.One, 60);
-    internal static readonly RequestDesc<Records.KeepOldReply> Q_KEEP_OLD = new(138, "keep-old", Page.Whole, "", Q_KEEP_OLD_REPLY, false, true, "1:keep:?T|2:space:?R", ArgsMaker.One, 79);
+    internal static readonly RequestDesc<Records.KeepOldReply> Q_KEEP_OLD = new(138, "keep-old", Page.Whole, "", "", Q_KEEP_OLD_REPLY, false, true, "1:keep:?T|2:space:?R", ArgsMaker.One, 79);
     internal static readonly Desc<Records.FreeSpaceReply> Q_FREE_SPACE_REPLY = new("free-space reply", "2:bytes:U|3:deleted:?O|4:left:?U|5:objects:U|6:only_here:?@only here|7:unchecked:?O|8:unsure:?LT", ReplyMaker.One, 61);
-    internal static readonly RequestDesc<Records.FreeSpaceReply> Q_FREE_SPACE = new(139, "free-space", Page.Whole, "", Q_FREE_SPACE_REPLY, false, true, "1:dry_run:?O|2:unnamed:?O|3:delete:?O", ArgsMaker.One, 80);
+    internal static readonly RequestDesc<Records.FreeSpaceReply> Q_FREE_SPACE = new(139, "free-space", Page.Whole, "", "", Q_FREE_SPACE_REPLY, false, true, "1:dry_run:?O|2:unnamed:?O|3:delete:?O", ArgsMaker.One, 80);
     internal static readonly Desc<Records.SpaceUsageReply> Q_SPACE_USAGE_REPLY = new("space-usage reply", "2:spaces:L@space usage|3:more:O|4:next:?U", ReplyMaker.One, 62);
-    internal static readonly RequestDesc<Records.SpaceUsageReply> Q_SPACE_USAGE = new(140, "space-usage", Page.After, "spaces", Q_SPACE_USAGE_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 81);
+    internal static readonly RequestDesc<Records.SpaceUsageReply> Q_SPACE_USAGE = new(140, "space-usage", Page.After, "spaces", "after,limit", Q_SPACE_USAGE_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 81);
     internal static readonly Desc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY_REPLY = new("history-empty reply", "2:bytes:U|3:left:U|4:objects:U", ReplyMaker.One, 63);
-    internal static readonly RequestDesc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY = new(141, "history-empty", Page.Whole, "", Q_HISTORY_EMPTY_REPLY, false, true, "1:space:?R", ArgsMaker.One, 82);
+    internal static readonly RequestDesc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY = new(141, "history-empty", Page.Whole, "", "", Q_HISTORY_EMPTY_REPLY, false, true, "1:space:?R", ArgsMaker.One, 82);
     internal static readonly Desc<Records.GuardiansReply> Q_GUARDIANS_REPLY = new("guardians reply", "2:asked:LT|3:changes:L@guardian change|4:copy_full:LT|5:data:O|6:delay:U|7:delay_text:T|8:frozen:O|9:guardians:U|10:names:LT|11:ready:LT|12:recoveries:L@recovery|13:threshold:U", ReplyMaker.One, 64);
-    internal static readonly RequestDesc<Records.GuardiansReply> Q_GUARDIANS = new(150, "guardians", Page.Whole, "", Q_GUARDIANS_REPLY, false, true, "", ArgsMaker.One, 83);
+    internal static readonly RequestDesc<Records.GuardiansReply> Q_GUARDIANS = new(150, "guardians", Page.Whole, "", "", Q_GUARDIANS_REPLY, false, true, "", ArgsMaker.One, 83);
     internal static readonly Desc<Records.GuardiansSetReply> Q_GUARDIANS_SET_REPLY = new("guardians-set reply", "2:delay:U|3:delay_text:T|4:names:LT|5:pending:O|6:threshold:U", ReplyMaker.One, 65);
-    internal static readonly RequestDesc<Records.GuardiansSetReply> Q_GUARDIANS_SET = new(151, "guardians-set", Page.Whole, "", Q_GUARDIANS_SET_REPLY, false, true, "1:who:?LR|2:threshold:?U|3:delay:?U|4:words:?T", ArgsMaker.One, 84);
-    internal static readonly RequestDesc<Done> Q_GUARDIANS_OBJECT = new(152, "guardians-object", Page.Whole, "", Desc.Done, false, true, "1:fingerprint:?T", ArgsMaker.One, 85);
+    internal static readonly RequestDesc<Records.GuardiansSetReply> Q_GUARDIANS_SET = new(151, "guardians-set", Page.Whole, "", "", Q_GUARDIANS_SET_REPLY, false, true, "1:who:?LR|2:threshold:?U|3:delay:?U|4:words:?T", ArgsMaker.One, 84);
+    internal static readonly RequestDesc<Done> Q_GUARDIANS_OBJECT = new(152, "guardians-object", Page.Whole, "", "", Desc.Done, false, true, "1:fingerprint:?T", ArgsMaker.One, 85);
     internal static readonly Desc<Records.GuardiansAskReply> Q_GUARDIANS_ASK_REPLY = new("guardians-ask reply", "2:name:T", ReplyMaker.One, 66);
-    internal static readonly RequestDesc<Records.GuardiansAskReply> Q_GUARDIANS_ASK = new(153, "guardians-ask", Page.Whole, "", Q_GUARDIANS_ASK_REPLY, false, true, "1:who:?R", ArgsMaker.One, 86);
+    internal static readonly RequestDesc<Records.GuardiansAskReply> Q_GUARDIANS_ASK = new(153, "guardians-ask", Page.Whole, "", "", Q_GUARDIANS_ASK_REPLY, false, true, "1:who:?R", ArgsMaker.One, 86);
     internal static readonly Desc<Records.GuardingReply> Q_GUARDING_REPLY = new("guarding reply", "2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed", ReplyMaker.One, 67);
-    internal static readonly RequestDesc<Records.GuardingReply> Q_GUARDING = new(154, "guarding", Page.Whole, "", Q_GUARDING_REPLY, false, true, "", ArgsMaker.One, 87);
+    internal static readonly RequestDesc<Records.GuardingReply> Q_GUARDING = new(154, "guarding", Page.Whole, "", "", Q_GUARDING_REPLY, false, true, "", ArgsMaker.One, 87);
     internal static readonly Desc<Records.GuardingInviteReply> Q_GUARDING_INVITE_REPLY = new("guarding-invite reply", "2:code:T|3:name:T", ReplyMaker.One, 68);
-    internal static readonly RequestDesc<Records.GuardingInviteReply> Q_GUARDING_INVITE = new(155, "guarding-invite", Page.Whole, "", Q_GUARDING_INVITE_REPLY, false, true, "1:who:?R|2:at:?T", ArgsMaker.One, 88);
+    internal static readonly RequestDesc<Records.GuardingInviteReply> Q_GUARDING_INVITE = new(155, "guarding-invite", Page.Whole, "", "", Q_GUARDING_INVITE_REPLY, false, true, "1:who:?R|2:at:?T", ArgsMaker.One, 88);
     internal static readonly Desc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT_REPLY = new("guarding-accept reply", "2:already:O|3:name:T|4:persona:B32", ReplyMaker.One, 69);
-    internal static readonly RequestDesc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT = new(156, "guarding-accept", Page.Whole, "", Q_GUARDING_ACCEPT_REPLY, false, true, "1:who:?R", ArgsMaker.One, 89);
+    internal static readonly RequestDesc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT = new(156, "guarding-accept", Page.Whole, "", "", Q_GUARDING_ACCEPT_REPLY, false, true, "1:who:?R", ArgsMaker.One, 89);
     internal static readonly Desc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE_REPLY = new("guarding-confirm-change reply", "2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed", ReplyMaker.One, 70);
-    internal static readonly RequestDesc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE = new(157, "guarding-confirm-change", Page.Whole, "", Q_GUARDING_CONFIRM_CHANGE_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 90);
+    internal static readonly RequestDesc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE = new(157, "guarding-confirm-change", Page.Whole, "", "", Q_GUARDING_CONFIRM_CHANGE_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 90);
     internal static readonly Desc<Records.GuardingNeverReply> Q_GUARDING_NEVER_REPLY = new("guarding-never reply", "2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed", ReplyMaker.One, 71);
-    internal static readonly RequestDesc<Records.GuardingNeverReply> Q_GUARDING_NEVER = new(158, "guarding-never", Page.Whole, "", Q_GUARDING_NEVER_REPLY, false, true, "1:who:?R|2:fingerprint:?T", ArgsMaker.One, 91);
+    internal static readonly RequestDesc<Records.GuardingNeverReply> Q_GUARDING_NEVER = new(158, "guarding-never", Page.Whole, "", "", Q_GUARDING_NEVER_REPLY, false, true, "1:who:?R|2:fingerprint:?T", ArgsMaker.One, 91);
     internal static readonly Desc<Records.GuardingCautionReply> Q_GUARDING_CAUTION_REPLY = new("guarding-caution reply", "2:caution:T|3:name:T", ReplyMaker.One, 72);
-    internal static readonly RequestDesc<Records.GuardingCautionReply> Q_GUARDING_CAUTION = new(159, "guarding-caution", Page.Whole, "", Q_GUARDING_CAUTION_REPLY, false, true, "1:who:?R", ArgsMaker.One, 92);
+    internal static readonly RequestDesc<Records.GuardingCautionReply> Q_GUARDING_CAUTION = new(159, "guarding-caution", Page.Whole, "", "", Q_GUARDING_CAUTION_REPLY, false, true, "1:who:?R", ArgsMaker.One, 92);
     internal static readonly Desc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE_REPLY = new("guarding-endorse reply", "2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed", ReplyMaker.One, 73);
-    internal static readonly RequestDesc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE = new(160, "guarding-endorse", Page.Whole, "", Q_GUARDING_ENDORSE_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 93);
+    internal static readonly RequestDesc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE = new(160, "guarding-endorse", Page.Whole, "", "", Q_GUARDING_ENDORSE_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 93);
     internal static readonly Desc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM_REPLY = new("guarding-confirm reply", "2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed", ReplyMaker.One, 74);
-    internal static readonly RequestDesc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM = new(161, "guarding-confirm", Page.Whole, "", Q_GUARDING_CONFIRM_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 94);
+    internal static readonly RequestDesc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM = new(161, "guarding-confirm", Page.Whole, "", "", Q_GUARDING_CONFIRM_REPLY, false, true, "1:who:?R|2:fingerprint:?T|3:understood:?O", ArgsMaker.One, 94);
     internal static readonly Desc<Records.RecoverReply> Q_RECOVER_REPLY = new("recover reply", "2:asked:?O|3:confirmed:?U|4:endorsed:?U|5:fingerprint:?T|6:guardians:?U|7:held:?U|8:helper:?O|9:identity:?B32|10:in_effect:?O|11:lost_at:?U|12:lost_devices:?L@lost device|13:pair_again:?L@pair again|14:proposed:?U|16:threshold:?U|17:under_way:O|18:finished:?O|19:words:?T|20:kept_changes:?L@kept change|21:not_heard:?LT", ReplyMaker.One, 75);
-    internal static readonly RequestDesc<Records.RecoverReply> Q_RECOVER = new(162, "recover", Page.Whole, "", Q_RECOVER_REPLY, false, true, "", ArgsMaker.One, 95);
+    internal static readonly RequestDesc<Records.RecoverReply> Q_RECOVER = new(162, "recover", Page.Whole, "", "", Q_RECOVER_REPLY, false, true, "", ArgsMaker.One, 95);
     internal static readonly Desc<Records.RecoverStartReply> Q_RECOVER_START_REPLY = new("recover-start reply", "2:fingerprint:T|3:identity:?B32", ReplyMaker.One, 76);
-    internal static readonly RequestDesc<Records.RecoverStartReply> Q_RECOVER_START = new(163, "recover-start", Page.Whole, "", Q_RECOVER_START_REPLY, false, true, "1:code:?T|2:identity:?R", ArgsMaker.One, 96);
+    internal static readonly RequestDesc<Records.RecoverStartReply> Q_RECOVER_START = new(163, "recover-start", Page.Whole, "", "", Q_RECOVER_START_REPLY, false, true, "1:code:?T|2:identity:?R", ArgsMaker.One, 96);
     internal static readonly Desc<Records.RecoverInviteReply> Q_RECOVER_INVITE_REPLY = new("recover-invite reply", "2:code:T|3:fingerprint:T", ReplyMaker.One, 77);
-    internal static readonly RequestDesc<Records.RecoverInviteReply> Q_RECOVER_INVITE = new(164, "recover-invite", Page.Whole, "", Q_RECOVER_INVITE_REPLY, false, true, "1:at:?T", ArgsMaker.One, 97);
+    internal static readonly RequestDesc<Records.RecoverInviteReply> Q_RECOVER_INVITE = new(164, "recover-invite", Page.Whole, "", "", Q_RECOVER_INVITE_REPLY, false, true, "1:at:?T", ArgsMaker.One, 97);
     internal static readonly Desc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT_REPLY = new("recover-lost-at reply", "2:lost_devices:L@lost device", ReplyMaker.One, 78);
-    internal static readonly RequestDesc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT = new(166, "recover-lost-at", Page.Whole, "", Q_RECOVER_LOST_AT_REPLY, false, true, "1:lost_at:?U", ArgsMaker.One, 98);
+    internal static readonly RequestDesc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT = new(166, "recover-lost-at", Page.Whole, "", "", Q_RECOVER_LOST_AT_REPLY, false, true, "1:lost_at:?U", ArgsMaker.One, 98);
     internal static readonly Desc<Records.RecoverCancelReply> Q_RECOVER_CANCEL_REPLY = new("recover-cancel reply", "2:fingerprint:?T", ReplyMaker.One, 79);
-    internal static readonly RequestDesc<Records.RecoverCancelReply> Q_RECOVER_CANCEL = new(167, "recover-cancel", Page.Whole, "", Q_RECOVER_CANCEL_REPLY, false, true, "", ArgsMaker.One, 99);
+    internal static readonly RequestDesc<Records.RecoverCancelReply> Q_RECOVER_CANCEL = new(167, "recover-cancel", Page.Whole, "", "", Q_RECOVER_CANCEL_REPLY, false, true, "", ArgsMaker.One, 99);
     internal static readonly Desc<Records.RecoverFinishReply> Q_RECOVER_FINISH_REPLY = new("recover-finish reply", "2:account:O|3:lost_devices:L@lost device|4:pair_again:L@pair again|5:words:T|6:not_heard:?LT", ReplyMaker.One, 80);
-    internal static readonly RequestDesc<Records.RecoverFinishReply> Q_RECOVER_FINISH = new(168, "recover-finish", Page.Whole, "", Q_RECOVER_FINISH_REPLY, false, true, "1:without_account:?O|2:lost_at:?U", ArgsMaker.One, 100);
+    internal static readonly RequestDesc<Records.RecoverFinishReply> Q_RECOVER_FINISH = new(168, "recover-finish", Page.Whole, "", "", Q_RECOVER_FINISH_REPLY, false, true, "1:without_account:?O|2:lost_at:?U", ArgsMaker.One, 100);
     internal static readonly Desc<Records.KeepWorkReply> Q_KEEP_WORK_REPLY = new("keep-work reply", "2:kept:U|3:set_aside:L@set aside", ReplyMaker.One, 81);
-    internal static readonly RequestDesc<Records.KeepWorkReply> Q_KEEP_WORK = new(169, "keep-work", Page.Whole, "", Q_KEEP_WORK_REPLY, false, true, "1:name:?T|2:up_to:?T", ArgsMaker.One, 101);
-    internal static readonly RequestDesc<Done> Q_RECOVERY_CHECK = new(170, "recovery-check", Page.Whole, "", Desc.Done, false, true, "1:words:?T", ArgsMaker.One, 102);
+    internal static readonly RequestDesc<Records.KeepWorkReply> Q_KEEP_WORK = new(169, "keep-work", Page.Whole, "", "", Q_KEEP_WORK_REPLY, false, true, "1:name:?T|2:up_to:?T", ArgsMaker.One, 101);
+    internal static readonly RequestDesc<Done> Q_RECOVERY_CHECK = new(170, "recovery-check", Page.Whole, "", "", Desc.Done, false, true, "1:words:?T", ArgsMaker.One, 102);
     internal static readonly Desc<Records.RecoverySheetReply> Q_RECOVERY_SHEET_REPLY = new("recovery-sheet reply", "2:hosts:L@host", ReplyMaker.One, 82);
-    internal static readonly RequestDesc<Records.RecoverySheetReply> Q_RECOVERY_SHEET = new(171, "recovery-sheet", Page.Whole, "", Q_RECOVERY_SHEET_REPLY, false, true, "", ArgsMaker.One, 103);
+    internal static readonly RequestDesc<Records.RecoverySheetReply> Q_RECOVERY_SHEET = new(171, "recovery-sheet", Page.Whole, "", "", Q_RECOVERY_SHEET_REPLY, false, true, "", ArgsMaker.One, 103);
     internal static readonly Desc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST_REPLY = new("restore-from-host reply", "2:at:T", ReplyMaker.One, 83);
-    internal static readonly RequestDesc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST = new(172, "restore-from-host", Page.Whole, "", Q_RESTORE_FROM_HOST_REPLY, false, true, "1:words:?T|2:at:?T|4:key:?B", ArgsMaker.One, 104);
+    internal static readonly RequestDesc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST = new(172, "restore-from-host", Page.Whole, "", "", Q_RESTORE_FROM_HOST_REPLY, false, true, "1:words:?T|2:at:?T|4:key:?B", ArgsMaker.One, 104);
     internal static readonly Desc<Records.RecoverUndoReply> Q_RECOVER_UNDO_REPLY = new("recover-undo reply", "2:group:B32|3:kept_changes:L@kept change", ReplyMaker.One, 84);
-    internal static readonly RequestDesc<Records.RecoverUndoReply> Q_RECOVER_UNDO = new(173, "recover-undo", Page.Whole, "", Q_RECOVER_UNDO_REPLY, false, true, "1:to:?B", ArgsMaker.One, 105);
+    internal static readonly RequestDesc<Records.RecoverUndoReply> Q_RECOVER_UNDO = new(173, "recover-undo", Page.Whole, "", "", Q_RECOVER_UNDO_REPLY, false, true, "1:to:?B", ArgsMaker.One, 105);
     internal static readonly Desc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN_REPLY = new("recover-kept-seen reply", "2:kept_changes:L@kept change", ReplyMaker.One, 85);
-    internal static readonly RequestDesc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN = new(174, "recover-kept-seen", Page.Whole, "", Q_RECOVER_KEPT_SEEN_REPLY, false, true, "1:to:?LB", ArgsMaker.One, 106);
+    internal static readonly RequestDesc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN = new(174, "recover-kept-seen", Page.Whole, "", "", Q_RECOVER_KEPT_SEEN_REPLY, false, true, "1:to:?LB", ArgsMaker.One, 106);
     internal static readonly Desc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING_REPLY = new("recover-stop-waiting reply", "2:not_heard:LT|3:stopped:LT", ReplyMaker.One, 86);
-    internal static readonly RequestDesc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING = new(175, "recover-stop-waiting", Page.Whole, "", Q_RECOVER_STOP_WAITING_REPLY, false, true, "1:all:?O|2:who:?R", ArgsMaker.One, 107);
+    internal static readonly RequestDesc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING = new(175, "recover-stop-waiting", Page.Whole, "", "", Q_RECOVER_STOP_WAITING_REPLY, false, true, "1:all:?O|2:who:?R", ArgsMaker.One, 107);
     internal static readonly Desc<Records.RouterReply> Q_ROUTER_REPLY = new("router reply", "2:error:?T|3:everywhere:O|4:external:?T|5:named:LT|6:network:@network|7:on:O|8:protocol:?T|9:seconds_left:?U|10:this_device:O", ReplyMaker.One, 87);
-    internal static readonly RequestDesc<Records.RouterReply> Q_ROUTER = new(180, "router", Page.Whole, "", Q_ROUTER_REPLY, false, true, "1:on:?O|2:this_device:?O", ArgsMaker.One, 108);
+    internal static readonly RequestDesc<Records.RouterReply> Q_ROUTER = new(180, "router", Page.Whole, "", "", Q_ROUTER_REPLY, false, true, "1:on:?O|2:this_device:?O", ArgsMaker.One, 108);
     internal static readonly Desc<Records.BluetoothReply> Q_BLUETOOTH_REPLY = new("bluetooth reply", "2:available:?O|3:channels_in:U|4:error:?T|5:mode:T|6:on:O|7:psm:?U|8:radio:?T|9:recognized:U|10:seen:U|11:why_not:?T|12:windows:U|13:too_old:?O", ReplyMaker.One, 88);
-    internal static readonly RequestDesc<Records.BluetoothReply> Q_BLUETOOTH = new(181, "bluetooth", Page.Whole, "", Q_BLUETOOTH_REPLY, false, true, "1:mode:?T", ArgsMaker.One, 109);
+    internal static readonly RequestDesc<Records.BluetoothReply> Q_BLUETOOTH = new(181, "bluetooth", Page.Whole, "", "", Q_BLUETOOTH_REPLY, false, true, "1:mode:?T", ArgsMaker.One, 109);
     internal static readonly Desc<Records.NetworkReply> Q_NETWORK_REPLY = new("network reply", "2:answered:?O|3:ask:O|4:known:O|5:mine:O|6:name:?T|7:router:?T|8:routers:O", ReplyMaker.One, 89);
-    internal static readonly RequestDesc<Records.NetworkReply> Q_NETWORK = new(182, "network", Page.Whole, "", Q_NETWORK_REPLY, false, true, "1:mine:?O|2:name:?T", ArgsMaker.One, 110);
+    internal static readonly RequestDesc<Records.NetworkReply> Q_NETWORK = new(182, "network", Page.Whole, "", "", Q_NETWORK_REPLY, false, true, "1:mine:?O|2:name:?T", ArgsMaker.One, 110);
     internal static readonly Desc<Records.HostReply> Q_HOST_REPLY = new("host reply", "2:hosts:L@host|3:warnings:LT", ReplyMaker.One, 90);
-    internal static readonly RequestDesc<Records.HostReply> Q_HOST = new(183, "host", Page.Whole, "", Q_HOST_REPLY, false, true, "1:addresses:?LT", ArgsMaker.One, 111);
+    internal static readonly RequestDesc<Records.HostReply> Q_HOST = new(183, "host", Page.Whole, "", "", Q_HOST_REPLY, false, true, "1:addresses:?LT", ArgsMaker.One, 111);
     internal static readonly Desc<Records.HostOffReply> Q_HOST_OFF_REPLY = new("host-off reply", "2:hosts:L@host", ReplyMaker.One, 91);
-    internal static readonly RequestDesc<Records.HostOffReply> Q_HOST_OFF = new(184, "host-off", Page.Whole, "", Q_HOST_OFF_REPLY, false, true, "", ArgsMaker.One, 112);
+    internal static readonly RequestDesc<Records.HostOffReply> Q_HOST_OFF = new(184, "host-off", Page.Whole, "", "", Q_HOST_OFF_REPLY, false, true, "", ArgsMaker.One, 112);
     internal static readonly Desc<Records.PeerAddReply> Q_PEER_ADD_REPLY = new("peer-add reply", "2:addr:T", ReplyMaker.One, 92);
-    internal static readonly RequestDesc<Records.PeerAddReply> Q_PEER_ADD = new(185, "peer-add", Page.Whole, "", Q_PEER_ADD_REPLY, false, true, "1:addr:?T", ArgsMaker.One, 113);
-    internal static readonly RequestDesc<Done> Q_PEER_REMOVE = new(186, "peer-remove", Page.Whole, "", Desc.Done, false, true, "1:addr:?T", ArgsMaker.One, 114);
+    internal static readonly RequestDesc<Records.PeerAddReply> Q_PEER_ADD = new(185, "peer-add", Page.Whole, "", "", Q_PEER_ADD_REPLY, false, true, "1:addr:?T", ArgsMaker.One, 113);
+    internal static readonly RequestDesc<Done> Q_PEER_REMOVE = new(186, "peer-remove", Page.Whole, "", "", Desc.Done, false, true, "1:addr:?T", ArgsMaker.One, 114);
     internal static readonly Desc<Records.PeerListReply> Q_PEER_LIST_REPLY = new("peer-list reply", "2:peers:L@peer|3:more:O|4:next:?U", ReplyMaker.One, 93);
-    internal static readonly RequestDesc<Records.PeerListReply> Q_PEER_LIST = new(187, "peer-list", Page.After, "peers", Q_PEER_LIST_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 115);
+    internal static readonly RequestDesc<Records.PeerListReply> Q_PEER_LIST = new(187, "peer-list", Page.After, "peers", "after,limit", Q_PEER_LIST_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 115);
     internal static readonly Desc<Records.HostOfferReply> Q_HOST_OFFER_REPLY = new("host-offer reply", "2:devices:LT|3:sees:T|4:on:L@hostable", ReplyMaker.One, 94);
-    internal static readonly RequestDesc<Records.HostOfferReply> Q_HOST_OFFER = new(188, "host-offer", Page.Whole, "", Q_HOST_OFFER_REPLY, false, false, "1:who:?R|2:devices:?LT|3:envelopes:?U|4:relay_mb:?U", ArgsMaker.One, 116);
+    internal static readonly RequestDesc<Records.HostOfferReply> Q_HOST_OFFER = new(188, "host-offer", Page.Whole, "", "", Q_HOST_OFFER_REPLY, false, false, "1:who:?R|2:devices:?LT|3:envelopes:?U|4:relay_mb:?U", ArgsMaker.One, 116);
     internal static readonly Desc<Records.HostAcceptReply> Q_HOST_ACCEPT_REPLY = new("host-accept reply", "2:sees:T", ReplyMaker.One, 95);
-    internal static readonly RequestDesc<Records.HostAcceptReply> Q_HOST_ACCEPT = new(189, "host-accept", Page.Whole, "", Q_HOST_ACCEPT_REPLY, false, false, "1:who:?R", ArgsMaker.One, 117);
+    internal static readonly RequestDesc<Records.HostAcceptReply> Q_HOST_ACCEPT = new(189, "host-accept", Page.Whole, "", "", Q_HOST_ACCEPT_REPLY, false, false, "1:who:?R", ArgsMaker.One, 117);
     internal static readonly Desc<Records.HostEndReply> Q_HOST_END_REPLY = new("host-end reply", "2:ended:O", ReplyMaker.One, 96);
-    internal static readonly RequestDesc<Records.HostEndReply> Q_HOST_END = new(190, "host-end", Page.Whole, "", Q_HOST_END_REPLY, false, false, "1:who:?R", ArgsMaker.One, 118);
+    internal static readonly RequestDesc<Records.HostEndReply> Q_HOST_END = new(190, "host-end", Page.Whole, "", "", Q_HOST_END_REPLY, false, false, "1:who:?R", ArgsMaker.One, 118);
     internal static readonly Desc<Records.HostingReply> Q_HOSTING_REPLY = new("hosting reply", "2:can:LT|3:hosting:L@hosting|4:why_not:?T|5:devices:L@hostable", ReplyMaker.One, 97);
-    internal static readonly RequestDesc<Records.HostingReply> Q_HOSTING = new(191, "hosting", Page.Whole, "", Q_HOSTING_REPLY, false, false, "", ArgsMaker.One, 119);
-    internal static readonly Desc<Records.InspectOnReply> Q_INSPECT_ON_REPLY = new("inspect-on reply", "2:token:B32|3:until:U", ReplyMaker.One, 98);
-    internal static readonly RequestDesc<Records.InspectOnReply> Q_INSPECT_ON = new(200, "inspect-on", Page.Whole, "", Q_INSPECT_ON_REPLY, false, true, "1:minutes:?U", ArgsMaker.One, 120);
-    internal static readonly Desc<Records.InspectOffReply> Q_INSPECT_OFF_REPLY = new("inspect-off reply", "2:was_on:O", ReplyMaker.One, 99);
-    internal static readonly RequestDesc<Records.InspectOffReply> Q_INSPECT_OFF = new(201, "inspect-off", Page.Whole, "", Q_INSPECT_OFF_REPLY, false, true, "", ArgsMaker.One, 121);
-    internal static readonly Desc<Records.InspectReply> Q_INSPECT_REPLY = new("inspect reply", "2:device:@this device|3:identity:?@identity|4:others:L@other log|5:spaces:L@space held|6:store:@store|7:version:T|8:more:O|9:next:?U", ReplyMaker.One, 100);
-    internal static readonly RequestDesc<Records.InspectReply> Q_INSPECT = new(202, "inspect", Page.After, "others,spaces", Q_INSPECT_REPLY, false, true, "1:token:?R|2:after:?U|3:limit:?U", ArgsMaker.One, 122);
-    internal static readonly Desc<Records.InspectIdentityReply> Q_INSPECT_IDENTITY_REPLY = new("inspect-identity reply", "2:attached:?L@attached log|3:entries:?L@identity entry|4:id:?B32|5:stalled:?LB32|6:value:?@value|7:more:O|8:next:?U", ReplyMaker.One, 101);
-    internal static readonly RequestDesc<Records.InspectIdentityReply> Q_INSPECT_IDENTITY = new(203, "inspect-identity", Page.After, "attached,entries,stalled", Q_INSPECT_IDENTITY_REPLY, false, true, "1:token:?R|2:who:?R|3:entry:?R|4:path:?LS|5:value_bytes:?U|6:items:?U|7:after:?U|8:limit:?U", ArgsMaker.One, 123);
-    internal static readonly Desc<Records.InspectSpaceReply> Q_INSPECT_SPACE_REPLY = new("inspect-space reply", "2:account:O|3:bytes:U|4:conflicts:?U|5:created:?U|6:creator:?B32|7:current_epoch:?B16|8:entries:?U|9:epochs:?L@epoch|10:files:O|11:heads:?LB32|12:id:B32|13:kinds:?L@kind count|14:label:?T|15:members:?L@space member|16:my_role:?U|17:nodes:?U|18:opened:O|19:owner:?B32|20:pending:U|21:policy:?@policy|22:profile:?K|23:reach:?L@reach node|24:rejected:?U|25:root:?@root|26:sealed:U|27:stats:?@stats|28:successor:?B32|29:unwitnessed:?U|30:valid:?U|31:more:O|32:next:?U", ReplyMaker.One, 102);
-    internal static readonly RequestDesc<Records.InspectSpaceReply> Q_INSPECT_SPACE = new(204, "inspect-space", Page.After, "epochs,heads,kinds,members,reach", Q_INSPECT_SPACE_REPLY, false, true, "1:token:?R|2:space:?R|3:value_bytes:?U|4:items:?U|5:after:?U|6:limit:?U", ArgsMaker.One, 124);
-    internal static readonly Desc<Records.InspectEntriesReply> Q_INSPECT_ENTRIES_REPLY = new("inspect-entries reply", "2:entries:L@entry|4:pending:?U|5:total:U|6:more:O|7:next:?U", ReplyMaker.One, 103);
-    internal static readonly RequestDesc<Records.InspectEntriesReply> Q_INSPECT_ENTRIES = new(205, "inspect-entries", Page.After, "entries", Q_INSPECT_ENTRIES_REPLY, false, true, "1:token:?R|2:space:?R|3:view:?T|6:after:?U|7:limit:?U", ArgsMaker.One, 125);
-    internal static readonly Desc<Records.InspectEntryReply> Q_INSPECT_ENTRY_REPLY = new("inspect-entry reply", "2:accepted:?O|3:children:?LB32|4:entry:?B32|5:header:?@value|6:ops:?L@op|7:position:?U|8:sealed:?@value|9:sealed_id:?B32|10:signatures:?L@signature|11:valid:?O|12:weigh:?@weight|13:value:?@value|14:more:O|15:next:?U", ReplyMaker.One, 104);
-    internal static readonly RequestDesc<Records.InspectEntryReply> Q_INSPECT_ENTRY = new(206, "inspect-entry", Page.After, "children,ops,signatures", Q_INSPECT_ENTRY_REPLY, false, true, "1:token:?R|2:space:?R|3:entry:?R|4:sealed_id:?R|5:path:?LS|6:value_bytes:?U|7:items:?U|8:after:?U|9:limit:?U", ArgsMaker.One, 126);
-    internal static readonly Desc<Records.InspectNodesReply> Q_INSPECT_NODES_REPLY = new("inspect-nodes reply", "2:nodes:L@node|4:total:U|5:more:O|6:next:?U", ReplyMaker.One, 105);
-    internal static readonly RequestDesc<Records.InspectNodesReply> Q_INSPECT_NODES = new(207, "inspect-nodes", Page.After, "nodes", Q_INSPECT_NODES_REPLY, false, true, "1:token:?R|2:space:?R|3:kind:?K|4:parent:?R|7:after:?U|8:limit:?U", ArgsMaker.One, 127);
-    internal static readonly Desc<Records.InspectNodeReply> Q_INSPECT_NODE_REPLY = new("inspect-node reply", "2:bytes:?U|3:children:?U|4:created:?U|5:created_in:?B32|6:creator:?B32|7:delete_conflict:?O|8:deleted:?O|9:fields:?LLU|10:history:?L@node history|11:id:?B16|12:kind:?K|13:name:?T|14:parent:?B16|15:position:?U|16:special:?T|17:values:?L@node field|18:value:?@value|19:more:O|20:next:?U", ReplyMaker.One, 106);
-    internal static readonly RequestDesc<Records.InspectNodeReply> Q_INSPECT_NODE = new(208, "inspect-node", Page.After, "fields,history,values", Q_INSPECT_NODE_REPLY, false, true, "1:token:?R|2:space:?R|3:node:?R|4:path:?LS|5:value_bytes:?U|6:items:?U|7:after:?U|8:limit:?U", ArgsMaker.One, 128);
-    internal static readonly Desc<Records.DebugTreeReply> Q_DEBUG_TREE_REPLY = new("debug-tree reply", "2:deleted:?U|3:epoch:?B16|4:heads:B16|5:items:?L@tree item|6:mounted:O|7:pending:?O|8:settle:?U|9:state:?B8|10:stuck:?L@stuck item|11:unshown:?L@unshown node|12:more:O|13:next:?U", ReplyMaker.One, 107);
-    internal static readonly RequestDesc<Records.DebugTreeReply> Q_DEBUG_TREE = new(209, "debug-tree", Page.After, "items,stuck,unshown", Q_DEBUG_TREE_REPLY, false, true, "1:after:?U|2:limit:?U", ArgsMaker.One, 129);
-    internal static readonly Desc<Records.SpeedtestReply> Q_SPEEDTEST_REPLY = new("speedtest reply", "2:device:T|3:ms:U|4:receive:U|5:received_bytes:U|6:rtt_median_us:U|7:rtt_min_us:U|8:send:U|9:sent_bytes:U", ReplyMaker.One, 108);
-    internal static readonly RequestDesc<Records.SpeedtestReply> Q_SPEEDTEST = new(210, "speedtest", Page.Whole, "", Q_SPEEDTEST_REPLY, false, true, "1:device:?R", ArgsMaker.One, 130);
-    internal static readonly Desc<Records.AppQuestionsReply> Q_APP_QUESTIONS_REPLY = new("app-questions reply", "2:questions:L@app question|3:more:O|4:next:?U", ReplyMaker.One, 109);
-    internal static readonly RequestDesc<Records.AppQuestionsReply> Q_APP_QUESTIONS = new(220, "app-questions", Page.After, "questions", Q_APP_QUESTIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 131);
-    internal static readonly RequestDesc<Done> Q_APP_ANSWER = new(221, "app-answer", Page.Whole, "", Desc.Done, false, false, "1:id:?U|2:yes:?O|3:people:?LR|4:role:?T", ArgsMaker.One, 132);
-    internal static readonly Desc<Records.ApprovalsReply> Q_APPROVALS_REPLY = new("approvals reply", "2:approvals:L@approval|3:more:O|4:next:?U", ReplyMaker.One, 110);
-    internal static readonly RequestDesc<Records.ApprovalsReply> Q_APPROVALS = new(222, "approvals", Page.After, "approvals", Q_APPROVALS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 133);
-    internal static readonly RequestDesc<Done> Q_APPROVAL_REVOKE = new(223, "approval-revoke", Page.Whole, "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 134);
-    internal static readonly Desc<Records.AppOffersReply> Q_APP_OFFERS_REPLY = new("app-offers reply", "2:offers:L@app offer|3:more:O|4:next:?U", ReplyMaker.One, 111);
-    internal static readonly RequestDesc<Records.AppOffersReply> Q_APP_OFFERS = new(224, "app-offers", Page.After, "offers", Q_APP_OFFERS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 135);
-    internal static readonly Desc<Records.AppJoinReply> Q_APP_JOIN_REPLY = new("app-join reply", "2:space:B32|3:name:T", ReplyMaker.One, 112);
-    internal static readonly RequestDesc<Records.AppJoinReply> Q_APP_JOIN = new(225, "app-join", Page.Whole, "", Q_APP_JOIN_REPLY, false, false, "1:space:?R", ArgsMaker.One, 136);
-    internal static readonly Desc<Records.WakeReply> Q_WAKE_REPLY = new("wake reply", "2:checking:U", ReplyMaker.One, 113);
-    internal static readonly RequestDesc<Records.WakeReply> Q_WAKE = new(226, "wake", Page.Whole, "", Q_WAKE_REPLY, false, false, "", ArgsMaker.One, 137);
-    internal static readonly Desc<Records.DeletedReply> Q_DELETED_REPLY = new("deleted reply", "2:files:L@deleted file|3:path:T|4:more:O|5:next:?U", ReplyMaker.One, 114);
-    internal static readonly RequestDesc<Records.DeletedReply> Q_DELETED = new(227, "deleted", Page.After, "files", Q_DELETED_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U|4:hidden:?O", ArgsMaker.One, 138);
-    internal static readonly Desc<Records.UndeleteReply> Q_UNDELETE_REPLY = new("undelete reply", "2:id:B16|3:path:T", ReplyMaker.One, 115);
-    internal static readonly RequestDesc<Records.UndeleteReply> Q_UNDELETE = new(228, "undelete", Page.Whole, "", Q_UNDELETE_REPLY, false, false, "1:path:?T|2:id:?R", ArgsMaker.One, 139);
+    internal static readonly RequestDesc<Records.HostingReply> Q_HOSTING = new(191, "hosting", Page.Whole, "", "", Q_HOSTING_REPLY, false, false, "", ArgsMaker.One, 119);
+    internal static readonly Desc<Records.AppQuestionsReply> Q_APP_QUESTIONS_REPLY = new("app-questions reply", "2:questions:L@app question|3:more:O|4:next:?U", ReplyMaker.One, 98);
+    internal static readonly RequestDesc<Records.AppQuestionsReply> Q_APP_QUESTIONS = new(220, "app-questions", Page.After, "questions", "after,limit", Q_APP_QUESTIONS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 120);
+    internal static readonly RequestDesc<Done> Q_APP_ANSWER = new(221, "app-answer", Page.Whole, "", "", Desc.Done, false, false, "1:id:?U|2:yes:?O|3:people:?LR|4:role:?T", ArgsMaker.One, 121);
+    internal static readonly Desc<Records.ApprovalsReply> Q_APPROVALS_REPLY = new("approvals reply", "2:approvals:L@approval|3:more:O|4:next:?U", ReplyMaker.One, 99);
+    internal static readonly RequestDesc<Records.ApprovalsReply> Q_APPROVALS = new(222, "approvals", Page.After, "approvals", "after,limit", Q_APPROVALS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 122);
+    internal static readonly RequestDesc<Done> Q_APPROVAL_REVOKE = new(223, "approval-revoke", Page.Whole, "", "", Desc.Done, false, false, "1:id:?R", ArgsMaker.One, 123);
+    internal static readonly Desc<Records.AppOffersReply> Q_APP_OFFERS_REPLY = new("app-offers reply", "2:offers:L@app offer|3:more:O|4:next:?U", ReplyMaker.One, 100);
+    internal static readonly RequestDesc<Records.AppOffersReply> Q_APP_OFFERS = new(224, "app-offers", Page.After, "offers", "after,limit", Q_APP_OFFERS_REPLY, false, false, "1:after:?U|2:limit:?U", ArgsMaker.One, 124);
+    internal static readonly Desc<Records.AppJoinReply> Q_APP_JOIN_REPLY = new("app-join reply", "2:space:B32|3:name:T", ReplyMaker.One, 101);
+    internal static readonly RequestDesc<Records.AppJoinReply> Q_APP_JOIN = new(225, "app-join", Page.Whole, "", "", Q_APP_JOIN_REPLY, false, false, "1:space:?R", ArgsMaker.One, 125);
+    internal static readonly Desc<Records.WakeReply> Q_WAKE_REPLY = new("wake reply", "2:checking:U", ReplyMaker.One, 102);
+    internal static readonly RequestDesc<Records.WakeReply> Q_WAKE = new(226, "wake", Page.Whole, "", "", Q_WAKE_REPLY, false, false, "", ArgsMaker.One, 126);
+    internal static readonly Desc<Records.DeletedReply> Q_DELETED_REPLY = new("deleted reply", "2:files:L@deleted file|3:path:T|4:more:O|5:next:?U", ReplyMaker.One, 103);
+    internal static readonly RequestDesc<Records.DeletedReply> Q_DELETED = new(227, "deleted", Page.After, "files", "after,limit", Q_DELETED_REPLY, false, false, "1:path:?T|2:after:?U|3:limit:?U|4:hidden:?O", ArgsMaker.One, 127);
+    internal static readonly Desc<Records.UndeleteReply> Q_UNDELETE_REPLY = new("undelete reply", "2:id:B16|3:path:T", ReplyMaker.One, 104);
+    internal static readonly RequestDesc<Records.UndeleteReply> Q_UNDELETE = new(228, "undelete", Page.Whole, "", "", Q_UNDELETE_REPLY, false, false, "1:path:?T|2:id:?R", ArgsMaker.One, 128);
     internal static readonly MessageDesc<Records.CallMedia.Audio> F_AUDIO = new(1, "audio", "1:audio:B|3:from:?B8", MessageMaker.One, 0);
     internal static readonly MessageDesc<Records.CallMedia.Frame> F_FRAME = new(2, "frame", "1:frame:B|2:format:B32|3:from:?B8|4:size:?U", MessageMaker.One, 1);
     internal static readonly MessageDesc<Records.CallMedia.Viewport> F_VIEWPORT = new(3, "viewport", "1:width:U|2:height:U|3:from:?B8", MessageMaker.One, 2);
@@ -8114,16 +6302,15 @@ internal static class Descs
     internal static readonly MessageDesc<Records.CallMedia.Key> F_KEY = new(6, "key", "3:from:?B8|4:size:U", MessageMaker.One, 5);
     internal static readonly MessageDesc<Records.CallMedia.Camera> F_CAMERA = new(7, "camera", "1:camera:O", MessageMaker.One, 6);
     internal static readonly MessageDesc<Records.Watch.Changed> E_CHANGED = new(1, "changed", "1:seq:U", MessageMaker.One, 7);
-    internal static readonly Desc<Records.Program.Store> P_STORE = new("--store", "2:holds:@data held|3:refusal:?T|4:store:T|5:written_by:?T", ReplyMaker.One, 116);
-    internal static readonly Desc<Records.Program.Clear> P_CLEAR = new("--clear", "", ReplyMaker.One, 117);
-    internal static readonly Desc<Done> ERROR = new("error", "1:why:?T|2:at:?U|3:id:?B", DoneMaker.One, 0);
+    internal static readonly Desc<Records.Program.Store> P_STORE = new("--store", "2:holds:@data held|3:refusal:?T|4:store:T|5:written_by:?T", ReplyMaker.One, 105);
+    internal static readonly Desc<Records.Program.Clear> P_CLEAR = new("--clear", "", ReplyMaker.One, 106);
+    internal static readonly Desc<Done> ERROR = new("error", "1:why:T|2:at:?U|3:id:?B", DoneMaker.One, 0);
 
     private static readonly Dictionary<string, Desc> ByName = new()
     {
         ["app offer"] = R_APP_OFFER,
         ["app question"] = R_APP_QUESTION,
         ["approval"] = R_APPROVAL,
-        ["attached log"] = R_ATTACHED_LOG,
         ["attachment"] = R_ATTACHMENT,
         ["bluetooth"] = R_BLUETOOTH,
         ["call"] = R_CALL,
@@ -8138,10 +6325,7 @@ internal static class Descs
         ["data held"] = R_DATA_HELD,
         ["deleted file"] = R_DELETED_FILE,
         ["device"] = R_DEVICE,
-        ["encryption key"] = R_ENCRYPTION_KEY,
         ["endpoint"] = R_ENDPOINT,
-        ["entry"] = R_ENTRY,
-        ["epoch"] = R_EPOCH,
         ["fetch"] = R_FETCH,
         ["file"] = R_FILE,
         ["frames"] = R_FRAMES,
@@ -8155,17 +6339,12 @@ internal static class Descs
         ["host"] = R_HOST,
         ["hostable"] = R_HOSTABLE,
         ["hosting"] = R_HOSTING,
-        ["identity"] = R_IDENTITY,
-        ["identity entry"] = R_IDENTITY_ENTRY,
         ["inspection"] = R_INSPECTION,
         ["introduction"] = R_INTRODUCTION,
         ["invitation"] = R_INVITATION,
         ["kept change"] = R_KEPT_CHANGE,
-        ["key"] = R_KEY,
-        ["kind count"] = R_KIND_COUNT,
         ["known path"] = R_KNOWN_PATH,
         ["last message"] = R_LAST_MESSAGE,
-        ["link key"] = R_LINK_KEY,
         ["lost device"] = R_LOST_DEVICE,
         ["member"] = R_MEMBER,
         ["message"] = R_MESSAGE,
@@ -8173,22 +6352,14 @@ internal static class Descs
         ["nearby"] = R_NEARBY,
         ["network"] = R_NETWORK,
         ["no longer needed"] = R_NO_LONGER_NEEDED,
-        ["node"] = R_NODE,
-        ["node field"] = R_NODE_FIELD,
-        ["node history"] = R_NODE_HISTORY,
-        ["node value"] = R_NODE_VALUE,
         ["offer"] = R_OFFER,
         ["old versions"] = R_OLD_VERSIONS,
         ["only here"] = R_ONLY_HERE,
-        ["op"] = R_OP,
-        ["other log"] = R_OTHER_LOG,
         ["pair again"] = R_PAIR_AGAIN,
         ["pairing"] = R_PAIRING,
         ["peer"] = R_PEER,
         ["place"] = R_PLACE,
-        ["policy"] = R_POLICY,
         ["progress"] = R_PROGRESS,
-        ["reach node"] = R_REACH_NODE,
         ["reach seen"] = R_REACH_SEEN,
         ["reaction"] = R_REACTION,
         ["recovery"] = R_RECOVERY,
@@ -8196,32 +6367,16 @@ internal static class Descs
         ["rejoin"] = R_REJOIN,
         ["relayed for"] = R_RELAYED_FOR,
         ["role change"] = R_ROLE_CHANGE,
-        ["root"] = R_ROOT,
         ["router"] = R_ROUTER,
         ["set aside"] = R_SET_ASIDE,
-        ["shape"] = R_SHAPE,
-        ["signature"] = R_SIGNATURE,
         ["space"] = R_SPACE,
-        ["space held"] = R_SPACE_HELD,
-        ["space member"] = R_SPACE_MEMBER,
         ["space usage"] = R_SPACE_USAGE,
         ["sparing"] = R_SPARING,
-        ["started by"] = R_STARTED_BY,
-        ["stats"] = R_STATS,
         ["step"] = R_STEP,
-        ["store"] = R_STORE,
-        ["stuck item"] = R_STUCK_ITEM,
         ["succession"] = R_SUCCESSION,
-        ["this device"] = R_THIS_DEVICE,
-        ["tree item"] = R_TREE_ITEM,
         ["unreadable"] = R_UNREADABLE,
-        ["unshown node"] = R_UNSHOWN_NODE,
-        ["value"] = R_VALUE,
-        ["value field"] = R_VALUE_FIELD,
         ["version"] = R_VERSION,
         ["voice"] = R_VOICE,
-        ["weighed op"] = R_WEIGHED_OP,
-        ["weight"] = R_WEIGHT,
     };
 
     /// <summary>The record of this name in the tables, for the fields that hold one.</summary>
@@ -8351,17 +6506,6 @@ internal static class Descs
         Q_HOST_ACCEPT,
         Q_HOST_END,
         Q_HOSTING,
-        Q_INSPECT_ON,
-        Q_INSPECT_OFF,
-        Q_INSPECT,
-        Q_INSPECT_IDENTITY,
-        Q_INSPECT_SPACE,
-        Q_INSPECT_ENTRIES,
-        Q_INSPECT_ENTRY,
-        Q_INSPECT_NODES,
-        Q_INSPECT_NODE,
-        Q_DEBUG_TREE,
-        Q_SPEEDTEST,
         Q_APP_QUESTIONS,
         Q_APP_ANSWER,
         Q_APPROVALS,
@@ -8374,6 +6518,18 @@ internal static class Descs
     ];
 }
 
+/// <summary>Every status a reply's key 0 may be, by its name (`apps.md`, Errors).</summary>
+public static class Statuses
+{
+    public const long Ok = 0;
+    public const long Failed = 1;
+    public const long Malformed = 2;
+    public const long UnknownRequest = 3;
+    public const long TooLarge = 4;
+    public const long NeedsWords = 5;
+    public const long NeedsFor = 6;
+}
+
 internal sealed class RecordMaker : Maker
 {
     internal static readonly RecordMaker One = new();
@@ -8383,105 +6539,72 @@ internal sealed class RecordMaker : Maker
         0 => new Records.AppOffer((string?)v[0].O, (string)v[1].O!, (string)v[2].O!, (string?)v[3].O, (byte[])v[4].O!),
         1 => new Records.AppQuestion((string)v[0].O!, v[1].N, (string)v[2].O!, (string)v[3].O!, (string?)v[4].O, (string)v[5].O!),
         2 => new Records.Approval(v[0].Bool, (string)v[1].O!, (string?)v[2].O, (byte[])v[3].O!, (byte[])v[4].O!, (string)v[5].O!, (string)v[6].O!, v[7].Bool, v[8].Bool),
-        3 => new Records.AttachedLog(v[0].N, v[1].N, (byte[])v[2].O!),
-        4 => new Records.Attachment((string)v[0].O!, v[1].OptN, (string)v[2].O!),
-        5 => new Records.Bluetooth(v[0].OptBool, v[1].N, (string?)v[2].O, (string)v[3].O!, v[4].Bool, v[5].OptN, (string?)v[6].O, v[7].N, v[8].N, (string?)v[9].O, v[10].N, v[11].OptBool),
-        6 => new Records.Call((Records.Frames?)v[0].O, (byte[]?)v[1].O, (byte[])v[2].O!, v[3].OptN, (string)v[4].O!, (IReadOnlyList<byte[]>?)v[5].O, v[6].OptN, (string?)v[7].O, v[8].OptN, (string)v[9].O!, (IReadOnlyList<byte[]>?)v[10].O, (byte[])v[11].O!, (IReadOnlyList<Records.Voice>?)v[12].O, (IReadOnlyList<byte[]>?)v[13].O, v[14].OptBool, (Records.Member?)v[15].O, (IReadOnlyList<Records.Member>?)v[16].O, v[17].OptBool, (Records.GroupReach?)v[18].O, v[19].OptBool),
-        7 => new Records.CallEnded((byte[]?)v[0].O, (string)v[1].O!, (byte[])v[2].O!, (string)v[3].O!, (byte[])v[4].O!, v[5].OptN),
-        8 => new Records.Conditions(v[0].Bool, v[1].Bool, v[2].OptBool),
-        9 => new Records.Conflict((IReadOnlyList<string>)v[0].O!, v[1].Bool, (string)v[2].O!, (IReadOnlyList<Records.Version>)v[3].O!),
-        10 => new Records.Contact((string)v[0].O!, v[1].Bool, (byte[])v[2].O!, v[3].Bool, (Records.Met?)v[4].O, (string)v[5].O!, v[6].Bool, v[7].Bool, (string?)v[8].O, (string?)v[9].O, v[10].Bool, v[11].Bool, (string?)v[12].O, v[13].Bool, v[14].OptN, v[15].OptBool, v[16].OptN, (string?)v[17].O),
-        11 => new Records.ContactReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool),
-        12 => new Records.ContactsDevice((string?)v[0].O, v[1].OptN, v[2].OptN, (string?)v[3].O, v[4].OptN, v[5].Bool, (byte[])v[6].O!, v[7].Bool, v[8].OptN, (string?)v[9].O, v[10].OptN, v[11].OptN, (string?)v[12].O, v[13].OptN, (string?)v[14].O, (string?)v[15].O, (Records.Unreadable?)v[16].O, v[17].OptN, (Records.KnownPath?)v[18].O, v[19].Bool),
-        13 => new Records.Conversation(v[0].Bool, (byte[])v[1].O!, v[2].Bool, (Records.LastMessage?)v[3].O, (string)v[4].O!, v[5].Bool, v[6].Bool, (string?)v[7].O, (Records.ContactReach)v[8].O!, v[9].Bool, (string?)v[10].O, v[11].Bool, v[12].N),
-        14 => new Records.Copies(v[0].N, v[1].N, v[2].N, (IReadOnlyList<Records.Holder>)v[3].O!, v[4].N, v[5].N, v[6].N),
-        15 => new Records.DataHeld(v[0].N, v[1].Bool, v[2].N, v[3].N, v[4].N, v[5].Bool, v[6].N, v[7].N, v[8].N),
-        16 => new Records.DeletedFile((string?)v[0].O, v[1].Bool, (byte[])v[2].O!, v[3].OptBool, (string)v[4].O!, v[5].OptN, v[6].OptN),
-        17 => new Records.Device((string?)v[0].O, (string?)v[1].O, (Records.Fetch?)v[2].O, (byte[])v[3].O!, (string)v[4].O!, v[5].Bool, (string)v[6].O!, v[7].Bool, (string?)v[8].O, (Records.Unreadable?)v[9].O, v[10].OptN, v[11].OptN),
-        18 => new Records.EncryptionKey((byte[])v[0].O!, v[1].N, (byte[])v[2].O!),
-        19 => new Records.Endpoint((string)v[0].O!, v[1].Bool, v[2].Bool, (string?)v[3].O),
-        20 => new Records.Entry(v[0].OptBool, (byte[]?)v[1].O, v[2].OptBool, v[3].OptN, (byte[]?)v[4].O, (byte[]?)v[5].O, v[6].OptBool, v[7].OptBool, (IReadOnlyList<byte[]>?)v[8].O, v[9].OptN, (byte[]?)v[10].O, (byte[]?)v[11].O, v[12].OptBool, v[13].OptN, v[14].OptBool, v[15].OptBool, (Records.Weight)v[16].O!, v[17].OptN),
-        21 => new Records.Epoch(v[0].N, v[1].Bool, (byte[])v[2].O!, (Records.StartedBy?)v[3].O),
-        22 => new Records.Fetch(v[0].N, v[1].N, v[2].N, v[3].N),
-        23 => new Records.File((string?)v[0].O, v[1].OptBool, v[2].Bool, v[3].OptBool, (string)v[4].O!, v[5].OptN, v[6].OptN, v[7].OptN, (byte[]?)v[8].O, (byte[]?)v[9].O),
-        24 => new Records.Frames(v[0].N, v[1].N),
-        25 => new Records.Group(v[0].Bool, (IReadOnlyList<byte[]>)v[1].O!, (IReadOnlyList<Records.GroupChange>)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].N, v[6].Bool, (Records.LastMessage?)v[7].O, v[8].N, (Records.GroupChange?)v[9].O, (string)v[10].O!, v[11].N, v[12].Bool, (Records.GroupReach)v[13].O!, (string?)v[14].O, v[15].N, (byte[]?)v[16].O, (IReadOnlyList<byte[]>?)v[17].O, (IReadOnlyList<Records.GroupChange>?)v[18].O, v[19].OptBool, (Records.CallEnded?)v[20].O),
-        26 => new Records.GroupChange(v[0].OptN, (string?)v[1].O, (byte[]?)v[2].O, (IReadOnlyList<Records.RoleChange>)v[3].O!, v[4].OptN, (IReadOnlyList<string>)v[5].O!, (string?)v[6].O, (byte[]?)v[7].O),
-        27 => new Records.GroupReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool, v[4].Bool, v[5].Bool, v[6].Bool, (IReadOnlyList<string>)v[7].O!, (IReadOnlyList<string>)v[8].O!, (IReadOnlyList<string>?)v[9].O),
-        28 => new Records.GroupShown((byte[])v[0].O!, (string)v[1].O!, (IReadOnlyList<string>)v[2].O!),
-        29 => new Records.Guarded(v[0].Bool, (IReadOnlyList<Records.GuardianChange>)v[1].O!, v[2].N, (string)v[3].O!, v[4].N, v[5].N, (byte[])v[6].O!, (string)v[7].O!, (IReadOnlyList<string>)v[8].O!, (byte[])v[9].O!, (string?)v[10].O, (IReadOnlyList<Records.Recovery>)v[11].O!, v[12].N, v[13].N, (string?)v[14].O),
-        30 => new Records.GuardianChange((string?)v[0].O, v[1].N, (string)v[2].O!, v[3].OptN, v[4].N, v[5].OptBool, v[6].N, (string)v[7].O!, (string)v[8].O!, v[9].N, (byte[])v[10].O!, v[11].OptBool, (IReadOnlyList<string>?)v[12].O, v[13].OptN, v[14].OptBool, v[15].Bool, v[16].N, v[17].OptN),
-        31 => new Records.Holder(v[0].Bool, v[1].Bool, (byte[])v[2].O!, v[3].OptN, v[4].OptN, v[5].OptN, v[6].N, (string)v[7].O!, v[8].Bool, (string?)v[9].O, (string)v[10].O!, v[11].Bool),
-        32 => new Records.Host((IReadOnlyList<string>)v[0].O!, (string)v[1].O!, (byte[])v[2].O!),
-        33 => new Records.Hostable((string)v[0].O!, v[1].Bool, (string)v[2].O!, (IReadOnlyList<string>)v[3].O!),
-        34 => new Records.Hosting(v[0].Bool, (IReadOnlyList<string>)v[1].O!, v[2].Bool, v[3].OptN, v[4].Bool, (string)v[5].O!, v[6].OptN, (string)v[7].O!, v[8].OptN, (byte[])v[9].O!, (IReadOnlyList<Records.Hostable>)v[10].O!, v[11].OptN, (byte[]?)v[12].O, v[13].OptN, v[14].OptN, (byte[]?)v[15].O, v[16].Bool),
-        35 => new Records.Identity(v[0].N, v[1].Bool, (Records.EncryptionKey?)v[2].O, v[3].N, v[4].N, v[5].Bool, (IReadOnlyList<byte[]>)v[6].O!, (byte[])v[7].O!, (IReadOnlyList<Records.Key>)v[8].O!, v[9].N, (IReadOnlyList<byte[]>)v[10].O!),
-        36 => new Records.IdentityEntry(v[0].N, v[1].N, (Records.Value)v[2].O!, (byte[])v[3].O!, v[4].Bool, (IReadOnlyList<Records.Op>)v[5].O!, (IReadOnlyList<byte[]>)v[6].O!, v[7].N, (byte[])v[8].O!, (string?)v[9].O, v[10].Bool),
-        37 => new Records.Inspection(v[0].Bool, v[1].OptN),
-        38 => new Records.Introduction((string)v[0].O!, (string?)v[1].O, (byte[])v[2].O!, (string)v[3].O!, (string)v[4].O!, (string?)v[5].O),
-        39 => new Records.Invitation(v[0].Bool, v[1].Bool, v[2].Bool, (byte[])v[3].O!, v[4].OptN, (string?)v[5].O, v[6].Bool, v[7].N, v[8].N),
-        40 => new Records.KeptChange(v[0].OptN, (string)v[1].O!, v[2].Bool, (string?)v[3].O, (byte[])v[4].O!, (string?)v[5].O, (string)v[6].O!, (IReadOnlyList<Records.RoleChange>)v[7].O!, (IReadOnlyList<string>)v[8].O!, (byte[])v[9].O!, (string)v[10].O!, (byte[]?)v[11].O),
-        41 => new Records.Key((byte[])v[0].O!, (byte[])v[1].O!, (Records.LinkKey?)v[2].O, (string?)v[3].O, (string)v[4].O!, v[5].OptN, v[6].Bool),
-        42 => new Records.KindCount(v[0].N, v[1].N, v[2].N, (Kind)v[3].O!, v[4].N),
-        43 => new Records.KnownPath((string)v[0].O!, v[1].Bool, v[2].OptN, v[3].N, v[4].N, v[5].N, v[6].N),
-        44 => new Records.LastMessage((string?)v[0].O, v[1].Bool, (string)v[2].O!, v[3].OptN),
-        45 => new Records.LinkKey(v[0].N, (byte[])v[1].O!),
-        46 => new Records.LostDevice((byte[])v[0].O!, (string?)v[1].O, v[2].OptN),
-        47 => new Records.Member(v[0].Bool, (byte[])v[1].O!, v[2].Bool, v[3].Bool, (string)v[4].O!, v[5].OptBool, (string?)v[6].O, (string)v[7].O!, (string?)v[8].O, (string?)v[9].O, v[10].OptBool, v[11].Bool, (string?)v[12].O, v[13].OptBool, (string?)v[14].O),
-        48 => new Records.Message((IReadOnlyList<Records.Attachment>)v[0].O!, v[1].Bool, (string?)v[2].O, (byte[])v[3].O!, v[4].Bool, (string?)v[5].O, (IReadOnlyList<Records.Reaction>)v[6].O!, v[7].OptN, (byte[]?)v[8].O, (string?)v[9].O, (string)v[10].O!, v[11].OptN),
-        49 => new Records.Met((string?)v[0].O, (string?)v[1].O, (string)v[2].O!, (string?)v[3].O),
-        50 => new Records.Nearby(v[0].Bool, v[1].Bool),
-        51 => new Records.Network(v[0].OptBool, v[1].Bool, v[2].Bool, v[3].Bool, (string?)v[4].O, (string?)v[5].O, v[6].Bool),
-        52 => new Records.NoLongerNeeded(v[0].N, (byte[])v[1].O!, (string)v[2].O!, (string)v[3].O!),
-        53 => new Records.Node(v[0].N, v[1].N, v[2].OptN, (byte[])v[3].O!, (byte[])v[4].O!, v[5].Bool, v[6].Bool, (IReadOnlyList<IReadOnlyList<long>>)v[7].O!, (byte[])v[8].O!, (Kind)v[9].O!, (string)v[10].O!, (byte[])v[11].O!, v[12].OptN),
-        54 => new Records.NodeField(v[0].Bool, v[1].N, (IReadOnlyList<Records.NodeValue>)v[2].O!),
-        55 => new Records.NodeHistory(v[0].Bool, (byte[])v[1].O!, v[2].N, (byte[])v[3].O!, v[4].N, v[5].OptN, v[6].OptN, v[7].Bool),
-        56 => new Records.NodeValue((byte[])v[0].O!, v[1].N, (Records.Value)v[2].O!),
-        57 => new Records.Offer((string)v[0].O!, (byte[])v[1].O!, v[2].N, (string)v[3].O!, v[4].Bool, (Records.GroupReach)v[5].O!, v[6].OptBool, (Records.CallEnded?)v[7].O),
-        58 => new Records.OldVersions(v[0].OptN, v[1].OptN, (string)v[2].O!, (Records.OnlyHere?)v[3].O, v[4].OptBool),
-        59 => new Records.OnlyHere(v[0].N, v[1].N),
-        60 => new Records.Op(v[0].N, (byte[]?)v[1].O, v[2].OptN, (Kind?)v[3].O, (Records.Value)v[4].O!, v[5].OptBool),
-        61 => new Records.OtherLog(v[0].N, v[1].N, (byte[])v[2].O!, (string?)v[3].O),
-        62 => new Records.PairAgain((byte[])v[0].O!, (string?)v[1].O),
-        63 => new Records.Pairing((string?)v[0].O, (string?)v[1].O, (string?)v[2].O, (string)v[3].O!, (string?)v[4].O),
-        64 => new Records.Peer((string)v[0].O!, (string?)v[1].O),
-        65 => new Records.Place((string)v[0].O!, (string?)v[1].O, (byte[]?)v[2].O, (byte[]?)v[3].O),
-        66 => new Records.Policy(v[0].Bool, v[1].Bool, v[2].N),
-        67 => new Records.Progress(v[0].N, v[1].N, v[2].N, v[3].N, (string?)v[4].O, v[5].N),
-        68 => new Records.ReachNode(v[0].N, (IReadOnlyList<Records.NodeField>)v[1].O!, (byte[])v[2].O!, (byte[]?)v[3].O),
-        69 => new Records.ReachSeen((byte[]?)v[0].O, (IReadOnlyList<Records.Endpoint>)v[1].O!, (byte[])v[2].O!, v[3].Bool, v[4].Bool),
-        70 => new Records.Reaction(v[0].N, v[1].Bool, (string)v[2].O!),
-        71 => new Records.Recovery((string?)v[0].O, v[1].OptN, v[2].N, v[3].OptBool, v[4].N, v[5].OptBool, (string)v[6].O!, (byte[]?)v[7].O, v[8].Bool, v[9].OptBool, v[10].Bool, v[11].OptBool),
-        72 => new Records.Redial(v[0].Bool, v[1].Bool, (Records.Sparing?)v[2].O),
-        73 => new Records.Rejoin((byte[])v[0].O!, v[1].N, (string)v[2].O!),
-        74 => new Records.RelayedFor((string)v[0].O!, (byte[])v[1].O!, (string)v[2].O!, (byte[])v[3].O!),
-        75 => new Records.RoleChange((string)v[0].O!, (string)v[1].O!, (string)v[2].O!),
-        76 => new Records.Root(v[0].N, (byte[])v[1].O!),
-        77 => new Records.Router((string?)v[0].O, v[1].Bool, (string?)v[2].O, (IReadOnlyList<string>)v[3].O!, (Records.Network)v[4].O!, v[5].Bool, (string?)v[6].O, v[7].OptN, v[8].Bool),
-        78 => new Records.SetAside((byte[])v[0].O!, (byte[])v[1].O!, v[2].OptN),
-        79 => new Records.Shape(v[0].OptBool, (byte[]?)v[1].O, (string)v[2].O!, v[3].OptN, v[4].OptN),
-        80 => new Records.Signature((byte[])v[0].O!, (byte[])v[1].O!),
-        81 => new Records.Space(v[0].N, (byte[])v[1].O!, (string)v[2].O!, v[3].N, v[4].N),
-        82 => new Records.SpaceHeld(v[0].Bool, v[1].N, v[2].OptN, v[3].OptN, v[4].Bool, (byte[])v[5].O!, (string?)v[6].O, v[7].OptN, v[8].OptN, v[9].OptN, v[10].Bool, v[11].N, (Kind?)v[12].O, v[13].N, (byte[]?)v[14].O, v[15].OptN),
-        83 => new Records.SpaceMember((byte[]?)v[0].O, (byte[])v[1].O!, v[2].Bool, v[3].Bool, (string?)v[4].O, (byte[])v[5].O!, v[6].N),
-        84 => new Records.SpaceUsage(v[0].Bool, v[1].N, v[2].OptN, v[3].N, v[4].N, (string)v[5].O!, (string)v[6].O!, (byte[])v[7].O!),
-        85 => new Records.Sparing(v[0].N, v[1].N),
-        86 => new Records.StartedBy((byte[])v[0].O!, (byte[])v[1].O!, v[2].OptN),
-        87 => new Records.Stats(v[0].N, v[1].N),
-        88 => new Records.Step(v[0].N, v[1].OptBool, (string)v[2].O!),
-        89 => new Records.Store(v[0].N, v[1].N),
-        90 => new Records.StuckItem((string)v[0].O!, (string)v[1].O!, v[2].N, (string)v[3].O!, v[4].Bool),
-        91 => new Records.Succession((string)v[0].O!, (string)v[1].O!),
-        92 => new Records.ThisDevice((byte[])v[0].O!, (byte[])v[1].O!, (string?)v[2].O),
-        93 => new Records.TreeItem(v[0].Bool, v[1].N, (string)v[2].O!, v[3].Bool, (byte[]?)v[4].O, (string)v[5].O!, v[6].N),
-        94 => new Records.Unreadable((string)v[0].O!, v[1].N, (string)v[2].O!, v[3].N, v[4].Bool, (string?)v[5].O),
-        95 => new Records.UnshownNode((string)v[0].O!, (byte[])v[1].O!),
-        96 => new Records.Value(v[0].OptBool, (IReadOnlyList<Records.ValueField>?)v[1].O, (byte[]?)v[2].O, (Records.Value?)v[3].O, (IReadOnlyList<Records.Value>?)v[4].O, v[5].OptN, v[6].OptN, (Records.Shape?)v[7].O, (string)v[8].O!, (Scalar?)v[9].O, (string?)v[10].O, (string?)v[11].O),
-        97 => new Records.ValueField(v[0].N, (Records.Value)v[1].O!),
-        98 => new Records.Version(v[0].OptBool, (string)v[1].O!, v[2].OptBool, v[3].OptN, v[4].OptN, v[5].OptN, (string?)v[6].O),
-        99 => new Records.Voice(v[0].Bool, (byte[])v[1].O!, (string)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].Bool, v[6].Bool),
-        100 => new Records.WeighedOp(v[0].N, (Kind?)v[1].O, (Kind?)v[2].O, v[3].OptBool),
-        101 => new Records.Weight(v[0].N, v[1].N, v[2].OptN, v[3].N, (IReadOnlyList<Records.WeighedOp>?)v[4].O, v[5].N, v[6].OptN, v[7].N),
+        3 => new Records.Attachment((string)v[0].O!, v[1].OptN, (string)v[2].O!),
+        4 => new Records.Bluetooth(v[0].OptBool, v[1].N, (string?)v[2].O, (string)v[3].O!, v[4].Bool, v[5].OptN, (string?)v[6].O, v[7].N, v[8].N, (string?)v[9].O, v[10].N, v[11].OptBool),
+        5 => new Records.Call((Records.Frames?)v[0].O, (byte[]?)v[1].O, (byte[])v[2].O!, v[3].OptN, (string)v[4].O!, (IReadOnlyList<byte[]>?)v[5].O, v[6].OptN, (string?)v[7].O, v[8].OptN, (string)v[9].O!, (IReadOnlyList<byte[]>?)v[10].O, (byte[])v[11].O!, (IReadOnlyList<Records.Voice>?)v[12].O, (IReadOnlyList<byte[]>?)v[13].O, v[14].OptBool, (Records.Member?)v[15].O, (IReadOnlyList<Records.Member>?)v[16].O, v[17].OptBool, (Records.GroupReach?)v[18].O, v[19].OptBool),
+        6 => new Records.CallEnded((byte[]?)v[0].O, (string)v[1].O!, (byte[])v[2].O!, (string)v[3].O!, (byte[])v[4].O!, v[5].OptN),
+        7 => new Records.Conditions(v[0].Bool, v[1].Bool, v[2].OptBool),
+        8 => new Records.Conflict((IReadOnlyList<string>)v[0].O!, v[1].Bool, (string)v[2].O!, (IReadOnlyList<Records.Version>)v[3].O!),
+        9 => new Records.Contact((string)v[0].O!, v[1].Bool, (byte[])v[2].O!, v[3].Bool, (Records.Met?)v[4].O, (string)v[5].O!, v[6].Bool, v[7].Bool, (string?)v[8].O, (string?)v[9].O, v[10].Bool, v[11].Bool, (string?)v[12].O, v[13].Bool, v[14].OptN, v[15].OptBool, v[16].OptN, (string?)v[17].O),
+        10 => new Records.ContactReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool),
+        11 => new Records.ContactsDevice((string?)v[0].O, v[1].OptN, v[2].OptN, (string?)v[3].O, v[4].OptN, v[5].Bool, (byte[])v[6].O!, v[7].Bool, v[8].OptN, (string?)v[9].O, v[10].OptN, v[11].OptN, (string?)v[12].O, v[13].OptN, (string?)v[14].O, (string?)v[15].O, (Records.Unreadable?)v[16].O, v[17].OptN, (Records.KnownPath?)v[18].O, v[19].Bool),
+        12 => new Records.Conversation(v[0].Bool, (byte[])v[1].O!, v[2].Bool, (Records.LastMessage?)v[3].O, (string)v[4].O!, v[5].Bool, v[6].Bool, (string?)v[7].O, (Records.ContactReach)v[8].O!, v[9].Bool, (string?)v[10].O, v[11].Bool, v[12].N),
+        13 => new Records.Copies(v[0].N, v[1].N, v[2].N, (IReadOnlyList<Records.Holder>)v[3].O!, v[4].N, v[5].N, v[6].N),
+        14 => new Records.DataHeld(v[0].N, v[1].Bool, v[2].N, v[3].N, v[4].N, v[5].Bool, v[6].N, v[7].N, v[8].N),
+        15 => new Records.DeletedFile((string?)v[0].O, v[1].Bool, (byte[])v[2].O!, v[3].OptBool, (string)v[4].O!, v[5].OptN, v[6].OptN),
+        16 => new Records.Device((string?)v[0].O, (string?)v[1].O, (Records.Fetch?)v[2].O, (byte[])v[3].O!, (string)v[4].O!, v[5].Bool, (string)v[6].O!, v[7].Bool, (string?)v[8].O, (Records.Unreadable?)v[9].O, v[10].OptN, v[11].OptN),
+        17 => new Records.Endpoint((string)v[0].O!, v[1].Bool, v[2].Bool, (string?)v[3].O),
+        18 => new Records.Fetch(v[0].N, v[1].N, v[2].N, v[3].N),
+        19 => new Records.File((string?)v[0].O, v[1].OptBool, v[2].Bool, v[3].OptBool, (string)v[4].O!, v[5].OptN, v[6].OptN, v[7].OptN, (byte[]?)v[8].O, (byte[]?)v[9].O),
+        20 => new Records.Frames(v[0].N, v[1].N),
+        21 => new Records.Group(v[0].Bool, (IReadOnlyList<byte[]>)v[1].O!, (IReadOnlyList<Records.GroupChange>)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].N, v[6].Bool, (Records.LastMessage?)v[7].O, v[8].N, (Records.GroupChange?)v[9].O, (string)v[10].O!, v[11].N, v[12].Bool, (Records.GroupReach)v[13].O!, (string?)v[14].O, v[15].N, (byte[]?)v[16].O, (IReadOnlyList<byte[]>?)v[17].O, (IReadOnlyList<Records.GroupChange>?)v[18].O, v[19].OptBool, (Records.CallEnded?)v[20].O),
+        22 => new Records.GroupChange(v[0].OptN, (string?)v[1].O, (byte[]?)v[2].O, (IReadOnlyList<Records.RoleChange>)v[3].O!, v[4].OptN, (IReadOnlyList<string>)v[5].O!, (string?)v[6].O, (byte[]?)v[7].O),
+        23 => new Records.GroupReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool, v[4].Bool, v[5].Bool, v[6].Bool, (IReadOnlyList<string>)v[7].O!, (IReadOnlyList<string>)v[8].O!, (IReadOnlyList<string>?)v[9].O),
+        24 => new Records.GroupShown((byte[])v[0].O!, (string)v[1].O!, (IReadOnlyList<string>)v[2].O!),
+        25 => new Records.Guarded(v[0].Bool, (IReadOnlyList<Records.GuardianChange>)v[1].O!, v[2].N, (string)v[3].O!, v[4].N, v[5].N, (byte[])v[6].O!, (string)v[7].O!, (IReadOnlyList<string>)v[8].O!, (byte[])v[9].O!, (string?)v[10].O, (IReadOnlyList<Records.Recovery>)v[11].O!, v[12].N, v[13].N, (string?)v[14].O),
+        26 => new Records.GuardianChange((string?)v[0].O, v[1].N, (string)v[2].O!, v[3].OptN, v[4].N, v[5].OptBool, v[6].N, (string)v[7].O!, (string)v[8].O!, v[9].N, (byte[])v[10].O!, v[11].OptBool, (IReadOnlyList<string>?)v[12].O, v[13].OptN, v[14].OptBool, v[15].Bool, v[16].N, v[17].OptN),
+        27 => new Records.Holder(v[0].Bool, v[1].Bool, (byte[])v[2].O!, v[3].OptN, v[4].OptN, v[5].OptN, v[6].N, (string)v[7].O!, v[8].Bool, (string?)v[9].O, (string)v[10].O!, v[11].Bool),
+        28 => new Records.Host((IReadOnlyList<string>)v[0].O!, (string)v[1].O!, (byte[])v[2].O!),
+        29 => new Records.Hostable((string)v[0].O!, v[1].Bool, (string)v[2].O!, (IReadOnlyList<string>)v[3].O!),
+        30 => new Records.Hosting(v[0].Bool, (IReadOnlyList<string>)v[1].O!, v[2].Bool, v[3].OptN, v[4].Bool, (string)v[5].O!, v[6].OptN, (string)v[7].O!, v[8].OptN, (byte[])v[9].O!, (IReadOnlyList<Records.Hostable>)v[10].O!, v[11].OptN, (byte[]?)v[12].O, v[13].OptN, v[14].OptN, (byte[]?)v[15].O, v[16].Bool),
+        31 => new Records.Inspection(v[0].Bool, v[1].OptN),
+        32 => new Records.Introduction((string)v[0].O!, (string?)v[1].O, (byte[])v[2].O!, (string)v[3].O!, (string)v[4].O!, (string?)v[5].O),
+        33 => new Records.Invitation(v[0].Bool, v[1].Bool, v[2].Bool, (byte[])v[3].O!, v[4].OptN, (string?)v[5].O, v[6].Bool, v[7].N, v[8].N),
+        34 => new Records.KeptChange(v[0].OptN, (string)v[1].O!, v[2].Bool, (string?)v[3].O, (byte[])v[4].O!, (string?)v[5].O, (string)v[6].O!, (IReadOnlyList<Records.RoleChange>)v[7].O!, (IReadOnlyList<string>)v[8].O!, (byte[])v[9].O!, (string)v[10].O!, (byte[]?)v[11].O),
+        35 => new Records.KnownPath((string)v[0].O!, v[1].Bool, v[2].OptN, v[3].N, v[4].N, v[5].N, v[6].N),
+        36 => new Records.LastMessage((string?)v[0].O, v[1].Bool, (string)v[2].O!, v[3].OptN),
+        37 => new Records.LostDevice((byte[])v[0].O!, (string?)v[1].O, v[2].OptN),
+        38 => new Records.Member(v[0].Bool, (byte[])v[1].O!, v[2].Bool, v[3].Bool, (string)v[4].O!, v[5].OptBool, (string?)v[6].O, (string)v[7].O!, (string?)v[8].O, (string?)v[9].O, v[10].OptBool, v[11].Bool, (string?)v[12].O, v[13].OptBool, (string?)v[14].O),
+        39 => new Records.Message((IReadOnlyList<Records.Attachment>)v[0].O!, v[1].Bool, (string?)v[2].O, (byte[])v[3].O!, v[4].Bool, (string?)v[5].O, (IReadOnlyList<Records.Reaction>)v[6].O!, v[7].OptN, (byte[]?)v[8].O, (string?)v[9].O, (string)v[10].O!, v[11].OptN),
+        40 => new Records.Met((string?)v[0].O, (string?)v[1].O, (string)v[2].O!, (string?)v[3].O),
+        41 => new Records.Nearby(v[0].Bool, v[1].Bool),
+        42 => new Records.Network(v[0].OptBool, v[1].Bool, v[2].Bool, v[3].Bool, (string?)v[4].O, (string?)v[5].O, v[6].Bool),
+        43 => new Records.NoLongerNeeded(v[0].N, (byte[])v[1].O!, (string)v[2].O!, (string)v[3].O!),
+        44 => new Records.Offer((string)v[0].O!, (byte[])v[1].O!, v[2].N, (string)v[3].O!, v[4].Bool, (Records.GroupReach)v[5].O!, v[6].OptBool, (Records.CallEnded?)v[7].O),
+        45 => new Records.OldVersions(v[0].OptN, v[1].OptN, (string)v[2].O!, (Records.OnlyHere?)v[3].O, v[4].OptBool),
+        46 => new Records.OnlyHere(v[0].N, v[1].N),
+        47 => new Records.PairAgain((byte[])v[0].O!, (string?)v[1].O),
+        48 => new Records.Pairing((string?)v[0].O, (string?)v[1].O, (string?)v[2].O, (string)v[3].O!, (string?)v[4].O),
+        49 => new Records.Peer((string)v[0].O!, (string?)v[1].O),
+        50 => new Records.Place((string)v[0].O!, (string?)v[1].O, (byte[]?)v[2].O, (byte[]?)v[3].O),
+        51 => new Records.Progress(v[0].N, v[1].N, v[2].N, v[3].N, (string?)v[4].O, v[5].N),
+        52 => new Records.ReachSeen((byte[]?)v[0].O, (IReadOnlyList<Records.Endpoint>)v[1].O!, (byte[])v[2].O!, v[3].Bool, v[4].Bool),
+        53 => new Records.Reaction(v[0].N, v[1].Bool, (string)v[2].O!),
+        54 => new Records.Recovery((string?)v[0].O, v[1].OptN, v[2].N, v[3].OptBool, v[4].N, v[5].OptBool, (string)v[6].O!, (byte[]?)v[7].O, v[8].Bool, v[9].OptBool, v[10].Bool, v[11].OptBool),
+        55 => new Records.Redial(v[0].Bool, v[1].Bool, (Records.Sparing?)v[2].O),
+        56 => new Records.Rejoin((byte[])v[0].O!, v[1].N, (string)v[2].O!),
+        57 => new Records.RelayedFor((string)v[0].O!, (byte[])v[1].O!, (string)v[2].O!, (byte[])v[3].O!),
+        58 => new Records.RoleChange((string)v[0].O!, (string)v[1].O!, (string)v[2].O!),
+        59 => new Records.Router((string?)v[0].O, v[1].Bool, (string?)v[2].O, (IReadOnlyList<string>)v[3].O!, (Records.Network)v[4].O!, v[5].Bool, (string?)v[6].O, v[7].OptN, v[8].Bool),
+        60 => new Records.SetAside((byte[])v[0].O!, (byte[])v[1].O!, v[2].OptN),
+        61 => new Records.Space(v[0].N, (byte[])v[1].O!, (string)v[2].O!, v[3].N, v[4].N),
+        62 => new Records.SpaceUsage(v[0].Bool, v[1].N, v[2].OptN, v[3].N, v[4].N, (string)v[5].O!, (string)v[6].O!, (byte[])v[7].O!),
+        63 => new Records.Sparing(v[0].N, v[1].N),
+        64 => new Records.Step(v[0].N, v[1].OptBool, (string)v[2].O!),
+        65 => new Records.Succession((string)v[0].O!, (string)v[1].O!),
+        66 => new Records.Unreadable((string)v[0].O!, v[1].N, (string)v[2].O!, v[3].N, v[4].Bool, (string?)v[5].O),
+        67 => new Records.Version(v[0].OptBool, (string)v[1].O!, v[2].OptBool, v[3].OptN, v[4].OptN, v[5].OptN, (string?)v[6].O),
+        68 => new Records.Voice(v[0].Bool, (byte[])v[1].O!, (string)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].Bool, v[6].Bool),
         _ => throw new InvalidOperationException($"no record {id}"),
     };
 }
@@ -8590,26 +6713,15 @@ internal sealed class ReplyMaker : Maker
         95 => new Records.HostAcceptReply((string)v[0].O!),
         96 => new Records.HostEndReply(v[0].Bool),
         97 => new Records.HostingReply((IReadOnlyList<string>)v[0].O!, (IReadOnlyList<Records.Hosting>)v[1].O!, (string?)v[2].O, (IReadOnlyList<Records.Hostable>)v[3].O!),
-        98 => new Records.InspectOnReply((byte[])v[0].O!, v[1].N),
-        99 => new Records.InspectOffReply(v[0].Bool),
-        100 => new Records.InspectReply((Records.ThisDevice)v[0].O!, (Records.Identity?)v[1].O, (IReadOnlyList<Records.OtherLog>)v[2].O!, (IReadOnlyList<Records.SpaceHeld>)v[3].O!, (Records.Store)v[4].O!, (string)v[5].O!, v[6].Bool, v[7].OptN),
-        101 => new Records.InspectIdentityReply((IReadOnlyList<Records.AttachedLog>?)v[0].O, (IReadOnlyList<Records.IdentityEntry>?)v[1].O, (byte[]?)v[2].O, (IReadOnlyList<byte[]>?)v[3].O, (Records.Value?)v[4].O, v[5].Bool, v[6].OptN),
-        102 => new Records.InspectSpaceReply(v[0].Bool, v[1].N, v[2].OptN, v[3].OptN, (byte[]?)v[4].O, (byte[]?)v[5].O, v[6].OptN, (IReadOnlyList<Records.Epoch>?)v[7].O, v[8].Bool, (IReadOnlyList<byte[]>?)v[9].O, (byte[])v[10].O!, (IReadOnlyList<Records.KindCount>?)v[11].O, (string?)v[12].O, (IReadOnlyList<Records.SpaceMember>?)v[13].O, v[14].OptN, v[15].OptN, v[16].Bool, (byte[]?)v[17].O, v[18].N, (Records.Policy?)v[19].O, (Kind?)v[20].O, (IReadOnlyList<Records.ReachNode>?)v[21].O, v[22].OptN, (Records.Root?)v[23].O, v[24].N, (Records.Stats?)v[25].O, (byte[]?)v[26].O, v[27].OptN, v[28].OptN, v[29].Bool, v[30].OptN),
-        103 => new Records.InspectEntriesReply((IReadOnlyList<Records.Entry>)v[0].O!, v[1].OptN, v[2].N, v[3].Bool, v[4].OptN),
-        104 => new Records.InspectEntryReply(v[0].OptBool, (IReadOnlyList<byte[]>?)v[1].O, (byte[]?)v[2].O, (Records.Value?)v[3].O, (IReadOnlyList<Records.Op>?)v[4].O, v[5].OptN, (Records.Value?)v[6].O, (byte[]?)v[7].O, (IReadOnlyList<Records.Signature>?)v[8].O, v[9].OptBool, (Records.Weight?)v[10].O, (Records.Value?)v[11].O, v[12].Bool, v[13].OptN),
-        105 => new Records.InspectNodesReply((IReadOnlyList<Records.Node>)v[0].O!, v[1].N, v[2].Bool, v[3].OptN),
-        106 => new Records.InspectNodeReply(v[0].OptN, v[1].OptN, v[2].OptN, (byte[]?)v[3].O, (byte[]?)v[4].O, v[5].OptBool, v[6].OptBool, (IReadOnlyList<IReadOnlyList<long>>?)v[7].O, (IReadOnlyList<Records.NodeHistory>?)v[8].O, (byte[]?)v[9].O, (Kind?)v[10].O, (string?)v[11].O, (byte[]?)v[12].O, v[13].OptN, (string?)v[14].O, (IReadOnlyList<Records.NodeField>?)v[15].O, (Records.Value?)v[16].O, v[17].Bool, v[18].OptN),
-        107 => new Records.DebugTreeReply(v[0].OptN, (byte[]?)v[1].O, (byte[])v[2].O!, (IReadOnlyList<Records.TreeItem>?)v[3].O, v[4].Bool, v[5].OptBool, v[6].OptN, (byte[]?)v[7].O, (IReadOnlyList<Records.StuckItem>?)v[8].O, (IReadOnlyList<Records.UnshownNode>?)v[9].O, v[10].Bool, v[11].OptN),
-        108 => new Records.SpeedtestReply((string)v[0].O!, v[1].N, v[2].N, v[3].N, v[4].N, v[5].N, v[6].N, v[7].N),
-        109 => new Records.AppQuestionsReply((IReadOnlyList<Records.AppQuestion>)v[0].O!, v[1].Bool, v[2].OptN),
-        110 => new Records.ApprovalsReply((IReadOnlyList<Records.Approval>)v[0].O!, v[1].Bool, v[2].OptN),
-        111 => new Records.AppOffersReply((IReadOnlyList<Records.AppOffer>)v[0].O!, v[1].Bool, v[2].OptN),
-        112 => new Records.AppJoinReply((byte[])v[0].O!, (string)v[1].O!),
-        113 => new Records.WakeReply(v[0].N),
-        114 => new Records.DeletedReply((IReadOnlyList<Records.DeletedFile>)v[0].O!, (string)v[1].O!, v[2].Bool, v[3].OptN),
-        115 => new Records.UndeleteReply((byte[])v[0].O!, (string)v[1].O!),
-        116 => new Records.Program.Store((Records.DataHeld)v[0].O!, (string?)v[1].O, (string)v[2].O!, (string?)v[3].O),
-        117 => new Records.Program.Clear(),
+        98 => new Records.AppQuestionsReply((IReadOnlyList<Records.AppQuestion>)v[0].O!, v[1].Bool, v[2].OptN),
+        99 => new Records.ApprovalsReply((IReadOnlyList<Records.Approval>)v[0].O!, v[1].Bool, v[2].OptN),
+        100 => new Records.AppOffersReply((IReadOnlyList<Records.AppOffer>)v[0].O!, v[1].Bool, v[2].OptN),
+        101 => new Records.AppJoinReply((byte[])v[0].O!, (string)v[1].O!),
+        102 => new Records.WakeReply(v[0].N),
+        103 => new Records.DeletedReply((IReadOnlyList<Records.DeletedFile>)v[0].O!, (string)v[1].O!, v[2].Bool, v[3].OptN),
+        104 => new Records.UndeleteReply((byte[])v[0].O!, (string)v[1].O!),
+        105 => new Records.Program.Store((Records.DataHeld)v[0].O!, (string?)v[1].O, (string)v[2].O!, (string?)v[3].O),
+        106 => new Records.Program.Clear(),
         _ => throw new InvalidOperationException($"no record {id}"),
     };
 }
@@ -8620,146 +6732,135 @@ internal sealed class ArgsMaker : Maker
 
     internal override WireRecord Make(int id, Slot[] v) => id switch
     {
-        0 => new Asks.Hello {  },
-        1 => new Asks.Status { After = v[0].OptN, Limit = v[1].OptN },
-        2 => new Asks.Watch { Window = v[0].OptBool },
-        3 => new Asks.Stop {  },
-        4 => new Asks.Reload {  },
-        5 => new Asks.Conditions { PluggedIn = v[0].OptBool, Metered = v[1].OptBool },
-        6 => new Asks.NetworkChanged { Why = (string?)v[0].O },
-        7 => new Asks.SetupBegin {  },
-        8 => new Asks.SetupFinish { Name = (string?)v[0].O, Answers = (IReadOnlyList<string>?)v[1].O, Device = (string?)v[2].O },
-        9 => new Asks.Me { Name = (string?)v[0].O },
-        10 => new Asks.Devices { After = v[0].OptN, Limit = v[1].OptN },
-        11 => new Asks.DeviceRename { Device = (Ref?)v[0].O, Name = (string?)v[1].O },
-        12 => new Asks.RemoveDevice { Who = (Ref?)v[0].O, Lost = v[1].OptBool, Words = (string?)v[2].O },
-        13 => new Asks.PairShow { Device = (string?)v[0].O },
-        14 => new Asks.PairStatus {  },
-        15 => new Asks.PairType { Code = (string?)v[0].O, At = (string?)v[1].O, Admin = v[2].OptBool, Words = (string?)v[3].O, Device = (string?)v[4].O },
-        16 => new Asks.Contacts { All = v[0].OptBool, After = v[1].OptN, Limit = v[2].OptN },
-        17 => new Asks.Contact { Who = (Ref?)v[0].O, Setting = (string?)v[1].O, Name = (string?)v[2].O, Picture = (string?)v[3].O, Category = (string?)v[4].O, Host = (string?)v[5].O },
-        18 => new Asks.ContactStatus { Who = (Ref?)v[0].O, Look = v[1].OptBool, At = (string?)v[2].O, After = v[3].OptN, Limit = v[4].OptN },
-        19 => new Asks.Conversations { After = v[0].OptN, Limit = v[1].OptN },
-        20 => new Asks.Messages { Who = (Ref?)v[0].O, Group = (Ref?)v[1].O, Before = (Ref?)v[2].O, Limit = v[3].OptN },
-        21 => new Asks.Say { Who = (Ref?)v[0].O, Text = (string?)v[1].O, ReplyTo = (Ref?)v[2].O, Attach = (IReadOnlyList<string>?)v[3].O, Group = (Ref?)v[4].O },
-        22 => new Asks.SaveAttachment { Who = (Ref?)v[0].O, Id = (Ref?)v[1].O, Index = v[2].OptN, To = (string?)v[3].O, Group = (Ref?)v[4].O },
-        23 => new Asks.EditMessage { Who = (Ref?)v[0].O, Id = (Ref?)v[1].O, Text = (string?)v[2].O, Group = (Ref?)v[3].O },
-        24 => new Asks.DeleteMessage { Who = (Ref?)v[0].O, Id = (Ref?)v[1].O, Group = (Ref?)v[2].O },
-        25 => new Asks.React { Who = (Ref?)v[0].O, Id = (Ref?)v[1].O, Text = (string?)v[2].O, Group = (Ref?)v[3].O },
-        26 => new Asks.MarkRead { Who = (Ref?)v[0].O, Group = (Ref?)v[1].O },
-        27 => new Asks.ReadMarkers { On = v[0].OptBool },
-        28 => new Asks.Invite { Address = (string?)v[0].O, Name = (string?)v[1].O, HostsOnly = v[2].OptBool, NoIntroductions = v[3].OptBool },
-        29 => new Asks.Accept { Code = (string?)v[0].O, Name = (string?)v[1].O, Via = (string?)v[2].O, HostsOnly = v[3].OptBool, NoIntroductions = v[4].OptBool, For = (Ref?)v[5].O },
-        30 => new Asks.Invitations { After = v[0].OptN, Limit = v[1].OptN },
-        31 => new Asks.CancelInvitation { Id = (Ref?)v[0].O },
-        32 => new Asks.Introductions { After = v[0].OptN, Limit = v[1].OptN },
-        33 => new Asks.Introduce { Who = (Ref?)v[0].O, To = (Ref?)v[1].O, Note = (string?)v[2].O },
-        34 => new Asks.IntroductionAccept { Id = (Ref?)v[0].O },
-        35 => new Asks.IntroductionDecline { Id = (Ref?)v[0].O },
-        36 => new Asks.Groups { After = v[0].OptN, Limit = v[1].OptN },
-        37 => new Asks.GroupCreate { Name = (string?)v[0].O, People = (IReadOnlyList<Ref>?)v[1].O, ForCall = v[2].OptBool, History = v[3].OptBool },
-        38 => new Asks.GroupJoin { Group = (Ref?)v[0].O, Reach = v[1].OptBool },
-        39 => new Asks.GroupDecline { Group = (Ref?)v[0].O },
-        40 => new Asks.GroupLeave { Group = (Ref?)v[0].O, Admins = (IReadOnlyList<Ref>?)v[1].O, Anyway = v[2].OptBool },
-        41 => new Asks.GroupReach { Group = (Ref?)v[0].O, Share = v[1].OptBool, Host = (string?)v[2].O },
-        42 => new Asks.GroupAdd { Group = (Ref?)v[0].O, People = (IReadOnlyList<Ref>?)v[1].O, Shown = (string?)v[2].O },
-        43 => new Asks.GroupRemove { Group = (Ref?)v[0].O, Who = (Ref?)v[1].O },
-        44 => new Asks.GroupMembers { Group = (Ref?)v[0].O, After = v[1].OptN, Limit = v[2].OptN },
-        45 => new Asks.GroupSet { Group = (Ref?)v[0].O, Name = (string?)v[1].O, Introductions = v[2].OptBool, ForCall = v[3].OptBool },
-        46 => new Asks.GroupMember { Group = (Ref?)v[0].O, Who = (Ref?)v[1].O, Shown = (string?)v[2].O, Introduce = v[3].OptBool },
-        47 => new Asks.GroupConnect { Group = (Ref?)v[0].O, Who = (Ref?)v[1].O, Note = (string?)v[2].O },
-        48 => new Asks.GroupRole { Group = (Ref?)v[0].O, Who = (Ref?)v[1].O, Role = (string?)v[2].O },
-        49 => new Asks.GroupPostAgain { Group = (Ref?)v[0].O },
-        50 => new Asks.GroupMovedSeen { Group = (Ref?)v[0].O },
-        51 => new Asks.GroupConfirmMove { Group = (Ref?)v[0].O, Moves = (IReadOnlyList<byte[]>?)v[1].O, To = (IReadOnlyList<byte[]>?)v[2].O },
-        52 => new Asks.GroupLeaving { Group = (Ref?)v[0].O },
-        53 => new Asks.GroupRejoin { Group = (Ref?)v[0].O },
-        54 => new Asks.Call {  },
-        55 => new Asks.CallStart { Who = (Ref?)v[0].O, Group = (Ref?)v[1].O, Formats = (IReadOnlyList<byte[]>?)v[2].O, FormatNames = (IReadOnlyList<string>?)v[3].O, Ring = (IReadOnlyList<Ref>?)v[4].O },
-        56 => new Asks.CallAnswer { Formats = (IReadOnlyList<byte[]>?)v[0].O, FormatNames = (IReadOnlyList<string>?)v[1].O, Reach = v[2].OptBool, Join = v[3].OptBool },
-        57 => new Asks.CallEnd {  },
-        58 => new Asks.CallMedia {  },
-        59 => new Asks.ClipCopy { Text = (string?)v[0].O },
-        60 => new Asks.Clip {  },
-        61 => new Asks.Files { Path = (string?)v[0].O, After = v[1].OptN, Limit = v[2].OptN },
-        62 => new Asks.Mkdir { Path = (string?)v[0].O },
-        63 => new Asks.Move { From = (string?)v[0].O, To = (string?)v[1].O },
-        64 => new Asks.Remove { Path = (string?)v[0].O },
-        65 => new Asks.Copy { From = (string?)v[0].O, To = (string?)v[1].O },
-        66 => new Asks.Put { From = (string?)v[0].O, To = (string?)v[1].O },
-        67 => new Asks.Save { Path = (string?)v[0].O, To = (string?)v[1].O, Version = v[2].OptN },
-        68 => new Asks.Write { From = (string?)v[0].O, Path = (string?)v[1].O },
-        69 => new Asks.Share { Who = (Ref?)v[0].O, Paths = (IReadOnlyList<string>?)v[1].O, Text = (string?)v[2].O, Group = (Ref?)v[3].O },
-        70 => new Asks.Mount { Path = (string?)v[0].O },
-        71 => new Asks.Unmount {  },
-        72 => new Asks.Flush {  },
-        73 => new Asks.Conflicts { After = v[0].OptN, Limit = v[1].OptN },
-        74 => new Asks.History { Path = (string?)v[0].O, After = v[1].OptN, Limit = v[2].OptN },
-        75 => new Asks.Restore { Path = (string?)v[0].O, Version = v[1].OptN },
-        76 => new Asks.Pin { Path = (string?)v[0].O },
-        77 => new Asks.Unpin { Path = (string?)v[0].O },
-        78 => new Asks.Retention { Mode = (string?)v[0].O },
-        79 => new Asks.KeepOld { Keep = (string?)v[0].O, Space = (Ref?)v[1].O },
-        80 => new Asks.FreeSpace { DryRun = v[0].OptBool, Unnamed = v[1].OptBool, Delete = v[2].OptBool },
-        81 => new Asks.SpaceUsage { After = v[0].OptN, Limit = v[1].OptN },
-        82 => new Asks.HistoryEmpty { Space = (Ref?)v[0].O },
-        83 => new Asks.Guardians {  },
-        84 => new Asks.GuardiansSet { Who = (IReadOnlyList<Ref>?)v[0].O, Threshold = v[1].OptN, Delay = v[2].OptN, Words = (string?)v[3].O },
-        85 => new Asks.GuardiansObject { Fingerprint = (string?)v[0].O },
-        86 => new Asks.GuardiansAsk { Who = (Ref?)v[0].O },
-        87 => new Asks.Guarding {  },
-        88 => new Asks.GuardingInvite { Who = (Ref?)v[0].O, At = (string?)v[1].O },
-        89 => new Asks.GuardingAccept { Who = (Ref?)v[0].O },
-        90 => new Asks.GuardingConfirmChange { Who = (Ref?)v[0].O, Fingerprint = (string?)v[1].O, Understood = v[2].OptBool },
-        91 => new Asks.GuardingNever { Who = (Ref?)v[0].O, Fingerprint = (string?)v[1].O },
-        92 => new Asks.GuardingCaution { Who = (Ref?)v[0].O },
-        93 => new Asks.GuardingEndorse { Who = (Ref?)v[0].O, Fingerprint = (string?)v[1].O, Understood = v[2].OptBool },
-        94 => new Asks.GuardingConfirm { Who = (Ref?)v[0].O, Fingerprint = (string?)v[1].O, Understood = v[2].OptBool },
-        95 => new Asks.Recover {  },
-        96 => new Asks.RecoverStart { Code = (string?)v[0].O, Identity = (Ref?)v[1].O },
-        97 => new Asks.RecoverInvite { At = (string?)v[0].O },
-        98 => new Asks.RecoverLostAt { LostAt = v[0].OptN },
-        99 => new Asks.RecoverCancel {  },
-        100 => new Asks.RecoverFinish { WithoutAccount = v[0].OptBool, LostAt = v[1].OptN },
-        101 => new Asks.KeepWork { Name = (string?)v[0].O, UpTo = (string?)v[1].O },
-        102 => new Asks.RecoveryCheck { Words = (string?)v[0].O },
-        103 => new Asks.RecoverySheet {  },
-        104 => new Asks.RestoreFromHost { Words = (string?)v[0].O, At = (string?)v[1].O, Key = (byte[]?)v[2].O },
-        105 => new Asks.RecoverUndo { To = (byte[]?)v[0].O },
-        106 => new Asks.RecoverKeptSeen { To = (IReadOnlyList<byte[]>?)v[0].O },
-        107 => new Asks.RecoverStopWaiting { All = v[0].OptBool, Who = (Ref?)v[1].O },
-        108 => new Asks.Router { On = v[0].OptBool, ThisDevice = v[1].OptBool },
-        109 => new Asks.Bluetooth { Mode = (string?)v[0].O },
-        110 => new Asks.Network { Mine = v[0].OptBool, Name = (string?)v[1].O },
-        111 => new Asks.Host { Addresses = (IReadOnlyList<string>?)v[0].O },
-        112 => new Asks.HostOff {  },
-        113 => new Asks.PeerAdd { Addr = (string?)v[0].O },
-        114 => new Asks.PeerRemove { Addr = (string?)v[0].O },
-        115 => new Asks.PeerList { After = v[0].OptN, Limit = v[1].OptN },
-        116 => new Asks.HostOffer { Who = (Ref?)v[0].O, Devices = (IReadOnlyList<string>?)v[1].O, Envelopes = v[2].OptN, RelayMb = v[3].OptN },
-        117 => new Asks.HostAccept { Who = (Ref?)v[0].O },
-        118 => new Asks.HostEnd { Who = (Ref?)v[0].O },
-        119 => new Asks.Hosting {  },
-        120 => new Asks.InspectOn { Minutes = v[0].OptN },
-        121 => new Asks.InspectOff {  },
-        122 => new Asks.Inspect { Token = (Ref?)v[0].O, After = v[1].OptN, Limit = v[2].OptN },
-        123 => new Asks.InspectIdentity { Token = (Ref?)v[0].O, Who = (Ref?)v[1].O, Entry = (Ref?)v[2].O, Path = (IReadOnlyList<Scalar>?)v[3].O, ValueBytes = v[4].OptN, Items = v[5].OptN, After = v[6].OptN, Limit = v[7].OptN },
-        124 => new Asks.InspectSpace { Token = (Ref?)v[0].O, Space = (Ref?)v[1].O, ValueBytes = v[2].OptN, Items = v[3].OptN, After = v[4].OptN, Limit = v[5].OptN },
-        125 => new Asks.InspectEntries { Token = (Ref?)v[0].O, Space = (Ref?)v[1].O, View = (string?)v[2].O, After = v[3].OptN, Limit = v[4].OptN },
-        126 => new Asks.InspectEntry { Token = (Ref?)v[0].O, Space = (Ref?)v[1].O, Entry = (Ref?)v[2].O, SealedId = (Ref?)v[3].O, Path = (IReadOnlyList<Scalar>?)v[4].O, ValueBytes = v[5].OptN, Items = v[6].OptN, After = v[7].OptN, Limit = v[8].OptN },
-        127 => new Asks.InspectNodes { Token = (Ref?)v[0].O, Space = (Ref?)v[1].O, Kind = (Kind?)v[2].O, Parent = (Ref?)v[3].O, After = v[4].OptN, Limit = v[5].OptN },
-        128 => new Asks.InspectNode { Token = (Ref?)v[0].O, Space = (Ref?)v[1].O, Node = (Ref?)v[2].O, Path = (IReadOnlyList<Scalar>?)v[3].O, ValueBytes = v[4].OptN, Items = v[5].OptN, After = v[6].OptN, Limit = v[7].OptN },
-        129 => new Asks.DebugTree { After = v[0].OptN, Limit = v[1].OptN },
-        130 => new Asks.Speedtest { Device = (Ref?)v[0].O },
-        131 => new Asks.AppQuestions { After = v[0].OptN, Limit = v[1].OptN },
-        132 => new Asks.AppAnswer { Id = v[0].OptN, Yes = v[1].OptBool, People = (IReadOnlyList<Ref>?)v[2].O, Role = (string?)v[3].O },
-        133 => new Asks.Approvals { After = v[0].OptN, Limit = v[1].OptN },
-        134 => new Asks.ApprovalRevoke { Id = (Ref?)v[0].O },
-        135 => new Asks.AppOffers { After = v[0].OptN, Limit = v[1].OptN },
-        136 => new Asks.AppJoin { Space = (Ref?)v[0].O },
-        137 => new Asks.Wake {  },
-        138 => new Asks.Deleted { Path = (string?)v[0].O, After = v[1].OptN, Limit = v[2].OptN, Hidden = v[3].OptBool },
-        139 => new Asks.Undelete { Path = (string?)v[0].O, Id = (Ref?)v[1].O },
+        0 => new Asks.Hello(),
+        1 => new Asks.Status(after: v[0].OptN, limit: v[1].OptN),
+        2 => new Asks.Watch(window: v[0].OptBool),
+        3 => new Asks.Stop(),
+        4 => new Asks.Reload(),
+        5 => new Asks.Conditions(pluggedIn: v[0].OptBool, metered: v[1].OptBool),
+        6 => new Asks.NetworkChanged(why: (string?)v[0].O),
+        7 => new Asks.SetupBegin(),
+        8 => new Asks.SetupFinish(name: (string?)v[0].O, answers: (IReadOnlyList<string>?)v[1].O, device: (string?)v[2].O),
+        9 => new Asks.Me(name: (string?)v[0].O),
+        10 => new Asks.Devices(after: v[0].OptN, limit: v[1].OptN),
+        11 => new Asks.DeviceRename(device: (Ref?)v[0].O, name: (string?)v[1].O),
+        12 => new Asks.RemoveDevice(who: (Ref?)v[0].O, lost: v[1].OptBool, words: (string?)v[2].O),
+        13 => new Asks.PairShow(device: (string?)v[0].O),
+        14 => new Asks.PairStatus(),
+        15 => new Asks.PairType(code: (string?)v[0].O, at: (string?)v[1].O, admin: v[2].OptBool, words: (string?)v[3].O, device: (string?)v[4].O),
+        16 => new Asks.Contacts(all: v[0].OptBool, after: v[1].OptN, limit: v[2].OptN),
+        17 => new Asks.Contact(who: (Ref?)v[0].O, setting: (string?)v[1].O, name: (string?)v[2].O, picture: (string?)v[3].O, category: (string?)v[4].O, host: (string?)v[5].O),
+        18 => new Asks.ContactStatus(who: (Ref?)v[0].O, look: v[1].OptBool, at: (string?)v[2].O, after: v[3].OptN, limit: v[4].OptN),
+        19 => new Asks.Conversations(after: v[0].OptN, limit: v[1].OptN),
+        20 => new Asks.Messages(who: (Ref?)v[0].O, group: (Ref?)v[1].O, before: (Ref?)v[2].O, limit: v[3].OptN),
+        21 => new Asks.Say(who: (Ref?)v[0].O, text: (string?)v[1].O, replyTo: (Ref?)v[2].O, attach: (IReadOnlyList<string>?)v[3].O, group: (Ref?)v[4].O),
+        22 => new Asks.SaveAttachment(who: (Ref?)v[0].O, id: (Ref?)v[1].O, index: v[2].OptN, to: (string?)v[3].O, group: (Ref?)v[4].O),
+        23 => new Asks.EditMessage(who: (Ref?)v[0].O, id: (Ref?)v[1].O, text: (string?)v[2].O, group: (Ref?)v[3].O),
+        24 => new Asks.DeleteMessage(who: (Ref?)v[0].O, id: (Ref?)v[1].O, group: (Ref?)v[2].O),
+        25 => new Asks.React(who: (Ref?)v[0].O, id: (Ref?)v[1].O, text: (string?)v[2].O, group: (Ref?)v[3].O),
+        26 => new Asks.MarkRead(who: (Ref?)v[0].O, group: (Ref?)v[1].O),
+        27 => new Asks.ReadMarkers(on: v[0].OptBool),
+        28 => new Asks.Invite(address: (string?)v[0].O, name: (string?)v[1].O, hostsOnly: v[2].OptBool, noIntroductions: v[3].OptBool),
+        29 => new Asks.Accept(code: (string?)v[0].O, name: (string?)v[1].O, via: (string?)v[2].O, hostsOnly: v[3].OptBool, noIntroductions: v[4].OptBool, @for: (Ref?)v[5].O),
+        30 => new Asks.Invitations(after: v[0].OptN, limit: v[1].OptN),
+        31 => new Asks.CancelInvitation(id: (Ref?)v[0].O),
+        32 => new Asks.Introductions(after: v[0].OptN, limit: v[1].OptN),
+        33 => new Asks.Introduce(who: (Ref?)v[0].O, to: (Ref?)v[1].O, note: (string?)v[2].O),
+        34 => new Asks.IntroductionAccept(id: (Ref?)v[0].O),
+        35 => new Asks.IntroductionDecline(id: (Ref?)v[0].O),
+        36 => new Asks.Groups(after: v[0].OptN, limit: v[1].OptN),
+        37 => new Asks.GroupCreate(name: (string?)v[0].O, people: (IReadOnlyList<Ref>?)v[1].O, forCall: v[2].OptBool, history: v[3].OptBool),
+        38 => new Asks.GroupJoin(group: (Ref?)v[0].O, reach: v[1].OptBool),
+        39 => new Asks.GroupDecline(group: (Ref?)v[0].O),
+        40 => new Asks.GroupLeave(group: (Ref?)v[0].O, admins: (IReadOnlyList<Ref>?)v[1].O, anyway: v[2].OptBool),
+        41 => new Asks.GroupReach(group: (Ref?)v[0].O, share: v[1].OptBool, host: (string?)v[2].O),
+        42 => new Asks.GroupAdd(group: (Ref?)v[0].O, people: (IReadOnlyList<Ref>?)v[1].O, shown: (string?)v[2].O),
+        43 => new Asks.GroupRemove(group: (Ref?)v[0].O, who: (Ref?)v[1].O),
+        44 => new Asks.GroupMembers(group: (Ref?)v[0].O, after: v[1].OptN, limit: v[2].OptN),
+        45 => new Asks.GroupSet(group: (Ref?)v[0].O, name: (string?)v[1].O, introductions: v[2].OptBool, forCall: v[3].OptBool),
+        46 => new Asks.GroupMember(group: (Ref?)v[0].O, who: (Ref?)v[1].O, shown: (string?)v[2].O, introduce: v[3].OptBool),
+        47 => new Asks.GroupConnect(group: (Ref?)v[0].O, who: (Ref?)v[1].O, note: (string?)v[2].O),
+        48 => new Asks.GroupRole(group: (Ref?)v[0].O, who: (Ref?)v[1].O, role: (string?)v[2].O),
+        49 => new Asks.GroupPostAgain(group: (Ref?)v[0].O),
+        50 => new Asks.GroupMovedSeen(group: (Ref?)v[0].O),
+        51 => new Asks.GroupConfirmMove(group: (Ref?)v[0].O, moves: (IReadOnlyList<byte[]>?)v[1].O, to: (IReadOnlyList<byte[]>?)v[2].O),
+        52 => new Asks.GroupLeaving(group: (Ref?)v[0].O),
+        53 => new Asks.GroupRejoin(group: (Ref?)v[0].O),
+        54 => new Asks.Call(),
+        55 => new Asks.CallStart(who: (Ref?)v[0].O, group: (Ref?)v[1].O, formats: (IReadOnlyList<byte[]>?)v[2].O, formatNames: (IReadOnlyList<string>?)v[3].O, ring: (IReadOnlyList<Ref>?)v[4].O),
+        56 => new Asks.CallAnswer(formats: (IReadOnlyList<byte[]>?)v[0].O, formatNames: (IReadOnlyList<string>?)v[1].O, reach: v[2].OptBool, join: v[3].OptBool),
+        57 => new Asks.CallEnd(),
+        58 => new Asks.CallMedia(),
+        59 => new Asks.ClipCopy(text: (string?)v[0].O),
+        60 => new Asks.Clip(),
+        61 => new Asks.Files(path: (string?)v[0].O, after: v[1].OptN, limit: v[2].OptN),
+        62 => new Asks.Mkdir(path: (string?)v[0].O),
+        63 => new Asks.Move(from: (string?)v[0].O, to: (string?)v[1].O),
+        64 => new Asks.Remove(path: (string?)v[0].O),
+        65 => new Asks.Copy(from: (string?)v[0].O, to: (string?)v[1].O),
+        66 => new Asks.Put(from: (string?)v[0].O, to: (string?)v[1].O),
+        67 => new Asks.Save(path: (string?)v[0].O, to: (string?)v[1].O, version: v[2].OptN),
+        68 => new Asks.Write(from: (string?)v[0].O, path: (string?)v[1].O),
+        69 => new Asks.Share(who: (Ref?)v[0].O, paths: (IReadOnlyList<string>?)v[1].O, text: (string?)v[2].O, group: (Ref?)v[3].O),
+        70 => new Asks.Mount(path: (string?)v[0].O),
+        71 => new Asks.Unmount(),
+        72 => new Asks.Flush(),
+        73 => new Asks.Conflicts(after: v[0].OptN, limit: v[1].OptN),
+        74 => new Asks.History(path: (string?)v[0].O, after: v[1].OptN, limit: v[2].OptN),
+        75 => new Asks.Restore(path: (string?)v[0].O, version: v[1].OptN),
+        76 => new Asks.Pin(path: (string?)v[0].O),
+        77 => new Asks.Unpin(path: (string?)v[0].O),
+        78 => new Asks.Retention(mode: (string?)v[0].O),
+        79 => new Asks.KeepOld(keep: (string?)v[0].O, space: (Ref?)v[1].O),
+        80 => new Asks.FreeSpace(dryRun: v[0].OptBool, unnamed: v[1].OptBool, delete: v[2].OptBool),
+        81 => new Asks.SpaceUsage(after: v[0].OptN, limit: v[1].OptN),
+        82 => new Asks.HistoryEmpty(space: (Ref?)v[0].O),
+        83 => new Asks.Guardians(),
+        84 => new Asks.GuardiansSet(who: (IReadOnlyList<Ref>?)v[0].O, threshold: v[1].OptN, delay: v[2].OptN, words: (string?)v[3].O),
+        85 => new Asks.GuardiansObject(fingerprint: (string?)v[0].O),
+        86 => new Asks.GuardiansAsk(who: (Ref?)v[0].O),
+        87 => new Asks.Guarding(),
+        88 => new Asks.GuardingInvite(who: (Ref?)v[0].O, at: (string?)v[1].O),
+        89 => new Asks.GuardingAccept(who: (Ref?)v[0].O),
+        90 => new Asks.GuardingConfirmChange(who: (Ref?)v[0].O, fingerprint: (string?)v[1].O, understood: v[2].OptBool),
+        91 => new Asks.GuardingNever(who: (Ref?)v[0].O, fingerprint: (string?)v[1].O),
+        92 => new Asks.GuardingCaution(who: (Ref?)v[0].O),
+        93 => new Asks.GuardingEndorse(who: (Ref?)v[0].O, fingerprint: (string?)v[1].O, understood: v[2].OptBool),
+        94 => new Asks.GuardingConfirm(who: (Ref?)v[0].O, fingerprint: (string?)v[1].O, understood: v[2].OptBool),
+        95 => new Asks.Recover(),
+        96 => new Asks.RecoverStart(code: (string?)v[0].O, identity: (Ref?)v[1].O),
+        97 => new Asks.RecoverInvite(at: (string?)v[0].O),
+        98 => new Asks.RecoverLostAt(lostAt: v[0].OptN),
+        99 => new Asks.RecoverCancel(),
+        100 => new Asks.RecoverFinish(withoutAccount: v[0].OptBool, lostAt: v[1].OptN),
+        101 => new Asks.KeepWork(name: (string?)v[0].O, upTo: (string?)v[1].O),
+        102 => new Asks.RecoveryCheck(words: (string?)v[0].O),
+        103 => new Asks.RecoverySheet(),
+        104 => new Asks.RestoreFromHost(words: (string?)v[0].O, at: (string?)v[1].O, key: (byte[]?)v[2].O),
+        105 => new Asks.RecoverUndo(to: (byte[]?)v[0].O),
+        106 => new Asks.RecoverKeptSeen(to: (IReadOnlyList<byte[]>?)v[0].O),
+        107 => new Asks.RecoverStopWaiting(all: v[0].OptBool, who: (Ref?)v[1].O),
+        108 => new Asks.Router(on: v[0].OptBool, thisDevice: v[1].OptBool),
+        109 => new Asks.Bluetooth(mode: (string?)v[0].O),
+        110 => new Asks.Network(mine: v[0].OptBool, name: (string?)v[1].O),
+        111 => new Asks.Host(addresses: (IReadOnlyList<string>?)v[0].O),
+        112 => new Asks.HostOff(),
+        113 => new Asks.PeerAdd(addr: (string?)v[0].O),
+        114 => new Asks.PeerRemove(addr: (string?)v[0].O),
+        115 => new Asks.PeerList(after: v[0].OptN, limit: v[1].OptN),
+        116 => new Asks.HostOffer(who: (Ref?)v[0].O, devices: (IReadOnlyList<string>?)v[1].O, envelopes: v[2].OptN, relayMb: v[3].OptN),
+        117 => new Asks.HostAccept(who: (Ref?)v[0].O),
+        118 => new Asks.HostEnd(who: (Ref?)v[0].O),
+        119 => new Asks.Hosting(),
+        120 => new Asks.AppQuestions(after: v[0].OptN, limit: v[1].OptN),
+        121 => new Asks.AppAnswer(id: v[0].OptN, yes: v[1].OptBool, people: (IReadOnlyList<Ref>?)v[2].O, role: (string?)v[3].O),
+        122 => new Asks.Approvals(after: v[0].OptN, limit: v[1].OptN),
+        123 => new Asks.ApprovalRevoke(id: (Ref?)v[0].O),
+        124 => new Asks.AppOffers(after: v[0].OptN, limit: v[1].OptN),
+        125 => new Asks.AppJoin(space: (Ref?)v[0].O),
+        126 => new Asks.Wake(),
+        127 => new Asks.Deleted(path: (string?)v[0].O, after: v[1].OptN, limit: v[2].OptN, hidden: v[3].OptBool),
+        128 => new Asks.Undelete(path: (string?)v[0].O, id: (Ref?)v[1].O),
         _ => throw new InvalidOperationException($"no record {id}"),
     };
 }

@@ -109,21 +109,21 @@ public class TypedTest(ITestOutputHelper output)
         var none = new JsonArray();
         Same(Request.Make("hello"), W.Encode(new Asks.Hello()), asked);
         Same(Request.Make("conversations"), W.Encode(new Asks.Conversations()), asked);
-        Same(Request.Make("conversations", ("after", 2)), W.Encode(new Asks.Conversations { After = 2 }), asked);
-        Same(Request.Make("conversations", ("after", 300), ("limit", 5)), W.Encode(new Asks.Conversations { After = 300, Limit = 5 }), asked);
+        Same(Request.Make("conversations", ("after", 2)), W.Encode(new Asks.Conversations(after: 2)), asked);
+        Same(Request.Make("conversations", ("after", 300), ("limit", 5)), W.Encode(new Asks.Conversations(after: 300, limit: 5)), asked);
         Same(Request.Make("groups"), W.Encode(new Asks.Groups()), asked);
-        Same(Request.Make("groups", ("after", 3)), W.Encode(new Asks.Groups { After = 3 }), asked);
+        Same(Request.Make("groups", ("after", 3)), W.Encode(new Asks.Groups(after: 3)), asked);
         Same(Request.Make("contacts"), W.Encode(new Asks.Contacts()), asked);
-        Same(Request.Make("contacts", ("after", 1)), W.Encode(new Asks.Contacts { After = 1 }), asked);
+        Same(Request.Make("contacts", ("after", 1)), W.Encode(new Asks.Contacts(after: 1)), asked);
         // A conversation's messages, as the window and its notifications ask them, and page by page back.
         foreach (var talk in new Talk[] { P(Ana), G(Choir) })
         {
             Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id))), W.Encode(talk is Group
-                ? new Asks.Messages { Group = Interface.IdOf(talk.Id) }
-                : new Asks.Messages { Who = Interface.IdOf(talk.Id) }), asked);
+                ? new Asks.Messages(group: Interface.IdOf(talk.Id))
+                : new Asks.Messages(who: Interface.IdOf(talk.Id))), asked);
             Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id)), ("before", Interface.Id(Msg))), W.Encode(talk is Group
-                ? new Asks.Messages { Group = Interface.IdOf(talk.Id), Before = Interface.IdOf(Msg) }
-                : new Asks.Messages { Who = Interface.IdOf(talk.Id), Before = Interface.IdOf(Msg) }), asked);
+                ? new Asks.Messages(group: Interface.IdOf(talk.Id), before: Interface.IdOf(Msg))
+                : new Asks.Messages(who: Interface.IdOf(talk.Id), before: Interface.IdOf(Msg))), asked);
             Same(Request.Make("mark-read", (talk.Key, Interface.Id(talk.Id))), W.Encode(AppModel.MarkRead(talk)), asked);
             // Something said: alone, in reply with files, on several lines, of no words.
             Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id)), ("text", "hi"), ("reply_to", null), ("attach", new JsonArray())),
@@ -136,7 +136,7 @@ public class TypedTest(ITestOutputHelper output)
         }
         // Send to, with a message.
         Same(Request.Make("say", ("who", Interface.Id(Ana)), ("text", "for you"), ("attach", new JsonArray("C:\\f.txt"))),
-            W.Encode(new Asks.Say { Who = Interface.IdOf(Ana), Text = "for you", Attach = ["C:\\f.txt"] }), asked);
+            W.Encode(new Asks.Say(who: Interface.IdOf(Ana), text: "for you", attach: ["C:\\f.txt"])), asked);
         // An id given that is empty goes as empty text, both ways.
         Same(Request.Make("mark-read", ("who", Interface.Id(""))), W.Encode(AppModel.MarkRead(P(""))), asked);
         Same(Request.Make("call"), W.Encode(new Asks.Call()), asked);
@@ -160,29 +160,29 @@ public class TypedTest(ITestOutputHelper output)
                     {
                         byName["reach"] = r;
                     }
-                    Same(byName, W.Encode(new Asks.CallAnswer { FormatNames = app.FormatNames(group, video: false), Join = join ? true : null, Reach = reach }), asked);
+                    Same(byName, W.Encode(new Asks.CallAnswer(formatNames: app.FormatNames(group, video: false), join: join ? true : null, reach: reach)), asked);
                 }
             }
         }
         // Show video and Hide video.
         Same(Request.Make("call-answer", ("format_names", new JsonArray(Formats.Voice, Formats.Video))),
-            W.Encode(new Asks.CallAnswer { FormatNames = [Formats.Voice, Formats.Video] }), asked);
+            W.Encode(new Asks.CallAnswer(formatNames: [Formats.Voice, Formats.Video])), asked);
         Same(Request.Make("call-answer", ("format_names", new JsonArray(Formats.Voice))),
-            W.Encode(new Asks.CallAnswer { FormatNames = [Formats.Voice] }), asked);
+            W.Encode(new Asks.CallAnswer(formatNames: [Formats.Voice])), asked);
         // A group's call, and ringing some of it.
-        Same(Request.Make("call-start", ("group", Interface.Id(Choir))), W.Encode(new Asks.CallStart { Group = Interface.IdOf(Choir) }), asked);
+        Same(Request.Make("call-start", ("group", Interface.Id(Choir))), W.Encode(new Asks.CallStart(group: Interface.IdOf(Choir))), asked);
         Same(Request.Make("call-start", ("group", Interface.Id(Choir)), ("ring", new JsonArray(Interface.Id(Ana), Interface.Id(Bo)))),
-            W.Encode(new Asks.CallStart { Group = Interface.IdOf(Choir), Ring = new[] { Ana, Bo }.Select(Interface.IdOf).ToArray() }), asked);
+            W.Encode(new Asks.CallStart(group: Interface.IdOf(Choir), ring: new[] { Ana, Bo }.Select(Interface.IdOf).ToArray())), asked);
         Same(Request.Make("call-start", ("group", Interface.Id(Choir)), ("ring", new JsonArray(JsonValue.Create(Interface.Id(Bo))))),
-            W.Encode(new Asks.CallStart { Group = Interface.IdOf(Choir), Ring = [Interface.IdOf(Bo)] }), asked);
+            W.Encode(new Asks.CallStart(group: Interface.IdOf(Choir), ring: [Interface.IdOf(Bo)])), asked);
         Same(Request.Make("call-end"), W.Encode(new Asks.CallEnd()), asked);
         Same(Request.Make("call-media"), W.Encode(new Asks.CallMedia()), asked);
         // Files, of the top, a folder, a name of every kind, and a page.
         foreach (var path in new[] { "", "People", "People/Ana", "Ünï cødé/😀 x" })
         {
-            Same(Request.Make("files", ("path", path)), W.Encode(new Asks.Files { Path = path }), asked);
+            Same(Request.Make("files", ("path", path)), W.Encode(new Asks.Files(path: path)), asked);
         }
-        Same(Request.Make("files", ("path", "People"), ("after", 1000)), W.Encode(new Asks.Files { Path = "People", After = 1000 }), asked);
+        Same(Request.Make("files", ("path", "People"), ("after", 1000)), W.Encode(new Asks.Files(path: "People", after: 1000)), asked);
         output.WriteLine($"{asked.Count} requests, the same bytes both ways, of {asked.Select(a => a.Split(',')[0]).Distinct().Count()} kinds");
         Assert.True(asked.Count >= 50);
     }
@@ -314,27 +314,42 @@ public class TypedTest(ITestOutputHelper output)
         }
     }
 
-    [Fact]
-    public void RepliesOfARealServiceReadTheSameBothWays()
+    /// <summary>
+    /// The requests whose replies the window reads typed: each captured reply
+    /// of them is read both ways and compared on what the window makes of it
+    /// (<see cref="Compare"/>), and every optional field of what they hold
+    /// must be seen present in one (<see cref="EveryOptionalFieldReadTypedIsSeenPresent"/>).
+    /// </summary>
+    internal static readonly string[] ReadTyped =
+    [
+        "hello", "conversations", "contacts", "groups", "messages", "call", "files",
+    ];
+
+    private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
+        int Compared, int Typed, int Refused);
+
+    private static readonly Lazy<Reading> Read = new(ReadEveryCapture);
+
+    /// <summary>
+    /// Every captured reply (the drives', and real services' in states the
+    /// drives do not reach: tests/.../replies), read typed, strictly; of those
+    /// the window reads typed, read by name too and compared.
+    /// </summary>
+    private static Reading ReadEveryCapture()
     {
         var counts = new SortedDictionary<string, int>();
         var seen = new Dictionary<string, (int Present, int Absent)>();
-        var compared = 0;
+        var (compared, typedOnly, refused) = (0, 0, 0);
         var now = new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Local);
+        var distinct = new HashSet<string>();
         foreach (var (file, name, request, reply) in Captured())
         {
+            if (!distinct.Add(Convert.ToHexString(request) + "/" + Convert.ToHexString(reply)))
+            {
+                continue;
+            }
             var asked = W.Request(request) ?? throw new InvalidOperationException($"{file}: {name} is not answered");
             Assert.Equal(name, asked.WireName);
-            JsonObject? old = null;
-            ServiceError? oldNo = null;
-            try
-            {
-                old = Interface.Decode(Interface.Request(name)!, reply);
-            }
-            catch (ServiceError e)
-            {
-                oldNo = e;
-            }
             WireRecord? typed = null;
             ServiceError? typedNo = null;
             try
@@ -346,6 +361,28 @@ public class TypedTest(ITestOutputHelper output)
                 typedNo = e;
             }
             counts[name] = counts.GetValueOrDefault(name) + 1;
+            // Read typed, every capture is the base encoding as declared, or a refusal in the service's words.
+            Assert.True(typedNo == null || typedNo.Message.Length > 0 && !typedNo.Message.StartsWith("The answer to", StringComparison.Ordinal),
+                $"{file}: {name}: {typedNo?.Message}");
+            if (typedNo != null)
+            {
+                refused++;
+            }
+            if (!ReadTyped.Contains(name))
+            {
+                typedOnly++;
+                continue;
+            }
+            JsonObject? old = null;
+            ServiceError? oldNo = null;
+            try
+            {
+                old = Interface.Decode(Interface.Request(name)!, reply);
+            }
+            catch (ServiceError e)
+            {
+                oldNo = e;
+            }
             if (oldNo != null || typedNo != null)
             {
                 Assert.Equal(oldNo?.Message, typedNo?.Message);
@@ -357,17 +394,130 @@ public class TypedTest(ITestOutputHelper output)
             Note(typed!, seen);
             compared += Compare(name, old!, typed!, now);
         }
-        output.WriteLine($"replies read both ways: {string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}"))}; {compared} things the window shows compared");
+        return new Reading(counts, seen, compared, typedOnly, refused);
+    }
+
+    [Fact]
+    public void RepliesOfARealServiceReadTheSameBothWays()
+    {
+        var r = Read.Value;
+        output.WriteLine($"replies: {string.Join(", ", r.Counts.Select(c => $"{c.Key} {c.Value}"))}; " +
+            $"{r.Counts.Values.Sum()} distinct, {r.Refused} refusals; {r.Compared} things the window shows compared; " +
+            $"{r.Typed} of requests not yet read typed by the window, read typed only");
         output.WriteLine("optional fields seen (present/absent): " + string.Join(", ",
-            seen.OrderBy(s => s.Key).Select(s => $"{s.Key} {s.Value.Present}/{s.Value.Absent}")));
-        if (counts.Count == 0)
+            r.Seen.OrderBy(s => s.Key).Select(s => $"{s.Key} {s.Value.Present}/{s.Value.Absent}")));
+        foreach (var name in ReadTyped)
+        {
+            Assert.True(r.Counts.ContainsKey(name), $"no {name} reply was captured");
+        }
+    }
+
+    /// <summary>
+    /// Optional fields of what the window reads typed that no service sends
+    /// the window, with why: each is checked to be absent from every capture,
+    /// so that one seen is moved off this list.
+    /// </summary>
+    private static readonly Dictionary<string, string> NeverSent = new()
+    {
+        ["group reach.named"] = "declared, but the service never sets it (node 4320b4e and f03582c, groups.rs `telling_of`)",
+        // The window reads members typed only from `call` so far, whose members
+        // never carry how they are reached (only `group-members`' do).
+        ["member.reach"] = "of a call's members, never said (`call`'s members never carry reach fields)",
+        ["member.reaches_you"] = "the same",
+        ["member.through"] = "the same",
+        ["member.taken_out"] = "of a call's members, never said: one taken out is on no call",
+    };
+
+    /// <summary>
+    /// Optional fields of what the window reads typed that services do send,
+    /// in states no capture brings about, with why: each is checked to be
+    /// absent from every capture, so that one captured is moved off this list.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotCaptured = new()
+    {
+    };
+
+    /// <summary>The records a reply holds, itself among them, by name.</summary>
+    private static void Held(Desc d, HashSet<string> into)
+    {
+        if (!into.Add(d.Name))
         {
             return;
         }
-        foreach (var name in new[] { "hello", "conversations", "groups", "contacts", "messages", "call", "files" })
+        foreach (var f in d.Fields)
         {
-            Assert.True(counts.ContainsKey(name), $"no {name} reply was captured");
+            var t = f.Type;
+            while (t.Code == Code.List)
+            {
+                t = t.Item!;
+            }
+            if (t.Code == Code.Record)
+            {
+                Held(t.Desc, into);
+            }
         }
+    }
+
+    /// <summary>
+    /// Every optional field of every record the window reads typed is seen
+    /// present in a captured reply, or said why not (<see cref="NeverSent"/>,
+    /// <see cref="NotCaptured"/>): a field read typed and never seen is one
+    /// whose reading nothing proves.
+    /// </summary>
+    [Fact]
+    public void EveryOptionalFieldReadTypedIsSeenPresent()
+    {
+        var r = Read.Value;
+        var held = new HashSet<string>();
+        foreach (var q in Descs.Requests.Where(q => ReadTyped.Contains(q.Name)))
+        {
+            Held(q.ReplyDesc, held);
+        }
+        var never = new List<string>();
+        var listedButSeen = new List<string>();
+        var descs = new Dictionary<string, Desc>();
+        foreach (var q in Descs.Requests)
+        {
+            void Add(Desc d)
+            {
+                if (descs.TryAdd(d.Name, d))
+                {
+                    foreach (var f in d.Fields)
+                    {
+                        var t = f.Type;
+                        while (t.Code == Code.List)
+                        {
+                            t = t.Item!;
+                        }
+                        if (t.Code == Code.Record)
+                        {
+                            Add(t.Desc);
+                        }
+                    }
+                }
+            }
+            Add(q.ReplyDesc);
+        }
+        foreach (var name in held.Order())
+        {
+            foreach (var f in descs[name].Fields.Where(f => f.Optional))
+            {
+                var key = $"{name}.{f.Name}";
+                var present = r.Seen.GetValueOrDefault(key).Present;
+                var listed = NeverSent.ContainsKey(key) || NotCaptured.ContainsKey(key);
+                if (present == 0 && !listed)
+                {
+                    never.Add(key);
+                }
+                else if (present > 0 && listed)
+                {
+                    listedButSeen.Add(key);
+                }
+            }
+        }
+        output.WriteLine($"never seen present: {string.Join(", ", never)}");
+        Assert.Equal([], listedButSeen);
+        Assert.Equal([], never);
     }
 
     private static WireRecord ServiceLinkRead(WireRecord asked, byte[] reply)
@@ -516,26 +666,42 @@ public class TypedTest(ITestOutputHelper output)
         var large = Assert.Throws<ServiceError>(() => Connection.Read(new Asks.Conversations(), new Value.Record()
             .With(0, Interface.TooLarge).With(1, "item 3 is too large").With(2, 3).With(3, new byte[] { 0xab, 0xcd }).Encode()));
         Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.Item, large.Message));
-        Assert.Equal("failed", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.Failed))).Message);
+        // A refusal's why is always there and text, and its `at` and `id` of
+        // their types, or the reply is not as declared (the export's `why`).
+        Assert.Contains("why is always sent", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.Failed))).Message);
+        Assert.Contains("why should be text",
+            Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.Failed).With(1, 7))).Message);
+        Assert.Contains("at should be a uint", Assert.Throws<ServiceError>(() => Read(new Value.Record()
+            .With(0, Interface.TooLarge).With(1, "x").With(2, "3"))).Message);
+        Assert.Contains("id should be bytes", Assert.Throws<ServiceError>(() => Read(new Value.Record()
+            .With(0, Interface.TooLarge).With(1, "x").With(2, 3).With(3, "ab"))).Message);
+        // A why that is empty is said as its status's name, or the export's
+        // word for a status with none (as the crate's `Failed::words`).
+        Assert.Equal("failed", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.Failed).With(1, ""))).Message);
+        Assert.Equal("too large", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.TooLarge).With(1, ""))).Message);
+        var seven = Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, 7).With(1, "")));
+        Assert.Equal(("failed", 7L), (seven.Message, seven.Status));
+        Assert.Equal("Seven says no", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, 7).With(1, "Seven says no"))).Message);
         // What the window would send that the interface does not hold is refused before it goes.
-        Assert.Throws<ArgumentException>(() => W.Encode(new Asks.Files { After = -1 }));
+        Assert.Throws<ArgumentException>(() => W.Encode(new Asks.Files(after: -1)));
         Assert.Throws<ArgumentException>(() => W.EncodeMessage(new Records.CallMedia.Level(1, new byte[7])));
     }
 
     [Fact]
     public void AServiceOlderThanTheRecordsIsToldToUpdate()
     {
-        Assert.True(ServiceLink.NewEnough("0.1.27"));
-        Assert.True(ServiceLink.NewEnough("0.1.28"));
-        Assert.True(ServiceLink.NewEnough("0.1.28-rc1"));
-        Assert.True(ServiceLink.NewEnough("0.2.0"));
-        Assert.True(ServiceLink.NewEnough("1.0.0"));
-        Assert.False(ServiceLink.NewEnough("0.1.26"));
-        Assert.False(ServiceLink.NewEnough("0.1.9"));
-        Assert.False(ServiceLink.NewEnough("0.0.99"));
-        Assert.False(ServiceLink.NewEnough("0.1"));
-        Assert.False(ServiceLink.NewEnough(""));
-        Assert.False(ServiceLink.NewEnough("x.1.27"));
+        // As the crate's `new_enough` reads a version (its own tests' cases).
+        Assert.Equal("0.1.27", Descs.MinService);
+        foreach (var v in new[] { "0.1.27", "0.1.28", "0.1.28-rc1", "0.2.0", "1.0.0", "0.1.100", "10.0.0", "0.1.28-rc.1-a" })
+        {
+            Assert.True(ServiceLink.NewEnough(v), v);
+        }
+        foreach (var v in new[] { "0.1.26", "0.1.9", "0.0.99", "0.1", "", "x.1.27", "v0.1.27", "0.1.27-rc1", "0.1.027",
+            "00.1.27", "0.01.27", "0.1.27.1", "0.1.27-", "0.1.28-", "0.1.28-rc..1", "0.1.28-r c", "0.1.28+b", " 0.1.27",
+            "0.1.27 ", "0.1.-27", "0.1.2a", "0.1.27a" })
+        {
+            Assert.False(ServiceLink.NewEnough(v), v);
+        }
         Assert.Contains("Update the service", Words.UpdateTheService);
     }
 
@@ -562,7 +728,7 @@ public class TypedTest(ITestOutputHelper output)
 
     // ---- pages, typed, as by name ----
 
-    private sealed class Fake : IAsyncDisposable
+    internal sealed class Fake : IAsyncDisposable
     {
         private readonly Socket listener = new(AddressFamily.Unix, SocketType.Seqpacket, ProtocolType.Unspecified);
         private readonly CancellationTokenSource stop = new();
@@ -605,7 +771,7 @@ public class TypedTest(ITestOutputHelper output)
         }
     }
 
-    private static Value.Record Talk(string name) => new Value.Record().With(1, Value.Of(false)).With(2, new byte[8])
+    internal static Value.Record Talk(string name) => new Value.Record().With(1, Value.Of(false)).With(2, new byte[8])
         .With(3, Value.Of(true)).With(5, name).With(6, Value.Of(false)).With(7, Value.Of(true))
         .With(9, new Value.Record().With(1, new Value.List([])).With(2, Value.Of(false)).With(3, Value.Of(false)).With(4, Value.Of(false)))
         .With(10, Value.Of(false)).With(12, Value.Of(true)).With(13, 0);
@@ -646,9 +812,9 @@ public class TypedTest(ITestOutputHelper output)
         Assert.False(now.More);
         Assert.Null(now.Next);
         // Asked for one page, the error is the answer, both ways.
-        var one = await Assert.ThrowsAsync<ServiceError>(() => b.AskAsync(new Asks.Conversations { After = 2 }));
+        var one = await Assert.ThrowsAsync<ServiceError>(() => b.AskAsync(new Asks.Conversations(after: 2)));
         Assert.Equal(2L, one.At);
-        var page = await b.AskAsync(new Asks.Conversations { After = 0 });
+        var page = await b.AskAsync(new Asks.Conversations(after: 0));
         Assert.Equal((true, 2L), (page.More, page.Next!.Value));
     }
 
@@ -682,7 +848,7 @@ public class TypedTest(ITestOutputHelper output)
         var a = ServiceLink.At(byName.Path);
         var b = ServiceLink.At(typed.Path);
         var old = await a.AskAsync(Request.Make("messages", ("who", Interface.Id(Ana))));
-        var now = await b.AskAsync(new Asks.Messages { Who = Interface.IdOf(Ana) });
+        var now = await b.AskAsync(new Asks.Messages(who: Interface.IdOf(Ana)));
         var at = DateTime.Now;
         Assert.Equal(old["messages"]!.AsArray().Select(m => Message.From(m!, "Ana", at)), now.Messages.Select(m => Message.From(m, "Ana", at)));
         Assert.Equal(["m1", "m2", "m3", "m5"], now.Messages.Select(m => m.Text));
@@ -713,7 +879,7 @@ public class TypedTest(ITestOutputHelper output)
         var pages = Enumerable.Range(0, 5).Select(p => FilesPage(p * 1000, 1000, p < 4)).ToList();
         Assert.All(pages, p => Assert.True(p.Length < Interface.MaxMessage));
         var files = Interface.Request("files")!;
-        var args = new Asks.Files { Path = "Pictures" };
+        var args = new Asks.Files(path: "Pictures");
         List<FileEntry> ByNameFolder()
         {
             JsonObject? reply = null;

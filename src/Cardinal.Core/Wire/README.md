@@ -5,9 +5,9 @@ declared once, in the node (`crates/interface`), and generated here. No
 tree by name and no hex between the pipe and the record: bytes stay bytes.
 
 - `interface/interface.bin` (repo root) is the node's export of its
-  tables; `interface/FROM` names the node commit it is from (now main
-  4ded0c3). `interface.txt` beside it is its text rendering, for reading
-  and diffs.
+  tables; `interface/FROM` names the node commit it is from (now
+  f03582c, branch `interface-followups`, the same wire as main 4320b4e).
+  `interface.txt` beside it is its text rendering, for reading and diffs.
 - `dotnet run --project generator -- write .` writes `Records.cs` (every
   record, every reply as `<Request>Reply`, the `call-media` frames, the
   `watch` events, what the program writes) and `Asks.cs` (every request's
@@ -17,7 +17,15 @@ tree by name and no hex between the pipe and the record: bytes stay bytes.
   they are not what the export and `FROM` give. To move to a newer node:
   copy its `crates/interface/interface.bin` and `interface.txt`, say its
   commit in `FROM`, write, build. The export is read by its numbers; a key
-  it gains is passed over.
+  it gains is passed over. The generator refuses an export of another
+  `schema` than the one it reads (1), one whose `layout` of a message is
+  not what `Wire.cs` reads (a request's number and a reply's status at key
+  0, why at 1, a reply's fields from 2, a stream's from 1), and one whose
+  `why` is not always-sent text. The node's `tooling` requests (inspection
+  and measuring, which no window asks) are left out, with the records only
+  they hold. From the export besides the records: `Wire.MaxMessage`, the
+  statuses (`Statuses.TooLarge`, `Descs.StatusName`), `Descs.MinService`,
+  `Descs.UnnamedStatus`, and each paged request's `one_page`.
 - `Wire.cs` is everything else, written once: measuring and writing a
   message into one array of exactly its size, reading strictly straight
   from the bytes, the text rendering with names (`ToString`), sameness by
@@ -39,29 +47,80 @@ record its class in `Records`. A field a message may leave out is nullable
 longer used has no field: never sent, passed over when read, as any
 number not declared is; the class says it in a comment. A field named as
 its class ends in `_` (C# allows no member so named: `group.Group_`,
-`voice.Voice_`, the frame `audio.Audio_`). A request's arguments are all
-optional, so each is a field the window sets:
-`service.AskAsync(new Asks.Files { Path = p })` gives a
-`Records.FilesReply`. Values are laid out in `Slot`s (a number, or an
+`voice.Voice_`, the frame `audio.Audio_`); its constructor's parameter
+does not (`audio:`). Values are laid out in `Slot`s (a number, or an
 object), so a number read is never boxed, and one buffer of them per depth
 is used again for every record read there.
 
-Reading is strict: not the base encoding is `Malformed`; the base encoding
-but not as declared (a field always sent missing, another type, bytes of
-another length) is `NotAsDeclared`, naming the record and field.
-`Connection.AskAsync(Args)` turns both into a `ServiceError` ("The answer
-to files could not be read: file: name is always sent, and is not
-there."), never into "not running". In `call-media` such a frame is let
-go, as a broken one always was. A reply that says no is the
-`ServiceError` it was by name, with `ItemId` (error 4's item, as bytes)
-beside `Item`. The window requires a service of 0.1.27 or newer (whose
-replies the records read: every field added since is optional) and says
-plainly to update an older one (`ServiceLink.NewEnough`,
-`Words.UpdateTheService`).
+## Asking
+
+A request's arguments are all optional, and each is given by name where
+the request is made: `service.AskAsync(new Asks.Files(path: p))` gives a
+`Records.FilesReply`. A request is made whole and never changed after:
+its fields are readonly, so nothing can set one later, nor change a
+request kept to be asked again. An argument given by its place alone,
+where two of one type could swap places and compile, fails
+`RulesTest.EveryRequestIsMadeWithItsArgumentsNamed`, which reads every
+`new Asks.X(…)` in the window and its tests, and every `new Records.X(…)`
+the window writes (`call-media`'s frames). A request built in steps
+chooses each argument where it is named: `new Asks.CallAnswer(formatNames:
+FormatNames(group, video: false), join: CallJoins ? true : null, reach:
+reach)`.
+
+## Reading
+
+Reading is strict, as the reference (the node's crate) reads:
+
+- Not the base encoding is `Malformed`; the base encoding but not as
+  declared (a field always sent missing, another type, bytes of another
+  length, a reply whose key 0 is not its status) is `NotAsDeclared`,
+  naming the record and field. `Connection.AskAsync(Args)` turns both
+  into a `ServiceError` ("The answer to files could not be read: file:
+  name is always sent, and is not there."), never into "not running". In
+  `call-media` such a frame is let go, as a broken one always was.
+- A refusal's why is always there and text, and its `at` and `id` of
+  their types, or the reply is not as declared (the export's `why` and
+  `error`). It is the `ServiceError` it was by name, with `ItemId` (error
+  4's item, as bytes) beside `Item`. A why that is empty is said as its
+  status's name, or for a status with none the export's `unnamed_status`
+  ("failed"), as the crate's `Failed::words` says it (`Wire.Words`).
+- A list's header makes room for 256 items at most before they are read
+  (the reference's `MOST_RESERVED`), grown as they come.
+- A stream's message of a kind this window does not know is read to its
+  end before it is passed over.
+- The window requires a service of the export's `min_service` (0.1.27) or
+  newer, whose replies the records read (every field added since is
+  optional), and says plainly to update an older one
+  (`ServiceLink.NewEnough`, `Words.UpdateTheService`). `hello`'s `version`
+  is read as the crate's `new_enough` reads it (`Wire.NewEnough`): three
+  decimal numbers apart by dots, with no leading zeros and no `v`, then
+  nothing or a pre-release, which comes before the release of the same
+  numbers (`0.1.27-rc1` is older than `0.1.27`).
+
+## Paging
+
+`ServiceLink.AskAsync(Args)`, as the crate's client pages (`client::Pages`,
+going past what is too large, as `ask_past`):
+
+- Arguments giving any of their request's `one_page` (its cursor and
+  `limit`: `after limit`, or `before limit` back from the newest) ask for
+  that page alone, as it comes, `more` and `next` as it says them.
+- Otherwise page after page on one connection, after the last one's
+  `next`, or back from the newest before the oldest given, until one says
+  no more comes; a page that adds nothing ends the asking. The pages'
+  lists are joined (oldest first back from the newest), with no `more` or
+  `next`.
+- An item too large for a message on its own (error 4) is left out
+  (`LeftOut` counts it), and the page from past it asked: from one more
+  than its place, if that is no earlier than where the page began, or
+  before its id, if not the one it was asked before; otherwise that error
+  is the answer. A listing whose every item is too large is answered
+  empty, by the page past the last of them, as any page past the last is.
+- No more than 10,000 asks for one answer.
 
 ## Converting a request
 
-1. Ask it typed: `service.AskAsync(new Asks.X { ... })`; an id from the
+1. Ask it typed: `service.AskAsync(new Asks.X(name: value, …))`; an id from the
    window's model goes as `Interface.IdOf(hex)` (its bytes), a name a
    person typed as `Interface.AsRef(text)`.
 2. Read the reply's fields, and give each converter a typed overload

@@ -397,24 +397,24 @@ public sealed class CallLine : IAsyncDisposable
         frame[3] = (byte)seq;
         Array.Copy(packet, 0, frame, 4, n);
         seq += 1;
-        await WriteAsync(new Records.CallMedia.Audio(frame, null), ct);
+        await WriteAsync(new Records.CallMedia.Audio(audio: frame, from: null), ct);
     }
 
     /// <summary>Sends one RTP packet of video, as a frame of the video format.</summary>
     public Task SendVideoAsync(byte[] packet, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Frame(packet, Formats.VideoName, null, null), ct);
+        WriteAsync(new Records.CallMedia.Frame(frame: packet, format: Formats.VideoName, from: null, size: null), ct);
 
     /// <summary>In a group, one RTP packet of a picture of this <paramref name="size"/> (1 small, 2 large).</summary>
     public Task SendPictureAsync(byte[] packet, int size, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Frame(packet, Formats.VideoName, null, size), ct);
+        WriteAsync(new Records.CallMedia.Frame(frame: packet, format: Formats.VideoName, from: null, size: size), ct);
 
     /// <summary>In a group, the level asked of a sender, by its voice as hex: 0 none, 1 small, 2 large.</summary>
     public Task SendLevelAsync(string voice, int level, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Level(level, Convert.FromHexString(voice)), ct);
+        WriteAsync(new Records.CallMedia.Level(level: level, from: Convert.FromHexString(voice)), ct);
 
     /// <summary>In a group, a key picture of that size asked of a sender.</summary>
     public Task SendKeyAsync(string voice, int size, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Key(Convert.FromHexString(voice), size), ct);
+        WriteAsync(new Records.CallMedia.Key(from: Convert.FromHexString(voice), size: size), ct);
 
     /// <summary>The window's word on whether this person's camera is on: `{0: 7, 1: on}` (basics/video.md, "Cameras").</summary>
     public static Value.Record CameraFrame(bool on) =>
@@ -428,7 +428,7 @@ public sealed class CallLine : IAsyncDisposable
 
     /// <summary>Says the shape of the area the window shows their video in, as width and height.</summary>
     public Task SendViewportAsync(int width, int height, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Viewport(width, height, null), ct);
+        WriteAsync(new Records.CallMedia.Viewport(width: width, height: height, from: null), ct);
 
     private async Task WriteAsync(WireRecord frame, CancellationToken ct)
     {

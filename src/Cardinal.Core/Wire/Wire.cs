@@ -231,7 +231,7 @@ internal sealed class MessageDesc<R>(long n, string name, string layout, Maker m
 /// of the reply's lists (apart by commas), its reply's fields, whether a
 /// stream follows it, and its arguments' fields (this list).
 /// </summary>
-internal abstract class RequestDesc(long n, string name, Page page, string lists, bool stream, bool own,
+internal abstract class RequestDesc(long n, string name, Page page, string lists, string onePage, bool stream, bool own,
     string layout, Maker maker, int id) : Desc(name, layout, maker, id)
 {
     internal readonly long N = n;
@@ -239,6 +239,16 @@ internal abstract class RequestDesc(long n, string name, Page page, string lists
     internal readonly bool Stream = stream;
     internal readonly bool Own = own;
     private int[]? listsAt;
+    private int[]? onePageAt;
+
+    /// <summary>
+    /// The arguments that ask for one page when any is given (the export's
+    /// `one_page`: its cursor and `limit`), by place; otherwise the asker
+    /// asks page after page.
+    /// </summary>
+    internal int[] OnePage => onePageAt ??= onePage.Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(a => IndexOf(a) is >= 0 and var i ? i : throw new InvalidOperationException($"{Name} has no {a}"))
+        .ToArray();
 
     internal abstract Desc ReplyDesc { get; }
 
@@ -263,8 +273,8 @@ internal abstract class RequestDesc(long n, string name, Page page, string lists
     internal override Type RecordType => typeof(WireRecord);
 }
 
-internal sealed class RequestDesc<R>(long n, string name, Page page, string lists, Desc<R> reply, bool stream, bool own,
-    string layout, Maker maker, int id) : RequestDesc(n, name, page, lists, stream, own, layout, maker, id)
+internal sealed class RequestDesc<R>(long n, string name, Page page, string lists, string onePage, Desc<R> reply, bool stream,
+    bool own, string layout, Maker maker, int id) : RequestDesc(n, name, page, lists, onePage, stream, own, layout, maker, id)
     where R : WireRecord
 {
     internal readonly Desc<R> Reply = reply;
@@ -439,8 +449,8 @@ public sealed class NotAsDeclared(string why) : Exception(why);
 /// <summary>Writing and reading the interface's messages.</summary>
 public static class Wire
 {
-    /// <summary>The most a message may be (`apps.md#the-local-interface`).</summary>
-    public const int MaxMessage = 262_144;
+    /// <summary>The most a message may be, either way (the export's `max_message`).</summary>
+    public const int MaxMessage = Descs.MaxMessage;
 
     /// <summary>The interface the records are of, as `hello` answers it.</summary>
     public const long InterfaceVersion = Descs.Version;
@@ -494,12 +504,12 @@ public static class Wire
             var error = Descs.ERROR;
             var e = r.Fields(error, count - 1, 0, 0, 1);
             r.End();
-            var why = Named(e, error, "why").O as string;
-            throw new ServiceError(why is { Length: > 0 } ? why : Interface.StatusName(status))
+            var why = (string)Named(e, error, "why").O!;
+            throw new ServiceError(Words(status, why))
             {
                 Status = status,
-                NeedsWords = status == Interface.NeedsWords,
-                NeedsFor = status == Interface.NeedsFor,
+                NeedsWords = status == Statuses.NeedsWords,
+                NeedsFor = status == Statuses.NeedsFor,
                 At = Named(e, error, "at").OptN,
                 ItemId = Named(e, error, "id").O as byte[],
             };
@@ -507,6 +517,60 @@ public static class Wire
         var v = r.Fields(desc, count - 1, 0, 0, 2);
         r.End();
         return desc.Make(v);
+    }
+
+    /// <summary>
+    /// What a refusal says: its why, or where that is empty, its status's
+    /// name, or for a status with none the export's word for it (as the
+    /// crate's `Failed::words`).
+    /// </summary>
+    internal static string Words(long status, string why) =>
+        why.Length > 0 ? why : Descs.StatusName(status) ?? Descs.UnnamedStatus;
+
+    /// <summary>
+    /// Whether a service of this version (`hello`'s `version`) is one these
+    /// records read: the export's `min_service` or later, read as the crate's
+    /// `new_enough` reads it: three decimal numbers apart by dots, with no
+    /// leading zeros and nothing before them, then nothing or a pre-release
+    /// (`-` and dot-separated parts of letters, digits and `-`), which comes
+    /// before the release of the same numbers. Anything else is not new enough.
+    /// </summary>
+    public static bool NewEnough(string version)
+    {
+        static long[]? Three(string v)
+        {
+            var parts = v.Split('.');
+            if (parts.Length != 3)
+            {
+                return null;
+            }
+            var out_ = new long[3];
+            for (var i = 0; i < 3; i++)
+            {
+                var p = parts[i];
+                if (p.Length == 0 || p.Length > 18 || !p.All(char.IsAsciiDigit) || (p.Length > 1 && p[0] == '0'))
+                {
+                    return null;
+                }
+                out_[i] = long.Parse(p, CultureInfo.InvariantCulture);
+            }
+            return out_;
+        }
+        var dash = version.IndexOf('-');
+        var (numbers, pre) = dash < 0 ? (version, null) : (version[..dash], version[(dash + 1)..]);
+        var okPre = pre == null || pre.Split('.').All(part => part.Length > 0 && part.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'));
+        if (Three(numbers) is not { } have || Three(Descs.MinService) is not { } least || !okPre)
+        {
+            return false;
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            if (have[i] != least[i])
+            {
+                return have[i] > least[i];
+            }
+        }
+        return pre == null;
     }
 
     private static Slot Named(Slot[] v, Desc d, string name) => d.IndexOf(name) is >= 0 and var i ? v[i] : default;
@@ -528,6 +592,10 @@ public static class Wire
         var kind = Array.Find(kinds, k => (ulong)k.N == h >> 3);
         if (kind == null)
         {
+            // Of a kind this window does not know: read to its end as
+            // strictly as any (as the reference reads it), and passed over.
+            r.Fields(Desc.Done, count - 1, 0, 0, 1);
+            r.End();
             return null;
         }
         var v = r.Fields(kind, count - 1, 0, 0, 1);
@@ -566,27 +634,36 @@ public static class Wire
             return false;
         }
         var v = args.Values();
-        bool Given(int i) => i >= 0 && v[i].Has;
-        return !Given(q.After) && !Given(q.Before) && !Given(q.Limit);
+        return !q.OnePage.Any(i => v[i].Has);
     }
 
     /// <summary>
-    /// Where to ask from to go on past the item an error 4 names: the place
-    /// after it, or, back from the newest, the item itself, by its id.
-    /// Nothing for any other error, or one that does not say which item.
+    /// Where to ask from to go on past the item an error 4 names, as the
+    /// crate's `past_after` and `past_before` say: the place after it, where
+    /// that place is no earlier than where the page asked began (`after`);
+    /// or, back from the newest, before the item itself, by its id, where
+    /// that is not the id the page was asked before. Nothing for any other
+    /// error, nor one that does not say which item, nor one that would not
+    /// move the asking on: that error is then the answer.
     /// </summary>
     internal static object? Past<R>(Args<R> args, ServiceError e) where R : WireRecord
     {
         var q = args.Request;
-        if (e.Status != Interface.TooLarge || e.At is not { } at)
+        if (e.Status != Statuses.TooLarge)
         {
             return null;
         }
+        var v = args.Values();
         if (q.Page != Page.Before)
         {
-            return at + 1;
+            var after = q.After >= 0 && v[q.After].Has ? v[q.After].N : 0;
+            return e.At is { } at && at >= after && at < long.MaxValue ? at + 1 : null;
         }
-        return e.ItemId is { Length: > 0 } id && q.Fields[q.Before].Type.Code == Code.Ref ? new Ref.Id(id) : null;
+        if (e.ItemId is not { } id)
+        {
+            return null;
+        }
+        return v[q.Before].O is Ref.Id before && before.Bytes.AsSpan().SequenceEqual(id) ? null : new Ref.Id(id);
     }
 
     /// <summary>The same arguments, asking from <paramref name="cursor"/> (a place, or an id back from the newest).</summary>
@@ -664,36 +741,6 @@ public static class Wire
             v[q.Next] = default;
         }
         return (R)q.ReplyDesc.Make(v);
-    }
-
-    /// <summary>
-    /// The reply with nothing in it, where no page came: its lists empty and
-    /// `more` false. Null where a reply cannot be empty (a field always sent
-    /// that is not a list or a bool).
-    /// </summary>
-    internal static R? Empty<R>(Args<R> args) where R : WireRecord
-    {
-        var d = args.Request.ReplyDesc;
-        var v = new Slot[d.Fields.Length];
-        for (var i = 0; i < v.Length; i++)
-        {
-            var f = d.Fields[i];
-            if (f.Optional)
-            {
-                continue;
-            }
-            v[i] = f.Type.Code switch
-            {
-                Code.List => Slot.Of(f.Type.Item!.NewArray(0)),
-                Code.Bool => Slot.Of(false),
-                _ => default,
-            };
-            if (!v[i].Has)
-            {
-                return null;
-            }
-        }
-        return (R)d.Make(v);
     }
 
     // ---- writing: measured first, then written into one array of exactly that size ----
@@ -1175,6 +1222,16 @@ public static class Wire
             return v;
         }
 
+        /// <summary>The most items of a list room is made for before they are read (the reference's `MOST_RESERVED`).</summary>
+        private const int MostReserved = 256;
+
+        private static Array Grown(FieldType item, Array had, int size)
+        {
+            var more = item.NewArray(size);
+            Array.Copy(had, more, had.Length);
+            return more;
+        }
+
         private static NotAsDeclared Wrong(Desc desc, FieldDesc f, string what) => new($"{desc.Name}: {f.Name} should be {what}");
 
         private Slot Read(Desc desc, FieldDesc f, FieldType ty, int depth)
@@ -1245,27 +1302,30 @@ public static class Wire
                         throw new Malformed("length_exceeds_input");
                     }
                     var item = ty.Item!;
-                    var items = item.NewArray((int)n);
-                    switch (items)
+                    // Room for at most MostReserved before they are read, as
+                    // the reference reserves: a header can make this reader
+                    // allocate no more than the input holds (encoding.md,
+                    // Limits). Grown as items come; exactly as many at the end.
+                    var count = (int)n;
+                    var items = item.NewArray(Math.Min(count, MostReserved));
+                    for (var i = 0; i < count; i++)
                     {
-                        case long[] longs:
-                            for (var i = 0; i < longs.Length; i++)
-                            {
+                        if (i == items.Length)
+                        {
+                            items = Grown(item, items, Math.Min(count, items.Length * 2));
+                        }
+                        switch (items)
+                        {
+                            case long[] longs:
                                 longs[i] = Read(desc, f, item, depth + 1).N;
-                            }
-                            break;
-                        case bool[] bools:
-                            for (var i = 0; i < bools.Length; i++)
-                            {
+                                break;
+                            case bool[] bools:
                                 bools[i] = Read(desc, f, item, depth + 1).Bool;
-                            }
-                            break;
-                        case object[] objects:
-                            for (var i = 0; i < objects.Length; i++)
-                            {
+                                break;
+                            case object[] objects:
                                 objects[i] = Read(desc, f, item, depth + 1).O!;
-                            }
-                            break;
+                                break;
+                        }
                     }
                     return Slot.Of(items);
                 }

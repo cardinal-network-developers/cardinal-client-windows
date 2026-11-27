@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node 4ded0c3 (main: Merge interface-crate), crates/interface/interface.bin; sha-256 894e3a0a3e95f296ed4206cf5ac4364a2149d3e8687f38572cfe176304ce6de7)
+// Generated from interface/interface.bin (node f03582c (branch interface-followups, the same wire as main 4320b4e), crates/interface/interface.bin; sha-256 f7e9a7fca2b6618710a666f7870c7036abd35199cdab1904c20b63ab51ff459c)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
@@ -31,12 +31,14 @@ public static class Asks
     public sealed class Status : Args<Records.StatusReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Status() : base(Descs.Q_STATUS)
+        public Status(long? after = null, long? limit = null) : base(Descs.Q_STATUS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -50,10 +52,11 @@ public static class Asks
     public sealed class Watch : Args<Done>
     {
         /// <summary>1 `window` bool, optional</summary>
-        public bool? Window;
+        public readonly bool? Window;
 
-        public Watch() : base(Descs.Q_WATCH)
+        public Watch(bool? window = null) : base(Descs.Q_WATCH)
         {
+            Window = window;
         }
 
         internal override void WireValues(Slot[] v)
@@ -90,12 +93,14 @@ public static class Asks
     public sealed class Conditions : Args<Records.ConditionsReply>
     {
         /// <summary>1 `plugged_in` bool, optional</summary>
-        public bool? PluggedIn;
+        public readonly bool? PluggedIn;
         /// <summary>2 `metered` bool, optional</summary>
-        public bool? Metered;
+        public readonly bool? Metered;
 
-        public Conditions() : base(Descs.Q_CONDITIONS)
+        public Conditions(bool? pluggedIn = null, bool? metered = null) : base(Descs.Q_CONDITIONS)
         {
+            PluggedIn = pluggedIn;
+            Metered = metered;
         }
 
         internal override void WireValues(Slot[] v)
@@ -109,10 +114,11 @@ public static class Asks
     public sealed class NetworkChanged : Args<Records.NetworkChangedReply>
     {
         /// <summary>1 `why` text, optional</summary>
-        public string? Why;
+        public readonly string? Why;
 
-        public NetworkChanged() : base(Descs.Q_NETWORK_CHANGED)
+        public NetworkChanged(string? why = null) : base(Descs.Q_NETWORK_CHANGED)
         {
+            Why = why;
         }
 
         internal override void WireValues(Slot[] v)
@@ -137,14 +143,17 @@ public static class Asks
     public sealed class SetupFinish : Args<Records.SetupFinishReply>
     {
         /// <summary>1 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>2 `answers` [text], optional</summary>
-        public IReadOnlyList<string>? Answers;
+        public readonly IReadOnlyList<string>? Answers;
         /// <summary>3 `device` text, optional</summary>
-        public string? Device;
+        public readonly string? Device;
 
-        public SetupFinish() : base(Descs.Q_SETUP_FINISH)
+        public SetupFinish(string? name = null, IReadOnlyList<string>? answers = null, string? device = null) : base(Descs.Q_SETUP_FINISH)
         {
+            Name = name;
+            Answers = answers;
+            Device = device;
         }
 
         internal override void WireValues(Slot[] v)
@@ -159,10 +168,11 @@ public static class Asks
     public sealed class Me : Args<Records.MeReply>
     {
         /// <summary>1 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
 
-        public Me() : base(Descs.Q_ME)
+        public Me(string? name = null) : base(Descs.Q_ME)
         {
+            Name = name;
         }
 
         internal override void WireValues(Slot[] v)
@@ -175,12 +185,14 @@ public static class Asks
     public sealed class Devices : Args<Records.DevicesReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Devices() : base(Descs.Q_DEVICES)
+        public Devices(long? after = null, long? limit = null) : base(Descs.Q_DEVICES)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -194,12 +206,14 @@ public static class Asks
     public sealed class DeviceRename : Args<Records.DeviceRenameReply>
     {
         /// <summary>1 `device` ref, optional</summary>
-        public Ref? Device;
+        public readonly Ref? Device;
         /// <summary>2 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
 
-        public DeviceRename() : base(Descs.Q_DEVICE_RENAME)
+        public DeviceRename(Ref? device = null, string? name = null) : base(Descs.Q_DEVICE_RENAME)
         {
+            Device = device;
+            Name = name;
         }
 
         internal override void WireValues(Slot[] v)
@@ -213,14 +227,17 @@ public static class Asks
     public sealed class RemoveDevice : Args<Records.RemoveDeviceReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `lost` bool, optional</summary>
-        public bool? Lost;
+        public readonly bool? Lost;
         /// <summary>3 `words` text, optional</summary>
-        public string? Words;
+        public readonly string? Words;
 
-        public RemoveDevice() : base(Descs.Q_REMOVE_DEVICE)
+        public RemoveDevice(Ref? who = null, bool? lost = null, string? words = null) : base(Descs.Q_REMOVE_DEVICE)
         {
+            Who = who;
+            Lost = lost;
+            Words = words;
         }
 
         internal override void WireValues(Slot[] v)
@@ -236,10 +253,11 @@ public static class Asks
     {
         // 1 `admin` bool: no longer used, never sent, passed over when read
         /// <summary>2 `device` text, optional</summary>
-        public string? Device;
+        public readonly string? Device;
 
-        public PairShow() : base(Descs.Q_PAIR_SHOW)
+        public PairShow(string? device = null) : base(Descs.Q_PAIR_SHOW)
         {
+            Device = device;
         }
 
         internal override void WireValues(Slot[] v)
@@ -264,18 +282,23 @@ public static class Asks
     public sealed class PairType : Args<Records.PairTypeReply>
     {
         /// <summary>1 `code` text, optional</summary>
-        public string? Code;
+        public readonly string? Code;
         /// <summary>2 `at` text, optional</summary>
-        public string? At;
+        public readonly string? At;
         /// <summary>3 `admin` bool, optional</summary>
-        public bool? Admin;
+        public readonly bool? Admin;
         /// <summary>4 `words` text, optional</summary>
-        public string? Words;
+        public readonly string? Words;
         /// <summary>5 `device` text, optional</summary>
-        public string? Device;
+        public readonly string? Device;
 
-        public PairType() : base(Descs.Q_PAIR_TYPE)
+        public PairType(string? code = null, string? at = null, bool? admin = null, string? words = null, string? device = null) : base(Descs.Q_PAIR_TYPE)
         {
+            Code = code;
+            At = at;
+            Admin = admin;
+            Words = words;
+            Device = device;
         }
 
         internal override void WireValues(Slot[] v)
@@ -292,14 +315,17 @@ public static class Asks
     public sealed class Contacts : Args<Records.ContactsReply>
     {
         /// <summary>1 `all` bool, optional</summary>
-        public bool? All;
+        public readonly bool? All;
         /// <summary>2 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Contacts() : base(Descs.Q_CONTACTS)
+        public Contacts(bool? all = null, long? after = null, long? limit = null) : base(Descs.Q_CONTACTS)
         {
+            All = all;
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -314,20 +340,26 @@ public static class Asks
     public sealed class Contact : Args<Records.ContactReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `setting` text, optional</summary>
-        public string? Setting;
+        public readonly string? Setting;
         /// <summary>3 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>4 `picture` text, optional</summary>
-        public string? Picture;
+        public readonly string? Picture;
         /// <summary>5 `category` text, optional</summary>
-        public string? Category;
+        public readonly string? Category;
         /// <summary>6 `host` text, optional</summary>
-        public string? Host;
+        public readonly string? Host;
 
-        public Contact() : base(Descs.Q_CONTACT)
+        public Contact(Ref? who = null, string? setting = null, string? name = null, string? picture = null, string? category = null, string? host = null) : base(Descs.Q_CONTACT)
         {
+            Who = who;
+            Setting = setting;
+            Name = name;
+            Picture = picture;
+            Category = category;
+            Host = host;
         }
 
         internal override void WireValues(Slot[] v)
@@ -345,18 +377,23 @@ public static class Asks
     public sealed class ContactStatus : Args<Records.ContactStatusReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `look` bool, optional</summary>
-        public bool? Look;
+        public readonly bool? Look;
         /// <summary>3 `at` text, optional</summary>
-        public string? At;
+        public readonly string? At;
         /// <summary>4 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>5 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public ContactStatus() : base(Descs.Q_CONTACT_STATUS)
+        public ContactStatus(Ref? who = null, bool? look = null, string? at = null, long? after = null, long? limit = null) : base(Descs.Q_CONTACT_STATUS)
         {
+            Who = who;
+            Look = look;
+            At = at;
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -373,12 +410,14 @@ public static class Asks
     public sealed class Conversations : Args<Records.ConversationsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Conversations() : base(Descs.Q_CONVERSATIONS)
+        public Conversations(long? after = null, long? limit = null) : base(Descs.Q_CONVERSATIONS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -392,16 +431,20 @@ public static class Asks
     public sealed class Messages : Args<Records.MessagesReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>3 `before` ref, optional</summary>
-        public Ref? Before;
+        public readonly Ref? Before;
         /// <summary>4 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Messages() : base(Descs.Q_MESSAGES)
+        public Messages(Ref? who = null, Ref? group = null, Ref? before = null, long? limit = null) : base(Descs.Q_MESSAGES)
         {
+            Who = who;
+            Group = group;
+            Before = before;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -417,18 +460,23 @@ public static class Asks
     public sealed class Say : Args<Records.SayReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `text` text, optional</summary>
-        public string? Text;
+        public readonly string? Text;
         /// <summary>3 `reply_to` ref, optional</summary>
-        public Ref? ReplyTo;
+        public readonly Ref? ReplyTo;
         /// <summary>4 `attach` [text], optional</summary>
-        public IReadOnlyList<string>? Attach;
+        public readonly IReadOnlyList<string>? Attach;
         /// <summary>5 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public Say() : base(Descs.Q_SAY)
+        public Say(Ref? who = null, string? text = null, Ref? replyTo = null, IReadOnlyList<string>? attach = null, Ref? group = null) : base(Descs.Q_SAY)
         {
+            Who = who;
+            Text = text;
+            ReplyTo = replyTo;
+            Attach = attach;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -445,18 +493,23 @@ public static class Asks
     public sealed class SaveAttachment : Args<Records.SaveAttachmentReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
         /// <summary>3 `index` uint, optional</summary>
-        public long? Index;
+        public readonly long? Index;
         /// <summary>4 `to` text, optional</summary>
-        public string? To;
+        public readonly string? To;
         /// <summary>5 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public SaveAttachment() : base(Descs.Q_SAVE_ATTACHMENT)
+        public SaveAttachment(Ref? who = null, Ref? id = null, long? index = null, string? to = null, Ref? group = null) : base(Descs.Q_SAVE_ATTACHMENT)
         {
+            Who = who;
+            Id = id;
+            Index = index;
+            To = to;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -473,16 +526,20 @@ public static class Asks
     public sealed class EditMessage : Args<Done>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
         /// <summary>3 `text` text, optional</summary>
-        public string? Text;
+        public readonly string? Text;
         /// <summary>4 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public EditMessage() : base(Descs.Q_EDIT_MESSAGE)
+        public EditMessage(Ref? who = null, Ref? id = null, string? text = null, Ref? group = null) : base(Descs.Q_EDIT_MESSAGE)
         {
+            Who = who;
+            Id = id;
+            Text = text;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -498,14 +555,17 @@ public static class Asks
     public sealed class DeleteMessage : Args<Done>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
         /// <summary>3 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public DeleteMessage() : base(Descs.Q_DELETE_MESSAGE)
+        public DeleteMessage(Ref? who = null, Ref? id = null, Ref? group = null) : base(Descs.Q_DELETE_MESSAGE)
         {
+            Who = who;
+            Id = id;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -520,16 +580,20 @@ public static class Asks
     public sealed class React : Args<Done>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
         /// <summary>3 `text` text, optional</summary>
-        public string? Text;
+        public readonly string? Text;
         /// <summary>4 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public React() : base(Descs.Q_REACT)
+        public React(Ref? who = null, Ref? id = null, string? text = null, Ref? group = null) : base(Descs.Q_REACT)
         {
+            Who = who;
+            Id = id;
+            Text = text;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -545,12 +609,14 @@ public static class Asks
     public sealed class MarkRead : Args<Records.MarkReadReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public MarkRead() : base(Descs.Q_MARK_READ)
+        public MarkRead(Ref? who = null, Ref? group = null) : base(Descs.Q_MARK_READ)
         {
+            Who = who;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -564,10 +630,11 @@ public static class Asks
     public sealed class ReadMarkers : Args<Records.ReadMarkersReply>
     {
         /// <summary>1 `on` bool, optional</summary>
-        public bool? On;
+        public readonly bool? On;
 
-        public ReadMarkers() : base(Descs.Q_READ_MARKERS)
+        public ReadMarkers(bool? on = null) : base(Descs.Q_READ_MARKERS)
         {
+            On = on;
         }
 
         internal override void WireValues(Slot[] v)
@@ -580,16 +647,20 @@ public static class Asks
     public sealed class Invite : Args<Records.InviteReply>
     {
         /// <summary>1 `address` text, optional</summary>
-        public string? Address;
+        public readonly string? Address;
         /// <summary>2 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>3 `hosts_only` bool, optional</summary>
-        public bool? HostsOnly;
+        public readonly bool? HostsOnly;
         /// <summary>4 `no_introductions` bool, optional</summary>
-        public bool? NoIntroductions;
+        public readonly bool? NoIntroductions;
 
-        public Invite() : base(Descs.Q_INVITE)
+        public Invite(string? address = null, string? name = null, bool? hostsOnly = null, bool? noIntroductions = null) : base(Descs.Q_INVITE)
         {
+            Address = address;
+            Name = name;
+            HostsOnly = hostsOnly;
+            NoIntroductions = noIntroductions;
         }
 
         internal override void WireValues(Slot[] v)
@@ -605,20 +676,26 @@ public static class Asks
     public sealed class Accept : Args<Records.AcceptReply>
     {
         /// <summary>1 `code` text, optional</summary>
-        public string? Code;
+        public readonly string? Code;
         /// <summary>2 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>3 `via` text, optional</summary>
-        public string? Via;
+        public readonly string? Via;
         /// <summary>4 `hosts_only` bool, optional</summary>
-        public bool? HostsOnly;
+        public readonly bool? HostsOnly;
         /// <summary>5 `no_introductions` bool, optional</summary>
-        public bool? NoIntroductions;
+        public readonly bool? NoIntroductions;
         /// <summary>6 `for` ref, optional</summary>
-        public Ref? For;
+        public readonly Ref? For;
 
-        public Accept() : base(Descs.Q_ACCEPT)
+        public Accept(string? code = null, string? name = null, string? via = null, bool? hostsOnly = null, bool? noIntroductions = null, Ref? @for = null) : base(Descs.Q_ACCEPT)
         {
+            Code = code;
+            Name = name;
+            Via = via;
+            HostsOnly = hostsOnly;
+            NoIntroductions = noIntroductions;
+            For = @for;
         }
 
         internal override void WireValues(Slot[] v)
@@ -636,12 +713,14 @@ public static class Asks
     public sealed class Invitations : Args<Records.InvitationsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Invitations() : base(Descs.Q_INVITATIONS)
+        public Invitations(long? after = null, long? limit = null) : base(Descs.Q_INVITATIONS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -655,10 +734,11 @@ public static class Asks
     public sealed class CancelInvitation : Args<Done>
     {
         /// <summary>1 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
 
-        public CancelInvitation() : base(Descs.Q_CANCEL_INVITATION)
+        public CancelInvitation(Ref? id = null) : base(Descs.Q_CANCEL_INVITATION)
         {
+            Id = id;
         }
 
         internal override void WireValues(Slot[] v)
@@ -671,12 +751,14 @@ public static class Asks
     public sealed class Introductions : Args<Records.IntroductionsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Introductions() : base(Descs.Q_INTRODUCTIONS)
+        public Introductions(long? after = null, long? limit = null) : base(Descs.Q_INTRODUCTIONS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -690,14 +772,17 @@ public static class Asks
     public sealed class Introduce : Args<Done>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `to` ref, optional</summary>
-        public Ref? To;
+        public readonly Ref? To;
         /// <summary>3 `note` text, optional</summary>
-        public string? Note;
+        public readonly string? Note;
 
-        public Introduce() : base(Descs.Q_INTRODUCE)
+        public Introduce(Ref? who = null, Ref? to = null, string? note = null) : base(Descs.Q_INTRODUCE)
         {
+            Who = who;
+            To = to;
+            Note = note;
         }
 
         internal override void WireValues(Slot[] v)
@@ -712,10 +797,11 @@ public static class Asks
     public sealed class IntroductionAccept : Args<Records.IntroductionAcceptReply>
     {
         /// <summary>1 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
 
-        public IntroductionAccept() : base(Descs.Q_INTRODUCTION_ACCEPT)
+        public IntroductionAccept(Ref? id = null) : base(Descs.Q_INTRODUCTION_ACCEPT)
         {
+            Id = id;
         }
 
         internal override void WireValues(Slot[] v)
@@ -728,10 +814,11 @@ public static class Asks
     public sealed class IntroductionDecline : Args<Done>
     {
         /// <summary>1 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
 
-        public IntroductionDecline() : base(Descs.Q_INTRODUCTION_DECLINE)
+        public IntroductionDecline(Ref? id = null) : base(Descs.Q_INTRODUCTION_DECLINE)
         {
+            Id = id;
         }
 
         internal override void WireValues(Slot[] v)
@@ -744,12 +831,14 @@ public static class Asks
     public sealed class Groups : Args<Records.GroupsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Groups() : base(Descs.Q_GROUPS)
+        public Groups(long? after = null, long? limit = null) : base(Descs.Q_GROUPS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -763,16 +852,20 @@ public static class Asks
     public sealed class GroupCreate : Args<Records.GroupCreateReply>
     {
         /// <summary>1 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>2 `people` [ref], optional</summary>
-        public IReadOnlyList<Ref>? People;
+        public readonly IReadOnlyList<Ref>? People;
         /// <summary>3 `for_call` bool, optional</summary>
-        public bool? ForCall;
+        public readonly bool? ForCall;
         /// <summary>4 `history` bool, optional</summary>
-        public bool? History;
+        public readonly bool? History;
 
-        public GroupCreate() : base(Descs.Q_GROUP_CREATE)
+        public GroupCreate(string? name = null, IReadOnlyList<Ref>? people = null, bool? forCall = null, bool? history = null) : base(Descs.Q_GROUP_CREATE)
         {
+            Name = name;
+            People = people;
+            ForCall = forCall;
+            History = history;
         }
 
         internal override void WireValues(Slot[] v)
@@ -788,12 +881,14 @@ public static class Asks
     public sealed class GroupJoin : Args<Records.GroupJoinReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `reach` bool, optional</summary>
-        public bool? Reach;
+        public readonly bool? Reach;
 
-        public GroupJoin() : base(Descs.Q_GROUP_JOIN)
+        public GroupJoin(Ref? group = null, bool? reach = null) : base(Descs.Q_GROUP_JOIN)
         {
+            Group = group;
+            Reach = reach;
         }
 
         internal override void WireValues(Slot[] v)
@@ -807,10 +902,11 @@ public static class Asks
     public sealed class GroupDecline : Args<Done>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public GroupDecline() : base(Descs.Q_GROUP_DECLINE)
+        public GroupDecline(Ref? group = null) : base(Descs.Q_GROUP_DECLINE)
         {
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -823,14 +919,17 @@ public static class Asks
     public sealed class GroupLeave : Args<Records.GroupLeaveReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `admins` [ref], optional</summary>
-        public IReadOnlyList<Ref>? Admins;
+        public readonly IReadOnlyList<Ref>? Admins;
         /// <summary>3 `anyway` bool, optional</summary>
-        public bool? Anyway;
+        public readonly bool? Anyway;
 
-        public GroupLeave() : base(Descs.Q_GROUP_LEAVE)
+        public GroupLeave(Ref? group = null, IReadOnlyList<Ref>? admins = null, bool? anyway = null) : base(Descs.Q_GROUP_LEAVE)
         {
+            Group = group;
+            Admins = admins;
+            Anyway = anyway;
         }
 
         internal override void WireValues(Slot[] v)
@@ -845,14 +944,17 @@ public static class Asks
     public sealed class GroupReach : Args<Records.GroupReachReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `share` bool, optional</summary>
-        public bool? Share;
+        public readonly bool? Share;
         /// <summary>3 `host` text, optional</summary>
-        public string? Host;
+        public readonly string? Host;
 
-        public GroupReach() : base(Descs.Q_GROUP_REACH)
+        public GroupReach(Ref? group = null, bool? share = null, string? host = null) : base(Descs.Q_GROUP_REACH)
         {
+            Group = group;
+            Share = share;
+            Host = host;
         }
 
         internal override void WireValues(Slot[] v)
@@ -867,14 +969,17 @@ public static class Asks
     public sealed class GroupAdd : Args<Done>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `people` [ref], optional</summary>
-        public IReadOnlyList<Ref>? People;
+        public readonly IReadOnlyList<Ref>? People;
         /// <summary>3 `shown` text, optional</summary>
-        public string? Shown;
+        public readonly string? Shown;
 
-        public GroupAdd() : base(Descs.Q_GROUP_ADD)
+        public GroupAdd(Ref? group = null, IReadOnlyList<Ref>? people = null, string? shown = null) : base(Descs.Q_GROUP_ADD)
         {
+            Group = group;
+            People = people;
+            Shown = shown;
         }
 
         internal override void WireValues(Slot[] v)
@@ -889,12 +994,14 @@ public static class Asks
     public sealed class GroupRemove : Args<Records.GroupRemoveReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public GroupRemove() : base(Descs.Q_GROUP_REMOVE)
+        public GroupRemove(Ref? group = null, Ref? who = null) : base(Descs.Q_GROUP_REMOVE)
         {
+            Group = group;
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -908,14 +1015,17 @@ public static class Asks
     public sealed class GroupMembers : Args<Records.GroupMembersReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public GroupMembers() : base(Descs.Q_GROUP_MEMBERS)
+        public GroupMembers(Ref? group = null, long? after = null, long? limit = null) : base(Descs.Q_GROUP_MEMBERS)
         {
+            Group = group;
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -930,16 +1040,20 @@ public static class Asks
     public sealed class GroupSet : Args<Done>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>3 `introductions` bool, optional</summary>
-        public bool? Introductions;
+        public readonly bool? Introductions;
         /// <summary>4 `for_call` bool, optional</summary>
-        public bool? ForCall;
+        public readonly bool? ForCall;
 
-        public GroupSet() : base(Descs.Q_GROUP_SET)
+        public GroupSet(Ref? group = null, string? name = null, bool? introductions = null, bool? forCall = null) : base(Descs.Q_GROUP_SET)
         {
+            Group = group;
+            Name = name;
+            Introductions = introductions;
+            ForCall = forCall;
         }
 
         internal override void WireValues(Slot[] v)
@@ -955,16 +1069,20 @@ public static class Asks
     public sealed class GroupMember : Args<Done>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>3 `shown` text, optional</summary>
-        public string? Shown;
+        public readonly string? Shown;
         /// <summary>4 `introduce` bool, optional</summary>
-        public bool? Introduce;
+        public readonly bool? Introduce;
 
-        public GroupMember() : base(Descs.Q_GROUP_MEMBER)
+        public GroupMember(Ref? group = null, Ref? who = null, string? shown = null, bool? introduce = null) : base(Descs.Q_GROUP_MEMBER)
         {
+            Group = group;
+            Who = who;
+            Shown = shown;
+            Introduce = introduce;
         }
 
         internal override void WireValues(Slot[] v)
@@ -980,14 +1098,17 @@ public static class Asks
     public sealed class GroupConnect : Args<Records.GroupConnectReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>3 `note` text, optional</summary>
-        public string? Note;
+        public readonly string? Note;
 
-        public GroupConnect() : base(Descs.Q_GROUP_CONNECT)
+        public GroupConnect(Ref? group = null, Ref? who = null, string? note = null) : base(Descs.Q_GROUP_CONNECT)
         {
+            Group = group;
+            Who = who;
+            Note = note;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1002,14 +1123,17 @@ public static class Asks
     public sealed class GroupRole : Args<Records.GroupRoleReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>3 `role` text, optional</summary>
-        public string? Role;
+        public readonly string? Role;
 
-        public GroupRole() : base(Descs.Q_GROUP_ROLE)
+        public GroupRole(Ref? group = null, Ref? who = null, string? role = null) : base(Descs.Q_GROUP_ROLE)
         {
+            Group = group;
+            Who = who;
+            Role = role;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1024,10 +1148,11 @@ public static class Asks
     public sealed class GroupPostAgain : Args<Records.GroupPostAgainReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public GroupPostAgain() : base(Descs.Q_GROUP_POST_AGAIN)
+        public GroupPostAgain(Ref? group = null) : base(Descs.Q_GROUP_POST_AGAIN)
         {
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1040,10 +1165,11 @@ public static class Asks
     public sealed class GroupMovedSeen : Args<Done>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public GroupMovedSeen() : base(Descs.Q_GROUP_MOVED_SEEN)
+        public GroupMovedSeen(Ref? group = null) : base(Descs.Q_GROUP_MOVED_SEEN)
         {
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1056,14 +1182,17 @@ public static class Asks
     public sealed class GroupConfirmMove : Args<Records.GroupConfirmMoveReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>2 `moves` [bytes], optional</summary>
-        public IReadOnlyList<byte[]>? Moves;
+        public readonly IReadOnlyList<byte[]>? Moves;
         /// <summary>3 `to` [bytes], optional</summary>
-        public IReadOnlyList<byte[]>? To;
+        public readonly IReadOnlyList<byte[]>? To;
 
-        public GroupConfirmMove() : base(Descs.Q_GROUP_CONFIRM_MOVE)
+        public GroupConfirmMove(Ref? group = null, IReadOnlyList<byte[]>? moves = null, IReadOnlyList<byte[]>? to = null) : base(Descs.Q_GROUP_CONFIRM_MOVE)
         {
+            Group = group;
+            Moves = moves;
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1078,10 +1207,11 @@ public static class Asks
     public sealed class GroupLeaving : Args<Records.GroupLeavingReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public GroupLeaving() : base(Descs.Q_GROUP_LEAVING)
+        public GroupLeaving(Ref? group = null) : base(Descs.Q_GROUP_LEAVING)
         {
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1094,10 +1224,11 @@ public static class Asks
     public sealed class GroupRejoin : Args<Records.GroupRejoinReply>
     {
         /// <summary>1 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public GroupRejoin() : base(Descs.Q_GROUP_REJOIN)
+        public GroupRejoin(Ref? group = null) : base(Descs.Q_GROUP_REJOIN)
         {
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1122,18 +1253,23 @@ public static class Asks
     public sealed class CallStart : Args<Done>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
         /// <summary>3 `formats` [bytes], optional</summary>
-        public IReadOnlyList<byte[]>? Formats;
+        public readonly IReadOnlyList<byte[]>? Formats;
         /// <summary>4 `format_names` [text], optional</summary>
-        public IReadOnlyList<string>? FormatNames;
+        public readonly IReadOnlyList<string>? FormatNames;
         /// <summary>5 `ring` [ref], optional</summary>
-        public IReadOnlyList<Ref>? Ring;
+        public readonly IReadOnlyList<Ref>? Ring;
 
-        public CallStart() : base(Descs.Q_CALL_START)
+        public CallStart(Ref? who = null, Ref? group = null, IReadOnlyList<byte[]>? formats = null, IReadOnlyList<string>? formatNames = null, IReadOnlyList<Ref>? ring = null) : base(Descs.Q_CALL_START)
         {
+            Who = who;
+            Group = group;
+            Formats = formats;
+            FormatNames = formatNames;
+            Ring = ring;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1150,16 +1286,20 @@ public static class Asks
     public sealed class CallAnswer : Args<Done>
     {
         /// <summary>1 `formats` [bytes], optional</summary>
-        public IReadOnlyList<byte[]>? Formats;
+        public readonly IReadOnlyList<byte[]>? Formats;
         /// <summary>2 `format_names` [text], optional</summary>
-        public IReadOnlyList<string>? FormatNames;
+        public readonly IReadOnlyList<string>? FormatNames;
         /// <summary>3 `reach` bool, optional</summary>
-        public bool? Reach;
+        public readonly bool? Reach;
         /// <summary>4 `join` bool, optional</summary>
-        public bool? Join;
+        public readonly bool? Join;
 
-        public CallAnswer() : base(Descs.Q_CALL_ANSWER)
+        public CallAnswer(IReadOnlyList<byte[]>? formats = null, IReadOnlyList<string>? formatNames = null, bool? reach = null, bool? join = null) : base(Descs.Q_CALL_ANSWER)
         {
+            Formats = formats;
+            FormatNames = formatNames;
+            Reach = reach;
+            Join = join;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1199,10 +1339,11 @@ public static class Asks
     public sealed class ClipCopy : Args<Records.ClipCopyReply>
     {
         /// <summary>1 `text` text, optional</summary>
-        public string? Text;
+        public readonly string? Text;
 
-        public ClipCopy() : base(Descs.Q_CLIP_COPY)
+        public ClipCopy(string? text = null) : base(Descs.Q_CLIP_COPY)
         {
+            Text = text;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1227,14 +1368,17 @@ public static class Asks
     public sealed class Files : Args<Records.FilesReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Files() : base(Descs.Q_FILES)
+        public Files(string? path = null, long? after = null, long? limit = null) : base(Descs.Q_FILES)
         {
+            Path = path;
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1249,10 +1393,11 @@ public static class Asks
     public sealed class Mkdir : Args<Records.MkdirReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Mkdir() : base(Descs.Q_MKDIR)
+        public Mkdir(string? path = null) : base(Descs.Q_MKDIR)
         {
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1265,12 +1410,14 @@ public static class Asks
     public sealed class Move : Args<Records.MoveReply>
     {
         /// <summary>1 `from` text, optional</summary>
-        public string? From;
+        public readonly string? From;
         /// <summary>2 `to` text, optional</summary>
-        public string? To;
+        public readonly string? To;
 
-        public Move() : base(Descs.Q_MOVE)
+        public Move(string? from = null, string? to = null) : base(Descs.Q_MOVE)
         {
+            From = from;
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1284,10 +1431,11 @@ public static class Asks
     public sealed class Remove : Args<Records.RemoveReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Remove() : base(Descs.Q_REMOVE)
+        public Remove(string? path = null) : base(Descs.Q_REMOVE)
         {
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1300,12 +1448,14 @@ public static class Asks
     public sealed class Copy : Args<Records.CopyReply>
     {
         /// <summary>1 `from` text, optional</summary>
-        public string? From;
+        public readonly string? From;
         /// <summary>2 `to` text, optional</summary>
-        public string? To;
+        public readonly string? To;
 
-        public Copy() : base(Descs.Q_COPY)
+        public Copy(string? from = null, string? to = null) : base(Descs.Q_COPY)
         {
+            From = from;
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1319,12 +1469,14 @@ public static class Asks
     public sealed class Put : Args<Records.PutReply>
     {
         /// <summary>1 `from` text, optional</summary>
-        public string? From;
+        public readonly string? From;
         /// <summary>2 `to` text, optional</summary>
-        public string? To;
+        public readonly string? To;
 
-        public Put() : base(Descs.Q_PUT)
+        public Put(string? from = null, string? to = null) : base(Descs.Q_PUT)
         {
+            From = from;
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1338,14 +1490,17 @@ public static class Asks
     public sealed class Save : Args<Records.SaveReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `to` text, optional</summary>
-        public string? To;
+        public readonly string? To;
         /// <summary>3 `version` uint, optional</summary>
-        public long? Version;
+        public readonly long? Version;
 
-        public Save() : base(Descs.Q_SAVE)
+        public Save(string? path = null, string? to = null, long? version = null) : base(Descs.Q_SAVE)
         {
+            Path = path;
+            To = to;
+            Version = version;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1360,12 +1515,14 @@ public static class Asks
     public sealed class Write : Args<Records.WriteReply>
     {
         /// <summary>1 `from` text, optional</summary>
-        public string? From;
+        public readonly string? From;
         /// <summary>2 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Write() : base(Descs.Q_WRITE)
+        public Write(string? from = null, string? path = null) : base(Descs.Q_WRITE)
         {
+            From = from;
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1379,16 +1536,20 @@ public static class Asks
     public sealed class Share : Args<Records.ShareReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `paths` [text], optional</summary>
-        public IReadOnlyList<string>? Paths;
+        public readonly IReadOnlyList<string>? Paths;
         /// <summary>3 `text` text, optional</summary>
-        public string? Text;
+        public readonly string? Text;
         /// <summary>4 `group` ref, optional</summary>
-        public Ref? Group;
+        public readonly Ref? Group;
 
-        public Share() : base(Descs.Q_SHARE)
+        public Share(Ref? who = null, IReadOnlyList<string>? paths = null, string? text = null, Ref? group = null) : base(Descs.Q_SHARE)
         {
+            Who = who;
+            Paths = paths;
+            Text = text;
+            Group = group;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1404,10 +1565,11 @@ public static class Asks
     public sealed class Mount : Args<Records.MountReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Mount() : base(Descs.Q_MOUNT)
+        public Mount(string? path = null) : base(Descs.Q_MOUNT)
         {
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1444,12 +1606,14 @@ public static class Asks
     public sealed class Conflicts : Args<Records.ConflictsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Conflicts() : base(Descs.Q_CONFLICTS)
+        public Conflicts(long? after = null, long? limit = null) : base(Descs.Q_CONFLICTS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1463,14 +1627,17 @@ public static class Asks
     public sealed class History : Args<Records.HistoryReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public History() : base(Descs.Q_HISTORY)
+        public History(string? path = null, long? after = null, long? limit = null) : base(Descs.Q_HISTORY)
         {
+            Path = path;
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1485,12 +1652,14 @@ public static class Asks
     public sealed class Restore : Args<Records.RestoreReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `version` uint, optional</summary>
-        public long? Version;
+        public readonly long? Version;
 
-        public Restore() : base(Descs.Q_RESTORE)
+        public Restore(string? path = null, long? version = null) : base(Descs.Q_RESTORE)
         {
+            Path = path;
+            Version = version;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1504,10 +1673,11 @@ public static class Asks
     public sealed class Pin : Args<Records.PinReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Pin() : base(Descs.Q_PIN)
+        public Pin(string? path = null) : base(Descs.Q_PIN)
         {
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1520,10 +1690,11 @@ public static class Asks
     public sealed class Unpin : Args<Records.UnpinReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
 
-        public Unpin() : base(Descs.Q_UNPIN)
+        public Unpin(string? path = null) : base(Descs.Q_UNPIN)
         {
+            Path = path;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1536,10 +1707,11 @@ public static class Asks
     public sealed class Retention : Args<Records.RetentionReply>
     {
         /// <summary>1 `mode` text, optional</summary>
-        public string? Mode;
+        public readonly string? Mode;
 
-        public Retention() : base(Descs.Q_RETENTION)
+        public Retention(string? mode = null) : base(Descs.Q_RETENTION)
         {
+            Mode = mode;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1552,12 +1724,14 @@ public static class Asks
     public sealed class KeepOld : Args<Records.KeepOldReply>
     {
         /// <summary>1 `keep` text, optional</summary>
-        public string? Keep;
+        public readonly string? Keep;
         /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
+        public readonly Ref? Space;
 
-        public KeepOld() : base(Descs.Q_KEEP_OLD)
+        public KeepOld(string? keep = null, Ref? space = null) : base(Descs.Q_KEEP_OLD)
         {
+            Keep = keep;
+            Space = space;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1571,14 +1745,17 @@ public static class Asks
     public sealed class FreeSpace : Args<Records.FreeSpaceReply>
     {
         /// <summary>1 `dry_run` bool, optional</summary>
-        public bool? DryRun;
+        public readonly bool? DryRun;
         /// <summary>2 `unnamed` bool, optional</summary>
-        public bool? Unnamed;
+        public readonly bool? Unnamed;
         /// <summary>3 `delete` bool, optional</summary>
-        public bool? Delete;
+        public readonly bool? Delete;
 
-        public FreeSpace() : base(Descs.Q_FREE_SPACE)
+        public FreeSpace(bool? dryRun = null, bool? unnamed = null, bool? delete = null) : base(Descs.Q_FREE_SPACE)
         {
+            DryRun = dryRun;
+            Unnamed = unnamed;
+            Delete = delete;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1593,12 +1770,14 @@ public static class Asks
     public sealed class SpaceUsage : Args<Records.SpaceUsageReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public SpaceUsage() : base(Descs.Q_SPACE_USAGE)
+        public SpaceUsage(long? after = null, long? limit = null) : base(Descs.Q_SPACE_USAGE)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1612,10 +1791,11 @@ public static class Asks
     public sealed class HistoryEmpty : Args<Records.HistoryEmptyReply>
     {
         /// <summary>1 `space` ref, optional</summary>
-        public Ref? Space;
+        public readonly Ref? Space;
 
-        public HistoryEmpty() : base(Descs.Q_HISTORY_EMPTY)
+        public HistoryEmpty(Ref? space = null) : base(Descs.Q_HISTORY_EMPTY)
         {
+            Space = space;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1640,16 +1820,20 @@ public static class Asks
     public sealed class GuardiansSet : Args<Records.GuardiansSetReply>
     {
         /// <summary>1 `who` [ref], optional</summary>
-        public IReadOnlyList<Ref>? Who;
+        public readonly IReadOnlyList<Ref>? Who;
         /// <summary>2 `threshold` uint, optional</summary>
-        public long? Threshold;
+        public readonly long? Threshold;
         /// <summary>3 `delay` uint, optional</summary>
-        public long? Delay;
+        public readonly long? Delay;
         /// <summary>4 `words` text, optional</summary>
-        public string? Words;
+        public readonly string? Words;
 
-        public GuardiansSet() : base(Descs.Q_GUARDIANS_SET)
+        public GuardiansSet(IReadOnlyList<Ref>? who = null, long? threshold = null, long? delay = null, string? words = null) : base(Descs.Q_GUARDIANS_SET)
         {
+            Who = who;
+            Threshold = threshold;
+            Delay = delay;
+            Words = words;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1665,10 +1849,11 @@ public static class Asks
     public sealed class GuardiansObject : Args<Done>
     {
         /// <summary>1 `fingerprint` text, optional</summary>
-        public string? Fingerprint;
+        public readonly string? Fingerprint;
 
-        public GuardiansObject() : base(Descs.Q_GUARDIANS_OBJECT)
+        public GuardiansObject(string? fingerprint = null) : base(Descs.Q_GUARDIANS_OBJECT)
         {
+            Fingerprint = fingerprint;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1681,10 +1866,11 @@ public static class Asks
     public sealed class GuardiansAsk : Args<Records.GuardiansAskReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public GuardiansAsk() : base(Descs.Q_GUARDIANS_ASK)
+        public GuardiansAsk(Ref? who = null) : base(Descs.Q_GUARDIANS_ASK)
         {
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1709,12 +1895,14 @@ public static class Asks
     public sealed class GuardingInvite : Args<Records.GuardingInviteReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `at` text, optional</summary>
-        public string? At;
+        public readonly string? At;
 
-        public GuardingInvite() : base(Descs.Q_GUARDING_INVITE)
+        public GuardingInvite(Ref? who = null, string? at = null) : base(Descs.Q_GUARDING_INVITE)
         {
+            Who = who;
+            At = at;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1728,10 +1916,11 @@ public static class Asks
     public sealed class GuardingAccept : Args<Records.GuardingAcceptReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public GuardingAccept() : base(Descs.Q_GUARDING_ACCEPT)
+        public GuardingAccept(Ref? who = null) : base(Descs.Q_GUARDING_ACCEPT)
         {
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1744,14 +1933,17 @@ public static class Asks
     public sealed class GuardingConfirmChange : Args<Records.GuardingConfirmChangeReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `fingerprint` text, optional</summary>
-        public string? Fingerprint;
+        public readonly string? Fingerprint;
         /// <summary>3 `understood` bool, optional</summary>
-        public bool? Understood;
+        public readonly bool? Understood;
 
-        public GuardingConfirmChange() : base(Descs.Q_GUARDING_CONFIRM_CHANGE)
+        public GuardingConfirmChange(Ref? who = null, string? fingerprint = null, bool? understood = null) : base(Descs.Q_GUARDING_CONFIRM_CHANGE)
         {
+            Who = who;
+            Fingerprint = fingerprint;
+            Understood = understood;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1766,12 +1958,14 @@ public static class Asks
     public sealed class GuardingNever : Args<Records.GuardingNeverReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `fingerprint` text, optional</summary>
-        public string? Fingerprint;
+        public readonly string? Fingerprint;
 
-        public GuardingNever() : base(Descs.Q_GUARDING_NEVER)
+        public GuardingNever(Ref? who = null, string? fingerprint = null) : base(Descs.Q_GUARDING_NEVER)
         {
+            Who = who;
+            Fingerprint = fingerprint;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1785,10 +1979,11 @@ public static class Asks
     public sealed class GuardingCaution : Args<Records.GuardingCautionReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public GuardingCaution() : base(Descs.Q_GUARDING_CAUTION)
+        public GuardingCaution(Ref? who = null) : base(Descs.Q_GUARDING_CAUTION)
         {
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1801,14 +1996,17 @@ public static class Asks
     public sealed class GuardingEndorse : Args<Records.GuardingEndorseReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `fingerprint` text, optional</summary>
-        public string? Fingerprint;
+        public readonly string? Fingerprint;
         /// <summary>3 `understood` bool, optional</summary>
-        public bool? Understood;
+        public readonly bool? Understood;
 
-        public GuardingEndorse() : base(Descs.Q_GUARDING_ENDORSE)
+        public GuardingEndorse(Ref? who = null, string? fingerprint = null, bool? understood = null) : base(Descs.Q_GUARDING_ENDORSE)
         {
+            Who = who;
+            Fingerprint = fingerprint;
+            Understood = understood;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1823,14 +2021,17 @@ public static class Asks
     public sealed class GuardingConfirm : Args<Records.GuardingConfirmReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `fingerprint` text, optional</summary>
-        public string? Fingerprint;
+        public readonly string? Fingerprint;
         /// <summary>3 `understood` bool, optional</summary>
-        public bool? Understood;
+        public readonly bool? Understood;
 
-        public GuardingConfirm() : base(Descs.Q_GUARDING_CONFIRM)
+        public GuardingConfirm(Ref? who = null, string? fingerprint = null, bool? understood = null) : base(Descs.Q_GUARDING_CONFIRM)
         {
+            Who = who;
+            Fingerprint = fingerprint;
+            Understood = understood;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1857,12 +2058,14 @@ public static class Asks
     public sealed class RecoverStart : Args<Records.RecoverStartReply>
     {
         /// <summary>1 `code` text, optional</summary>
-        public string? Code;
+        public readonly string? Code;
         /// <summary>2 `identity` ref, optional</summary>
-        public Ref? Identity;
+        public readonly Ref? Identity;
 
-        public RecoverStart() : base(Descs.Q_RECOVER_START)
+        public RecoverStart(string? code = null, Ref? identity = null) : base(Descs.Q_RECOVER_START)
         {
+            Code = code;
+            Identity = identity;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1876,10 +2079,11 @@ public static class Asks
     public sealed class RecoverInvite : Args<Records.RecoverInviteReply>
     {
         /// <summary>1 `at` text, optional</summary>
-        public string? At;
+        public readonly string? At;
 
-        public RecoverInvite() : base(Descs.Q_RECOVER_INVITE)
+        public RecoverInvite(string? at = null) : base(Descs.Q_RECOVER_INVITE)
         {
+            At = at;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1894,10 +2098,11 @@ public static class Asks
     public sealed class RecoverLostAt : Args<Records.RecoverLostAtReply>
     {
         /// <summary>1 `lost_at` uint, optional</summary>
-        public long? LostAt;
+        public readonly long? LostAt;
 
-        public RecoverLostAt() : base(Descs.Q_RECOVER_LOST_AT)
+        public RecoverLostAt(long? lostAt = null) : base(Descs.Q_RECOVER_LOST_AT)
         {
+            LostAt = lostAt;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1922,12 +2127,14 @@ public static class Asks
     public sealed class RecoverFinish : Args<Records.RecoverFinishReply>
     {
         /// <summary>1 `without_account` bool, optional</summary>
-        public bool? WithoutAccount;
+        public readonly bool? WithoutAccount;
         /// <summary>2 `lost_at` uint, optional</summary>
-        public long? LostAt;
+        public readonly long? LostAt;
 
-        public RecoverFinish() : base(Descs.Q_RECOVER_FINISH)
+        public RecoverFinish(bool? withoutAccount = null, long? lostAt = null) : base(Descs.Q_RECOVER_FINISH)
         {
+            WithoutAccount = withoutAccount;
+            LostAt = lostAt;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1941,12 +2148,14 @@ public static class Asks
     public sealed class KeepWork : Args<Records.KeepWorkReply>
     {
         /// <summary>1 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
         /// <summary>2 `up_to` text, optional</summary>
-        public string? UpTo;
+        public readonly string? UpTo;
 
-        public KeepWork() : base(Descs.Q_KEEP_WORK)
+        public KeepWork(string? name = null, string? upTo = null) : base(Descs.Q_KEEP_WORK)
         {
+            Name = name;
+            UpTo = upTo;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1960,10 +2169,11 @@ public static class Asks
     public sealed class RecoveryCheck : Args<Done>
     {
         /// <summary>1 `words` text, optional</summary>
-        public string? Words;
+        public readonly string? Words;
 
-        public RecoveryCheck() : base(Descs.Q_RECOVERY_CHECK)
+        public RecoveryCheck(string? words = null) : base(Descs.Q_RECOVERY_CHECK)
         {
+            Words = words;
         }
 
         internal override void WireValues(Slot[] v)
@@ -1989,14 +2199,17 @@ public static class Asks
     {
         // 3 `key` text: no longer used, never sent, passed over when read
         /// <summary>1 `words` text, optional</summary>
-        public string? Words;
+        public readonly string? Words;
         /// <summary>2 `at` text, optional</summary>
-        public string? At;
+        public readonly string? At;
         /// <summary>4 `key` bytes, optional</summary>
-        public byte[]? Key;
+        public readonly byte[]? Key;
 
-        public RestoreFromHost() : base(Descs.Q_RESTORE_FROM_HOST)
+        public RestoreFromHost(string? words = null, string? at = null, byte[]? key = null) : base(Descs.Q_RESTORE_FROM_HOST)
         {
+            Words = words;
+            At = at;
+            Key = key;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2011,10 +2224,11 @@ public static class Asks
     public sealed class RecoverUndo : Args<Records.RecoverUndoReply>
     {
         /// <summary>1 `to` bytes, optional</summary>
-        public byte[]? To;
+        public readonly byte[]? To;
 
-        public RecoverUndo() : base(Descs.Q_RECOVER_UNDO)
+        public RecoverUndo(byte[]? to = null) : base(Descs.Q_RECOVER_UNDO)
         {
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2027,10 +2241,11 @@ public static class Asks
     public sealed class RecoverKeptSeen : Args<Records.RecoverKeptSeenReply>
     {
         /// <summary>1 `to` [bytes], optional</summary>
-        public IReadOnlyList<byte[]>? To;
+        public readonly IReadOnlyList<byte[]>? To;
 
-        public RecoverKeptSeen() : base(Descs.Q_RECOVER_KEPT_SEEN)
+        public RecoverKeptSeen(IReadOnlyList<byte[]>? to = null) : base(Descs.Q_RECOVER_KEPT_SEEN)
         {
+            To = to;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2043,12 +2258,14 @@ public static class Asks
     public sealed class RecoverStopWaiting : Args<Records.RecoverStopWaitingReply>
     {
         /// <summary>1 `all` bool, optional</summary>
-        public bool? All;
+        public readonly bool? All;
         /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public RecoverStopWaiting() : base(Descs.Q_RECOVER_STOP_WAITING)
+        public RecoverStopWaiting(bool? all = null, Ref? who = null) : base(Descs.Q_RECOVER_STOP_WAITING)
         {
+            All = all;
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2062,12 +2279,14 @@ public static class Asks
     public sealed class Router : Args<Records.RouterReply>
     {
         /// <summary>1 `on` bool, optional</summary>
-        public bool? On;
+        public readonly bool? On;
         /// <summary>2 `this_device` bool, optional</summary>
-        public bool? ThisDevice;
+        public readonly bool? ThisDevice;
 
-        public Router() : base(Descs.Q_ROUTER)
+        public Router(bool? on = null, bool? thisDevice = null) : base(Descs.Q_ROUTER)
         {
+            On = on;
+            ThisDevice = thisDevice;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2081,10 +2300,11 @@ public static class Asks
     public sealed class Bluetooth : Args<Records.BluetoothReply>
     {
         /// <summary>1 `mode` text, optional</summary>
-        public string? Mode;
+        public readonly string? Mode;
 
-        public Bluetooth() : base(Descs.Q_BLUETOOTH)
+        public Bluetooth(string? mode = null) : base(Descs.Q_BLUETOOTH)
         {
+            Mode = mode;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2097,12 +2317,14 @@ public static class Asks
     public sealed class Network : Args<Records.NetworkReply>
     {
         /// <summary>1 `mine` bool, optional</summary>
-        public bool? Mine;
+        public readonly bool? Mine;
         /// <summary>2 `name` text, optional</summary>
-        public string? Name;
+        public readonly string? Name;
 
-        public Network() : base(Descs.Q_NETWORK)
+        public Network(bool? mine = null, string? name = null) : base(Descs.Q_NETWORK)
         {
+            Mine = mine;
+            Name = name;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2116,10 +2338,11 @@ public static class Asks
     public sealed class Host : Args<Records.HostReply>
     {
         /// <summary>1 `addresses` [text], optional</summary>
-        public IReadOnlyList<string>? Addresses;
+        public readonly IReadOnlyList<string>? Addresses;
 
-        public Host() : base(Descs.Q_HOST)
+        public Host(IReadOnlyList<string>? addresses = null) : base(Descs.Q_HOST)
         {
+            Addresses = addresses;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2144,10 +2367,11 @@ public static class Asks
     public sealed class PeerAdd : Args<Records.PeerAddReply>
     {
         /// <summary>1 `addr` text, optional</summary>
-        public string? Addr;
+        public readonly string? Addr;
 
-        public PeerAdd() : base(Descs.Q_PEER_ADD)
+        public PeerAdd(string? addr = null) : base(Descs.Q_PEER_ADD)
         {
+            Addr = addr;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2160,10 +2384,11 @@ public static class Asks
     public sealed class PeerRemove : Args<Done>
     {
         /// <summary>1 `addr` text, optional</summary>
-        public string? Addr;
+        public readonly string? Addr;
 
-        public PeerRemove() : base(Descs.Q_PEER_REMOVE)
+        public PeerRemove(string? addr = null) : base(Descs.Q_PEER_REMOVE)
         {
+            Addr = addr;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2176,12 +2401,14 @@ public static class Asks
     public sealed class PeerList : Args<Records.PeerListReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public PeerList() : base(Descs.Q_PEER_LIST)
+        public PeerList(long? after = null, long? limit = null) : base(Descs.Q_PEER_LIST)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2195,16 +2422,20 @@ public static class Asks
     public sealed class HostOffer : Args<Records.HostOfferReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
         /// <summary>2 `devices` [text], optional</summary>
-        public IReadOnlyList<string>? Devices;
+        public readonly IReadOnlyList<string>? Devices;
         /// <summary>3 `envelopes` uint, optional</summary>
-        public long? Envelopes;
+        public readonly long? Envelopes;
         /// <summary>4 `relay_mb` uint, optional</summary>
-        public long? RelayMb;
+        public readonly long? RelayMb;
 
-        public HostOffer() : base(Descs.Q_HOST_OFFER)
+        public HostOffer(Ref? who = null, IReadOnlyList<string>? devices = null, long? envelopes = null, long? relayMb = null) : base(Descs.Q_HOST_OFFER)
         {
+            Who = who;
+            Devices = devices;
+            Envelopes = envelopes;
+            RelayMb = relayMb;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2220,10 +2451,11 @@ public static class Asks
     public sealed class HostAccept : Args<Records.HostAcceptReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public HostAccept() : base(Descs.Q_HOST_ACCEPT)
+        public HostAccept(Ref? who = null) : base(Descs.Q_HOST_ACCEPT)
         {
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2236,10 +2468,11 @@ public static class Asks
     public sealed class HostEnd : Args<Records.HostEndReply>
     {
         /// <summary>1 `who` ref, optional</summary>
-        public Ref? Who;
+        public readonly Ref? Who;
 
-        public HostEnd() : base(Descs.Q_HOST_END)
+        public HostEnd(Ref? who = null) : base(Descs.Q_HOST_END)
         {
+            Who = who;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2260,309 +2493,40 @@ public static class Asks
         }
     }
 
-    /// <summary>`inspect-on` (200); the node's own</summary>
-    public sealed class InspectOn : Args<Records.InspectOnReply>
-    {
-        /// <summary>1 `minutes` uint, optional</summary>
-        public long? Minutes;
+    // 200 `inspect-on`: the node's tooling, which no window asks
 
-        public InspectOn() : base(Descs.Q_INSPECT_ON)
-        {
-        }
+    // 201 `inspect-off`: the node's tooling, which no window asks
 
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Minutes);
-        }
-    }
+    // 202 `inspect`: the node's tooling, which no window asks
 
-    /// <summary>`inspect-off` (201); the node's own</summary>
-    public sealed class InspectOff : Args<Records.InspectOffReply>
-    {
-        public InspectOff() : base(Descs.Q_INSPECT_OFF)
-        {
-        }
+    // 203 `inspect-identity`: the node's tooling, which no window asks
 
-        internal override void WireValues(Slot[] v)
-        {
-        }
-    }
+    // 204 `inspect-space`: the node's tooling, which no window asks
 
-    /// <summary>`inspect` (202); the node's own; pages after through others, spaces</summary>
-    public sealed class Inspect : Args<Records.InspectReply>
-    {
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+    // 205 `inspect-entries`: the node's tooling, which no window asks
 
-        public Inspect() : base(Descs.Q_INSPECT)
-        {
-        }
+    // 206 `inspect-entry`: the node's tooling, which no window asks
 
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(After);
-            v[2] = Slot.Of(Limit);
-        }
-    }
+    // 207 `inspect-nodes`: the node's tooling, which no window asks
 
-    /// <summary>`inspect-identity` (203); the node's own; pages after through attached, entries, stalled</summary>
-    public sealed class InspectIdentity : Args<Records.InspectIdentityReply>
-    {
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `who` ref, optional</summary>
-        public Ref? Who;
-        /// <summary>3 `entry` ref, optional</summary>
-        public Ref? Entry;
-        /// <summary>4 `path` [int or text], optional</summary>
-        public IReadOnlyList<Scalar>? Path;
-        /// <summary>5 `value_bytes` uint, optional</summary>
-        public long? ValueBytes;
-        /// <summary>6 `items` uint, optional</summary>
-        public long? Items;
-        /// <summary>7 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>8 `limit` uint, optional</summary>
-        public long? Limit;
+    // 208 `inspect-node`: the node's tooling, which no window asks
 
-        public InspectIdentity() : base(Descs.Q_INSPECT_IDENTITY)
-        {
-        }
+    // 209 `debug-tree`: the node's tooling, which no window asks
 
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Who);
-            v[2] = Slot.Of(Entry);
-            v[3] = Slot.Of(Path);
-            v[4] = Slot.Of(ValueBytes);
-            v[5] = Slot.Of(Items);
-            v[6] = Slot.Of(After);
-            v[7] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`inspect-space` (204); the node's own; pages after through epochs, heads, kinds, members, reach</summary>
-    public sealed class InspectSpace : Args<Records.InspectSpaceReply>
-    {
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
-        /// <summary>3 `value_bytes` uint, optional</summary>
-        public long? ValueBytes;
-        /// <summary>4 `items` uint, optional</summary>
-        public long? Items;
-        /// <summary>5 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>6 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public InspectSpace() : base(Descs.Q_INSPECT_SPACE)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Space);
-            v[2] = Slot.Of(ValueBytes);
-            v[3] = Slot.Of(Items);
-            v[4] = Slot.Of(After);
-            v[5] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`inspect-entries` (205); the node's own; pages after through entries</summary>
-    public sealed class InspectEntries : Args<Records.InspectEntriesReply>
-    {
-        // 4 `offset` uint: no longer used, never sent, passed over when read
-        // 5 `count` uint: no longer used, never sent, passed over when read
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
-        /// <summary>3 `view` text, optional</summary>
-        public string? View;
-        /// <summary>6 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>7 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public InspectEntries() : base(Descs.Q_INSPECT_ENTRIES)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Space);
-            v[2] = Slot.Of(View);
-            v[3] = Slot.Of(After);
-            v[4] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`inspect-entry` (206); the node's own; pages after through children, ops, signatures</summary>
-    public sealed class InspectEntry : Args<Records.InspectEntryReply>
-    {
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
-        /// <summary>3 `entry` ref, optional</summary>
-        public Ref? Entry;
-        /// <summary>4 `sealed_id` ref, optional</summary>
-        public Ref? SealedId;
-        /// <summary>5 `path` [int or text], optional</summary>
-        public IReadOnlyList<Scalar>? Path;
-        /// <summary>6 `value_bytes` uint, optional</summary>
-        public long? ValueBytes;
-        /// <summary>7 `items` uint, optional</summary>
-        public long? Items;
-        /// <summary>8 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>9 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public InspectEntry() : base(Descs.Q_INSPECT_ENTRY)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Space);
-            v[2] = Slot.Of(Entry);
-            v[3] = Slot.Of(SealedId);
-            v[4] = Slot.Of(Path);
-            v[5] = Slot.Of(ValueBytes);
-            v[6] = Slot.Of(Items);
-            v[7] = Slot.Of(After);
-            v[8] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`inspect-nodes` (207); the node's own; pages after through nodes</summary>
-    public sealed class InspectNodes : Args<Records.InspectNodesReply>
-    {
-        // 5 `offset` uint: no longer used, never sent, passed over when read
-        // 6 `count` uint: no longer used, never sent, passed over when read
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
-        /// <summary>3 `kind` kind, optional</summary>
-        public Kind? Kind;
-        /// <summary>4 `parent` ref, optional</summary>
-        public Ref? Parent;
-        /// <summary>7 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>8 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public InspectNodes() : base(Descs.Q_INSPECT_NODES)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Space);
-            v[2] = Slot.Of(Kind);
-            v[3] = Slot.Of(Parent);
-            v[4] = Slot.Of(After);
-            v[5] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`inspect-node` (208); the node's own; pages after through fields, history, values</summary>
-    public sealed class InspectNode : Args<Records.InspectNodeReply>
-    {
-        /// <summary>1 `token` ref, optional</summary>
-        public Ref? Token;
-        /// <summary>2 `space` ref, optional</summary>
-        public Ref? Space;
-        /// <summary>3 `node` ref, optional</summary>
-        public Ref? Node;
-        /// <summary>4 `path` [int or text], optional</summary>
-        public IReadOnlyList<Scalar>? Path;
-        /// <summary>5 `value_bytes` uint, optional</summary>
-        public long? ValueBytes;
-        /// <summary>6 `items` uint, optional</summary>
-        public long? Items;
-        /// <summary>7 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>8 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public InspectNode() : base(Descs.Q_INSPECT_NODE)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Token);
-            v[1] = Slot.Of(Space);
-            v[2] = Slot.Of(Node);
-            v[3] = Slot.Of(Path);
-            v[4] = Slot.Of(ValueBytes);
-            v[5] = Slot.Of(Items);
-            v[6] = Slot.Of(After);
-            v[7] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`debug-tree` (209); the node's own; pages after through items, stuck, unshown</summary>
-    public sealed class DebugTree : Args<Records.DebugTreeReply>
-    {
-        /// <summary>1 `after` uint, optional</summary>
-        public long? After;
-        /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
-
-        public DebugTree() : base(Descs.Q_DEBUG_TREE)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(After);
-            v[1] = Slot.Of(Limit);
-        }
-    }
-
-    /// <summary>`speedtest` (210); the node's own</summary>
-    public sealed class Speedtest : Args<Records.SpeedtestReply>
-    {
-        /// <summary>1 `device` ref, optional</summary>
-        public Ref? Device;
-
-        public Speedtest() : base(Descs.Q_SPEEDTEST)
-        {
-        }
-
-        internal override void WireValues(Slot[] v)
-        {
-            v[0] = Slot.Of(Device);
-        }
-    }
+    // 210 `speedtest`: the node's tooling, which no window asks
 
     /// <summary>`app-questions` (220); pages after through questions</summary>
     public sealed class AppQuestions : Args<Records.AppQuestionsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public AppQuestions() : base(Descs.Q_APP_QUESTIONS)
+        public AppQuestions(long? after = null, long? limit = null) : base(Descs.Q_APP_QUESTIONS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2576,16 +2540,20 @@ public static class Asks
     public sealed class AppAnswer : Args<Done>
     {
         /// <summary>1 `id` uint, optional</summary>
-        public long? Id;
+        public readonly long? Id;
         /// <summary>2 `yes` bool, optional</summary>
-        public bool? Yes;
+        public readonly bool? Yes;
         /// <summary>3 `people` [ref], optional</summary>
-        public IReadOnlyList<Ref>? People;
+        public readonly IReadOnlyList<Ref>? People;
         /// <summary>4 `role` text, optional</summary>
-        public string? Role;
+        public readonly string? Role;
 
-        public AppAnswer() : base(Descs.Q_APP_ANSWER)
+        public AppAnswer(long? id = null, bool? yes = null, IReadOnlyList<Ref>? people = null, string? role = null) : base(Descs.Q_APP_ANSWER)
         {
+            Id = id;
+            Yes = yes;
+            People = people;
+            Role = role;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2601,12 +2569,14 @@ public static class Asks
     public sealed class Approvals : Args<Records.ApprovalsReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public Approvals() : base(Descs.Q_APPROVALS)
+        public Approvals(long? after = null, long? limit = null) : base(Descs.Q_APPROVALS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2620,10 +2590,11 @@ public static class Asks
     public sealed class ApprovalRevoke : Args<Done>
     {
         /// <summary>1 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
 
-        public ApprovalRevoke() : base(Descs.Q_APPROVAL_REVOKE)
+        public ApprovalRevoke(Ref? id = null) : base(Descs.Q_APPROVAL_REVOKE)
         {
+            Id = id;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2636,12 +2607,14 @@ public static class Asks
     public sealed class AppOffers : Args<Records.AppOffersReply>
     {
         /// <summary>1 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>2 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
 
-        public AppOffers() : base(Descs.Q_APP_OFFERS)
+        public AppOffers(long? after = null, long? limit = null) : base(Descs.Q_APP_OFFERS)
         {
+            After = after;
+            Limit = limit;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2655,10 +2628,11 @@ public static class Asks
     public sealed class AppJoin : Args<Records.AppJoinReply>
     {
         /// <summary>1 `space` ref, optional</summary>
-        public Ref? Space;
+        public readonly Ref? Space;
 
-        public AppJoin() : base(Descs.Q_APP_JOIN)
+        public AppJoin(Ref? space = null) : base(Descs.Q_APP_JOIN)
         {
+            Space = space;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2683,16 +2657,20 @@ public static class Asks
     public sealed class Deleted : Args<Records.DeletedReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `after` uint, optional</summary>
-        public long? After;
+        public readonly long? After;
         /// <summary>3 `limit` uint, optional</summary>
-        public long? Limit;
+        public readonly long? Limit;
         /// <summary>4 `hidden` bool, optional</summary>
-        public bool? Hidden;
+        public readonly bool? Hidden;
 
-        public Deleted() : base(Descs.Q_DELETED)
+        public Deleted(string? path = null, long? after = null, long? limit = null, bool? hidden = null) : base(Descs.Q_DELETED)
         {
+            Path = path;
+            After = after;
+            Limit = limit;
+            Hidden = hidden;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2708,12 +2686,14 @@ public static class Asks
     public sealed class Undelete : Args<Records.UndeleteReply>
     {
         /// <summary>1 `path` text, optional</summary>
-        public string? Path;
+        public readonly string? Path;
         /// <summary>2 `id` ref, optional</summary>
-        public Ref? Id;
+        public readonly Ref? Id;
 
-        public Undelete() : base(Descs.Q_UNDELETE)
+        public Undelete(string? path = null, Ref? id = null) : base(Descs.Q_UNDELETE)
         {
+            Path = path;
+            Id = id;
         }
 
         internal override void WireValues(Slot[] v)

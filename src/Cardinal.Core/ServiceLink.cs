@@ -67,7 +67,7 @@ public abstract class Connection : IAsyncDisposable
     {
         var spec = Interface.Of(request);
         var message = Interface.Encode(request);
-        if (message.Length > Interface.MaxMessage)
+        if (message.Length > Wire.MaxMessage)
         {
             throw new ServiceError("That is too much to send at once.");
         }
@@ -93,7 +93,7 @@ public abstract class Connection : IAsyncDisposable
             // This window's mistake, said as the way by name said one.
             throw new ServiceError($"{e.Message}.");
         }
-        if (message.Length > Interface.MaxMessage)
+        if (message.Length > Wire.MaxMessage)
         {
             throw new ServiceError("That is too much to send at once.");
         }
@@ -144,7 +144,7 @@ public abstract class Connection : IAsyncDisposable
                     return null;
                 }
                 all.Write(buffer, 0, n);
-                if (all.Length > Interface.MaxMessage)
+                if (all.Length > Wire.MaxMessage)
                 {
                     throw TooLong();
                 }
@@ -159,7 +159,7 @@ public abstract class Connection : IAsyncDisposable
     private sealed class Seqpacket(Socket socket) : Connection
     {
         // One more than a message may be, so that a longer one is seen, not cut.
-        private readonly byte[] buffer = new byte[Interface.MaxMessage + 1];
+        private readonly byte[] buffer = new byte[Wire.MaxMessage + 1];
 
         public override async Task SendAsync(byte[] message, CancellationToken ct = default) =>
             await socket.SendAsync(message, SocketFlags.None, ct);
@@ -171,7 +171,7 @@ public abstract class Connection : IAsyncDisposable
             {
                 return null;
             }
-            return got > Interface.MaxMessage ? throw TooLong() : buffer[..got];
+            return got > Wire.MaxMessage ? throw TooLong() : buffer[..got];
         }
 
         public override ValueTask DisposeAsync()
@@ -194,30 +194,12 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     /// <summary>The most pages one request is followed through, so that a list that keeps growing ends.</summary>
     public const int MostPages = 10_000;
 
-    /// <summary>The oldest service whose replies the typed records read: what it says, every later one says too.</summary>
-    public static readonly Version Oldest = new(0, 1, 27);
-
     /// <summary>
-    /// Whether a service of this version (`hello`'s `version`: 0.1.27, or
-    /// with more after it, 0.1.28-rc1) is one this window can read; one
-    /// whose version cannot be read as numbers is taken as older.
+    /// Whether a service of this version (`hello`'s `version`) is one this
+    /// window can read: the export's `min_service` (0.1.27) or later, read
+    /// strictly, as the crate's `new_enough` reads it (<see cref="Wire.NewEnough"/>).
     /// </summary>
-    public static bool NewEnough(string version)
-    {
-        var parts = version.Split('.', 3);
-        if (parts.Length < 3)
-        {
-            return false;
-        }
-        static int? Number(string s)
-        {
-            var digits = new string(s.TakeWhile(char.IsAsciiDigit).ToArray());
-            return digits.Length > 0 && digits.Length <= 9 ? int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture) : null;
-        }
-        return Number(parts[0]) is { } major && Number(parts[1]) is { } minor && Number(parts[2]) is { } patch
-            && parts[0].All(char.IsAsciiDigit) && parts[1].All(char.IsAsciiDigit)
-            && new Version(major, minor, patch) >= Oldest;
-    }
+    public static bool NewEnough(string version) => Wire.NewEnough(version);
 
     public static ServiceLink At(string path) => new(ct => OpenAsync(path, ct));
 
@@ -249,7 +231,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
         try
         {
             // Linux refuses to send a message larger than the socket's buffer.
-            socket.SendBufferSize = Interface.MaxMessage + 4096;
+            socket.SendBufferSize = Wire.MaxMessage + 4096;
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
         }
         catch
@@ -374,20 +356,21 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             return await channel.AskAsync(args, ct);
         }
         R? reply = null;
-        object? next = null;
+        var asked = args;
         ServiceError? tooLarge = null;
         for (var pages = 0; pages < MostPages; pages++)
         {
             R page;
             try
             {
-                page = await channel.AskAsync(next == null ? args : Wire.From(args, next), ct);
+                page = await channel.AskAsync(asked, ct);
             }
-            catch (ServiceError e) when (Wire.Past(args, e) is { } past)
+            catch (ServiceError e) when (Wire.Past(asked, e) is { } past)
             {
+                // Past it, from where the page that named it was asked.
                 LeftOut++;
                 tooLarge = e;
-                next = past;
+                asked = Wire.From(args, past);
                 continue;
             }
             bool grew;
@@ -404,12 +387,12 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             {
                 break;
             }
-            next = n;
+            asked = Wire.From(args, n);
         }
-        // With every page too large, the reply is empty, as by name it was,
-        // where a reply can be; otherwise the last error is the answer.
+        // A listing whose every item is too large is answered empty by the
+        // page past the last of them, as any page past the last is.
         return reply == null
-            ? Wire.Empty(args) ?? throw tooLarge ?? new ServiceError($"{args.RequestName}: no answer")
+            ? throw tooLarge ?? new ServiceError($"{args.RequestName}: no answer")
             : Wire.Whole(args, reply);
     }
 

@@ -1387,7 +1387,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
-        var reply = await service.AskAsync(new Asks.Messages { Who = group ? null : Interface.IdOf(id), Group = group ? Interface.IdOf(id) : null });
+        var reply = await service.AskAsync(new Asks.Messages(who: group ? null : Interface.IdOf(id), group: group ? Interface.IdOf(id) : null));
         var now = DateTime.Now;
         var said = reply.Messages.Select(m => Message.From(m, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
@@ -1713,7 +1713,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task LoadFilesAsync()
     {
-        var reply = await service.AskAsync(new Asks.Files { Path = Path });
+        var reply = await service.AskAsync(new Asks.Files(path: Path));
         var now = DateTime.Now;
         var folder = Path;
         Replace(Files, reply.Files.Select(f => WithThumb(folder, FileEntry.From(f, now))).ToList());
@@ -2052,11 +2052,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>The path of the folder shared with someone, as the service lists each category's folders.</summary>
     public async Task<string?> SharedFolderAsync(string who)
     {
-        var top = await service.AskAsync(new Asks.Files { Path = "" });
+        var top = await service.AskAsync(new Asks.Files(path: ""));
         foreach (var c in top.Files.Where(f => f.Category ?? false))
         {
             var category = c.Name;
-            var inside = await service.AskAsync(new Asks.Files { Path = category });
+            var inside = await service.AskAsync(new Asks.Files(path: category));
             var theirs = inside.Files.FirstOrDefault(f => f.Who is { } w && Interface.Same(w, who));
             if (theirs != null)
             {
@@ -2085,7 +2085,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // With a message it is sent, with whatever files there are.
         if (text.Length > 0)
         {
-            ok = await Do(() => service.AskAsync(new Asks.Say { Who = Interface.IdOf(who), Text = text, Attach = files.ToArray() }));
+            ok = await Do(() => service.AskAsync(new Asks.Say(who: Interface.IdOf(who), text: text, attach: files.ToArray())));
         }
         if (ok && copied.Count > 0)
         {
@@ -3387,7 +3387,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // Answering a ring that joins a group says the person was shown so
         // (`join`), and their answer about the always-on device where it was
         // asked; neither is sent unasked.
-        var request = new Asks.CallAnswer { FormatNames = FormatNames(group, video: false), Join = CallJoins ? true : null, Reach = reach };
+        var request = new Asks.CallAnswer(formatNames: FormatNames(group, video: false), join: CallJoins ? true : null, reach: reach);
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -3402,7 +3402,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     public async Task<bool> TakeVideoAsync(bool take)
     {
-        var request = new Asks.CallAnswer { FormatNames = take ? [Formats.Voice, Formats.Video] : [Formats.Voice] };
+        var request = new Asks.CallAnswer(formatNames: take ? [Formats.Voice, Formats.Video] : [Formats.Voice]);
         var done = await Do(() => service.AskAsync(request));
         if (done)
         {
@@ -3432,23 +3432,21 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     /// <summary>A call started with the person or group shown, typed: between two, with what <see cref="FormatNames"/> says.</summary>
     public Asks.CallStart CallStart(Talk talk) => talk is Group
-        ? new Asks.CallStart { Group = Interface.IdOf(talk.Id) }
-        : new Asks.CallStart { Who = Interface.IdOf(talk.Id), FormatNames = FormatNames(false) };
+        ? new Asks.CallStart(group: Interface.IdOf(talk.Id))
+        : new Asks.CallStart(who: Interface.IdOf(talk.Id), formatNames: FormatNames(false));
 
     /// <summary>A conversation's messages marked read, typed: by `who` for a person, `group` for a group.</summary>
     public static Asks.MarkRead MarkRead(Talk talk) => talk is Group
-        ? new Asks.MarkRead { Group = Interface.IdOf(talk.Id) }
-        : new Asks.MarkRead { Who = Interface.IdOf(talk.Id) };
+        ? new Asks.MarkRead(group: Interface.IdOf(talk.Id))
+        : new Asks.MarkRead(who: Interface.IdOf(talk.Id));
 
     /// <summary>Something said in a conversation, typed, with the files that go with it (none is an empty list, as by name).</summary>
-    public static Asks.Say Say(Talk talk, string text, string? replyTo, IReadOnlyList<string> attach) => new()
-    {
-        Who = talk is Group ? null : Interface.IdOf(talk.Id),
-        Group = talk is Group ? Interface.IdOf(talk.Id) : null,
-        Text = text,
-        ReplyTo = replyTo == null ? null : Interface.IdOf(replyTo),
-        Attach = attach,
-    };
+    public static Asks.Say Say(Talk talk, string text, string? replyTo, IReadOnlyList<string> attach) => new(
+        who: talk is Group ? null : Interface.IdOf(talk.Id),
+        group: talk is Group ? Interface.IdOf(talk.Id) : null,
+        text: text,
+        replyTo: replyTo == null ? null : Interface.IdOf(replyTo),
+        attach: attach);
 
     public async Task EndCallAsync()
     {

@@ -405,8 +405,8 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
                 try
                 {
                     var reply = await service.AskAsync(talk is Group
-                        ? new Asks.Messages { Group = Interface.IdOf(talk.Id) }
-                        : new Asks.Messages { Who = Interface.IdOf(talk.Id) });
+                        ? new Asks.Messages(group: Interface.IdOf(talk.Id))
+                        : new Asks.Messages(who: Interface.IdOf(talk.Id)));
                     messages = reply.Messages.Select(Said.Of).ToList();
                 }
                 catch (ServiceError)
