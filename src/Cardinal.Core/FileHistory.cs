@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -6,6 +7,10 @@ namespace Cardinal.Core;
 public sealed record FileVersion(long Version, bool Current = false, string Device = "", long? Size = null,
     long? Time = null, bool Here = true, string? By = null)
 {
+    /// <summary>A version, as `history` lists it, typed.</summary>
+    public static FileVersion From(Records.Version v) =>
+        new(v.Version_ ?? 0, v.Current ?? false, v.Device, v.Size, v.Time, v.Here ?? true, v.By);
+
     public static FileVersion From(JsonNode v) => new(
         v["version"]?.GetValue<long>() ?? 0,
         v["current"]?.GetValue<bool>() ?? false,
@@ -20,6 +25,10 @@ public sealed record FileVersion(long Version, bool Current = false, string Devi
 public sealed record DeletedFile(string Id, string Name, bool Folder = false, long? Time = null, string? By = null,
     bool Mine = false, long? Size = null)
 {
+    /// <summary>Something deleted, as `deleted` lists it, typed.</summary>
+    public static DeletedFile From(Records.DeletedFile d) =>
+        new(Interface.Hex(d.Id), d.Name, d.Folder, d.Time, d.By, d.Mine ?? false, d.Size);
+
     public static DeletedFile From(JsonNode d) => new(
         d["id"]?.GetValue<string>() ?? "",
         d["name"]?.GetValue<string>() ?? "",

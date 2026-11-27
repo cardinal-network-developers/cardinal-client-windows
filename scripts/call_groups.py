@@ -152,6 +152,12 @@ def call_groups(c):
     bo, cy, dee, ana = everyone = people(root, "cg", ("Bo", "Cy", "Dee", "Ana"))
     try:
         check("the service on the VM says api 3", win_ask({"cmd": "hello"}).get("api", 0) >= 3)
+        # The VM no always-on device, whatever a part before made it
+        # (settings does, for hosting): it is made one below, where the
+        # hosts question is to be asked, and not before.
+        if win_ask({"cmd": "recovery-sheet"}).get("hosts"):
+            win_ask({"cmd": "host-off"})
+            until(lambda: not win_ask({"cmd": "recovery-sheet"}).get("hosts"), "the VM no always-on device", 30)
         for p in (bo, cy, ana):
             window_meets(p)
         meet(ana, dee)

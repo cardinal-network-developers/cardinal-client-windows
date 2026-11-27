@@ -159,4 +159,66 @@ public static class Asked
     /// <summary>A device joining by the code it shows, and where it is where that is given; to manage the others where asked.</summary>
     public static Asks.PairType PairType(string code, string at, bool admin) =>
         new(code: code, at: at.Length > 0 ? at : null, admin: admin ? true : null);
+
+    // ---- the lists, and what writes and answers with them ----
+
+    /// <summary>A group's members.</summary>
+    public static Asks.GroupMembers GroupMembers(string group) => new(group: Interface.IdOf(group, "group-members.group"));
+
+    /// <summary>Whether someone can be reached now, and how.</summary>
+    public static Asks.ContactStatus ContactStatus(string who) => new(who: Interface.IdOf(who, "contact-status.who"));
+
+    /// <summary>One always-on device taken out, for someone.</summary>
+    public static Asks.Contact ContactHostOut(string who, string device) =>
+        new(who: Interface.IdOf(who, "contact.who"), setting: "no-host", host: device);
+
+    /// <summary>Sharing where this person's always-on device is with a group, or stopping.</summary>
+    public static Asks.GroupReach GroupReach(string group, bool share) =>
+        new(group: Interface.IdOf(group, "group-reach.group"), share: share);
+
+    /// <summary>What leaving a group would leave behind.</summary>
+    public static Asks.GroupLeaving GroupLeaving(string group) => new(group: Interface.IdOf(group, "group-leaving.group"));
+
+    /// <summary>A group left, with those chosen to look after it, and after the warning, anyway.</summary>
+    public static Asks.GroupLeave GroupLeave(string group, IReadOnlyList<string>? admins, bool anyway) => new(
+        group: Interface.IdOf(group, "group-leave.group"),
+        admins: admins?.Select((a, i) => Interface.IdOf(a, $"group-leave.admins[{i}]")).ToArray(),
+        anyway: anyway ? true : null);
+
+    /// <summary>
+    /// Back in a group left: by its id as text, as by name, since node d89's
+    /// group-rejoin finds a group by the text it is given.
+    /// </summary>
+    public static Asks.GroupRejoin GroupRejoin(string group) => new(group: Interface.AsRef(group, "group-rejoin.group"));
+
+    /// <summary>A group made for a call with these contacts (D92), named by their names.</summary>
+    public static Asks.GroupCreate GroupForCall(string name, IReadOnlyList<string> people) =>
+        new(name: name, people: People(people, "group-create.people"), forCall: true);
+
+    /// <summary>An invitation, for always-on devices only where asked, saying where this device is where given.</summary>
+    public static Asks.Invite Invite(bool hostsOnly, string address) =>
+        new(address: string.IsNullOrWhiteSpace(address) ? null : address.Trim(), hostsOnly: hostsOnly);
+
+    /// <summary>An invitation used, and how it came.</summary>
+    public static Asks.Accept Accept(string code, string via) => new(code: code, via: via);
+
+    public static Asks.History History(string path) => new(path: path);
+
+    public static Asks.Deleted Deleted(string folder) => new(path: folder);
+
+    /// <summary>How long history is kept: for one space where given, else this device's for every space.</summary>
+    public static Asks.KeepOld KeepOld(string keep, string? space) =>
+        new(keep: keep, space: space == null ? null : Interface.IdOf(space, "keep-old.space"));
+
+    /// <summary>History emptied now: of one space where given, else of every space.</summary>
+    public static Asks.HistoryEmpty HistoryEmpty(string? space) =>
+        new(space: space == null ? null : Interface.IdOf(space, "history-empty.space"));
+
+    /// <summary>An offer to keep someone's messages, on these devices, with these quotas.</summary>
+    public static Asks.HostOffer HostOffer(string who, IReadOnlyList<string> devices, long envelopes, long relayMb) =>
+        new(who: Interface.IdOf(who, "host-offer.who"), devices: devices.ToArray(), envelopes: envelopes, relayMb: relayMb);
+
+    public static Asks.HostAccept HostAccept(string who) => new(who: Interface.IdOf(who, "host-accept.who"));
+
+    public static Asks.HostEnd HostEnd(string who) => new(who: Interface.IdOf(who, "host-end.who"));
 }

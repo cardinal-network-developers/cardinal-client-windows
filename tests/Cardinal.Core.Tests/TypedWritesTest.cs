@@ -220,6 +220,74 @@ public class TypedWritesTest(ITestOutputHelper output)
             Same(() => Request.Make(cmd), () => typed);
         }
         Same(() => Request.Make("watch", ("window", true)), () => WindowOpen.Watch);
+        // The lists, and what writes and answers with them.
+        foreach (var id in Ids.Append(Ana).Append(Choir))
+        {
+            Same(() => ByName.GroupMembers(id), () => Asked.GroupMembers(id));
+            Same(() => ByName.ContactStatus(id), () => Asked.ContactStatus(id));
+            Same(() => ByName.GroupLeaving(id), () => Asked.GroupLeaving(id));
+            Same(() => ByName.GroupRejoin(id), () => Asked.GroupRejoin(id));
+            Same(() => ByName.HostAccept(id), () => Asked.HostAccept(id));
+            Same(() => ByName.HostEnd(id), () => Asked.HostEnd(id));
+            foreach (var b in new[] { true, false })
+            {
+                Same(() => ByName.GroupReach(id, b), () => Asked.GroupReach(id, b));
+                foreach (var chosen in new IReadOnlyList<string>?[] { null, [Ana], [Ana, "1112131415161718"], ["zz"] })
+                {
+                    Same(() => ByName.GroupLeave(id, chosen, b), () => Asked.GroupLeave(id, chosen, b));
+                }
+            }
+            foreach (var device in new[] { "Den", "", "Saint Joseph's 😀" })
+            {
+                Same(() => ByName.ContactHostOut(id, device), () => Asked.ContactHostOut(id, device));
+            }
+            foreach (var devices in new IReadOnlyList<string>[] { [], ["Den"], ["Den", "Saint Joseph"] })
+            {
+                Same(() => ByName.HostOffer(id, devices, 256, 50), () => Asked.HostOffer(id, devices, 256, 50));
+                Same(() => ByName.HostOffer(id, devices, 1, 1_000_000), () => Asked.HostOffer(id, devices, 1, 1_000_000));
+            }
+            foreach (var keep in new[] { "30d", "forever", "1d" })
+            {
+                Same(() => ByName.KeepOld(keep, id), () => Asked.KeepOld(keep, id));
+            }
+            Same(() => ByName.HistoryEmpty(id), () => Asked.HistoryEmpty(id));
+        }
+        Same(() => ByName.KeepOld("30d", null), () => Asked.KeepOld("30d", null));
+        Same(() => ByName.HistoryEmpty(null), () => Asked.HistoryEmpty(null));
+        foreach (var them in people)
+        {
+            foreach (var name in Texts)
+            {
+                Same(() => ByName.GroupForCall(name, them), () => Asked.GroupForCall(name, them));
+            }
+        }
+        foreach (var b in new[] { true, false })
+        {
+            foreach (var address in new[] { "", "  ", "127.0.0.1:47600", " 10.0.2.2:17171 " })
+            {
+                Same(() => ByName.Invite(b, address), () => Asked.Invite(b, address));
+            }
+        }
+        foreach (var code in new[] { "", "cardinal:abc", "é😀" })
+        {
+            foreach (var via in new[] { "pasted", "QR code", "link" })
+            {
+                Same(() => ByName.Accept(code, via), () => Asked.Accept(code, via));
+            }
+        }
+        foreach (var path in Paths)
+        {
+            Same(() => ByName.History(path), () => Asked.History(path));
+            Same(() => ByName.Deleted(path), () => Asked.Deleted(path));
+        }
+        foreach (var (cmd, typed) in new (string, WireRecord)[]
+        {
+            ("introductions", new Asks.Introductions()), ("hosting", new Asks.Hosting()), ("conflicts", new Asks.Conflicts()),
+            ("space-usage", new Asks.SpaceUsage()),
+        })
+        {
+            Same(() => Request.Make(cmd), () => typed);
+        }
         output.WriteLine($"{asked.Count} requests the same bytes both ways, of {asked.Select(a => a.Split(',')[0]).Distinct().Count()} kinds; " +
             $"{refusedAlike} refused before they went, in the same words");
         Assert.True(asked.Count > 500);

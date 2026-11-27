@@ -289,4 +289,83 @@ internal static class ByName
         1 => "Copied to your other device.",
         var n => $"Copied to your {n} other devices.",
     };
+
+    // ---- the lists, and what writes and answers with them, as main made them ----
+
+    public static JsonObject GroupMembers(string group) => Request.Make("group-members", ("group", Interface.Id(group)));
+
+    public static JsonObject ContactStatus(string who) => Request.Make("contact-status", ("who", Interface.Id(who)));
+
+    public static JsonObject ContactHostOut(string who, string device) =>
+        Request.Make("contact", ("who", Interface.Id(who)), ("setting", "no-host"), ("host", device));
+
+    public static JsonObject GroupReach(string group, bool share) => Request.Make("group-reach", ("group", Interface.Id(group)), ("share", share));
+
+    public static JsonObject GroupLeaving(string group) => Request.Make("group-leaving", ("group", Interface.Id(group)));
+
+    public static JsonObject GroupLeave(string group, IReadOnlyList<string>? chosen, bool anyway)
+    {
+        var admins = chosen != null ? new JsonArray(chosen.Select(id => (JsonNode?)Interface.Id(id)).ToArray()) : null;
+        return Request.Make("group-leave", ("group", Interface.Id(group)), ("admins", admins), ("anyway", anyway ? true : null));
+    }
+
+    public static JsonObject GroupRejoin(string group) => Request.Make("group-rejoin", ("group", group));
+
+    public static JsonObject GroupForCall(string name, IReadOnlyList<string> people) =>
+        Request.Make("group-create", ("name", name), ("people", Ids(people)), ("for_call", true));
+
+    public static JsonObject Invite(bool hostsOnly, string address)
+    {
+        var request = Request.Make("invite", ("hosts_only", hostsOnly));
+        if (!string.IsNullOrWhiteSpace(address))
+        {
+            request["address"] = address.Trim();
+        }
+        return request;
+    }
+
+    public static JsonObject Accept(string code, string via) => Request.Make("accept", ("code", code), ("via", via));
+
+    public static JsonObject History(string path) => Request.Make("history", ("path", path));
+
+    public static JsonObject Deleted(string folder) => Request.Make("deleted", ("path", folder));
+
+    public static JsonObject KeepOld(string keep, string? space)
+    {
+        var request = Request.Make("keep-old", ("keep", keep));
+        if (space != null)
+        {
+            request["space"] = Interface.Id(space);
+        }
+        return request;
+    }
+
+    public static JsonObject HistoryEmpty(string? space)
+    {
+        var request = Request.Make("history-empty");
+        if (space != null)
+        {
+            request["space"] = Interface.Id(space);
+        }
+        return request;
+    }
+
+    public static JsonObject HostOffer(string who, IReadOnlyList<string> devices, long n, long mb)
+    {
+        var on = new JsonArray(devices.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray());
+        return Request.Make("host-offer", ("who", Interface.Id(who)), ("devices", on), ("envelopes", n), ("relay_mb", mb));
+    }
+
+    public static JsonObject HostAccept(string who) => Request.Make("host-accept", ("who", Interface.Id(who)));
+
+    public static JsonObject HostEnd(string who) => Request.Make("host-end", ("who", Interface.Id(who)));
+
+    /// <summary>LoadMembersAsync's lines beneath the members, by name.</summary>
+    public static (string Left, string TakenOut) MembersBeneath(JsonNode reply)
+    {
+        var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
+        var left = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
+        var out_ = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
+        return (left.Count > 0 ? Words.LeftTheGroup(left) : "", out_.Count > 0 ? Succession.TakenOutOf(out_) : "");
+    }
 }

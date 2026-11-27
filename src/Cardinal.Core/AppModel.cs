@@ -1010,25 +1010,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Each space's figures, page by page (`space-usage`); none from a service that cannot count them.</summary>
     private async Task LoadUsageAsync()
     {
-        var pages = new List<JsonNode?>();
+        Records.SpaceUsageReply usage;
         try
         {
-            long? after = null;
-            for (var i = 0; i < 100; i++)
-            {
-                var request = Request.Make("space-usage");
-                if (after is { } a)
-                {
-                    request["after"] = a;
-                }
-                var page = await service.AskAsync(request);
-                pages.Add(page);
-                if (!Guardians.True(page["more"]) || page["next"] is not JsonValue next)
-                {
-                    break;
-                }
-                after = next.GetValue<long>();
-            }
+            // Every page, put together as they come.
+            usage = await service.AskAsync(new Asks.SpaceUsage());
         }
         catch (ServiceError)
         {
@@ -1039,7 +1025,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         CountsHistory = true;
-        Replace(SpaceUsages, HistoryCost.All(pages));
+        Replace(SpaceUsages, HistoryCost.All([usage]));
         List<string> talks;
         lock (Talks)
         {
@@ -1063,18 +1049,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             HistorySaid = "Give a number of days, like 30.";
             return false;
         }
-        var request = Request.Make("keep-old", ("keep", keep));
-        if (one != null)
-        {
-            request["space"] = Interface.Id(one.Space);
-        }
-        var (v, error) = await TryAsync(request);
+        var (v, error) = await TryAsync(Asked.KeepOld(keep, one?.Space));
         if (error != null)
         {
             HistorySaid = error;
             return false;
         }
-        var kept = Guardians.Str(v?["keep"]);
+        var kept = v?.Keep ?? "";
         if (one == null)
         {
             KeepsHistory = kept;
@@ -1116,14 +1097,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Empty now, on this device: for one space, or every space where none is given (`history-empty`).</summary>
     private async Task EmptyHistoryAsync(SpaceUsage? one)
     {
-        var request = Request.Make("history-empty");
-        if (one != null)
-        {
-            request["space"] = Interface.Id(one.Space);
-        }
         HistorySaid = "Emptying…";
-        var (v, error) = await TryAsync(request);
-        HistorySaid = error ?? HistoryCost.Emptied(v, one?.Name);
+        var (v, error) = await TryAsync(Asked.HistoryEmpty(one?.Space));
+        HistorySaid = error ?? HistoryCost.Emptied(v!, one?.Name);
         await RefreshAsync();
     }
 
@@ -1219,13 +1195,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // Someone added to a group who can see where the always-on device
         // is: the person is told, and nothing waits for their answer.
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
-        var waiting = (await service.AskAsync(Request.Make("introductions")))["introductions"]?.AsArray();
-        var introductions = waiting?.Select(i => Asking.Introduction(i!)) ?? [];
+        var introductions = (await service.AskAsync(new Asks.Introductions())).Introductions.Select(Asking.Introduction);
         // A service that cannot host anyone says nothing of it.
         HostingList? hostingNow = null;
         try
         {
-            hostingNow = HostingList.From(await service.AskAsync(Request.Make("hosting")));
+            hostingNow = HostingList.From(await service.AskAsync(new Asks.Hosting()));
         }
         catch (ServiceError)
         {
@@ -1366,13 +1341,20 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         Replace(NewDevices, NewDevices.Where(d => d.Key != device.Key).ToList());
         foreach (var (id, name, to) in changes)
         {
-            await Do(async () => TellIfWaiting(
-                await service.AskAsync(Request.Make("group-reach", ("group", Interface.Id(id)), ("share", to))), name));
+            await Do(async () => TellIfWaiting(await service.AskAsync(Asked.GroupReach(id, to)), name));
         }
         await RefreshAsync();
     }
 
     /// <summary>Says, where the service answered that a yes waits for the always-on device, that it does.</summary>
+    private void TellIfWaiting(Records.GroupReachReply reply, string group)
+    {
+        if (reply.Waiting == true)
+        {
+            Note = Words.WaitingForDevice(group);
+        }
+    }
+
     private void TellIfWaiting(JsonNode reply, string group)
     {
         if (reply["waiting"]?.GetValue<bool>() == true)
@@ -1419,10 +1401,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task LoadMembersAsync(Group g)
     {
-        var reply = await service.AskAsync(Request.Make("group-members", ("group", Interface.Id(g.Id))));
+        var reply = await service.AskAsync(Asked.GroupMembers(g.Id));
         // The service goes on listing someone who has left, and says so of
         // them. They are not among its members, and are named beneath them.
-        var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
+        var everyone = reply.Members.Select(Member.From).ToList();
         // Whoever was taken out when it moved on is listed too, marked, by
         // the name the others saw: named beneath, apart from who left.
         var left = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
@@ -1481,7 +1463,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var status = await service.AskAsync(Request.Make("contact-status", ("who", Interface.Id(id))));
+            var status = await service.AskAsync(Asked.ContactStatus(id));
             ReachNowLine = ReachNow.Line(status);
             NeighbourLine = ReachNow.Neighbour(status, name);
             Presence = ReachNow.Presence(status, Current is Person { Connected: true }, DateTime.Now);
@@ -1602,13 +1584,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             Note = Hosting.PickOne;
             return false;
         }
-        var on = new JsonArray(devices.Select(d => (JsonNode?)JsonValue.Create(d)).ToArray());
-        var request = Request.Make("host-offer", ("who", Interface.Id(who)), ("devices", on), ("envelopes", n), ("relay_mb", mb));
+        var request = Asked.HostOffer(who, devices, n, mb);
         var done = await Do(async () =>
         {
             var reply = await service.AskAsync(request);
-            var said = reply["devices"]?.AsArray().Select(d => Hosting.Str(d)).ToList() ?? [];
-            var sees = Hosting.Str(reply["sees"]);
+            var said = reply.Devices;
+            var sees = reply.Sees;
             // What the person offered is told the devices see.
             Note = sees.Length > 0 ? $"{Hosting.Offered(name, said, changing)} {Hosting.OfferedSees(name, sees)}"
                 : Hosting.Offered(name, said, changing);
@@ -1683,7 +1664,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>This person says yes to a contact's offer to host them.</summary>
     public async Task AcceptHostAsync(Hosting h)
     {
-        if (await Do(() => service.AskAsync(Request.Make("host-accept", ("who", Interface.Id(h.Who))))))
+        if (await Do(() => service.AskAsync(Asked.HostAccept(h.Who))))
         {
             Note = Hosting.AcceptedLine(h.Name);
         }
@@ -1696,7 +1677,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // So that its card says who ended it.
         hostCards = hostCards.Select(c => c.Stands && c.Is(h.Who) ? c with { EndedHere = true } : c).ToList();
         KeepHostCards();
-        if (await Do(() => service.AskAsync(Request.Make("host-end", ("who", Interface.Id(h.Who))))))
+        if (await Do(() => service.AskAsync(Asked.HostEnd(h.Who))))
         {
             Note = h.IsOffer ? Hosting.Declined(h.Name) : Hosting.Ended(h.Name);
         }
@@ -1721,8 +1702,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // Two devices changed a file apart: both versions are kept, and said.
         try
         {
-            var conflicts = await service.AskAsync(Request.Make("conflicts"));
-            TwoVersions = Words.TwoVersions(conflicts["conflicts"]?.AsArray().Count ?? 0);
+            var conflicts = await service.AskAsync(new Asks.Conflicts());
+            TwoVersions = Words.TwoVersions(conflicts.Conflicts.Count);
         }
         catch (ServiceError)
         {
@@ -1952,8 +1933,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var reply = await service.AskAsync(Request.Make("history", ("path", path)));
-            var all = (reply["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!));
+            var reply = await service.AskAsync(Asked.History(path));
+            var all = reply.Versions.Select(FileVersion.From);
             return (FileHistory.Shown(all), null);
         }
         catch (ServiceError e)
@@ -2002,8 +1983,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var reply = await service.AskAsync(Request.Make("deleted", ("path", folder)));
-            return ((reply["files"]?.AsArray() ?? []).Where(d => d != null).Select(d => DeletedFile.From(d!)).ToList(), null);
+            var reply = await service.AskAsync(Asked.Deleted(folder));
+            return (reply.Files.Select(DeletedFile.From).ToList(), null);
         }
         catch (ServiceError e)
         {
@@ -2408,9 +2389,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var (who, name) = (p.Id, p.Name);
         await Do(async () =>
         {
-            var reply = await service.AskAsync(
-                Request.Make("contact", ("who", Interface.Id(who)), ("setting", yes ? "name-hosts" : "no-hosts")));
-            if (Words.NamedLine(reply["named"]?.GetValue<string>(), name) is { } line)
+            var reply = await service.AskAsync(Asked.ContactSetting(who, yes ? "name-hosts" : "no-hosts"));
+            if (Words.NamedLine(reply.Named, name) is { } line)
             {
                 Note = line;
             }
@@ -2429,9 +2409,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var (who, name) = (p.Id, p.Name);
         await Do(async () =>
         {
-            var reply = await service.AskAsync(
-                Request.Make("contact", ("who", Interface.Id(who)), ("setting", "no-host"), ("host", device)));
-            if (Words.NamedLine(reply["named"]?.GetValue<string>(), name, device) is { } line)
+            var reply = await service.AskAsync(Asked.ContactHostOut(who, device));
+            if (Words.NamedLine(reply.Named, name, device) is { } line)
             {
                 Note = line;
             }
@@ -2460,7 +2439,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // The service names the groups where they still see the always-on
         // device's address, now and not again: it is asked about then.
         if (await Do(async () => stillSees = Asking.StillSees(
-            name, who, await service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("setting", "refuse"))))))
+            name, who, await service.AskAsync(Asked.ContactSetting(who, "refuse")))))
         {
             Show(Page.Nobody);
             Note = $"{name} refused. They are not told.";
@@ -2577,8 +2556,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        await Do(async () => TellIfWaiting(
-            await service.AskAsync(Request.Make("group-reach", ("group", Interface.Id(g.Id)), ("share", share))), g.Name));
+        await Do(async () => TellIfWaiting(await service.AskAsync(Asked.GroupReach(g.Id, share)), g.Name));
         await RefreshAsync();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Current)));
     }
@@ -2597,7 +2575,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         LeaveAsk ask;
         try
         {
-            ask = LeaveAsk.From(await service.AskAsync(Request.Make("group-leaving", ("group", Interface.Id(g.Id)))), g.Id, g.Name);
+            ask = LeaveAsk.From(await service.AskAsync(Asked.GroupLeaving(g.Id)), g.Id, g.Name);
         }
         catch (ServiceError)
         {
@@ -2649,18 +2627,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var admins = LeavingAsk != null && chosenAdmins.Count > 0
-            ? new JsonArray(chosenAdmins.Select(id => (JsonNode?)Interface.Id(id)).ToArray())
-            : null;
-        JsonObject? reply = null;
-        var asked = Request.Make("group-leave", ("group", Interface.Id(g.Id)), ("admins", admins),
-            ("anyway", anyway ? true : null));
+        var admins = LeavingAsk != null && chosenAdmins.Count > 0 ? chosenAdmins : null;
+        Records.GroupLeaveReply? reply = null;
+        var asked = Asked.GroupLeave(g.Id, admins, anyway);
         if (await Do(async () => reply = await service.AskAsync(asked)))
         {
             StopLeaving();
             chosenAdmins = [];
             Show(Page.Nobody);
-            var now = Leaving.LookAfterItNow(Guardians.Strings(reply?["admins"]));
+            var now = Leaving.LookAfterItNow(reply?.Admins.Where(a => a.Length > 0).ToList() ?? []);
             if (now.Length > 0)
             {
                 Note = now;
@@ -2671,12 +2646,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Rejoin, under Groups you left: back in a group this person owns or was an admin of (`group-rejoin`).</summary>
     public async Task RejoinAsync(Rejoin r)
     {
-        JsonObject? reply = null;
+        Records.GroupRejoinReply? reply = null;
         // The id as text: node d89's group-rejoin finds a group by the text
         // it is given, and does not take an id given as bytes.
-        if (await Do(async () => reply = await service.AskAsync(Request.Make("group-rejoin", ("group", r.Group)))))
+        if (await Do(async () => reply = await service.AskAsync(Asked.GroupRejoin(r.Group))))
         {
-            var name = reply?["name"]?.GetValue<string>() is { Length: > 0 } n ? n : r.Name;
+            var name = reply?.Name is { Length: > 0 } n ? n : r.Name;
             Note = $"You are back in {name}";
             await RefreshAsync();
         }
@@ -2749,15 +2724,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     public async Task MakeInvitationAsync(bool hostsOnly, string address)
     {
-        var request = Request.Make("invite", ("hosts_only", hostsOnly));
-        if (!string.IsNullOrWhiteSpace(address))
-        {
-            request["address"] = address.Trim();
-        }
+        var request = Asked.Invite(hostsOnly, address);
         await Do(async () =>
         {
             var reply = await service.AskAsync(request);
-            Invitation = reply["code"]!.GetValue<string>();
+            Invitation = reply.Code;
             InvitationQr = Qr.Of(Invitation);
         });
     }
@@ -2774,10 +2745,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public async Task UseInvitationAsync(string code, string via = "pasted")
     {
         InvitationTrouble = "";
-        JsonObject reply;
+        Records.AcceptReply reply;
         try
         {
-            reply = await service.AskAsync(Request.Make("accept", ("code", code.Trim()), ("via", via)));
+            reply = await service.AskAsync(Asked.Accept(code.Trim(), via));
         }
         // A new device's invitation made before it knew whom it recovers:
         // this person, its guardian, says whom, of those they guard.
@@ -2800,7 +2771,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         // The new device of someone this person guards: a recovery, not a
         // contact, shown with the people they guard.
-        if (reply["recovery_of"] is JsonValue)
+        if (reply.RecoveryOf != null)
         {
             Note = Guardians.RecoveryOf;
             await RefreshAsync();
@@ -2955,6 +2926,23 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         catch (Exception e) when (e is ServiceError or IOException)
         {
             return [];
+        }
+    }
+
+    /// <summary>A request whose failure is said where it was made, typed: its reply if done, else the service's words.</summary>
+    private async Task<(R? Reply, string? Error)> TryAsync<R>(Args<R> request) where R : WireRecord
+    {
+        try
+        {
+            return (await service.AskAsync(request), null);
+        }
+        catch (ServiceError e)
+        {
+            return (null, e.Message);
+        }
+        catch (IOException)
+        {
+            return (null, "Cardinal is not running");
         }
     }
 

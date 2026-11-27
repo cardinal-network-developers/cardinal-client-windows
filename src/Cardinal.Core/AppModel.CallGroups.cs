@@ -69,8 +69,8 @@ public sealed partial class AppModel
     {
         try
         {
-            var reply = await service.AskAsync(Request.Make("group-members", ("group", Interface.Id(group))));
-            return reply["members"]?.AsArray().Select(m => Member.From(m!)).ToList();
+            var reply = await service.AskAsync(Asked.GroupMembers(group));
+            return reply.Members.Select(Member.From).ToList();
         }
         catch (ServiceError)
         {
@@ -230,24 +230,22 @@ public sealed partial class AppModel
         var group = CallGroups.Find(CallGroupsKnown(), people);
         if (group == null)
         {
-            var (me, error) = await TryAsync(Request.Make("me"));
+            var (me, error) = await TryAsync(new Asks.Me());
             if (error != null)
             {
                 Note = error;
                 return;
             }
-            var names = new List<string> { Guardians.StrOrNull(me?["name"]) is { Length: > 0 } n ? n : "Someone" };
+            var names = new List<string> { me?.Name is { Length: > 0 } n ? n : "Someone" };
             names.AddRange(people.Select(id => People.FirstOrDefault(p => p.Id == id) is { } p ? CallGroups.SuggestedName(p) : "Someone"));
-            var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
-            var (made, refused) = await TryAsync(Request.Make("group-create", ("name", CallGroups.Name(names)),
-                ("people", ids), ("for_call", true)));
+            var (made, refused) = await TryAsync(Asked.GroupForCall(CallGroups.Name(names), people));
             if (refused != null)
             {
                 Note = refused;
                 await RefreshAsync();
                 return;
             }
-            group = Guardians.Str(made?["group"]);
+            group = made is { } m ? Interface.Hex(m.Group) : "";
         }
         if (endFirst && !await Do(() => service.AskAsync(new Asks.CallEnd())))
         {
@@ -366,7 +364,7 @@ public sealed partial class AppModel
         var files = false;
         try
         {
-            var usage = HistoryCost.All([await service.AskAsync(Request.Make("space-usage"))]);
+            var usage = HistoryCost.All([await service.AskAsync(new Asks.SpaceUsage())]);
             files = usage.Any(u => u.Space == g.Id && u.Live > 0);
         }
         catch (ServiceError)

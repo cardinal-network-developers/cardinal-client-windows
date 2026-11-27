@@ -327,6 +327,10 @@ public class TypedTest(ITestOutputHelper output)
         "read-markers", "undelete", "group-create",
         // Status and this device's own.
         "status", "me", "recovery-sheet", "clip", "clip-copy", "router", "setup-begin", "pair-show", "pair-type",
+        // The lists, and what writes and answers with them.
+        "group-members", "contact-status", "contact", "introductions", "hosting", "host-offer", "history", "deleted",
+        "conflicts", "space-usage", "keep-old", "history-empty", "group-leaving", "group-leave", "group-rejoin", "group-reach",
+        "invite", "accept",
     ];
 
     private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
@@ -424,12 +428,8 @@ public class TypedTest(ITestOutputHelper output)
     private static readonly Dictionary<string, string> NeverSent = new()
     {
         ["group reach.named"] = "declared, but the service never sets it (node 4320b4e and f03582c, groups.rs `telling_of`)",
-        // The window reads members typed only from `call` so far, whose members
-        // never carry how they are reached (only `group-members`' do).
-        ["member.reach"] = "of a call's members, never said (`call`'s members never carry reach fields)",
-        ["member.reaches_you"] = "the same",
-        ["member.through"] = "the same",
-        ["member.taken_out"] = "of a call's members, never said: one taken out is on no call",
+        ["contact reply.category"] = "said only of a contact's category set (`contact`'s `category`), which the window never sets",
+        ["group-reach reply.taken_out"] = "said only of one host taken out of a group by name (`group-reach`'s `host`), which the window never asks",
     };
 
     /// <summary>
@@ -458,6 +458,10 @@ public class TypedTest(ITestOutputHelper output)
         ["status reply.mount_unavailable"] = "a folder that cannot be mounted (no FUSE)",
         ["status reply.moved_from"] = "a service that moved off a port another program took",
         ["unreadable.version"] = "the version an unreadable device says, which v0.1.18 does not say",
+        ["conflicts reply.next"] = "files with two versions, more than a page of them; no capture writes one file on two devices at once",
+        ["contact's device.through"] = "a contact's device reached through a host's relay; the captures' meet directly",
+        ["endpoint.why_not"] = "an address in a contact's reach node this device did not try; the captures' name none",
+        ["reach seen.device"] = "a host in a contact's reach node that is one of their own devices; the captures' have none",
     };
 
     /// <summary>The records a reply holds, itself among them, by name.</summary>
@@ -709,6 +713,92 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.PairTypeReply typedPair:
                 Pairs([ByName.PairTyped(old)], [$"{typedPair.Name} is added."], ref n);
+                return n;
+            case Records.GroupMembersReply gm:
+                Pairs(old["members"]!.AsArray().Select(m => Member.From(m!)), gm.Members.Select(Member.From), ref n);
+                Pairs(old["members"]!.AsArray().Select(m => Member.From(m!).ReachLine + Member.From(m!).Called),
+                    gm.Members.Select(m => Member.From(m).ReachLine + Member.From(m).Called), ref n);
+                var everyone = gm.Members.Select(Member.From).ToList();
+                var leftNow = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
+                var outNow = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
+                Pairs([ByName.MembersBeneath(old)], [(leftNow.Count > 0 ? Words.LeftTheGroup(leftNow) : "",
+                    outNow.Count > 0 ? Succession.TakenOutOf(outNow) : "")], ref n);
+                Pairs(Leaving.NoRoute(old["members"]!.AsArray().Select(m => Member.From(m!)).ToList(), "Choir"),
+                    Leaving.NoRoute(everyone, "Choir"), ref n);
+                return n;
+            case Records.ContactStatusReply cs:
+                foreach (var connected in new[] { false, true })
+                {
+                    Pairs([ReachNow.Presence(old, connected, now)], [ReachNow.Presence(cs, connected, now)], ref n);
+                }
+                Pairs([ReachNow.Line(old), ReachNow.Neighbour(old, "Ana")], [ReachNow.Line(cs), ReachNow.Neighbour(cs, "Ana")], ref n);
+                return n;
+            case Records.ContactReply cr:
+                foreach (var device in new string?[] { null, "Den" })
+                {
+                    Pairs([Words.NamedLine(old["named"]?.GetValue<string>(), "Ana", device)], [Words.NamedLine(cr.Named, "Ana", device)], ref n);
+                }
+                Pairs([Asking.StillSees("Ana", "0102030405060708", old)], [Asking.StillSees("Ana", "0102030405060708", cr)], ref n);
+                return n;
+            case Records.IntroductionsReply ir:
+                Pairs(old["introductions"]?.AsArray().Select(i => Asking.Introduction(i!)) ?? [], ir.Introductions.Select(Asking.Introduction), ref n);
+                return n;
+            case Records.HostingReply hr:
+                var (was, typedList) = (HostingList.From(old), HostingList.From(hr));
+                Pairs(was.All, typedList.All, ref n);
+                Pairs(was.History.Select(h => (h.OfferedAt, h.AcceptedAt, h.EndedAt, h.After, h.EndedBy, h.IsEnded, h.WasDeclined, h.Line,
+                    h.QuotaLine, h.WaitingLine)), typedList.History.Select(h => (h.OfferedAt, h.AcceptedAt, h.EndedAt, h.After, h.EndedBy,
+                    h.IsEnded, h.WasDeclined, h.Line, h.QuotaLine, h.WaitingLine)), ref n);
+                Pairs(was.Can, typedList.Can, ref n);
+                Pairs(was.Devices, typedList.Devices, ref n);
+                Pairs([was.WhyNot, was.CanLine, was.CanLineFor("Den"), was.Timed.ToString()],
+                    [typedList.WhyNot, typedList.CanLine, typedList.CanLineFor("Den"), typedList.Timed.ToString()], ref n);
+                Pairs(HostCard.FromService(was), HostCard.FromService(typedList), ref n);
+                return n;
+            case Records.HostOfferReply ho:
+                Pairs(old["devices"]?.AsArray().Select(d => Hosting.Str(d)) ?? [], ho.Devices, ref n);
+                Pairs([Hosting.Str(old["sees"])], [ho.Sees], ref n);
+                return n;
+            case Records.HistoryReply hi:
+                Pairs((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!)), hi.Versions.Select(FileVersion.From), ref n);
+                Pairs(FileHistory.Shown((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!)))
+                    .Select(v => FileHistory.VersionTitle(v, now) + FileHistory.VersionLine(v)),
+                    FileHistory.Shown(hi.Versions.Select(FileVersion.From)).Select(v => FileHistory.VersionTitle(v, now) + FileHistory.VersionLine(v)), ref n);
+                return n;
+            case Records.DeletedReply de:
+                Pairs((old["files"]?.AsArray() ?? []).Where(d => d != null).Select(d => DeletedFile.From(d!)), de.Files.Select(DeletedFile.From), ref n);
+                return n;
+            case Records.ConflictsReply co:
+                Pairs([Words.TwoVersions(old["conflicts"]?.AsArray().Count ?? 0)], [Words.TwoVersions(co.Conflicts.Count)], ref n);
+                return n;
+            case Records.SpaceUsageReply su:
+                Pairs(HistoryCost.All([old]), HistoryCost.All([su]), ref n);
+                Pairs(HistoryCost.All([old]).Select(u => u.Line + u.Keeps + u.Holds), HistoryCost.All([su]).Select(u => u.Line + u.Keeps + u.Holds), ref n);
+                return n;
+            case Records.KeepOldReply ko:
+                Pairs([Guardians.Str(old["keep"])], [ko.Keep], ref n);
+                return n;
+            case Records.HistoryEmptyReply he:
+                Pairs([HistoryCost.Emptied(old, null), HistoryCost.Emptied(old, "Ana")], [HistoryCost.Emptied(he, null), HistoryCost.Emptied(he, "Ana")], ref n);
+                return n;
+            case Records.GroupLeavingReply gl:
+                Pairs([LeaveAsk.From(old, "g", "Choir")], [LeaveAsk.From(gl, "g", "Choir")], ref n);
+                return n;
+            case Records.GroupLeaveReply gle:
+                Pairs([Leaving.LookAfterItNow(Guardians.Strings(old["admins"]))], [Leaving.LookAfterItNow(gle.Admins.Where(a => a.Length > 0).ToList())], ref n);
+                return n;
+            case Records.GroupRejoinReply rejoined:
+                Pairs([old["name"]?.GetValue<string>() is { Length: > 0 } wasNamed ? wasNamed : "r"],
+                    [rejoined.Name is { Length: > 0 } isNamed ? isNamed : "r"], ref n);
+                return n;
+            case Records.GroupReachReply gre:
+                Pairs([old["waiting"]?.GetValue<bool>() == true], [gre.Waiting == true], ref n);
+                return n;
+            case Records.InviteReply iv:
+                Pairs([old["code"]!.GetValue<string>()], [iv.Code], ref n);
+                return n;
+            case Records.AcceptReply ac:
+                Pairs([old["recovery_of"] is JsonValue], [ac.RecoveryOf != null], ref n);
                 return n;
             default:
                 throw new InvalidOperationException($"{name}: no comparison for {typed.WireName}");

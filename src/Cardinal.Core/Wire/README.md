@@ -166,6 +166,18 @@ always-on devices new to the window), `conditions`, `clip` and
 setting up and pairing (`setup-begin`, `pair-show`, `pair-type`). The
 window does not ask `devices`: `status` lists them.
 
+The third: `group-members` (About the group, a call's group, the lines
+beneath its members), `contact-status` (whether someone can be reached
+now, presence), `contact` with its answer (telling someone where the
+always-on devices are, taking one out, refusing someone and the groups
+that still see the address), `introductions`, `hosting` (and the cards
+in the conversation), `host-offer`, `host-accept`, `host-end`, `history`,
+`deleted`, `conflicts`, `space-usage`, `keep-old`, `history-empty`,
+`group-leaving`, `group-leave`, `group-rejoin` (the id as text, as by
+name), `group-reach` (a new device's groups, About the group), `invite`,
+`accept`, and the group made for a call. The window does not ask
+`invitations`.
+
 Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
 107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
 Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept

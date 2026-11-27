@@ -457,6 +457,15 @@ public sealed record Member(
     /// </summary>
     public string Called => Contact ? Name : Shown ?? Name;
 
+    /// <summary>A member, as `group-members` lists them, typed.</summary>
+    public static Member From(Records.Member m) => new(m.Name, m.Shown, Interface.Hex(m.Id), m.You, m.Contact, m.Role, m.Introduce,
+        Left: m.Left, TakenOut: m.TakenOut ?? false)
+    {
+        Reach = m.Reach is { Length: > 0 } r ? r : null,
+        Through = m.Through is { Length: > 0 } t ? t : null,
+        ReachesYou = m.ReachesYou,
+    };
+
     public static Member From(JsonNode m) => new(
         m["name"]!.GetValue<string>(),
         m["shown"]?.GetValue<string>(),
@@ -576,18 +585,24 @@ public sealed record Asking(
     /// refusal: once, then, and not again. Nothing where there is no such
     /// group.
     /// </summary>
-    public static Asking? StillSees(string who, string id, JsonNode reply)
+    public static Asking? StillSees(string who, string id, JsonNode reply) => StillSees(who, id,
+        reply["reach"]?.AsArray().Select(g => (g!["group"]!.GetValue<string>(), g["name"]?.GetValue<string>() ?? "")).ToList() ?? []);
+
+    /// <summary>The same, of `contact`'s answer to `refuse`, typed.</summary>
+    public static Asking? StillSees(string who, string id, Records.ContactReply reply) =>
+        StillSees(who, id, (reply.Reach ?? []).Select(g => (Interface.Hex(g.Group), g.Name)).ToList());
+
+    private static Asking? StillSees(string who, string id, List<(string Group, string Name)> groups)
     {
-        var groups = reply["reach"]?.AsArray().Select(g => g!).ToList() ?? [];
         if (groups.Count == 0)
         {
             return null;
         }
-        var stop = groups.Select(g => Request.Make("group-reach", ("group", Interface.Id(g["group"]!.GetValue<string>())), ("share", false)));
+        var stop = groups.Select(g => Request.Make("group-reach", ("group", Interface.Id(g.Group)), ("share", false)));
         return new Asking(
             "refused",
             id,
-            Words.StillSees(who, groups.Select(g => g["name"]?.GetValue<string>() ?? "")),
+            Words.StillSees(who, groups.Select(g => g.Name)),
             null,
             [
                 Answer.All(Words.StopSharingThere, stop) with { Suggested = true },
@@ -610,13 +625,16 @@ public sealed record Asking(
             Answer.Of(Words.StopSharing, "group-reach", ("group", Interface.Id(g.Id)), ("share", false)),
         ]);
 
-    public static Asking Introduction(JsonNode i)
+    public static Asking Introduction(JsonNode i) => Introduction(i["from"]?.GetValue<string>() ?? "",
+        i["name"]?.GetValue<string>() ?? "", i["note"]?.GetValue<string>(), i["id"]!.GetValue<string>(), i["kind"]?.GetValue<string>());
+
+    /// <summary>An introduction waiting, as `introductions` lists it, typed.</summary>
+    public static Asking Introduction(Records.Introduction i) => Introduction(i.From, i.Name, i.Note, Interface.Hex(i.Id), i.Kind);
+
+    private static Asking Introduction(string from, string name, string? note, string id, string? kind)
     {
-        var (from, name) = (i["from"]?.GetValue<string>() ?? "", i["name"]?.GetValue<string>() ?? "");
-        var note = i["note"]?.GetValue<string>();
-        var id = i["id"]!.GetValue<string>();
         var no = Answer.Of(Words.NoThanks, "introduction-decline", ("id", Interface.Id(id)));
-        return i["kind"]?.GetValue<string>() == "introduced"
+        return kind == "introduced"
             ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note,
                 [Answer.First("Connect", "introduction-accept", ("id", Interface.Id(id))), no])
             : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note,

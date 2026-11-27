@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -36,6 +37,28 @@ public sealed record Hosting(
     /// <summary>What a host gives, unless it says otherwise (the service's own).</summary>
     public const long DefaultEnvelopes = 256;
     public const long DefaultRelayMb = 50;
+
+    /// <summary>A hosting, as `hosting` lists it, typed.</summary>
+    public static Hosting From(Records.Hosting h) => new(
+        Interface.Hex(h.Who),
+        h.Name,
+        h.Mine,
+        h.Accepted,
+        h.Devices.Where(d => d.Length > 0).ToList(),
+        h.Envelopes,
+        h.RelayBytes,
+        h.Waiting,
+        h.Sees,
+        Hostable.All(h.Serving))
+    {
+        OfferedAt = h.OfferedAt,
+        AcceptedAt = h.AcceptedAt,
+        EndedAt = h.EndedAt,
+        After = h.After is { Length: > 0 } a ? Interface.Hex(a) : null,
+        EndedBy = h.EndedBy is { } by ? Interface.Hex(by) : "",
+        IsEnded = h.Ended,
+        WasDeclined = h.Declined,
+    };
 
     public static Hosting From(JsonNode h) => new(
         Str(h["who"]),
@@ -213,6 +236,11 @@ public sealed record Hostable(string Name, bool Outside, string Sees, IReadOnlyL
     public const string FromOutside = "Reachable from outside";
     public const string SessionsOnly = "Only through its own sessions";
 
+    /// <summary>A device that can host, as `hosting` and `host-offer` give it, typed.</summary>
+    public static Hostable From(Records.Hostable d) => new(d.Name, d.Outside, d.Sees, d.Services.Where(s => s.Length > 0).ToList());
+
+    public static List<Hostable> All(IReadOnlyList<Records.Hostable> list) => list.Select(From).ToList();
+
     public static Hostable From(JsonNode d) => new(
         Hosting.Str(d["name"]),
         Hosting.True(d["outside"]),
@@ -272,6 +300,17 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
 {
     /// <summary>The devices that can host someone now, each with what it can give.</summary>
     public IReadOnlyList<Hostable> Devices => Able ?? [];
+
+    /// <summary>What `hosting` says, typed.</summary>
+    public static HostingList From(Records.HostingReply reply)
+    {
+        var every = reply.Hosting.Select(Hosting.From).ToList();
+        return new(reply.Can.Where(d => d.Length > 0).ToList(), every.Where(h => !h.IsEnded).ToList(), (reply.WhyNot ?? "").Trim(),
+            Hostable.All(reply.Devices))
+        {
+            History = every,
+        };
+    }
 
     public static HostingList From(JsonNode reply)
     {
@@ -338,17 +377,37 @@ public static class ReachNow
     /// is looking for them, and when a path to them last worked
     /// (`hosts.md#known-paths`).
     /// </summary>
-    public static string Line(JsonNode? status)
+    /// <summary>What of a contact's device these words are made of: online and by which route, and the path known to it.</summary>
+    private sealed record Seen(bool Online, string Route, bool HasPath, long? ConfirmedSAgo, bool Checking, bool Neighbour);
+
+    private static (List<Seen> Devices, bool Looking) Of(JsonNode? status) => (
+        status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).Select(d => d["path"] is JsonObject p
+            ? new Seen(Hosting.True(d["online"]), Hosting.Str(d["route"]), true, Hosting.Num(p["confirmed_s_ago"]),
+                Hosting.True(p["checking"]), Hosting.True(d["neighbour"]))
+            : new Seen(Hosting.True(d["online"]), Hosting.Str(d["route"]), false, null, false, Hosting.True(d["neighbour"]))).ToList() ?? [],
+        Hosting.True(status?["looking"]));
+
+    private static (List<Seen> Devices, bool Looking) Of(Records.ContactStatusReply? status) => (
+        status?.Devices.Select(d => new Seen(d.Online, d.Route ?? "", d.Path != null, d.Path?.ConfirmedSAgo, d.Path?.Checking == true,
+            d.Neighbour)).ToList() ?? [],
+        status?.Looking == true);
+
+    public static string Line(JsonNode? status) => Line(Of(status));
+
+    /// <summary>The same, of `contact-status`, typed.</summary>
+    public static string Line(Records.ContactStatusReply? status) => Line(Of(status));
+
+    private static string Line((List<Seen> Devices, bool Looking) status)
     {
-        var devices = status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).ToList() ?? [];
-        var online = devices.Where(d => Hosting.True(d["online"])).ToList();
+        var devices = status.Devices;
+        var online = devices.Where(d => d.Online).ToList();
         if (online.Count > 0)
         {
-            return online.Any(d => Hosting.Str(d["route"]) != "relay") ? Reachable : $"{Reachable}, through an always-on device";
+            return online.Any(d => d.Route != "relay") ? Reachable : $"{Reachable}, through an always-on device";
         }
-        var paths = devices.Select(d => d["path"]).OfType<JsonObject>().ToList();
-        var seen = paths.Select(p => Hosting.Num(p["confirmed_s_ago"])).Where(s => s != null).Min();
-        var looking = Hosting.True(status?["looking"]) || paths.Any(p => Hosting.True(p["checking"]));
+        var paths = devices.Where(d => d.HasPath).ToList();
+        var seen = paths.Select(p => p.ConfirmedSAgo).Where(s => s != null).Min();
+        var looking = status.Looking || paths.Any(p => p.Checking);
         var last = seen is { } s ? $"last seen {Ago(s)}" : null;
         return (looking, last) switch
         {
@@ -365,29 +424,38 @@ public static class ReachNow
     /// with them; Connecting… while it looks for them; Last seen and when a
     /// path to them last worked; else Not connected.
     /// </summary>
-    public static string Presence(JsonNode? status, bool connected, DateTime now)
+    public static string Presence(JsonNode? status, bool connected, DateTime now) => Presence(Of(status), connected, now);
+
+    /// <summary>The same, of `contact-status`, typed.</summary>
+    public static string Presence(Records.ContactStatusReply? status, bool connected, DateTime now) => Presence(Of(status), connected, now);
+
+    private static string Presence((List<Seen> Devices, bool Looking) status, bool connected, DateTime now)
     {
-        var devices = status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).ToList() ?? [];
-        if (connected || devices.Any(d => Hosting.True(d["online"])))
+        var devices = status.Devices;
+        if (connected || devices.Any(d => d.Online))
         {
             return Words.Online;
         }
-        var paths = devices.Select(d => d["path"]).OfType<JsonObject>().ToList();
-        var seen = paths.Select(p => Hosting.Num(p["confirmed_s_ago"])).Where(s => s != null).Min();
+        var paths = devices.Where(d => d.HasPath).ToList();
+        var seen = paths.Select(p => p.ConfirmedSAgo).Where(s => s != null).Min();
         if (seen is { } s)
         {
             var at = new DateTimeOffset(now).ToUnixTimeMilliseconds() - s * 1000;
             return Words.LastSeen(at, now);
         }
-        var looking = Hosting.True(status?["looking"]) || paths.Any(p => Hosting.True(p["checking"]));
+        var looking = status.Looking || paths.Any(p => p.Checking);
         return looking ? Words.Connecting : Words.NotConnectedNow;
     }
 
     /// <summary>Where one of their devices is one this device keeps in touch with, so that news travels.</summary>
-    public static string Neighbour(JsonNode? status, string name) =>
-        status?["devices"]?.AsArray().Any(d => Hosting.True(d?["neighbour"])) == true
-            ? $"This device keeps in touch with {name}'s, so that news reaches you both."
-            : "";
+    public static string Neighbour(JsonNode? status, string name) => Neighbour(Of(status).Devices, name);
+
+    /// <summary>The same, of `contact-status`, typed.</summary>
+    public static string Neighbour(Records.ContactStatusReply? status, string name) => Neighbour(Of(status).Devices, name);
+
+    private static string Neighbour(List<Seen> devices, string name) => devices.Any(d => d.Neighbour)
+        ? $"This device keeps in touch with {name}'s, so that news reaches you both."
+        : "";
 
     /// <summary>"just now", "5 minutes ago".</summary>
     public static string Ago(long secs)

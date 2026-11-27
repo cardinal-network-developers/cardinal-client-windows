@@ -17,6 +17,14 @@ public sealed record RelayedFor(string A, string AId, string B, string BId);
 public sealed record LeaveAsk(string Group, string Name, IReadOnlyList<string> Admins, bool ChooseAdmin,
     IReadOnlyList<RelayedFor> RelayedFor)
 {
+    /// <summary>What `group-leaving` says, typed.</summary>
+    public static LeaveAsk From(Records.GroupLeavingReply r, string group, string name) => new(
+        r.Group.Length > 0 ? Interface.Hex(r.Group) : group,
+        r.Name.Length > 0 ? r.Name : name,
+        r.Admins.Where(a => a.Length > 0).ToList(),
+        r.ChooseAdmin,
+        r.RelayedFor.Select(p => new RelayedFor(p.A, Interface.Hex(p.AId), p.B, Interface.Hex(p.BId))).ToList());
+
     public static LeaveAsk From(JsonNode? r, string group, string name) => new(
         StrOrNull(r?["group"]) is { Length: > 0 } g ? g : group,
         StrOrNull(r?["name"]) is { Length: > 0 } n ? n : name,
