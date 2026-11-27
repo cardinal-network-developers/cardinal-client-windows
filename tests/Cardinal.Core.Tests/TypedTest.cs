@@ -359,8 +359,8 @@ public class TypedTest(ITestOutputHelper output)
             {
                 continue;
             }
-            var asked = W.Request(request) ?? throw new InvalidOperationException($"{file}: {name} is not answered");
-            Assert.Equal(name, asked.WireName);
+            var asked = W.RequestOf(request) ?? throw new InvalidOperationException($"{file}: {name} is not answered");
+            Assert.Equal(name, asked.Name);
             WireRecord? typed = null;
             ServiceError? typedNo = null;
             try
@@ -555,19 +555,19 @@ public class TypedTest(ITestOutputHelper output)
         Assert.Equal([], never);
     }
 
-    private static WireRecord ServiceLinkRead(WireRecord asked, byte[] reply)
+    private static WireRecord ServiceLinkRead(RequestDesc asked, byte[] reply)
     {
         try
         {
-            return W.ReplyOf(asked, reply);
+            return W.ReplyTo(asked, reply);
         }
         catch (Malformed e)
         {
-            throw new ServiceError($"The answer to {asked.WireName} was not one record ({e.Rule}).");
+            throw new ServiceError($"The answer to {asked.Name} was not one record ({e.Rule}).");
         }
         catch (NotAsDeclared e)
         {
-            throw new ServiceError($"The answer to {asked.WireName} could not be read: {e.Message}.");
+            throw new ServiceError($"The answer to {asked.Name} could not be read: {e.Message}.");
         }
     }
 

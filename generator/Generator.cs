@@ -394,6 +394,39 @@ internal sealed class Generator(byte[] bin, string from)
         ["RecordMaker"] = [], ["ReplyMaker"] = [], ["ArgsMaker"] = [], ["MessageMaker"] = [],
     };
 
+    /// <summary>
+    /// Every layout, once each, in one UTF-8 string (Descs.Layouts): a
+    /// record's is where it starts there and how long it is, packed in one
+    /// number, which Desc reads when first used. One string of bytes, where
+    /// a string each was twice the bytes, in .NET's UTF-16, and a literal of
+    /// bytes each a field and a type of its own.
+    /// </summary>
+    private readonly StringBuilder layouts = new();
+    private readonly Dictionary<string, int> layoutAt = new();
+
+    private string Packed(string layout)
+    {
+        if (layout.Length == 0)
+        {
+            return "0";
+        }
+        if (!layout.All(c => c is >= ' ' and < (char)127 && c != '"' && c != '\\'))
+        {
+            throw new InvalidDataException($"a layout holds what a layout may not: {layout}");
+        }
+        if (layout.Length >= 1 << 16)
+        {
+            throw new InvalidDataException($"a layout is too long: {layout[..60]}…");
+        }
+        if (!layoutAt.TryGetValue(layout, out var at))
+        {
+            at = layouts.Length;
+            layoutAt[layout] = at;
+            layouts.Append(layout);
+        }
+        return $"{((long)at << 16) | (long)layout.Length}";
+    }
+
     private static IReadOnlyList<FieldOf> Live(IReadOnlyList<FieldOf> fields, string name)
     {
         var l = fields.Where(f => !f.Gone).OrderBy(f => f.N).ToList();
@@ -451,7 +484,7 @@ internal sealed class Generator(byte[] bin, string from)
         o.Append($"{indent}}}\n");
         var id = makers[maker].Count;
         makers[maker].Add($"{id} => new {path}({string.Join(", ", live.Select(Unpack))}),");
-        descs.Append("    ").Append(descDecl.Replace("$LAYOUT", Quoted(Layout(live))).Replace("$ID", $"{id}")).Append('\n');
+        descs.Append("    ").Append(descDecl.Replace("$LAYOUT", Packed(Layout(live))).Replace("$ID", $"{id}")).Append('\n');
     }
 
     private static void WireValues(StringBuilder o, string indent, IReadOnlyList<FieldOf> live, IReadOnlyList<string> members)
@@ -513,9 +546,15 @@ internal sealed class Generator(byte[] bin, string from)
         o.Append("        }\n\n");
         WireValues(o, "    ", live, members);
         o.Append("    }\n");
-        var id = makers["ArgsMaker"].Count;
-        var sets = string.Join(", ", live.Select((f, i) => $"{Param(members[i])}: {Unpack(f with { Optional = true }, i)}"));
-        makers["ArgsMaker"].Add($"{id} => new Asks.{cls}({sets}),");
+        // Made from values only to ask the next page (Wire.From): a request
+        // that does not page is made by the window alone, and has no case.
+        var id = -1;
+        if (q.Page != "whole")
+        {
+            id = makers["ArgsMaker"].Count;
+            var sets = string.Join(", ", live.Select((f, i) => $"{Param(members[i])}: {Unpack(f with { Optional = true }, i)}"));
+            makers["ArgsMaker"].Add($"{id} => new Asks.{cls}({sets}),");
+        }
         var page = "Page." + char.ToUpperInvariant(q.Page[0]) + q.Page[1..];
         var lists = string.Join(",", q.Lists.Select(l => l.Name));
         foreach (var a in q.OnePage)
@@ -532,7 +571,7 @@ internal sealed class Generator(byte[] bin, string from)
         var replyDesc = reply == "Done" ? "Desc.Done" : $"{desc}_REPLY";
         descs.Append($"    internal static readonly RequestDesc<{reply}> {desc} = new({q.N}, {Quoted(q.Name)}, {page}, " +
             $"{Quoted(lists)}, {Quoted(string.Join(",", q.OnePage))}, {replyDesc}, {(q.Stream ? "true" : "false")}, " +
-            $"{(q.Own ? "true" : "false")}, {Quoted(Layout(live))}, ArgsMaker.One, {id});\n");
+            $"{(q.Own ? "true" : "false")}, {Packed(Layout(live))}, ArgsMaker.One, {id});\n");
     }
 
     private void Streams(string name, string doc, IReadOnlyList<MessageOf> messages, string prefix)
@@ -668,7 +707,7 @@ internal sealed class Generator(byte[] bin, string from)
         }
         // Key 1, why: always there, and text (the export's `why`).
         var errorLayout = string.Join("|", new[] { Layout([export.Why]), Layout(error) }.Where(s => s.Length > 0));
-        descs.Append($"    internal static readonly Desc<Done> ERROR = new(\"error\", {Quoted(errorLayout)}, DoneMaker.One, 0);\n");
+        descs.Append($"    internal static readonly Desc<Done> ERROR = new(\"error\", {Packed(errorLayout)}, DoneMaker.One, 0);\n");
         records.Append("""
 
             /// <summary>Every record's list of fields, as Desc reads it: `number:name:type`, `?` before a type a message may leave out.</summary>
@@ -692,6 +731,8 @@ internal sealed class Generator(byte[] bin, string from)
         }
         records.Append("        _ => null,\n    };\n\n");
         records.Append(descs);
+        records.Append("\n    /// <summary>Every record's layout, once each, as Desc reads them: where each starts and how long, packed.</summary>\n");
+        records.Append($"    internal static ReadOnlySpan<byte> Layouts => \"{layouts}\"u8;\n");
         records.Append("\n    private static readonly Dictionary<string, Desc> ByName = new()\n    {\n");
         foreach (var r in Held)
         {

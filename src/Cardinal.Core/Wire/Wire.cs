@@ -155,20 +155,21 @@ internal sealed class DoneMaker : Maker
 /// <see cref="FieldType.Of"/> reads them), read once when first used; and
 /// how one is made.
 /// </summary>
-internal abstract class Desc(string name, string layout, Maker maker, int id)
+internal abstract class Desc(string name, long layout, Maker maker, int id)
 {
     internal readonly string Name = name;
     private FieldDesc[]? fields;
     private int[]? places;
 
     /// <summary>The reply of every request that answers only that it was done.</summary>
-    internal static readonly Desc<Done> Done = new("done", "", DoneMaker.One, 0);
+    internal static readonly Desc<Done> Done = new("done", 0, DoneMaker.One, 0);
 
     internal FieldDesc[] Fields => fields ??= Parse(layout);
 
-    private static FieldDesc[] Parse(string layout) => layout.Length == 0
+    /// <summary>Its layout, from where it is in Descs.Layouts: the high bits where it starts, the low 16 its length.</summary>
+    private static FieldDesc[] Parse(long packed) => (packed & 0xffff) == 0
         ? []
-        : layout.Split('|').Select(f =>
+        : Encoding.UTF8.GetString(Descs.Layouts.Slice((int)(packed >> 16), (int)(packed & 0xffff))).Split('|').Select(f =>
         {
             var a = f.IndexOf(':');
             var b = f.IndexOf(':', a + 1);
@@ -203,7 +204,7 @@ internal abstract class Desc(string name, string layout, Maker maker, int id)
     internal abstract Type RecordType { get; }
 }
 
-internal sealed class Desc<R>(string name, string layout, Maker maker, int id) : Desc(name, layout, maker, id)
+internal sealed class Desc<R>(string name, long layout, Maker maker, int id) : Desc(name, layout, maker, id)
     where R : WireRecord
 {
     internal override Array NewArray(int count) => new R[count];
@@ -212,12 +213,12 @@ internal sealed class Desc<R>(string name, string layout, Maker maker, int id) :
 }
 
 /// <summary>A message of a stream (`watch`'s events, `call-media`'s frames): its number is key 0.</summary>
-internal abstract class MessageDesc(long n, string name, string layout, Maker maker, int id) : Desc(name, layout, maker, id)
+internal abstract class MessageDesc(long n, string name, long layout, Maker maker, int id) : Desc(name, layout, maker, id)
 {
     internal readonly long N = n;
 }
 
-internal sealed class MessageDesc<R>(long n, string name, string layout, Maker maker, int id)
+internal sealed class MessageDesc<R>(long n, string name, long layout, Maker maker, int id)
     : MessageDesc(n, name, layout, maker, id)
     where R : WireRecord
 {
@@ -232,7 +233,7 @@ internal sealed class MessageDesc<R>(long n, string name, string layout, Maker m
 /// stream follows it, and its arguments' fields (this list).
 /// </summary>
 internal abstract class RequestDesc(long n, string name, Page page, string lists, string onePage, bool stream, bool own,
-    string layout, Maker maker, int id) : Desc(name, layout, maker, id)
+    long layout, Maker maker, int id) : Desc(name, layout, maker, id)
 {
     internal readonly long N = n;
     internal readonly Page Page = page;
@@ -274,7 +275,7 @@ internal abstract class RequestDesc(long n, string name, Page page, string lists
 }
 
 internal sealed class RequestDesc<R>(long n, string name, Page page, string lists, string onePage, Desc<R> reply, bool stream,
-    bool own, string layout, Maker maker, int id) : RequestDesc(n, name, page, lists, onePage, stream, own, layout, maker, id)
+    bool own, long layout, Maker maker, int id) : RequestDesc(n, name, page, lists, onePage, stream, own, layout, maker, id)
     where R : WireRecord
 {
     internal readonly Desc<R> Reply = reply;
@@ -634,8 +635,8 @@ public static class Wire
         return kind.Make(v);
     }
 
-    /// <summary>A request off the wire, by its number, for tests' services; null for one not answered.</summary>
-    public static WireRecord? Request(ReadOnlySpan<byte> message)
+    /// <summary>Which request a message is, by its number, its arguments read strictly; null for one not answered. For tests and tools.</summary>
+    internal static RequestDesc? RequestOf(ReadOnlySpan<byte> message)
     {
         var r = new In(message);
         var count = r.RecordHeader();
@@ -649,10 +650,13 @@ public static class Wire
         {
             return null;
         }
-        var v = r.Fields(q, count - 1, 0, 0, 1);
+        r.Fields(q, count - 1, 0, 0, 1);
         r.End();
-        return q.Make(v);
+        return q;
     }
+
+    /// <summary>The reply to a request known by its declaration alone, for tests and tools.</summary>
+    internal static WireRecord ReplyTo(RequestDesc q, ReadOnlySpan<byte> message) => Reply(q.ReplyDesc, message);
 
     // ---- paging ----
 
