@@ -18,7 +18,7 @@ namespace Cardinal.Windows;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly Dictionary<string, FaceTile> faceTiles = [];
+    private readonly Dictionary<Id, FaceTile> faceTiles = [];
 
     /// <summary>How many faces this window shows at once: a desktop's six, or for tests `CARDINAL_UI_FACES`.</summary>
     private static int FacesMost =>
@@ -26,7 +26,7 @@ public partial class MainWindow
 
     private sealed class FaceTile
     {
-        public required string Voice;
+        public required Id Voice;
         public required Border Root;
         public required Image Picture;
         public required Grid Waiting;
@@ -41,7 +41,7 @@ public partial class MainWindow
         public string? NameShown, PictureShown, Said;
     }
 
-    private FaceTile MakeTile(string voice)
+    private FaceTile MakeTile(Id voice)
     {
         // Shown from the start, empty, so that a screen reader finds the face before its picture comes.
         var picture = new Image { Stretch = Stretch.Fill };

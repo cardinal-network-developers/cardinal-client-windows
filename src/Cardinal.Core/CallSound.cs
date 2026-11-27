@@ -204,7 +204,7 @@ public sealed class Mixer
     }
 
     /// <summary>What one voice has waiting to be played.</summary>
-    public int Waiting(string voice)
+    public int Waiting(Id voice)
     {
         lock (guard)
         {
@@ -212,7 +212,7 @@ public sealed class Mixer
         }
     }
 
-    private readonly Dictionary<string, Held> voices = [];
+    private readonly Dictionary<Id, Held> voices = [];
     private readonly object guard = new();
 
     /// <summary>The voices heard so far.</summary>
@@ -228,7 +228,7 @@ public sealed class Mixer
     }
 
     /// <summary>Takes sound heard from one voice.</summary>
-    public void Add(string voice, short[] pcm)
+    public void Add(Id voice, short[] pcm)
     {
         if (pcm.Length == 0)
         {
@@ -316,12 +316,12 @@ public sealed class Mixer
 /// <summary>What a window is handed of a call's connection (<see cref="CallLine.ListenAsync(MediaHeard, CancellationToken)"/>).</summary>
 public sealed class MediaHeard
 {
-    /// <summary>20 ms of sound, with whose voice it is: "" between two people.</summary>
-    public Action<string, short[]>? Sound { get; init; }
+    /// <summary>20 ms of sound, with whose voice it is: none between two people.</summary>
+    public Action<Id, short[]>? Sound { get; init; }
     /// <summary>An RTP packet of the video format, with whose and its size: 0 between two people, else 1 small or 2 large.</summary>
-    public Action<string, int, byte[]>? Video { get; init; }
+    public Action<Id, int, byte[]>? Video { get; init; }
     /// <summary>A receiver's viewport, with whose it is.</summary>
-    public Action<string, long, long>? Viewport { get; init; }
+    public Action<Id, long, long>? Viewport { get; init; }
     /// <summary>In a group, whether small and large of this window's pictures are asked for.</summary>
     public Action<bool, bool>? Asked { get; init; }
     /// <summary>In a group, a key picture of that size is wanted of this window's pictures.</summary>
@@ -344,7 +344,7 @@ public sealed class CallLine : IAsyncDisposable
     private readonly Connection stream;
     private readonly bool group;
     private readonly IOpusEncoder encoder;
-    private readonly Dictionary<string, Voice> voices = [];
+    private readonly Dictionary<Id, Voice> voices = [];
     private readonly Speaking speaking = new();
     /// <summary>Sound and video write on one connection, a whole frame at a time.</summary>
     private readonly SemaphoreSlim writing = new(1, 1);
@@ -408,13 +408,13 @@ public sealed class CallLine : IAsyncDisposable
     public Task SendPictureAsync(byte[] packet, int size, CancellationToken ct = default) =>
         WriteAsync(new Records.CallMedia.Frame(frame: packet, format: Formats.VideoName, from: null, size: size), ct);
 
-    /// <summary>In a group, the level asked of a sender, by its voice as hex: 0 none, 1 small, 2 large.</summary>
-    public Task SendLevelAsync(string voice, int level, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Level(level: level, from: Convert.FromHexString(voice)), ct);
+    /// <summary>In a group, the level asked of a sender, by its voice: 0 none, 1 small, 2 large.</summary>
+    public Task SendLevelAsync(Id voice, int level, CancellationToken ct = default) =>
+        WriteAsync(new Records.CallMedia.Level(level: level, from: voice.Bytes), ct);
 
     /// <summary>In a group, a key picture of that size asked of a sender.</summary>
-    public Task SendKeyAsync(string voice, int size, CancellationToken ct = default) =>
-        WriteAsync(new Records.CallMedia.Key(from: Convert.FromHexString(voice), size: size), ct);
+    public Task SendKeyAsync(Id voice, int size, CancellationToken ct = default) =>
+        WriteAsync(new Records.CallMedia.Key(from: voice.Bytes, size: size), ct);
 
     /// <summary>The window's word on whether this person's camera is on: `{0: 7, 1: on}` (basics/video.md, "Cameras").</summary>
     public static Value.Record CameraFrame(bool on) =>
@@ -454,16 +454,16 @@ public sealed class CallLine : IAsyncDisposable
     /// and each receiver's viewport, with whose it is, to <paramref name="viewport"/>.
     /// </summary>
     public Task ListenAsync(Action<short[]> play, Action<byte[]>? video, CancellationToken ct = default,
-        Action<string, long, long>? viewport = null) =>
+        Action<Id, long, long>? viewport = null) =>
         ListenAsync((_, pcm) => play(pcm), ct, video, viewport);
 
     /// <summary>
     /// Hands each 20 ms of sound heard to <paramref name="heard"/> with whose
     /// voice it is, until the call goes: in a call between two people there is
-    /// one voice, and it is "".
+    /// one voice, and it is none.
     /// </summary>
-    public Task ListenAsync(Action<string, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null,
-        Action<string, long, long>? viewport = null) =>
+    public Task ListenAsync(Action<Id, short[]> heard, CancellationToken ct = default, Action<byte[]>? video = null,
+        Action<Id, long, long>? viewport = null) =>
         ListenAsync(new MediaHeard
         {
             Sound = heard,
@@ -543,26 +543,8 @@ public sealed class CallLine : IAsyncDisposable
         }
     }
 
-    /// <summary>The voices heard, as the window names them (their hex), each made once: none of it again for every frame.</summary>
-    private readonly Dictionary<ulong, string> voiceNames = [];
-
-    /// <summary>A frame's `from` as the window names the voice: "" between two people.</summary>
-    private string VoiceOf(byte[]? from)
-    {
-        if (from == null)
-        {
-            return "";
-        }
-        var key = System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(from);
-        lock (voiceNames)
-        {
-            if (!voiceNames.TryGetValue(key, out var name))
-            {
-                name = voiceNames[key] = Interface.Hex(from);
-            }
-            return name;
-        }
-    }
+    /// <summary>A frame's `from` as the window names the voice, its bytes: none between two people.</summary>
+    private static Id VoiceOf(byte[]? from) => from == null ? Id.None : new Id(from);
 
     public ValueTask DisposeAsync() => stream.DisposeAsync();
 }

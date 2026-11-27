@@ -10,7 +10,7 @@ public readonly record struct Box(double X, double Y, double W, double H)
 }
 
 /// <summary>A face shown: whose (the voice, as hex), where, the level asked of them, and whether pinned.</summary>
-public sealed record Tile(string Voice, Box Box, int Level, bool Pinned);
+public sealed record Tile(Id Voice, Box Box, int Level, bool Pinned);
 
 public enum FacesMode
 {
@@ -21,10 +21,10 @@ public enum FacesMode
 }
 
 /// <summary>How the faces are laid out, and those on the call not shown, who are asked for none.</summary>
-public sealed record FacesLayout(FacesMode Mode, IReadOnlyList<Tile> Tiles, IReadOnlyList<string> Hidden)
+public sealed record FacesLayout(FacesMode Mode, IReadOnlyList<Tile> Tiles, IReadOnlyList<Id> Hidden)
 {
     /// <summary>The level asked of each voice on the call.</summary>
-    public List<(string Voice, int Level)> Levels() =>
+    public List<(Id Voice, int Level)> Levels() =>
         Tiles.Select(t => (t.Voice, t.Level)).Concat(Hidden.Select(v => (v, Faces.None))).ToList();
 
     /// <summary>The largest face: whose shape the window says as its viewport (basics/video.md, "Viewports").</summary>
@@ -80,9 +80,9 @@ public sealed class Faces
     /// <summary>At least this much speaking, in seconds as remembered, to have the floor at all.</summary>
     private const double Enough = 0.5;
 
-    private sealed class Seen(string voice, TimeSpan now)
+    private sealed class Seen(Id voice, TimeSpan now)
     {
-        public readonly string Voice = voice;
+        public readonly Id Voice = voice;
         public TimeSpan Heard = now;
         public TimeSpan? Spoke;
         /// <summary>Seconds of speaking, fading by <see cref="HalfLife"/>, as of <see cref="At"/>.</summary>
@@ -93,10 +93,10 @@ public sealed class Faces
     }
 
     private readonly List<Seen> seen = [];
-    private string? floor, pinned;
+    private Id? floor, pinned;
     private readonly object guard = new();
 
-    private Seen Entry(string voice, TimeSpan now)
+    private Seen Entry(Id voice, TimeSpan now)
     {
         var s = seen.Find(x => x.Voice == voice);
         if (s == null)
@@ -112,7 +112,7 @@ public sealed class Faces
     }
 
     /// <summary>Something came from <paramref name="voice"/>: a viewport or a picture.</summary>
-    public void Heard(string voice, TimeSpan now)
+    public void Heard(Id voice, TimeSpan now)
     {
         lock (guard)
         {
@@ -121,7 +121,7 @@ public sealed class Faces
     }
 
     /// <summary><paramref name="voice"/> spoke for <paramref name="seconds"/>: in a group, sound is sent only while someone speaks.</summary>
-    public void Spoke(string voice, double seconds, TimeSpan now)
+    public void Spoke(Id voice, double seconds, TimeSpan now)
     {
         lock (guard)
         {
@@ -133,7 +133,7 @@ public sealed class Faces
     }
 
     /// <summary>Pins <paramref name="voice"/>, or lets it go if it is pinned: a pinned face is large.</summary>
-    public void Pin(string voice)
+    public void Pin(Id voice)
     {
         lock (guard)
         {
@@ -141,7 +141,7 @@ public sealed class Faces
         }
     }
 
-    public string? Pinned
+    public Id? Pinned
     {
         get
         {
@@ -153,7 +153,7 @@ public sealed class Faces
     }
 
     /// <summary>Those on the call now; any not heard from for <see cref="GoneAfter"/> are forgotten, and a pin on them goes too.</summary>
-    public List<string> Present(TimeSpan now)
+    public List<Id> Present(TimeSpan now)
     {
         lock (guard)
         {
@@ -161,7 +161,7 @@ public sealed class Faces
         }
     }
 
-    private List<string> PresentLocked(TimeSpan now)
+    private List<Id> PresentLocked(TimeSpan now)
     {
         seen.RemoveAll(s => now - s.Heard >= GoneAfter);
         if (pinned != null && !seen.Exists(s => s.Voice == pinned))
@@ -176,7 +176,7 @@ public sealed class Faces
     }
 
     /// <summary>Who has the floor: the one with most of what was said of late, if they said enough of it.</summary>
-    private string? TheFloor(TimeSpan now)
+    private Id? TheFloor(TimeSpan now)
     {
         var total = seen.Sum(s => s.Talk(now));
         double Share(Seen s) => total > 0 ? s.Talk(now) / total : 0;
@@ -293,9 +293,9 @@ public sealed class Faces
     /// A voice newly asked for none is not said, since none is where every
     /// sender starts; one asked before is told none when it is no longer shown.
     /// </summary>
-    public static List<(string Voice, int Level)> ToSay(Dictionary<string, int> said, IReadOnlyList<(string Voice, int Level)> now)
+    public static List<(Id Voice, int Level)> ToSay(Dictionary<Id, int> said, IReadOnlyList<(Id Voice, int Level)> now)
     {
-        var say = new List<(string, int)>();
+        var say = new List<(Id, int)>();
         foreach (var (v, level) in now)
         {
             if (said.GetValueOrDefault(v, None) != level)
@@ -373,7 +373,7 @@ public sealed class Faces
 /// for a contact, or else the group's), a contact's picture, and whether it is
 /// another device of this person's own.
 /// </summary>
-public sealed record CallVoice(string Voice, string Name, string Picture, bool You, bool Contact, bool? Camera = null)
+public sealed record CallVoice(Id Voice, string Name, string Picture, bool You, bool Contact, bool? Camera = null)
 {
     /// <summary>A face whose voice the service has not named: none is, until its device is found in a member's log.</summary>
     public const string Unnamed = "Someone on the call";
@@ -382,16 +382,16 @@ public sealed record CallVoice(string Voice, string Name, string Picture, bool Y
     public string Shown => You ? "You, on another device" : Name.Length > 0 ? Name : Unnamed;
 
     /// <summary>The name under the face of <paramref name="voice"/>, as <paramref name="voices"/> names it.</summary>
-    public static string NameOf(IReadOnlyDictionary<string, CallVoice> voices, string voice) =>
+    public static string NameOf(IReadOnlyDictionary<Id, CallVoice> voices, Id voice) =>
         voices.TryGetValue(voice, out var v) ? v.Shown : Unnamed;
 
     /// <summary>The voices of a typed `call` reply's call, by voice.</summary>
-    public static Dictionary<string, CallVoice> OfVoices(IReadOnlyList<Records.Voice>? voices)
+    public static Dictionary<Id, CallVoice> OfVoices(IReadOnlyList<Records.Voice>? voices)
     {
-        var all = new Dictionary<string, CallVoice>();
+        var all = new Dictionary<Id, CallVoice>();
         foreach (var v in voices ?? [])
         {
-            var voice = Interface.Hex(v.Voice_);
+            var voice = new Id(v.Voice_);
             if (voice.Length > 0)
             {
                 all[voice] = new CallVoice(voice, v.Name, v.Picture ?? "", v.You, v.Contact, v.Camera);
@@ -401,16 +401,16 @@ public sealed record CallVoice(string Voice, string Name, string Picture, bool Y
     }
 
     /// <summary>The voices of a `call` reply's call, by voice.</summary>
-    public static Dictionary<string, CallVoice> Of(System.Text.Json.Nodes.JsonNode? voices)
+    public static Dictionary<Id, CallVoice> Of(System.Text.Json.Nodes.JsonNode? voices)
     {
-        var all = new Dictionary<string, CallVoice>();
+        var all = new Dictionary<Id, CallVoice>();
         if (voices is not System.Text.Json.Nodes.JsonArray list)
         {
             return all;
         }
         foreach (var v in list)
         {
-            var voice = Guardians.Str(v?["voice"]);
+            var voice = Interface.IdIn(Guardians.Str(v?["voice"]));
             if (voice.Length > 0)
             {
                 all[voice] = new CallVoice(voice, Guardians.Str(v?["name"]), Guardians.Str(v?["picture"]),

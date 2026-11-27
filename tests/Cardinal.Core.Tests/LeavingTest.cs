@@ -31,11 +31,11 @@ public class LeavingTest
             .With(2, new Value.List([new Value.Text("Lea")])).With(3, 1).With(4, new byte[] { 0xaa }).With(5, "Test Group")
             .With(6, new Value.List([new Value.Record().With(1, "Sam").With(2, new byte[] { 1 }).With(3, "Lea").With(4, new byte[] { 2 })]))
             .Encode());
-        var ask = LeaveAsk.From(leaving, "x", "y");
-        Assert.Equal(new LeaveAsk("aa", "Test Group", ["Lea"], true, [new RelayedFor("Sam", "01", "Lea", "02")]), ask);
+        var ask = LeaveAsk.From(leaving, I("x"), "y");
+        Assert.Equal(new LeaveAsk(I("aa"), "Test Group", ["Lea"], true, [new RelayedFor("Sam", I("01"), "Lea", I("02"))]), ask);
         var groups = Interface.Decode(Interface.Request("groups")!, R().With(2, new Value.List([])).With(3, new Value.List([]))
             .With(6, new Value.List([new Value.Record().With(1, new byte[] { 0xbb }).With(2, 3).With(3, "Choir")])).Encode());
-        Assert.Equal(new Rejoin("bb", "Choir", 3), Rejoin.From(groups["rejoin"]![0]));
+        Assert.Equal(new Rejoin(I("bb"), "Choir", 3), Rejoin.From(groups["rejoin"]![0]));
         var members = Interface.Decode(Interface.Request("group-members")!, R().With(3, new Value.List([
             new Value.Record().With(2, new byte[] { 1 }).With(5, "Ivy").With(8, "member").With(13, "none").With(14, 0),
             new Value.Record().With(2, new byte[] { 2 }).With(5, "Ann").With(8, "member").With(13, "through").With(14, 1).With(15, "Lea"),
@@ -49,19 +49,19 @@ public class LeavingTest
     [Fact]
     public void AnOwnerIsAskedWhoLooksAfterItFirst()
     {
-        var both = new LeaveAsk("aa", "Test Group", [], true, [new RelayedFor("Sam", "01", "Lea", "02")]);
+        var both = new LeaveAsk(I("aa"), "Test Group", [], true, [new RelayedFor("Sam", I("01"), "Lea", I("02"))]);
         Assert.Equal(LeaveStep.Choose, Leaving.First(both));
         Assert.Equal(LeaveStep.Warn, Leaving.AfterChoosing(both));
         var choose = both with { RelayedFor = [] };
         Assert.Equal(LeaveStep.None, Leaving.AfterChoosing(choose));
         Assert.Equal(LeaveStep.Warn, Leaving.First(both with { ChooseAdmin = false }));
-        Assert.Equal(LeaveStep.Confirm, Leaving.First(LeaveAsk.Plain("aa", "Test Group")));
+        Assert.Equal(LeaveStep.Confirm, Leaving.First(LeaveAsk.Plain(I("aa"), "Test Group")));
         Assert.Equal("Who looks after Test Group?", Leaving.WhoLooksAfter("Test Group"));
         var members = new[]
         {
-            new Member("You", null, "00", true, true, "owner", false),
-            new Member("Lea", null, "02", false, true, "member", false),
-            new Member("Bo", null, "03", false, true, "member", false, Left: true),
+            new Member("You", null, I("00"), true, true, "owner", false),
+            new Member("Lea", null, I("02"), false, true, "member", false),
+            new Member("Bo", null, I("03"), false, true, "member", false, Left: true),
         };
         Assert.Equal(["Lea"], Leaving.MayLookAfter(members).Select(m => m.Name));
         Assert.Equal("Lea looks after it now", Leaving.LookAfterItNow(["Lea"]));
@@ -74,8 +74,8 @@ public class LeavingTest
         Assert.Equal("", Leaving.Warning([], "Test Group"));
         Assert.Equal("Your devices have been passing messages between Sam and Lea, and neither has shared an always-on device " +
             "with Test Group. They may not reach each other once you leave.",
-            Leaving.Warning([new RelayedFor("Sam", "01", "Lea", "02")], "Test Group"));
-        var two = Leaving.Warning([new RelayedFor("Sam", "01", "Lea", "02"), new RelayedFor("Sam", "01", "Ivy", "03")], "Test Group");
+            Leaving.Warning([new RelayedFor("Sam", I("01"), "Lea", I("02"))], "Test Group"));
+        var two = Leaving.Warning([new RelayedFor("Sam", I("01"), "Lea", I("02")), new RelayedFor("Sam", I("01"), "Ivy", I("03"))], "Test Group");
         Assert.StartsWith("Your devices have been passing messages between Sam and Lea, and between Sam and Ivy, and none of them has", two);
         Assert.EndsWith("Some may not reach each other once you leave.", two);
     }
@@ -84,7 +84,7 @@ public class LeavingTest
     public void EachMemberSaysHowTheyAreReached()
     {
         Member M(string name, string? reach, bool? back = true, string? through = null) =>
-            new Member(name, null, name, false, false, "member", false) { Reach = reach, ReachesYou = back, Through = through };
+            new Member(name, null, I(name), false, false, "member", false) { Reach = reach, ReachesYou = back, Through = through };
         Assert.Equal("Reached directly", M("Sam", "contact").ReachLine);
         Assert.Equal("Reached through their always-on device", M("Sam", "host").ReachLine);
         Assert.Equal("Reached through Lea", M("Sam", "through", through: "Lea").ReachLine);
@@ -99,10 +99,10 @@ public class LeavingTest
     {
         var members = new[]
         {
-            new Member("Sam", null, "01", false, true, "member", false) { Reach = "contact", ReachesYou = true },
-            new Member("Kids", null, "02", false, false, "member", false) { Reach = "none", ReachesYou = false },
-            new Member("Ann", null, "03", false, false, "member", false) { Reach = "through", ReachesYou = false, Through = "Sam" },
-            new Member("Bo", null, "04", false, false, "member", false, Left: true) { Reach = "none" },
+            new Member("Sam", null, I("01"), false, true, "member", false) { Reach = "contact", ReachesYou = true },
+            new Member("Kids", null, I("02"), false, false, "member", false) { Reach = "none", ReachesYou = false },
+            new Member("Ann", null, I("03"), false, false, "member", false) { Reach = "through", ReachesYou = false, Through = "Sam" },
+            new Member("Bo", null, I("04"), false, false, "member", false, Left: true) { Reach = "none" },
         };
         Assert.Equal(
             ["You can't reach Kids right now: nobody in Test Group connects you.",
@@ -116,9 +116,9 @@ public class LeavingTest
     {
         var said = new[]
         {
-            Leaving.WhoLooksAfterWhy("Garden"), Leaving.Warning([new RelayedFor("A", "1", "B", "2")], "Garden"),
+            Leaving.WhoLooksAfterWhy("Garden"), Leaving.Warning([new RelayedFor("A", I("1"), "B", I("2"))], "Garden"),
             Leaving.GroupsYouLeft, Leaving.RejoinButton, Leaving.LeaveAnyway,
-            Leaving.ReachWords(new Member("A", null, "1", false, false, "member", false) { Reach = "host" }),
+            Leaving.ReachWords(new Member("A", null, I("1"), false, false, "member", false) { Reach = "host" }),
         };
         foreach (var s in said)
         {

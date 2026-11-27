@@ -17,7 +17,7 @@ public class ThumbsTest
         Assert.False(Thumbs.Drawn(File("plan.txt"), "full"));
         Assert.False(Thumbs.Drawn(File("photo.jpg.txt"), "full"));
         Assert.False(Thumbs.Drawn(new FileEntry("Trip.jpg", true, ""), "full"));
-        Assert.False(Thumbs.Drawn(new FileEntry("Sam.png", true, "", Who: "ab"), "full"));
+        Assert.False(Thumbs.Drawn(new FileEntry("Sam.png", true, "", Who: I("ab")), "full"));
         Assert.False(Thumbs.Drawn(File("huge.png", Thumbs.AtMost + 1), "full"));
     }
 

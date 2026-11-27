@@ -5,7 +5,7 @@ using Cardinal.Core.Typed;
 namespace Cardinal.Core;
 
 /// <summary>Two members this device has been passing messages between, by name and id (`relayed_for`).</summary>
-public sealed record RelayedFor(string A, string AId, string B, string BId);
+public sealed record RelayedFor(string A, Id AId, string B, Id BId);
 
 /// <summary>
 /// What leaving a group would leave behind (`group-leaving`, D89): who else
@@ -14,26 +14,26 @@ public sealed record RelayedFor(string A, string AId, string B, string BId);
 /// always-on device there. The window asks in that order: who looks after
 /// it, then the warning, then plainly.
 /// </summary>
-public sealed record LeaveAsk(string Group, string Name, IReadOnlyList<string> Admins, bool ChooseAdmin,
+public sealed record LeaveAsk(Id Group, string Name, IReadOnlyList<string> Admins, bool ChooseAdmin,
     IReadOnlyList<RelayedFor> RelayedFor)
 {
     /// <summary>What `group-leaving` says, typed.</summary>
-    public static LeaveAsk From(Records.GroupLeavingReply r, string group, string name) => new(
-        r.Group.Length > 0 ? Interface.Hex(r.Group) : group,
+    public static LeaveAsk From(Records.GroupLeavingReply r, Id group, string name) => new(
+        r.Group.Length > 0 ? new Id(r.Group) : group,
         r.Name.Length > 0 ? r.Name : name,
         r.Admins.Where(a => a.Length > 0).ToList(),
         r.ChooseAdmin,
-        r.RelayedFor.Select(p => new RelayedFor(p.A, Interface.Hex(p.AId), p.B, Interface.Hex(p.BId))).ToList());
+        r.RelayedFor.Select(p => new RelayedFor(p.A, new Id(p.AId), p.B, new Id(p.BId))).ToList());
 
-    public static LeaveAsk From(JsonNode? r, string group, string name) => new(
-        StrOrNull(r?["group"]) is { Length: > 0 } g ? g : group,
+    public static LeaveAsk From(JsonNode? r, Id group, string name) => new(
+        StrOrNull(r?["group"]) is { Length: > 0 } g ? Interface.IdIn(g) : group,
         StrOrNull(r?["name"]) is { Length: > 0 } n ? n : name,
         Strings(r?["admins"]),
         True(r?["choose_admin"]),
-        Each(r?["relayed_for"]).Select(p => new RelayedFor(Str(p?["a"]), Str(p?["a_id"]), Str(p?["b"]), Str(p?["b_id"]))).ToList());
+        Each(r?["relayed_for"]).Select(p => new RelayedFor(Str(p?["a"]), Interface.IdIn(Str(p?["a_id"])), Str(p?["b"]), Interface.IdIn(Str(p?["b_id"])))).ToList());
 
     /// <summary>Where the service cannot say (one before D89): only the plain question.</summary>
-    public static LeaveAsk Plain(string group, string name) => new(group, name, [], false, []);
+    public static LeaveAsk Plain(Id group, string name) => new(group, name, [], false, []);
 
     /// <summary>Whether there is a warning to give before leaving.</summary>
     public bool Warns => RelayedFor.Count > 0;
@@ -48,12 +48,12 @@ public sealed record LeaveAsk(string Group, string Name, IReadOnlyList<string> A
 public enum LeaveStep { None, Choose, Warn, Confirm }
 
 /// <summary>A group this person left and may come back to: they own it, or were an admin (`groups`' `rejoin`).</summary>
-public sealed record Rejoin(string Group, string Name, long Members)
+public sealed record Rejoin(Id Group, string Name, long Members)
 {
-    public static Rejoin From(JsonNode? r) => new(Str(r?["group"]), Str(r?["name"]), Long(r?["members"]));
+    public static Rejoin From(JsonNode? r) => new(Interface.IdIn(Str(r?["group"])), Str(r?["name"]), Long(r?["members"]));
 
     /// <summary>The same, typed.</summary>
-    public static Rejoin From(Records.Rejoin r) => new(Interface.Hex(r.Group), r.Name, r.Members);
+    public static Rejoin From(Records.Rejoin r) => new(new Id(r.Group), r.Name, r.Members);
 
     public string Line => Words.People((int)Members);
 

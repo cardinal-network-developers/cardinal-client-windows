@@ -41,7 +41,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private Message? replying;
     private Message? editing;
     private string doing = "";
-    private (string Id, string Name) named = ("", "");
+    private (Id Id, string Name) named = (Id.None, "");
     private string myName = "";
     /// <summary>The person's name as last read, so a change being typed is not undone.</summary>
     private string myNameWas = "";
@@ -55,7 +55,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private bool callInGroup;
     private string met = "";
     /// <summary>Members of a group this person asked to meet, by group and the name it shows.</summary>
-    private readonly HashSet<(string Group, string Shown)> askedToMeet = [];
+    private readonly HashSet<(Id Group, string Shown)> askedToMeet = [];
     private bool looking = true;
     private Store? refused;
     private string leftTheGroup = "";
@@ -197,7 +197,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public ObservableCollection<GroupNote> GroupNotes { get; } = [];
 
     /// <summary>This person's role in the group shown, as its members were last listed, by its id.</summary>
-    private (string Id, string Role) myRole = ("", "");
+    private (Id Id, string Role) myRole = (Id.None, "");
 
     /// <summary>The field to write in is shown: not for a reader, nor in a group that ended here.</summary>
     public bool CanWrite { get => canWrite; private set => Set(ref canWrite, value); }
@@ -465,7 +465,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// (`call`'s `voices`): only a voice whose device the service found in a
     /// member's log is named.
     /// </summary>
-    public IReadOnlyDictionary<string, CallVoice> CallVoices { get; private set; } = new Dictionary<string, CallVoice>();
+    public IReadOnlyDictionary<Id, CallVoice> CallVoices { get; private set; } = new Dictionary<Id, CallVoice>();
 
     /// <summary>Whether the service says this device's link is metered: a group's faces are then asked for small at most.</summary>
     public bool Metered { get; private set; }
@@ -481,7 +481,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public string? LastCallName { get; private set; }
 
     /// <summary>The last call that ended, as first seen: null until the first look.</summary>
-    private string? endedSeen;
+    private Id? endedSeen;
 
     /// <summary>The service's last `clip` reply: the last copy on any of the person's devices.</summary>
     public Records.ClipReply? LastClip { get; private set; }
@@ -924,7 +924,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     }
                     break;
             }
-            Identity = Interface.Hex(identity);
+            Identity = new Id(identity).Hex;
             Refreshed?.Invoke();
         }
         catch (IOException)
@@ -1120,7 +1120,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // A call this person made that met someone busy says so; any other
         // ending is plain to see. Not one that ended before the window looked.
         var ended = LastCall.Ended;
-        var endedId = ended == null ? "" : Interface.Hex(ended.Id);
+        var endedId = ended == null ? Id.None : new Id(ended.Id);
         var before = endedSeen;
         endedSeen = endedId;
         if (before != null && before != endedId && ended?.How == "busy")
@@ -1302,8 +1302,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     private async Task LookForNewDevicesAsync(byte[] identity)
     {
-        whose = Interface.Hex(identity);
-        List<(string Name, string Key)> now;
+        whose = new Id(identity).Hex;
+        List<(string Name, Id Key)> now;
         try
         {
             now = NewDevice.Listed(await service.AskAsync(new Asks.RecoverySheet()));
@@ -1317,7 +1317,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var seen = SeenDevices();
         if (seen == null)
         {
-            NoteSeen(now.Select(d => d.Key));
+            NoteSeen(now.Select(d => d.Key.Hex));
             return;
         }
         var had = NewDevices.ToDictionary(d => d.Key);
@@ -1334,7 +1334,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     public async Task ShareNewDeviceAsync(NewDevice device, bool share)
     {
-        NoteSeen([device.Key]);
+        NoteSeen([device.Key.Hex]);
         var changes = share
             ? device.Groups.Where(g => g.Change != null).Select(g => (g.Id, g.Name, Share: g.Change!.Value)).ToList()
             : [];
@@ -1369,13 +1369,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
     }
 
-    private string GroupName(string? id) => Groups.FirstOrDefault(g => g.Id == id)?.Name ?? "this group";
+    private string GroupName(Id? id) => Groups.FirstOrDefault(g => g.Id == id)?.Name ?? "this group";
 
     private async Task LoadChatAsync(Talk talk)
     {
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
-        var reply = await service.AskAsync(new Asks.Messages(who: group ? null : Interface.IdOf(id), group: group ? Interface.IdOf(id) : null));
+        var reply = await service.AskAsync(new Asks.Messages(who: group ? null : id.Ref, group: group ? id.Ref : null));
         var now = DateTime.Now;
         var said = reply.Messages.Select(m => Message.From(m, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
@@ -1451,10 +1451,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>How this person met the one shown, as the service remembers it.</summary>
-    private async Task LoadMetAsync(string id)
+    private async Task LoadMetAsync(Id id)
     {
         var reply = await service.AskAsync(new Asks.Contacts());
-        var them = reply.Contacts.FirstOrDefault(c => Interface.Same(c.Identity, id));
+        var them = reply.Contacts.FirstOrDefault(c => id.Is(c.Identity));
         Met = Words.MetOf(them?.Met);
         // Their guardians gave them back who they are: said quietly, in the
         // service's words, under their name.
@@ -1465,7 +1465,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Whether the person shown can be reached now, and whether this device keeps in touch with them (D86).</summary>
-    private async Task LoadReachNowAsync(string id, string name)
+    private async Task LoadReachNowAsync(Id id, string name)
     {
         try
         {
@@ -1578,7 +1578,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// or, where it stands, adds devices and sets the quota. False, with
     /// why, where what was typed will not do.
     /// </summary>
-    public async Task<bool> OfferHostAsync(string who, string name, IReadOnlyList<string> devices, string envelopes, string relayMb, bool changing)
+    public async Task<bool> OfferHostAsync(Id who, string name, IReadOnlyList<string> devices, string envelopes, string relayMb, bool changing)
     {
         if (Hosting.Typed(envelopes) is not { } n || Hosting.Typed(relayMb) is not { } mb)
         {
@@ -1896,18 +1896,18 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Who a file can be shared with: name, id and category.</summary>
-    public async Task<List<(string Name, string Id, string Category)>> SharableAsync()
+    public async Task<List<(string Name, Id Id, string Category)>> SharableAsync()
     {
         var reply = await service.AskAsync(new Asks.Contacts());
         return reply.Contacts
             .Where(c => !c.Refused)
-            .Select(c => (c.Name, Interface.Hex(c.Identity), c.Category))
+            .Select(c => (c.Name, new Id(c.Identity), c.Category))
             .OrderBy(c => c.Item3).ThenBy(c => c.Item1, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
     /// <summary>Puts a file in the folder shared with someone, with a message if one is written.</summary>
-    public async Task ShareAsync(FileEntry entry, string who, string name, string text)
+    public async Task ShareAsync(FileEntry entry, Id who, string name, string text)
     {
         if (await Do(() => service.AskAsync(Asked.Share(who, Words.Joined(Path, entry.Name), text.Trim()))))
         {
@@ -2031,14 +2031,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>The path of the folder shared with someone, as the service lists each category's folders.</summary>
-    public async Task<string?> SharedFolderAsync(string who)
+    public async Task<string?> SharedFolderAsync(Id who)
     {
         var top = await service.AskAsync(new Asks.Files(path: ""));
         foreach (var c in top.Files.Where(f => f.Category ?? false))
         {
             var category = c.Name;
             var inside = await service.AskAsync(new Asks.Files(path: category));
-            var theirs = inside.Files.FirstOrDefault(f => f.Who is { } w && Interface.Same(w, who));
+            var theirs = inside.Files.FirstOrDefault(f => f.Who is { } w && who.Is(w));
             if (theirs != null)
             {
                 return Words.Joined(category, theirs.Name);
@@ -2053,7 +2053,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// shared with them; without one they are copied into that folder, and
     /// the conversation shows nothing. A folder is always copied in.
     /// </summary>
-    public async Task ShareFromDiskAsync(IReadOnlyList<string> given, string who, string name, string text)
+    public async Task ShareFromDiskAsync(IReadOnlyList<string> given, Id who, string name, string text)
     {
         text = text.Trim();
         // A link is shared as what it leads to: the service would copy the
@@ -2066,7 +2066,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // With a message it is sent, with whatever files there are.
         if (text.Length > 0)
         {
-            ok = await Do(() => service.AskAsync(new Asks.Say(who: Interface.IdOf(who), text: text, attach: files.ToArray())));
+            ok = await Do(() => service.AskAsync(new Asks.Say(who: who.Ref, text: text, attach: files.ToArray())));
         }
         if (ok && copied.Count > 0)
         {
@@ -2163,9 +2163,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var files = attaching.ToArray();
         StopDoing();
         SendNoFiles();
-        if (changing != null)
+        if (changing is { } change)
         {
-            await Do(() => service.AskAsync(Asked.EditMessage(talk, changing, text.Trim())));
+            await Do(() => service.AskAsync(Asked.EditMessage(talk, change, text.Trim())));
         }
         else
         {
@@ -2224,7 +2224,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Sets this person's reaction to a message, or takes it away with nothing.</summary>
-    public async Task ReactAsync(string message, string text)
+    public async Task ReactAsync(Id message, string text)
     {
         if (Current == null)
         {
@@ -2235,7 +2235,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         await RefreshAsync();
     }
 
-    public async Task TakeBackAsync(string message)
+    public async Task TakeBackAsync(Id message)
     {
         if (Current == null)
         {
@@ -2272,7 +2272,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// The picture this person sees for someone, from a file on this computer;
     /// an empty path clears it. It is copied, and only their own devices see it.
     /// </summary>
-    public async Task SetPictureAsync(string who, string path)
+    public async Task SetPictureAsync(Id who, string path)
     {
         if (await Do(() => service.AskAsync(Asked.ContactPicture(who, path))))
         {
@@ -2453,23 +2453,23 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Makes a group of this person and the contacts with these ids, each offered it, and shows it.</summary>
-    public async Task NewGroupAsync(string name, IReadOnlyList<string> people)
+    public async Task NewGroupAsync(string name, IReadOnlyList<Id> people)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
         }
-        string? made = null;
+        Id? made = null;
         await Do(async () =>
         {
             var reply = await service.AskAsync(Asked.GroupCreate(name.Trim(), people));
-            made = Interface.Hex(reply.Group);
+            made = new Id(reply.Group);
         });
         await ShowGroupAsync(made);
     }
 
     /// <summary>Shows a group once the service lists it, as it does as soon as this person is in it.</summary>
-    private async Task ShowGroupAsync(string? id)
+    private async Task ShowGroupAsync(Id? id)
     {
         await RefreshAsync();
         if (Groups.FirstOrDefault(g => g.Id == id) is { } group)
@@ -2479,7 +2479,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Contacts who are not in the group shown, to add to it.</summary>
-    public async Task<List<(string Name, string Id, string Category)>> AddableAsync()
+    public async Task<List<(string Name, Id Id, string Category)>> AddableAsync()
     {
         var everyone = await SharableAsync();
         var inIt = Members.Select(m => m.Id).ToHashSet();
@@ -2487,7 +2487,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Adds contacts to the group shown. Only an admin can; the service says so to anyone else.</summary>
-    public async Task AddPeopleAsync(IReadOnlyList<string> people)
+    public async Task AddPeopleAsync(IReadOnlyList<Id> people)
     {
         if (Current is not Group g || people.Count == 0)
         {
@@ -2621,7 +2621,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         await LeaveGroupAsync(anyway: false);
     }
 
-    private List<string> chosenAdmins = [];
+    private List<Id> chosenAdmins = [];
 
     /// <summary>
     /// Leaves the group shown, with those chosen to look after it and, after
@@ -2682,14 +2682,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>Contacts the person shown can be introduced to: everyone else.</summary>
-    public async Task<List<(string Name, string Id, string Category)>> IntroducibleAsync()
+    public async Task<List<(string Name, Id Id, string Category)>> IntroducibleAsync()
     {
         var everyone = await SharableAsync();
         return everyone.Where(p => p.Id != Current?.Id).ToList();
     }
 
     /// <summary>Introduces the person shown to another contact, who is asked first.</summary>
-    public async Task IntroduceAsync(string to, string note)
+    public async Task IntroduceAsync(Id to, string note)
     {
         if (Current is not Person p)
         {
@@ -2714,13 +2714,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var done = true;
         foreach (var request in answer.Requests)
         {
-            var group = request switch
+            Id? group = request switch
             {
                 Asks.GroupJoin j => j.Group,
                 Asks.GroupDecline d => d.Group,
                 Asks.GroupReach r => r.Group,
                 _ => null,
-            } is Typed.Ref.Id id ? Interface.Hex(id.Bytes) : null;
+            } is Typed.Ref.Id id ? new Id(id.Bytes) : null;
             done &= await Do(async () => TellIfWaiting(await service.AskAnyAsync(request), GroupName(group)));
         }
         if (done && answer.Cmd == "group-join")
@@ -3394,20 +3394,20 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     /// <summary>A call started with the person or group shown, typed: between two, with what <see cref="FormatNames"/> says.</summary>
     public Asks.CallStart CallStart(Talk talk) => talk is Group
-        ? new Asks.CallStart(group: Interface.IdOf(talk.Id))
-        : new Asks.CallStart(who: Interface.IdOf(talk.Id), formatNames: FormatNames(false));
+        ? new Asks.CallStart(group: talk.Id.Ref)
+        : new Asks.CallStart(who: talk.Id.Ref, formatNames: FormatNames(false));
 
     /// <summary>A conversation's messages marked read, typed: by `who` for a person, `group` for a group.</summary>
     public static Asks.MarkRead MarkRead(Talk talk) => talk is Group
-        ? new Asks.MarkRead(group: Interface.IdOf(talk.Id))
-        : new Asks.MarkRead(who: Interface.IdOf(talk.Id));
+        ? new Asks.MarkRead(group: talk.Id.Ref)
+        : new Asks.MarkRead(who: talk.Id.Ref);
 
     /// <summary>Something said in a conversation, typed, with the files that go with it (none is an empty list, as by name).</summary>
-    public static Asks.Say Say(Talk talk, string text, string? replyTo, IReadOnlyList<string> attach) => new(
-        who: talk is Group ? null : Interface.IdOf(talk.Id),
-        group: talk is Group ? Interface.IdOf(talk.Id) : null,
+    public static Asks.Say Say(Talk talk, string text, Id? replyTo, IReadOnlyList<string> attach) => new(
+        who: talk is Group ? null : talk.Id.Ref,
+        group: talk is Group ? talk.Id.Ref : null,
         text: text,
-        replyTo: replyTo == null ? null : Interface.IdOf(replyTo),
+        replyTo: replyTo?.Ref,
         attach: attach);
 
     public async Task EndCallAsync()

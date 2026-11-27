@@ -121,8 +121,8 @@ going past what is too large, as `ask_past`):
 ## Converting a request
 
 1. Ask it typed: `service.AskAsync(new Asks.X(name: value, …))`; an id from the
-   window's model goes as `Interface.IdOf(hex)` (its bytes), a name a
-   person typed as `Interface.AsRef(text)`.
+   window's model goes as `id.Ref` (its bytes), a name a person typed as
+   `Interface.AsRef(text)`.
 2. Read the reply's fields, and give each converter a typed overload
    beside the one by name (`Person.From(Records.Conversation)`). Where a
    test calls the one by name with `null`, give the typed one its own name
@@ -135,10 +135,20 @@ going past what is too large, as `ask_past`):
    window no longer has, is kept whole in `tests/.../ByName.cs`. Then the
    unit tests and the drive parts of the screens it touches.
 
-The window's model (Person, Group, Message, FileEntry, Member, Answer)
-still keys by hex ids: the records' ids are turned into it in one place
-each (`Interface.Hex`), and a call's voices once each (`CallLine.VoiceOf`).
-That goes last, with the tree.
+The window's model holds ids as their bytes (`Id`, Id.cs: a value over the
+record's own `byte[]`, not copied, with equality, hashing and an order by
+its bytes): Person, Group, Member, Message and what comes with it, Asking,
+the files' who and group, devices' keys, spaces, deleted files, a group's
+moves and what was kept after a recovery, a hosting's who, the members
+reached through, and a call's voices (CallVideo, Faces, Viewports,
+CallSound, the window's faces), each made once from the record's bytes
+(`new Id(bytes)`) and sent as them (`id.Ref`, `id.Bytes`). Its text is the
+hex, made only where an id is shown (a device to pair again, one set
+aside), names a file (the pictures kept, this person's files of always-on
+devices seen and of host cards), is kept in one of the window's own files
+(host cards, the always-on devices seen, the notifications told of, which
+also name Windows' toasts), or goes as text on purpose (`group-rejoin`);
+`ToString` is that hex, so words and file names read as before.
 
 ## What is typed, and what is left
 
@@ -220,13 +230,9 @@ that hold the typed way to it:
 
 Still to do, in order:
 
-5. The model's ids as bytes (or a small value type whose text is the
-   hex, so that file names, the window's own files and what is shown stay
-   as they are), hex only where shown or kept; voices too (CallVideo,
-   Faces, Viewports, Sound.cs). The records' ids are turned to hex now in
-   one place each (`Interface.Hex`) and back to bytes as they are asked
-   (`Interface.IdOf`): about 230 places in the window, and the tests'
-   models made with hex. `group-rejoin` keeps sending its id as text.
+5. Done (2026-11-27): the model's ids as bytes, above. An id the window
+   holds cannot be other than bytes now, so the refusal of one that was not
+   hex (`Ref.NotHex`) is left only for a member's name marked as an id.
 6. Then the tree goes: all of the above moves to the tests (as `ByName.cs`)
    until the typed window has been through one release's full drive, and
    then goes; the tests made with JSON fixtures read them through the

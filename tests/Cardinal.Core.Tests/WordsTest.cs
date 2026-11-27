@@ -18,7 +18,7 @@ public class WordsTest
     [Fact]
     public void NobodyIsToldATechnicalWord()
     {
-        var hostsOnly = new Person("Ben", "1", false, true, 0, "");
+        var hostsOnly = new Person("Ben", I("1"), false, true, 0, "");
         Assert.Equal("Through always-on devices only", hostsOnly.Standing);
         foreach (var word in new[] { "host", "key", "session", "token", "identity" })
         {
@@ -42,15 +42,15 @@ public class WordsTest
     {
         Assert.Equal(("Files", "Your Cardinal folder, the same on every device you own"), new Place("mine").Heading(""));
         Assert.Equal(("People", "A folder for each person you know, shared with them"), new Place("category").Heading("People"));
-        Assert.Equal(("Ana", "Shared with Ana: you both see what is here"), new Place("shared", "1", "Ana").Heading("People/Ana"));
+        Assert.Equal(("Ana", "Shared with Ana: you both see what is here"), new Place("shared", I("1"), "Ana").Heading("People/Ana"));
         Assert.Equal(("Groups", "A folder for each group you're in"), new Place("category").Heading("Groups"));
-        var family = new Place("shared", Name: "Family", Group: "ab12");
+        var family = new Place("shared", Name: "Family", Group: I("ab12"));
         Assert.Equal(("Family", "Shared with everyone in Family"), family.Heading("Groups/Family"));
         Assert.Equal(("Trip", "Shared with everyone in Family"), family.Heading("Groups/Family/Trip"));
         Assert.Equal("everyone in Family", family.With);
-        Assert.Equal("Ana", new Place("shared", "1", "Ana").With);
+        Assert.Equal("Ana", new Place("shared", I("1"), "Ana").With);
         Assert.Null(new Place("mine").With);
-        var folder = new FileEntry("Family", true, "", Group: "ab12");
+        var folder = new FileEntry("Family", true, "", Group: I("ab12"));
         Assert.False(folder.Handled);
         Assert.Equal("Family, group's folder", folder.ToString());
         Assert.Equal(("trip", "Work/trip"), new Place("mine").Heading("Work/trip"));
@@ -107,7 +107,7 @@ public class WordsTest
     [Fact]
     public void APersonSaysHowTheyAreReached()
     {
-        var off = new Person("Ben", "1", true, true, 0, "");
+        var off = new Person("Ben", I("1"), true, true, 0, "");
         Assert.Equal("Not connected right now", off.Connection);
         Assert.Equal("Connected directly", (off with { Connected = true }).Connection);
         Assert.Equal("Connected through an always-on device", (off with { Connected = true, Relayed = true }).Connection);
@@ -124,7 +124,7 @@ public class WordsTest
             """)!);
         Assert.Equal("3 people", g.Header);
         Assert.Equal("3 people", g.InIt);
-        Assert.Equal("", new Person("Ben", "1", true, true, 0, "").InIt);
+        Assert.Equal("", new Person("Ben", I("1"), true, true, 0, "").InIt);
         Assert.Equal("Ana: hello", g.Preview);
         Assert.Equal("group", g.Key);
         Assert.Equal("1 person", Words.People(1));
@@ -160,7 +160,7 @@ public class WordsTest
         var old = Of("""{"name": "Sam", "id": "1"}""");
         Assert.Null(old.TheirNameLine);
         var d = Device.From(JsonNode.Parse("""{"name": "Desk", "key": "ab12", "this": true}""")!);
-        Assert.Equal(("ab12", true), (d.Key, d.This));
+        Assert.Equal((I("ab12"), true), (d.Key, d.This));
         Assert.Equal("", d.Unreadable);
     }
 
@@ -189,22 +189,22 @@ public class WordsTest
         Assert.Equal("one two three", p.Preview);
         Assert.Equal("Sam, 1 unread: one two three", p.ToString());
         Assert.Equal("1 unread", p.UnreadName);
-        var m = new Message("m", true, "hi", null, "read", "Read");
+        var m = new Message(I("m"), true, "hi", null, "read", "Read");
         Assert.Equal("You: hi. Read.", m.ToString());
         Assert.Equal("Sam: hi.", (m with { Mine = false, Sender = "Sam" }).ToString());
         var at = new DateTimeOffset(2026, 11, 24, 10, 42, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
         var clock = Words.Clock(at);
-        Assert.Equal($"Sam, {clock}: hi.", new Message("m", false, "hi", at, null, "") { Sender = "Sam" }.ToString());
+        Assert.Equal($"Sam, {clock}: hi.", new Message(I("m"), false, "hi", at, null, "") { Sender = "Sam" }.ToString());
     }
 
     [Fact]
     public void PeopleAndGroupsAreListedMostRecentFirst()
     {
-        var people = new Talk[] { new Person("Ana", "1", true, true, 0, "", Time: 30), new Person("Ben", "2", true, true, 0, "") };
-        var groups = new Talk[] { new Group("Garden", "g", 3, false, true, 0, "", 40), new Group("Choir", "h", 3, false, true, 0, "", 20) };
+        var people = new Talk[] { new Person("Ana", I("1"), true, true, 0, "", Time: 30), new Person("Ben", I("2"), true, true, 0, "") };
+        var groups = new Talk[] { new Group("Garden", I("g"), 3, false, true, 0, "", 40), new Group("Choir", I("h"), 3, false, true, 0, "", 20) };
         Assert.Equal(["Garden", "Ana", "Choir", "Ben"], Talk.Merged(people, groups, 100).Select(t => t.Name));
         // A clock ahead counts as now, as the service counts it: the earlier of two at now stays first.
-        var ahead = new Talk[] { new Group("Garden", "g", 3, false, true, 0, "", 900) };
+        var ahead = new Talk[] { new Group("Garden", I("g"), 3, false, true, 0, "", 900) };
         Assert.Equal(["Ana", "Garden", "Ben"], Talk.Merged(people, ahead, 30).Select(t => t.Name));
     }
 
@@ -294,7 +294,7 @@ public class WordsTest
             {"group": "cd34", "name": "Choir", "members": 3, "public": true,
              "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
             """)!));
-        Assert.Equal("", new Person("Ben", "1", true, true, 0, "").PublicLine);
+        Assert.Equal("", new Person("Ben", I("1"), true, true, 0, "").PublicLine);
 
         // A group anyone can read asks where everyone in it is known, too: nobody is named.
         Assert.Equal(
@@ -315,7 +315,7 @@ public class WordsTest
         Assert.NotEqual(waits.Reach, waits.Reach with { Waiting = false });
 
         // Refusing someone answers with the groups where they still see it: asked once, then.
-        var still = Asking.StillSees("Cy", "1", JsonNode.Parse("""
+        var still = Asking.StillSees("Cy", I("1"), JsonNode.Parse("""
             {"ok": true, "reach": [{"group": "cd34", "name": "Choir", "what": ["203.0.113.9:7171"]},
                                    {"group": "ef56", "name": "Club", "what": ["203.0.113.9:7171"]}]}
             """)!)!;
@@ -332,17 +332,17 @@ public class WordsTest
         // Keep sharing it sends nothing.
         Assert.Empty(still.Answers[1].Requests);
         Assert.Equal("", still.Answers[1].Cmd);
-        Assert.Null(Asking.StillSees("Cy", "1", JsonNode.Parse("""{"ok": true}""")!));
-        Assert.Null(Asking.StillSees("Cy", "1", JsonNode.Parse("""{"ok": true, "reach": []}""")!));
+        Assert.Null(Asking.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true}""")!));
+        Assert.Null(Asking.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true, "reach": []}""")!));
 
         // An always-on device that is new is asked about once.
         var now = NewDevice.Listed(JsonNode.Parse("""{"hosts": [{"name": "nuc", "addresses": [], "key": "k1"}]}""")!);
-        Assert.Equal([("nuc", "k1")], now);
+        Assert.Equal([("nuc", I("k1"))], now);
         Assert.Empty(NewDevice.New(null, now));
         Assert.Equal(now, NewDevice.New(new HashSet<string>(), now));
-        Assert.Empty(NewDevice.New(new HashSet<string> { "k1" }, now));
+        Assert.Empty(NewDevice.New(new HashSet<string> { I("k1").Hex }, now));
         Assert.Empty(NewDevice.Listed(JsonNode.Parse("{}")!));
-        Assert.Equal("Share nuc with your groups?", new NewDevice("nuc", "k1", []).Asks);
+        Assert.Equal("Share nuc with your groups?", new NewDevice("nuc", I("k1"), []).Asks);
 
         // Deletions and choices between two versions are undone, and said apart.
         Assert.Equal(

@@ -58,7 +58,7 @@ public class KeptAndHistoryTest
         var reply = Interface.Decode(recover, new Value.Record().With(0, 0).With(20, new Value.List([
             new Value.Record().With(3, Value.Of(true)).With(7, "G").With(10, Convert.FromHexString(New)).With(11, "u"),
         ])).Encode());
-        Assert.Equal(New, Recovery.Kept(reply).Single().To);
+        Assert.Equal(I(New), Recovery.Kept(reply).Single().To);
         // Confirming a move names where it went too (`to`, field 3).
         var confirm = Request.Make("group-confirm-move", ("group", Interface.Id(New)), ("moves", new JsonArray(Old)),
             ("to", new JsonArray(New)));

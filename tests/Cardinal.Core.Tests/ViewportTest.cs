@@ -86,12 +86,12 @@ public class ViewportTest
         var v = new Viewports(() => now);
         Assert.Equal(Crop.Whole, v.Union(640, 360));
         Assert.Null(v.Reticle(640, 360));
-        v.Heard("", 9, 16);
+        v.Heard(I(""), 9, 16);
         Near(81.0 / 256, v.Union(640, 360).Width);
         // With one receiver the union is the intersection: no reticle.
         Assert.Null(v.Reticle(640, 360));
         now = TimeSpan.FromSeconds(5);
-        v.Heard("ben", 16, 10);
+        v.Heard(I("ben"), 16, 10);
         var r = v.Reticle(640, 360);
         Assert.NotNull(r);
         Near(81.0 / 256 / (9.0 / 10), r!.Value.Width);
@@ -99,7 +99,7 @@ public class ViewportTest
         Near(81.0 / 256, v.Intersection(640, 360).Width);
         // Said again, it is kept; not said for twelve seconds, it is gone.
         now = TimeSpan.FromSeconds(11);
-        v.Heard("ben", 16, 10);
+        v.Heard(I("ben"), 16, 10);
         now = TimeSpan.FromSeconds(12.5);
         Assert.Single(v.Current());
         Assert.Null(v.Reticle(640, 360));
@@ -108,10 +108,10 @@ public class ViewportTest
         Assert.Empty(v.Current());
         Assert.Equal(Crop.Whole, v.Union(640, 360));
         // A newer one from the same voice replaces it; nonsense is not taken.
-        v.Heard("ben", 4, 3);
-        v.Heard("ben", 16, 9);
-        v.Heard("cy", 0, 9);
-        v.Heard("cy", 70000, 9);
+        v.Heard(I("ben"), 4, 3);
+        v.Heard(I("ben"), 16, 9);
+        v.Heard(I("cy"), 0, 9);
+        v.Heard(I("cy"), 70000, 9);
         Assert.Equal([(16, 9)], v.Current());
     }
 
@@ -136,7 +136,7 @@ public class ViewportTest
         var sent = new TestCamera().At(1.3);
         var v = new Viewports();
         Assert.Equal((160, 90), (CallVideo.Mine(sent, v).Width, CallVideo.Mine(sent, v).Height));
-        v.Heard("", 9, 16);
+        v.Heard(I(""), 9, 16);
         var mine = CallVideo.Mine(sent, v);
         Assert.Equal(160, mine.Height);
         Assert.InRange(mine.Width, 89, 91);

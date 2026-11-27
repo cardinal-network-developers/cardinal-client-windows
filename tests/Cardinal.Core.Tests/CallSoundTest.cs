@@ -85,7 +85,7 @@ public class CallSoundTest
     [Fact]
     public async Task EachVoiceIsDecodedApartAndThenMixed()
     {
-        var (ana, ben) = ("aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb");
+        var (ana, ben) = (I("aaaaaaaaaaaaaaaa"), I("bbbbbbbbbbbbbbbb"));
         var toAna = OpusCodecFactory.CreateEncoder(CallLine.Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
         var toBen = OpusCodecFactory.CreateEncoder(CallLine.Rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
         var said = new List<Value.Record>();
@@ -93,13 +93,13 @@ public class CallSoundTest
         {
             // Their frames come interleaved, as a group call's do.
             said.Add(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, Frame(toAna, (uint)f, Tone(440, f)))
-                .With(Interface.FrameFrom, Convert.FromHexString(ana)));
+                .With(Interface.FrameFrom, ana.Bytes));
             said.Add(new Value.Record().With(0, Interface.Audio).With(Interface.FrameData, Frame(toBen, (uint)f + 1000, Tone(660, f)))
-                .With(Interface.FrameFrom, Convert.FromHexString(ben)));
+                .With(Interface.FrameFrom, ben.Bytes));
         }
         var wire = new Wire(said);
         await using var line = await CallLine.OpenAsync(wire.Link, group: true);
-        var heard = new Dictionary<string, List<short[]>>();
+        var heard = new Dictionary<Id, List<short[]>>();
         await line.ListenAsync((voice, pcm) =>
         {
             if (!heard.TryGetValue(voice, out var frames))
@@ -154,7 +154,7 @@ public class CallSoundTest
         {
             for (var f = 0; f < frames; f++)
             {
-                mixer.Add("", frame);
+                mixer.Add(I(""), frame);
             }
             untrimmed += frames * frame.Length;
         }
@@ -169,7 +169,7 @@ public class CallSoundTest
                 untrimmed = Math.Max(0, untrimmed - into.Length);
             }
         }
-        return (mixer.Waiting(""), untrimmed);
+        return (mixer.Waiting(I("")), untrimmed);
     }
 
     [Fact]
@@ -196,8 +196,8 @@ public class CallSoundTest
         var loud = Enumerable.Repeat((short)30000, CallLine.FrameSamples).ToArray();
         for (var f = 0; f < 4; f++)
         {
-            mixer.Add("a", loud);
-            mixer.Add("b", loud);
+            mixer.Add(I("a"), loud);
+            mixer.Add(I("b"), loud);
         }
         var into = new short[CallLine.FrameSamples];
         mixer.Read(into);
@@ -209,7 +209,7 @@ public class CallSoundTest
     {
         var mixer = new Mixer();
         var into = new short[CallLine.FrameSamples];
-        mixer.Add("a", Tone(440, 0));
+        mixer.Add(I("a"), Tone(440, 0));
         mixer.Read(into);
         Assert.All(into, s => Assert.Equal(0, s));
         // Nothing more came: that was all it said, and it plays.

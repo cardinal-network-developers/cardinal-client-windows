@@ -13,7 +13,7 @@ namespace Cardinal.Core.Tests;
 /// </summary>
 public class CamerasTest
 {
-    private static Dictionary<string, CallVoice> Voices(string json) => CallVoice.Of(JsonNode.Parse(json));
+    private static Dictionary<Id, CallVoice> Voices(string json) => CallVoice.Of(JsonNode.Parse(json));
 
     [Fact]
     public void The_call_and_each_voice_say_whose_camera_is_on()
@@ -22,14 +22,14 @@ public class CamerasTest
         Assert.False(Cameras.Of(JsonNode.Parse("""{"camera": false}""")!["camera"]));
         Assert.Null(Cameras.Of(JsonNode.Parse("{}")!["camera"]));
         var v = Voices("""[{"voice": "aa", "name": "Ana", "camera": true}, {"voice": "bb", "name": "Bo"}]""");
-        Assert.True(v["aa"].Camera);
-        Assert.Null(v["bb"].Camera);
+        Assert.True(v[I("aa")].Camera);
+        Assert.Null(v[I("bb")].Camera);
     }
 
     [Fact]
     public void Between_two_nobody_is_asked_until_their_camera_comes_on()
     {
-        var none = new Dictionary<string, CallVoice>();
+        var none = new Dictionary<Id, CallVoice>();
         // At the start of a call, cameras off: nothing asks.
         Assert.Equal("", Cameras.Line(false, false, false, "Ana", false, none, []));
         // Her camera comes on: asked.
@@ -51,7 +51,7 @@ public class CamerasTest
     [Fact]
     public void A_service_that_does_not_say_asks_as_before()
     {
-        var none = new Dictionary<string, CallVoice>();
+        var none = new Dictionary<Id, CallVoice>();
         Assert.False(Cameras.Known(false, null, none));
         Assert.Equal("Video from Ana is hidden. Show?", Cameras.Line(false, false, false, "Ana", null, none, []));
         Assert.Equal("Video from Ana is hidden. Show?", Cameras.Line(false, false, true, "Ana", null, none, []));
@@ -69,7 +69,7 @@ public class CamerasTest
         Assert.True(Cameras.Known(true, null, off));
         Assert.Equal("", Cameras.Line(true, false, false, "Family", null, off, []));
         // With nobody heard yet, nothing asks either.
-        Assert.Equal("", Cameras.Line(true, false, false, "Family", null, new Dictionary<string, CallVoice>(), []));
+        Assert.Equal("", Cameras.Line(true, false, false, "Family", null, new Dictionary<Id, CallVoice>(), []));
         var on = Voices("""[{"voice": "aa", "name": "Ana", "camera": true}, {"voice": "bb", "name": "Bo", "camera": false}, {"voice": "cc", "name": "Me", "you": true, "camera": true}]""");
         Assert.Equal(["Ana"], Cameras.On(true, "Family", null, on));
         Assert.Equal("Ana is sharing video. Show?", Cameras.Line(true, false, false, "Family", null, on, []));

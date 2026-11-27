@@ -118,7 +118,7 @@ internal static class ByName
     // ---- the requests that only write, as main (b5c5280) made them, each
     // as its place in AppModel made it from what it held ----
 
-    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, Interface.Id(talk.Id));
+    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, Interface.Id(talk.Id.Hex));
 
     public static JsonObject SaveAttachment(Talk talk, string message, long index, string to) =>
         Request.Make("save-attachment", Whose(talk), ("id", Interface.Id(message)), ("index", index), ("to", to));

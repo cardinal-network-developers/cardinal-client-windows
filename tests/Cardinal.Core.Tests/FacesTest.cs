@@ -8,13 +8,13 @@ namespace Cardinal.Core.Tests;
 /// <summary>The faces of a group call (basics/video.md, "Groups"): who is shown, where, and what is asked of each.</summary>
 public class FacesTest
 {
-    private static string V(int n) => new(Convert.ToChar('0' + n), 16);
+    private static Id V(int n) => I(new string(Convert.ToChar('0' + n), 16));
 
     private static readonly TimeSpan Start = TimeSpan.FromSeconds(100);
 
     private static TimeSpan Ms(int ms) => Start + TimeSpan.FromMilliseconds(ms);
 
-    private static List<(string, int)> Levels(FacesLayout l) => l.Levels().OrderBy(x => x.Voice).ToList();
+    private static List<(Id, int)> Levels(FacesLayout l) => l.Levels().OrderBy(x => x.Voice).ToList();
 
     [Fact]
     public void With_nobody_speaking_most_the_faces_are_a_grid()
@@ -148,12 +148,12 @@ public class FacesTest
     [Fact]
     public void Levels_are_said_as_they_change()
     {
-        var said = new Dictionary<string, int>();
-        List<(string, int)> first = [(V(1), 2), (V(2), 1), (V(3), 0)];
+        var said = new Dictionary<Id, int>();
+        List<(Id, int)> first = [(V(1), 2), (V(2), 1), (V(3), 0)];
         // None is where a sender starts: it is not said.
         Assert.Equal([(V(1), 2), (V(2), 1)], Faces.ToSay(said, first).Order());
         Assert.Empty(Faces.ToSay(said, first));
-        List<(string, int)> next = [(V(1), 1), (V(2), 1), (V(3), 2)];
+        List<(Id, int)> next = [(V(1), 1), (V(2), 1), (V(3), 2)];
         Assert.Equal([(V(1), 1), (V(3), 2)], Faces.ToSay(said, next).Order());
         // Two left the call, each asked for something: each is told none.
         Assert.Equal([(V(2), 0), (V(3), 0)], Faces.ToSay(said, [(V(1), 1)]).Order());
@@ -238,12 +238,12 @@ public class FacesTest
              {"voice": "", "name": "nobody"}]
             """));
         Assert.Equal(2, voices.Count);
-        Assert.Equal("Ana", CallVoice.NameOf(voices, "0101010101010101"));
-        Assert.Equal("C:\\p\\ana.png", voices["0101010101010101"].Picture);
-        Assert.True(voices["0101010101010101"].Contact);
-        Assert.Equal("You, on another device", CallVoice.NameOf(voices, "0202020202020202"));
+        Assert.Equal("Ana", CallVoice.NameOf(voices, I("0101010101010101")));
+        Assert.Equal("C:\\p\\ana.png", voices[I("0101010101010101")].Picture);
+        Assert.True(voices[I("0101010101010101")].Contact);
+        Assert.Equal("You, on another device", CallVoice.NameOf(voices, I("0202020202020202")));
         // One not named: its device was not found in a member's log, or not yet.
-        Assert.Equal(CallVoice.Unnamed, CallVoice.NameOf(voices, "0303030303030303"));
+        Assert.Equal(CallVoice.Unnamed, CallVoice.NameOf(voices, I("0303030303030303")));
         Assert.Empty(CallVoice.Of(null));
     }
 
@@ -257,11 +257,11 @@ public class FacesTest
     public async Task A_group_s_pictures_go_at_the_sizes_asked_and_come_back_each_apart()
     {
         Skip.IfNot(Vpx.Available, "no cardinal_vpx here (CARDINAL_VPX)");
-        const string ana = "0101010101010101", bo = "0202020202020202";
+        Id ana = I("0101010101010101"), bo = I("0202020202020202");
         CallVideo? other = null;
         var sizes = new List<(int Size, int Width)>();
-        var keysAskedOf = new List<(string, int)>();
-        var levelsSaid = new List<(string, int)>();
+        var keysAskedOf = new List<(Id, int)>();
+        var levelsSaid = new List<(Id, int)>();
         await using var mine = new CallVideo((_, _) => Task.CompletedTask, () => new TestCamera(960, 540),
             group: new GroupSend((p, size, _) =>
             {

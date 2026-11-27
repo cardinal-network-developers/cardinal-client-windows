@@ -281,10 +281,10 @@ public class LiveTest(ITestOutputHelper output)
         await sam.MakeInvitationAsync(false, $"127.0.0.1:{b.Port}");
         await cy.UseInvitationAsync(sam.Invitation);
         await Until(async () => { await ana.RefreshAsync(); await cy.RefreshAsync(); return ana.People.Count == 1 && cy.People.Count == 1; }, "they meet Sam");
-        await c.Link.AskAsync(Request.Make("call-start", ("who", cy.People.Single().Id)));
+        await c.Link.AskAsync(Request.Make("call-start", ("who", cy.People.Single().Id.Hex)));
         await Until(async () => (await b.Link.AskAsync(Request.Make("call")))["call"]?["state"]?.GetValue<string>() == "ringing", "Cy rings Sam");
         await ana.RefreshAsync();
-        await a.Link.AskAsync(Request.Make("call-start", ("who", ana.People.Single().Id)));
+        await a.Link.AskAsync(Request.Make("call-start", ("who", ana.People.Single().Id.Hex)));
         await Until(async () => { await ana.RefreshAsync(); return ana.Note == "Sam is on another call."; }, "said Sam is busy");
         await c.Link.AskAsync(Request.Make("call-end"));
     }
@@ -309,7 +309,7 @@ public class LiveTest(ITestOutputHelper output)
             [.. (await b.Link.AskAsync(Request.Make("files", ("path", "People/Ana"))))["files"]!.AsArray()
                 .Select(f => f!["name"]!.GetValue<string>())];
         async Task<JsonArray> Said() =>
-            (await b.Link.AskAsync(Request.Make("messages", ("who", samsAna))))["messages"]!.AsArray();
+            (await b.Link.AskAsync(Request.Make("messages", ("who", samsAna.Hex))))["messages"]!.AsArray();
 
         var report = Path.Combine(root, "report.txt");
         File.WriteAllText(report, "the report\n");
@@ -403,7 +403,7 @@ public class LiveTest(ITestOutputHelper output)
         var samsAna = sam.People.Single().Id;
         await Until(async () =>
         {
-            var said = await b.Link.AskAsync(Request.Make("messages", ("who", samsAna)));
+            var said = await b.Link.AskAsync(Request.Make("messages", ("who", samsAna.Hex)));
             return said["messages"]!.AsArray().Any(m => m!["text"]!.GetValue<string>() == "here it is"
                 && m["attachments"]!.AsArray().Single()!["name"]!.GetValue<string>() == "plan.txt");
         }, "the message at Sam's");
@@ -595,7 +595,7 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal(await File.ReadAllBytesAsync(plans), await File.ReadAllBytesAsync(got));
 
         // A name changed elsewhere, on another of Ana's devices, fills it too.
-        await a.Link.AskAsync(Request.Make("contact", ("who", toSam.Id), ("name", "Sam")));
+        await a.Link.AskAsync(Request.Make("contact", ("who", toSam.Id.Hex), ("name", "Sam")));
         await ana.RefreshAsync();
         Assert.Equal("Sam", ana.Naming);
 
@@ -669,11 +669,11 @@ public class LiveTest(ITestOutputHelper output)
         foreach (var (them, name) in new[] { (c, "Ana"), (c, "Ben") })
         {
             var id = carol.People.Single(p => p.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).Id;
-            await them.Link.AskAsync(Request.Make("contact", ("who", id), ("name", name)));
+            await them.Link.AskAsync(Request.Make("contact", ("who", id.Hex), ("name", name)));
         }
         foreach (var (them, d) in new[] { (ana, a), (ben, b) })
         {
-            await d.Link.AskAsync(Request.Make("contact", ("who", them.People.Single().Id), ("name", "Carol")));
+            await d.Link.AskAsync(Request.Make("contact", ("who", them.People.Single().Id.Hex), ("name", "Carol")));
         }
         await Until(async () =>
         {
@@ -830,7 +830,7 @@ public class LiveTest(ITestOutputHelper output)
         {
             lines.Add(await CallLine.OpenAsync(p.Link, group: true));
         }
-        var heard = people.Select(_ => new Dictionary<string, List<short>>()).ToArray();
+        var heard = people.Select(_ => new Dictionary<Id, List<short>>()).ToArray();
         var stop = new CancellationTokenSource();
         var listening = lines.Select((l, i) => Task.Run(async () =>
         {
@@ -939,7 +939,7 @@ public class LiveTest(ITestOutputHelper output)
         await Settled(carol);
         Assert.Equal(["Ana", "You"], carol.Members.Select(m => m.Name).Order());
         Assert.Equal("Left the group: Ben", carol.LeftTheGroup);
-        var listed = await c.Link.AskAsync(Request.Make("group-members", ("group", carol.Groups.Single().Id)));
+        var listed = await c.Link.AskAsync(Request.Make("group-members", ("group", carol.Groups.Single().Id.Hex)));
         Assert.True(listed["members"]!.AsArray().Single(m => m!["name"]!.GetValue<string>() == "Ben")!["left"]!.GetValue<bool>());
     }
 
@@ -986,7 +986,7 @@ public class LiveTest(ITestOutputHelper output)
             asks.Question);
         Assert.Equal(["Join and share it", "Join without sharing it", "Decline"], asks.Answers.Select(x => x.Words));
         // What a window that did not ask would send joins nothing, and writes nothing.
-        await Assert.ThrowsAsync<ServiceError>(() => b.Link.AskAsync(Request.Make("group-join", ("group", asks.Id))));
+        await Assert.ThrowsAsync<ServiceError>(() => b.Link.AskAsync(Request.Make("group-join", ("group", asks.Id.Hex))));
         await ben.RefreshAsync();
         Assert.Empty(ben.Groups);
         Assert.Single(ben.Waiting);
@@ -1047,7 +1047,7 @@ public class LiveTest(ITestOutputHelper output)
         await dan.UseInvitationAsync(carol.Invitation);
         await Until(async () => { await carol.RefreshAsync(); return carol.People.Count == 3; }, "carol knows dan");
         var newest = carol.People.Single(p => p.Name != "Ana" && p.Name != "Ben");
-        await c.Link.AskAsync(Request.Make("contact", ("who", newest.Id), ("name", "Dan")));
+        await c.Link.AskAsync(Request.Make("contact", ("who", newest.Id.Hex), ("name", "Dan")));
         await carol.RefreshAsync();
         var (toAna, toBen, toDan) = (carol.People.Single(p => p.Name == "Ana"), carol.People.Single(p => p.Name == "Ben"),
             carol.People.Single(p => p.Name == "Dan"));
@@ -2012,10 +2012,10 @@ public class LiveTest(ITestOutputHelper output)
 
         await using var lineA = await CallLine.OpenAsync(a.Link);
         await using var lineS = await CallLine.OpenAsync(b.Link);
-        var seenA = new List<(string, long, long)>();
-        var seenS = new List<(string, long, long)>();
+        var seenA = new List<(Id, long, long)>();
+        var seenS = new List<(Id, long, long)>();
         var stop = new CancellationTokenSource();
-        Task Listen(CallLine line, List<(string, long, long)> seen) => Task.Run(async () =>
+        Task Listen(CallLine line, List<(Id, long, long)> seen) => Task.Run(async () =>
         {
             try
             {
@@ -2031,10 +2031,10 @@ public class LiveTest(ITestOutputHelper output)
         await Until(() => { lock (seenA) { return Task.FromResult(seenA.Count >= 2); } }, "said now and again", 15);
         lock (seenA)
         {
-            Assert.All(seenA, v => Assert.Equal(("", 9L, 16L), v));
+            Assert.All(seenA, v => Assert.Equal((Id.None, 9L, 16L), v));
         }
         await lineS.SendViewportAsync(16, 9);
-        await Until(() => { lock (seenA) { return Task.FromResult(seenA[^1] == ("", 16L, 9L)); } }, "the new shape", 5);
+        await Until(() => { lock (seenA) { return Task.FromResult(seenA[^1] == (Id.None, 16L, 9L)); } }, "the new shape", 5);
         await stop.CancelAsync();
         await Task.WhenAll(listening);
         Assert.Empty(seenS);

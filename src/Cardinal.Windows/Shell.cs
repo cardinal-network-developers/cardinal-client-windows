@@ -73,7 +73,7 @@ public partial class MainWindow
     private readonly Dictionary<string, string> notifyModes = [];
     private bool drawingNotify;
     private TextBlock? announcer;
-    private string? lastHeard;
+    private Id? lastHeard;
 
     private static string Kept(string name) => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cardinal window", name);

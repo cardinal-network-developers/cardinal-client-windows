@@ -9,14 +9,14 @@ namespace Cardinal.Core;
 /// what is current, of what only history keeps, and of its log, as the
 /// service counts what this device holds.
 /// </summary>
-public sealed record SpaceUsage(string Space, string Name, long Live, long History, long Log, bool Full, string Retention, long? Days)
+public sealed record SpaceUsage(Id Space, string Name, long Live, long History, long Log, bool Full, string Retention, long? Days)
 {
     /// <summary>One space's figures, as `space-usage` gives them, typed.</summary>
-    public static SpaceUsage From(Records.SpaceUsage u) => new(Interface.Hex(u.Space), Friendly(u.Name), u.LiveBytes, u.HistoryBytes,
+    public static SpaceUsage From(Records.SpaceUsage u) => new(new Id(u.Space), Friendly(u.Name), u.LiveBytes, u.HistoryBytes,
         u.LogBytes, u.Full, u.Retention, u.HistoryDays);
 
     public static SpaceUsage From(JsonNode? u) => new(
-        Str(u?["space"]),
+        Interface.IdIn(Str(u?["space"])),
         Friendly(StrOrNull(u?["name"])),
         Long(u?["live_bytes"]), Long(u?["history_bytes"]), Long(u?["log_bytes"]),
         True(u?["full"]), Str(u?["retention"]), Maybe(u?["history_days"]));

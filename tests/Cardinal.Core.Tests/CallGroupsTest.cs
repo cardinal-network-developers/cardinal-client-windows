@@ -8,12 +8,12 @@ namespace Cardinal.Core.Tests;
 public class CallGroupsTest
 {
     private static Member M(string id, string name, string role, bool you = false, bool left = false, bool contact = true) =>
-        new(name, name, id, you, contact, role, false, Left: left);
+        new(name, name, I(id), you, contact, role, false, Left: left);
 
     private static Member Me(string role = "owner") => M("00", "You", role, you: true);
 
     private static Group G(string id, bool forCall = true, long? at = null, string how = "over", string? ended = null) =>
-        new Group(id, id, 3, true, false, 0, "") { ForCall = forCall, LastCall = at == null ? null : new CallEnded(how, at), Ended = ended };
+        new Group(id, I(id), 3, true, false, 0, "") { ForCall = forCall, LastCall = at == null ? null : new CallEnded(how, at), Ended = ended };
 
     private static JsonNode J(string json) => JsonNode.Parse(json)!;
 
@@ -28,7 +28,7 @@ public class CallGroupsTest
     [Fact]
     public void A_call_group_is_named_by_what_people_suggest_never_by_a_petname()
     {
-        var p = new Person("Mum", "01", true, true, 0, "", Own: true, Suggested: "Ana");
+        var p = new Person("Mum", I("01"), true, true, 0, "", Own: true, Suggested: "Ana");
         Assert.Equal("Ana", CallGroups.SuggestedName(p));
         Assert.Equal("Someone", CallGroups.SuggestedName(p with { Suggested = null }));
         Assert.Equal("Someone", CallGroups.SuggestedName(p with { Suggested = "  " }));
@@ -63,9 +63,9 @@ public class CallGroupsTest
         };
         // A kept group, one ended, one this person left and one with Dee
         // still in it are not it; the one Dee left is.
-        Assert.Equal("dd", CallGroups.Find(groups, ["02", "01"]));
-        Assert.Null(CallGroups.Find(groups, ["01"]));
-        Assert.Equal("cc", CallGroups.Find(groups, ["01", "02", "03"]));
+        Assert.Equal(I("dd"), CallGroups.Find(groups, [I("02"), I("01")]));
+        Assert.Null(CallGroups.Find(groups, [I("01")]));
+        Assert.Equal(I("cc"), CallGroups.Find(groups, [I("01"), I("02"), I("03")]));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class CallGroupsTest
             CallGroups.RowOf(offer, "Dee"),
             CallGroups.RowOf(G("zz"), now),
         };
-        Assert.Equal(["cc", "oo", "bb", "aa", "zz"], CallGroups.Listed(rows).Select(r => r.Id));
+        Assert.Equal([I("cc"), I("oo"), I("bb"), I("aa"), I("zz")], CallGroups.Listed(rows).Select(r => r.Id));
         var o = CallGroups.Listed(rows)[1];
         Assert.True(o.IsOffer);
         Assert.True(o.Missed);

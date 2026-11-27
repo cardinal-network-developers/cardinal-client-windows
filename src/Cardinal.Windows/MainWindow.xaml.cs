@@ -230,7 +230,7 @@ public partial class MainWindow : Window
         try
         {
             // The service may still be starting when Cardinal is started with them.
-            List<(string Name, string Id, string Category)> people = [];
+            List<(string Name, Id Id, string Category)> people = [];
             for (var i = 0; i < 30 && people.Count == 0; i++)
             {
                 try
@@ -765,7 +765,7 @@ public partial class MainWindow : Window
         CallTalk = model.Talks.FirstOrDefault(t => t.Name == model.CallName)
             ?? model.Groups.FirstOrDefault(t => t.Name == model.CallName)
             ?? (Talk?)model.People.FirstOrDefault(t => t.Name == model.CallName)
-            ?? new Person(model.CallName, model.CallName, true, true, 0, "");
+            ?? new Person(model.CallName, Id.None, true, true, 0, "") { HueFrom = model.CallName };
     }
 
     private async void OnAddPeople(object sender, RoutedEventArgs e)
@@ -932,7 +932,7 @@ public partial class MainWindow : Window
         // Declined here, a ring was not missed.
         if (model.LastCall?.Call is { State: "ringing" } ringing)
         {
-            notices.Declined = Interface.Hex(ringing.Id);
+            notices.Declined = new Id(ringing.Id).Hex;
         }
         await model.EndCallAsync();
     }
@@ -1263,7 +1263,7 @@ public partial class MainWindow : Window
     private async void OnKeepAllHistory(object sender, RoutedEventArgs e) => await model.KeepHistoryAsync("forever", KeptFor());
 
     /// <summary>The space the period is for, by id; null for this device's, for every space.</summary>
-    private string? keepFor;
+    private Id? keepFor;
 
     /// <summary>The space chosen, as the service last counted it; null for every space, or one gone.</summary>
     private SpaceUsage? KeptFor() => model.ChatUsages.FirstOrDefault(u => u.Space == keepFor);
@@ -1271,8 +1271,8 @@ public partial class MainWindow : Window
     /// <summary>"For: Everything, Sam, Family", one chosen, as the chats come and go.</summary>
     private void ShowKeepFor()
     {
-        var shown = KeepFor.Children.OfType<RadioButton>().Select(r => r.Tag as string ?? "").ToList();
-        var now = model.ChatUsages.Select(u => u.Space).Prepend("").ToList();
+        var shown = KeepFor.Children.OfType<RadioButton>().Select(r => r.Tag is Id i ? i : Id.None).ToList();
+        var now = model.ChatUsages.Select(u => u.Space).Prepend(Id.None).ToList();
         if (KeptFor() == null)
         {
             keepFor = null;
@@ -1281,17 +1281,17 @@ public partial class MainWindow : Window
         {
             KeepFor.Children.Clear();
             KeepFor.Children.Add(new TextBlock { Text = "For", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6) });
-            foreach (var (space, name) in model.ChatUsages.Select(u => (u.Space, u.Name)).Prepend(("", HistoryCost.EverySpace)))
+            foreach (var (space, name) in model.ChatUsages.Select(u => (u.Space, u.Name)).Prepend((Id.None, HistoryCost.EverySpace)))
             {
                 var r = new RadioButton { Content = name, Tag = space, GroupName = "KeepFor", Margin = new Thickness(0, 0, 14, 6) };
                 AutomationProperties.SetName(r, space.Length == 0 ? "Keep history for everything" : $"Keep history for {name}");
-                r.Checked += (_, _) => keepFor = space.Length == 0 ? null : space;
+                r.Checked += (_, _) => keepFor = space.IsNone ? null : space;
                 KeepFor.Children.Add(r);
             }
         }
         foreach (var r in KeepFor.Children.OfType<RadioButton>())
         {
-            r.IsChecked = (r.Tag as string ?? "") == (keepFor ?? "");
+            r.IsChecked = (r.Tag is Id i ? i : Id.None) == (keepFor ?? Id.None);
         }
     }
 
@@ -1339,7 +1339,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task OfferHost(string who, string name, HostingList list, Hosting? standing)
+    private async Task OfferHost(Id who, string name, HostingList list, Hosting? standing)
     {
         var w = new HostWindow(name, list.Devices, standing) { Owner = this };
         while (w.ShowDialog() == true)

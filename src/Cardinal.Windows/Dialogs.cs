@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Cardinal.Core;
 
 namespace Cardinal.Windows;
 
@@ -49,12 +50,12 @@ public sealed class ShareWindow : Window
     private readonly TextBox search = new();
     private readonly ListBox people = new() { Height = 220 };
     private readonly TextBox message = new();
-    private readonly List<(string Name, string Id, string Category)> all;
+    private readonly List<(string Name, Id Id, string Category)> all;
 
-    public (string Name, string Id)? Chosen { get; private set; }
+    public (string Name, Id Id)? Chosen { get; private set; }
     public string Message => message.Text;
 
-    public ShareWindow(string title, string button, List<(string Name, string Id, string Category)> all)
+    public ShareWindow(string title, string button, List<(string Name, Id Id, string Category)> all)
     {
         this.all = all;
         Title = title;
@@ -70,7 +71,7 @@ public sealed class ShareWindow : Window
         search.TextChanged += (_, _) => Fill();
         people.SelectionChanged += (_, _) =>
         {
-            Chosen = people.SelectedItem is ListBoxItem { Tag: ValueTuple<string, string> p } ? p : null;
+            Chosen = people.SelectedItem is ListBoxItem { Tag: ValueTuple<string, Id> p } ? p : null;
             share.IsEnabled = Chosen != null;
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -110,14 +111,14 @@ public sealed class ChooseWindow : Window
     private readonly TextBox name = new();
     private readonly TextBox search = new();
     private readonly StackPanel people = new();
-    private readonly List<(CheckBox Box, string Name, string Id)> boxes = [];
+    private readonly List<(CheckBox Box, string Name, Id Id)> boxes = [];
 
     public string GroupName => name.Text.Trim();
-    public List<string> Chosen => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Id).ToList();
+    public List<Id> Chosen => boxes.Where(b => b.Box.IsChecked == true).Select(b => b.Id).ToList();
 
     /// <param name="named">Whether it asks for a name: a new group's.</param>
     /// <param name="atLeast">How many must be ticked first: two for a group call.</param>
-    public ChooseWindow(string title, string button, bool named, List<(string Name, string Id, string Category)> all,
+    public ChooseWindow(string title, string button, bool named, List<(string Name, Id Id, string Category)> all,
         int atLeast = 0)
     {
         Title = title;

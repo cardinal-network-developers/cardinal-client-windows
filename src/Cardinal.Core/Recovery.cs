@@ -26,7 +26,7 @@ public sealed record PairAgain(string Name, string Key)
 /// to `recover-undo` and `recover-kept-seen`; `Undone`, the group an undo
 /// made, once one did.
 /// </summary>
-public sealed record KeptChange(string Name, string To, string Undo, bool CanUndo, string? Undone, GroupChange? Change)
+public sealed record KeptChange(string Name, Id To, string Undo, bool CanUndo, Id? Undone, GroupChange? Change)
 {
     /// <summary>"Your phone removed Cy from Garden club, on 3 November.", as a move awaiting an OK is said.</summary>
     public string What
@@ -201,10 +201,10 @@ public static class Recovery
     public static List<KeptChange> Kept(JsonNode? v) =>
         Each(v?["kept_changes"]).Where(k => Str(k?["to"]).Length > 0).Select(k => new KeptChange(
             StrOrNull(k?["name"]) is { Length: > 0 } n ? n : "A group",
-            Str(k?["to"]),
+            Interface.IdIn(Str(k?["to"])),
             Str(k?["undo"]),
             True(k?["can_undo"]),
-            StrOrNull(k?["undone"]) is { Length: > 0 } u ? u : null,
+            StrOrNull(k?["undone"]) is { Length: > 0 } u ? Interface.IdIn(u) : null,
             GroupChange.From(k))).ToList();
 
     // ---- the same, of `recover` and `recover-finish` typed ----
@@ -249,30 +249,30 @@ public static class Recovery
         (words ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((w, i) => $"{i + 1}. {w}").ToList();
 
     public static List<PairAgain> ToPairAgain(IReadOnlyList<Records.PairAgain>? pair) => (pair ?? []).Select(p => new PairAgain(
-        p.Name ?? "A device whose name is not remembered", Interface.Hex(p.Key))).ToList();
+        p.Name ?? "A device whose name is not remembered", new Id(p.Key).Hex)).ToList();
 
     public static List<string> SetAside(IReadOnlyList<Records.LostDevice>? lost) =>
         (lost ?? []).Where(l => (l.SetAside ?? 0) > 0).Select(l =>
         {
-            var name = l.Name ?? $"the device {Interface.Hex(l.Key)}";
+            var name = l.Name ?? $"the device {new Id(l.Key)}";
             return $"{l.SetAside} things written with {name} are set aside, not kept, since they may not be yours.";
         }).ToList();
 
     public static List<KeptChange> Kept(IReadOnlyList<Records.KeptChange>? kept) =>
         (kept ?? []).Where(k => k.To.Length > 0).Select(k => new KeptChange(
             k.Name is { Length: > 0 } n ? n : "A group",
-            Interface.Hex(k.To),
+            new Id(k.To),
             k.Undo,
             k.CanUndo,
-            k.Undone is { Length: > 0 } u ? Interface.Hex(u) : null,
+            k.Undone is { Length: > 0 } u ? new Id(u) : null,
             GroupChange.From(k))).ToList();
 
     /// <summary>Undo of one kept change, by the group it moved to (`recover-undo`).</summary>
-    public static JsonObject UndoKept(KeptChange k) => Request.Make("recover-undo", ("to", k.To));
+    public static JsonObject UndoKept(KeptChange k) => Request.Make("recover-undo", ("to", k.To.Hex));
 
     /// <summary>Dismisses the kept changes shown, and only those (`recover-kept-seen`).</summary>
     public static JsonObject KeptSeen(IEnumerable<KeptChange> shown) => Request.Make("recover-kept-seen",
-        ("to", new JsonArray(shown.Select(k => (JsonNode?)JsonValue.Create(k.To)).ToArray())));
+        ("to", new JsonArray(shown.Select(k => (JsonNode?)JsonValue.Create(k.To.Hex)).ToArray())));
 
     /// <summary>The finishing request: when the devices were lost, where asked, and whether without the account.</summary>
     public static JsonObject Finish(long? lostAt, bool withoutAccount)

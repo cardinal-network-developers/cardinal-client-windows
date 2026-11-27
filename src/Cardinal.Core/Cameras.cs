@@ -19,11 +19,11 @@ public static class Cameras
     /// `camera`; in a group, each voice's, and with no voice heard yet there
     /// is nobody to ask about.
     /// </summary>
-    public static bool Known(bool group, bool? theirs, IReadOnlyDictionary<string, CallVoice> voices) =>
+    public static bool Known(bool group, bool? theirs, IReadOnlyDictionary<Id, CallVoice> voices) =>
         group ? voices.Count == 0 || voices.Values.Any(v => v.Camera != null) : theirs != null;
 
     /// <summary>Whose camera is on, of the others: between two <paramref name="name"/>, in a group each voice's name.</summary>
-    public static List<string> On(bool group, string name, bool? theirs, IReadOnlyDictionary<string, CallVoice> voices) =>
+    public static List<string> On(bool group, string name, bool? theirs, IReadOnlyDictionary<Id, CallVoice> voices) =>
         group
             ? voices.Values.Where(v => v.Camera == true && !v.You).Select(v => v.Shown).Order().ToList()
             : theirs == true ? [name] : [];
@@ -37,7 +37,7 @@ public static class Cameras
     /// in a group who is sending pictures that are not shown.
     /// </summary>
     public static string Line(bool group, bool showing, bool ownCamera, string name, bool? theirs,
-        IReadOnlyDictionary<string, CallVoice> voices, IReadOnlyList<string> unseen)
+        IReadOnlyDictionary<Id, CallVoice> voices, IReadOnlyList<string> unseen)
     {
         if (showing)
         {

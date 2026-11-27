@@ -131,8 +131,8 @@ public class ConsentTest
     [Fact]
     public async Task In_a_group_nobody_is_asked_for_video_until_yes()
     {
-        const string ana = "0101010101010101";
-        var said = new List<(string, int)>();
+        var ana = I("0101010101010101");
+        var said = new List<(Id, int)>();
         await using var video = new CallVideo((_, _) => Task.CompletedTask, () => throw new InvalidOperationException("none"),
             group: new GroupSend((_, _, _) => Task.CompletedTask, (v, l, _) =>
             {

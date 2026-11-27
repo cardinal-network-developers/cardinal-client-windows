@@ -59,7 +59,7 @@ public sealed class Viewports
     public static readonly TimeSpan Forgotten = TimeSpan.FromSeconds(12);
 
     private readonly Func<TimeSpan> now;
-    private readonly Dictionary<string, (int W, int H, TimeSpan At)> seen = [];
+    private readonly Dictionary<Id, (int W, int H, TimeSpan At)> seen = [];
 
     public Viewports(Func<TimeSpan>? now = null)
     {
@@ -71,8 +71,8 @@ public sealed class Viewports
         this.now = now;
     }
 
-    /// <summary>A receiver's viewport: <paramref name="from"/> is "" between two people.</summary>
-    public void Heard(string from, long width, long height)
+    /// <summary>A receiver's viewport: <paramref name="from"/> is none between two people.</summary>
+    public void Heard(Id from, long width, long height)
     {
         if (width <= 0 || height <= 0 || width > ushort.MaxValue || height > ushort.MaxValue)
         {

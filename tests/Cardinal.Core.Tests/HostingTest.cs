@@ -32,7 +32,7 @@ public class HostingTest
         Assert.Equal("Saint Joseph can keep messages for others.", list.CanLine);
         // One that ended is not listed.
         Assert.Equal(2, list.All.Count);
-        var g = list.Hosts("aa")!;
+        var g = list.Hosts(I("aa"))!;
         Assert.Equal("You keep Grandma's messages on Saint Joseph and Den.", g.Line);
         Assert.Equal("Up to 256 waiting messages, and 50 MB passed on a day.", g.QuotaLine);
         Assert.Equal("3 messages wait for Grandma on this device.", g.WaitingLine);
@@ -40,13 +40,13 @@ public class HostingTest
         Assert.Equal((256L, 50L), g.Quota);
         Assert.True(g.CanChange);
         Assert.Equal("Stop keeping Grandma's messages?", g.EndTitle);
-        Assert.Null(list.HostedBy("aa"));
+        Assert.Null(list.HostedBy(I("aa")));
         // The list of people names them by the start of their id.
-        var whole = g with { Who = "aa" + new string('0', 62) };
+        var whole = g with { Who = I("aa" + new string('0', 62)) };
         Assert.True(whole.Is("aa00"));
         Assert.False(whole.Is("ab"));
         Assert.False(whole.Is(""));
-        var b = list.HostedBy("bb")!;
+        var b = list.HostedBy(I("bb"))!;
         Assert.True(b.IsOffer);
         Assert.Equal("Ben offers to keep your messages while you're offline.", b.Line);
         Assert.Equal("Up to 100 waiting messages, and 1.5 GB passed on a day.", b.QuotaLine);
@@ -108,7 +108,7 @@ public class HostingTest
         Assert.Equal("Only through its own sessions", den.ReachLine);
         Assert.Equal("Only through its own sessions. Gives introductions and relay.", den.About);
         Assert.Equal(noMail, den.Sees);
-        var g = list.Hosts("aa")!;
+        var g = list.Hosts(I("aa"))!;
         Assert.Equal(["Den: only through its own sessions; gives introductions and relay."], g.Serves.Select(d => d.Line));
         Assert.Equal("Hall: only through its own sessions.", new Hostable("Hall", false, "", []).Line);
         Assert.Equal($"Grandma is told: {noMail}", Hosting.OfferedSees("Grandma", noMail));
@@ -265,10 +265,10 @@ public class HostingTest
     public void ACardGoesWhereItCameAndIsKept()
     {
         var now = DateTime.Now;
-        var said = new[] { 10L, 20, 30 }.Select(t => new Message(t.ToString(), false, "hi", t, null, "")).ToList();
+        var said = new[] { 10L, 20, 30 }.Select(t => new Message(I(t.ToString()), false, "hi", t, null, "")).ToList();
         var (cards, _) = HostCard.Fold([], One(false, false), 25);
         var among = HostCard.Among(said, HostCard.Of(cards, Who), now);
-        Assert.Equal(["10", "20", null, "30"], among.Select(m => m.IsCard ? null : m.Id));
+        Assert.Equal([I("10"), I("20"), null, I("30")], among.Select(m => m.IsCard ? null : (Id?)m.Id));
         Assert.Equal(cards[0].Line, among[2].ToString());
         Assert.True(among[2].IsLiveCard);
         Assert.Equal(cards[0], HostCard.Among(said, [cards[0] with { At = 99 }], now)[3].Card! with { At = 25 });
@@ -302,10 +302,10 @@ public class HostingTest
         Assert.Equal("Daniel stopped keeping your messages", cards[0].Line);
         Assert.Equal("You declined Daniel's offer", cards[1].Line);
         Assert.Equal([40L, 46L, 50L], cards.Select(c => c.StateAt ?? 0));
-        var said = new[] { 10L, 20, 30 }.Select(t => new Message(t.ToString(), false, "hi", t, null, "")).ToList();
+        var said = new[] { 10L, 20, 30 }.Select(t => new Message(I(t.ToString()), false, "hi", t, null, "")).ToList();
         var among = HostCard.Among(said, HostCard.Of(cards, Who), DateTime.Now);
         // After "10", after "30", and before every message where it names none; only the newest is live.
-        Assert.Equal([null, "10", null, "20", "30", null], among.Select(m => m.IsCard ? null : m.Id));
+        Assert.Equal([null, I("10"), null, I("20"), I("30"), null], among.Select(m => m.IsCard ? null : (Id?)m.Id));
         Assert.True(among[0].IsLiveCard);
         Assert.Equal(["live", "line", "line"], among.Where(m => m.IsCard).Select(m => m.IsLiveCard ? "live" : "line"));
         // An older service says no times: the cards are what this device saw.

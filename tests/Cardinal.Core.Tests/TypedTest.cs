@@ -54,9 +54,9 @@ public class TypedTest(ITestOutputHelper output)
 
     private static AppModel App(bool video) => new(new ServiceLink(_ => throw new IOException("no service"))) { VideoHere = video };
 
-    private static Person P(string id) => new("Ana", id, true, true, 0, "");
+    private static Person P(string id) => new("Ana", I(id), true, true, 0, "");
 
-    private static Group G(string id) => new("Choir", id, 3, false, false, 0, "");
+    private static Group G(string id) => new("Choir", I(id), 3, false, false, 0, "");
 
     // ---- the generated records are the export's, and the export the tables' ----
 
@@ -118,20 +118,20 @@ public class TypedTest(ITestOutputHelper output)
         // A conversation's messages, as the window and its notifications ask them, and page by page back.
         foreach (var talk in new Talk[] { P(Ana), G(Choir) })
         {
-            Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id))), W.Encode(talk is Group
-                ? new Asks.Messages(group: Interface.IdOf(talk.Id))
-                : new Asks.Messages(who: Interface.IdOf(talk.Id))), asked);
-            Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id)), ("before", Interface.Id(Msg))), W.Encode(talk is Group
-                ? new Asks.Messages(group: Interface.IdOf(talk.Id), before: Interface.IdOf(Msg))
-                : new Asks.Messages(who: Interface.IdOf(talk.Id), before: Interface.IdOf(Msg))), asked);
-            Same(Request.Make("mark-read", (talk.Key, Interface.Id(talk.Id))), W.Encode(AppModel.MarkRead(talk)), asked);
+            Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id.Hex))), W.Encode(talk is Group
+                ? new Asks.Messages(group: talk.Id.Ref)
+                : new Asks.Messages(who: talk.Id.Ref)), asked);
+            Same(Request.Make("messages", (talk.Key, Interface.Id(talk.Id.Hex)), ("before", Interface.Id(Msg))), W.Encode(talk is Group
+                ? new Asks.Messages(group: talk.Id.Ref, before: Interface.IdOf(Msg))
+                : new Asks.Messages(who: talk.Id.Ref, before: Interface.IdOf(Msg))), asked);
+            Same(Request.Make("mark-read", (talk.Key, Interface.Id(talk.Id.Hex))), W.Encode(AppModel.MarkRead(talk)), asked);
             // Something said: alone, in reply with files, on several lines, of no words.
-            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id)), ("text", "hi"), ("reply_to", null), ("attach", new JsonArray())),
+            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id.Hex)), ("text", "hi"), ("reply_to", null), ("attach", new JsonArray())),
                 W.Encode(AppModel.Say(talk, "hi", null, [])), asked);
-            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id)), ("text", "Two lines\nand é, 😀"), ("reply_to", Interface.Id(Msg)),
+            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id.Hex)), ("text", "Two lines\nand é, 😀"), ("reply_to", Interface.Id(Msg)),
                     ("attach", new JsonArray("C:\\Users\\cardinal\\a.png", "C:\\b c\\ü.pdf"))),
-                W.Encode(AppModel.Say(talk, "Two lines\nand é, 😀", Msg, ["C:\\Users\\cardinal\\a.png", "C:\\b c\\ü.pdf"])), asked);
-            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id)), ("text", ""), ("reply_to", null), ("attach", new JsonArray("x"))),
+                W.Encode(AppModel.Say(talk, "Two lines\nand é, 😀", I(Msg), ["C:\\Users\\cardinal\\a.png", "C:\\b c\\ü.pdf"])), asked);
+            Same(Request.Make("say", (talk.Key, Interface.Id(talk.Id.Hex)), ("text", ""), ("reply_to", null), ("attach", new JsonArray("x"))),
                 W.Encode(AppModel.Say(talk, "", null, ["x"])), asked);
         }
         // Send to, with a message.
@@ -196,8 +196,8 @@ public class TypedTest(ITestOutputHelper output)
         {
             await line.SendVideoAsync([1, 2, 3]);
             await line.SendPictureAsync([4, 5], 2);
-            await line.SendLevelAsync(Ana, 1);
-            await line.SendKeyAsync(Bo, 2);
+            await line.SendLevelAsync(I(Ana), 1);
+            await line.SendKeyAsync(I(Bo), 2);
             await line.SendCameraAsync(true);
             await line.SendCameraAsync(false);
             await line.SendViewportAsync(1280, 720);
@@ -652,11 +652,12 @@ public class TypedTest(ITestOutputHelper output)
                     return n;
                 }
                 Pairs([ByName.CallNow(call)], [CallNow.Of(r.Call!)], ref n);
-                Pairs(CallVoice.Of(call["voices"]).OrderBy(v => v.Key), CallVoice.OfVoices(r.Call!.Voices).OrderBy(v => v.Key), ref n);
-                Pairs([CallGroups.Caller(call), CallGroups.CallerId(call)], [CallGroups.Caller(r.Call), CallGroups.CallerId(r.Call)], ref n);
+                Pairs(CallVoice.Of(call["voices"]).OrderBy(v => v.Key.Hex), CallVoice.OfVoices(r.Call!.Voices).OrderBy(v => v.Key.Hex), ref n);
+                Pairs([CallGroups.Caller(call)], [CallGroups.Caller(r.Call)], ref n);
+                Pairs([CallGroups.CallerId(call)], [CallGroups.CallerId(r.Call)], ref n);
                 // Who is in the group: those on it, by their voices, and one who is not.
-                var members = (r.Call!.Voices ?? []).Select(v => new Member(v.Name, null, Interface.Hex(v.Identity), v.You, v.Contact, "member", false))
-                    .Append(new Member("Dee", null, "ffffffffffffffff", false, true, "admin", false)).ToList();
+                var members = (r.Call!.Voices ?? []).Select(v => new Member(v.Name, null, new Id(v.Identity), v.You, v.Contact, "member", false))
+                    .Append(new Member("Dee", null, I("ffffffffffffffff"), false, true, "admin", false)).ToList();
                 Pairs([CallGroups.RingOf(call, members)], [CallGroups.RingOf(r.Call, members)], ref n);
                 Pairs(CallGroups.People(members, call), CallGroups.People(members, r.Call), ref n);
                 Pairs([CallGroups.RingAsks(call)], [CallGroups.RingAsks(r.Call)], ref n);
@@ -744,7 +745,7 @@ public class TypedTest(ITestOutputHelper output)
                 {
                     Pairs([Words.NamedLine(old["named"]?.GetValue<string>(), "Ana", device)], [Words.NamedLine(cr.Named, "Ana", device)], ref n);
                 }
-                Pairs([Asking.StillSees("Ana", "0102030405060708", old)], [Asking.StillSees("Ana", "0102030405060708", cr)], ref n);
+                Pairs([Asking.StillSees("Ana", I("0102030405060708"), old)], [Asking.StillSees("Ana", I("0102030405060708"), cr)], ref n);
                 return n;
             case Records.IntroductionsReply ir:
                 Pairs(old["introductions"]?.AsArray().Select(i => Asking.Introduction(i!)) ?? [], ir.Introductions.Select(Asking.Introduction), ref n);
@@ -788,7 +789,7 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs([HistoryCost.Emptied(old, null), HistoryCost.Emptied(old, "Ana")], [HistoryCost.Emptied(he, null), HistoryCost.Emptied(he, "Ana")], ref n);
                 return n;
             case Records.GroupLeavingReply gl:
-                Pairs([LeaveAsk.From(old, "g", "Choir")], [LeaveAsk.From(gl, "g", "Choir")], ref n);
+                Pairs([LeaveAsk.From(old, I("g"), "Choir")], [LeaveAsk.From(gl, I("g"), "Choir")], ref n);
                 return n;
             case Records.GroupLeaveReply gle:
                 Pairs([Leaving.LookAfterItNow(Guardians.Strings(old["admins"]))], [Leaving.LookAfterItNow(gle.Admins.Where(a => a.Length > 0).ToList())], ref n);

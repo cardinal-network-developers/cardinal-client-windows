@@ -56,7 +56,7 @@ public sealed record CallNow(bool InGroup, bool OffersVideo, bool TheyTakeVideo,
 /// with their role mark, and "On the call", or Ring beside a contact who is
 /// not on it (D94; the arrangement Daniel chose for all three clients).
 /// </summary>
-public sealed record CallPerson(string Id, string Name, bool OnCall, bool Contact, string Role = "member")
+public sealed record CallPerson(Id Id, string Name, bool OnCall, bool Contact, string Role = "member")
 {
     /// <summary>Their name, with Owner, Admin or Reader beside it.</summary>
     public string Label => Role switch
@@ -85,7 +85,7 @@ public sealed record CallPerson(string Id, string Name, bool OnCall, bool Contac
 /// </summary>
 public sealed record CallRow(Group? Group, Asking? Offer, string Name, string Line, bool Missed, CallEnded? Last)
 {
-    public string Id => Group?.Id ?? Offer?.Id ?? "";
+    public Id Id => Group?.Id ?? Offer?.Id ?? Id.None;
     public bool IsOffer => Offer != null;
     public bool IsGroup => Group != null;
 
@@ -183,7 +183,7 @@ public static class CallGroups
     /// (contacts' ids) and this person: one this person has not left, that
     /// has not ended for them, and is still one made for a call. Its id.
     /// </summary>
-    public static string? Find(IEnumerable<(Group Group, IReadOnlyList<Member> Members)> groups, IEnumerable<string> wanted)
+    public static Id? Find(IEnumerable<(Group Group, IReadOnlyList<Member> Members)> groups, IEnumerable<Id> wanted)
     {
         var want = wanted.ToHashSet();
         return groups.FirstOrDefault(g => g.Group.ForCall && g.Group.Open
@@ -260,7 +260,7 @@ public static class CallGroups
     }
 
     /// <summary>The caller's id, where a caller is given.</summary>
-    public static string? CallerId(JsonNode? call) => Caller(call) != null ? StrOrNull(call?["caller"]?["id"]) : null;
+    public static Id? CallerId(JsonNode? call) => Caller(call) != null && StrOrNull(call?["caller"]?["id"]) is { } id ? Interface.IdIn(id) : null;
 
     /// <summary>A name in a sentence, of a member as a typed `call` names one: "you" for this person.</summary>
     private static string? Named(Records.Member? m) => m?.You == true ? "you" : m?.Name is { Length: > 0 } n ? n : null;
@@ -269,7 +269,7 @@ public static class CallGroups
     public static string? Caller(Records.Call? call) => call?.Caller is not { } c || c.You ? null : Named(c);
 
     /// <summary>The caller's id, of a typed `call`, where a caller is given.</summary>
-    public static string? CallerId(Records.Call? call) => Caller(call) != null ? Interface.Hex(call!.Caller!.Id) : null;
+    public static Id? CallerId(Records.Call? call) => Caller(call) != null ? new Id(call!.Caller!.Id) : null;
 
     /// <summary>"A, B and C", for a sentence.</summary>
     public static string And(IReadOnlyList<string> names) =>
@@ -283,7 +283,7 @@ public static class CallGroups
     public static GroupRing RingOf(Records.Call? call, IEnumerable<Member> members) => RingOf(CallerId(call), members,
         (call?.Admins ?? []).Select(Named).OfType<string>().ToList(), call?.Joins == true, Reach.From(call?.Reach));
 
-    private static GroupRing RingOf(string? callerId, IEnumerable<Member> members, List<string> admins, bool joins, Reach reach)
+    private static GroupRing RingOf(Id? callerId, IEnumerable<Member> members, List<string> admins, bool joins, Reach reach)
     {
         var others = members.Where(m => !m.You && Still(m) && m.Id != callerId).Select(m => m.Name).ToList();
         var with = others.Count == 0 ? GroupCall : $"{GroupCall} with {And(others)}";
@@ -362,13 +362,13 @@ public static class CallGroups
     /// who left.
     /// </summary>
     public static List<CallPerson> People(IEnumerable<Member> members, JsonNode? call) =>
-        People(members, Each(call?["voices"]).Select(v => StrOrNull(v?["identity"])).OfType<string>().ToHashSet());
+        People(members, Each(call?["voices"]).Select(v => StrOrNull(v?["identity"])).OfType<string>().Select(Interface.IdIn).ToHashSet());
 
     /// <summary>The same, of a typed `call`.</summary>
     public static List<CallPerson> People(IEnumerable<Member> members, Records.Call? call) =>
-        People(members, (call?.Voices ?? []).Select(v => Interface.Hex(v.Identity)).ToHashSet());
+        People(members, (call?.Voices ?? []).Select(v => new Id(v.Identity)).ToHashSet());
 
-    private static List<CallPerson> People(IEnumerable<Member> members, HashSet<string> on) =>
+    private static List<CallPerson> People(IEnumerable<Member> members, HashSet<Id> on) =>
         members.Where(m => !m.You && Still(m)).Select(m => new CallPerson(m.Id, m.Name, on.Contains(m.Id), m.Contact, m.Role)).ToList();
 
     /// <summary>What a ring says, as its notification's title and body: in a group, that it is a group call, and who is calling where the service says (a ring passed on names no caller, and none is guessed: the group is said instead).</summary>

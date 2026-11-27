@@ -22,10 +22,10 @@ public sealed partial class AppModel
     public ObservableCollection<CallRow> Calls { get; } = [];
 
     /// <summary>Who is in each group made for a call, and each offered, by its id, as `group-members` last said.</summary>
-    private Dictionary<string, List<Member>> callMembers = [];
+    private Dictionary<Id, List<Member>> callMembers = [];
 
     /// <summary>Who is in the group whose call is under way, and its id.</summary>
-    private (string Group, List<Member> Members)? callGroup;
+    private (Id Group, List<Member> Members)? callGroup;
 
     // While a group call rings: that it is one and who else is in it, who
     // looks after it, whether answering joins it, and the always-on device's
@@ -59,13 +59,13 @@ public sealed partial class AppModel
     public ObservableCollection<CallPerson> CallPeople { get; } = [];
 
     /// <summary>The group whose call is under way, by id; null between two.</summary>
-    public string? CallGroupId { get; private set; }
+    public Id? CallGroupId { get; private set; }
     /// <summary>Between two, whom the call is with, by id.</summary>
-    public string? CallWith { get; private set; }
+    public Id? CallWith { get; private set; }
     /// <summary>The call's group, as it is shown, for the sheets of Add people.</summary>
     private string callShown = "";
 
-    private async Task<List<Member>?> MembersOfAsync(string group)
+    private async Task<List<Member>?> MembersOfAsync(Id group)
     {
         try
         {
@@ -87,7 +87,7 @@ public sealed partial class AppModel
     /// </summary>
     private async Task<List<CallRow>> NameCallGroupsAsync(List<Group> groups, IReadOnlyList<Records.Offer> offers)
     {
-        var members = new Dictionary<string, List<Member>>();
+        var members = new Dictionary<Id, List<Member>>();
         var now = DateTime.Now;
         var rows = new List<CallRow>();
         if (!CallGroupsHere)
@@ -113,7 +113,7 @@ public sealed partial class AppModel
         }
         foreach (var o in offers.Where(o => o.ForCall == true))
         {
-            var id = Interface.Hex(o.Group);
+            var id = new Id(o.Group);
             var shown = o.Name;
             if (await MembersOfAsync(id) is { } ms)
             {
@@ -157,9 +157,9 @@ public sealed partial class AppModel
     /// </summary>
     private async Task<string> DrawGroupCallAsync(Records.Call call, string state)
     {
-        var group = call.Group is { } g ? Interface.Hex(g) : null;
+        var group = Id.Of(call.Group);
         CallGroupId = group;
-        CallWith = group == null ? Interface.Hex(call.Who) : null;
+        CallWith = group == null ? new Id(call.Who) : null;
         List<Member> members = [];
         var shown = call.Name;
         if (group != null)
@@ -169,10 +169,10 @@ public sealed partial class AppModel
             {
                 shown = row.Name;
             }
-            members = callMembers.TryGetValue(group, out var known) ? known
+            members = callMembers.TryGetValue(group.Value, out var known) ? known
                 : callGroup is { } cg && cg.Group == group && state == "live" ? cg.Members
-                : await MembersOfAsync(group) ?? [];
-            callGroup = (group, members);
+                : await MembersOfAsync(group.Value) ?? [];
+            callGroup = (group.Value, members);
             callShown = shown;
         }
         else
@@ -206,7 +206,7 @@ public sealed partial class AppModel
             .Select(g => (g, (IReadOnlyList<Member>)callMembers[g.Id])).ToList();
 
     /// <summary>Contacts who can be called, for New group call and Add people: the trusted ones, by what this person calls them.</summary>
-    public List<(string Name, string Id, string Category)> Callable(IEnumerable<string>? leaveOut = null)
+    public List<(string Name, Id Id, string Category)> Callable(IEnumerable<Id>? leaveOut = null)
     {
         var not = leaveOut?.ToHashSet() ?? [];
         return People.Where(p => p.Trusted && !not.Contains(p.Id))
@@ -221,7 +221,7 @@ public sealed partial class AppModel
     /// this person's own first, never by what this person calls them. With
     /// <paramref name="endFirst"/>, the call under way ends before the group is rung.
     /// </summary>
-    public async Task StartGroupCallAsync(IReadOnlyList<string> people, bool endFirst = false)
+    public async Task StartGroupCallAsync(IReadOnlyList<Id> people, bool endFirst = false)
     {
         if (people.Count == 0)
         {
@@ -245,14 +245,14 @@ public sealed partial class AppModel
                 await RefreshAsync();
                 return;
             }
-            group = made is { } m ? Interface.Hex(m.Group) : "";
+            group = made is { } m ? new Id(m.Group) : Id.None;
         }
         if (endFirst && !await Do(() => service.AskAsync(new Asks.CallEnd())))
         {
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(group))));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: group.Value.Ref)));
         await RefreshAsync();
     }
 
@@ -263,18 +263,18 @@ public sealed partial class AppModel
     public string CallShown => callShown;
 
     /// <summary>Contacts who are not in the group whose call is under way, to add to it.</summary>
-    public List<(string Name, string Id, string Category)> AddableToCall()
+    public List<(string Name, Id Id, string Category)> AddableToCall()
     {
         var inside = callGroup?.Members.Where(m => !m.Left && !m.TakenOut).Select(m => m.Id) ?? [];
         return Callable(CallWith is { } w ? [w] : inside);
     }
 
     /// <summary>Between two: on yes, everyone is rung in the group made for the call of all of them; this call ends.</summary>
-    public Task WidenCallAsync(IReadOnlyList<string> added) =>
+    public Task WidenCallAsync(IReadOnlyList<Id> added) =>
         CallWith is { } w ? StartGroupCallAsync([w, .. added], endFirst: true) : Task.CompletedTask;
 
     /// <summary>In a group call: adds them to the group, then rings them alone into its call (D94).</summary>
-    public async Task AddToGroupCallAsync(IReadOnlyList<string> people)
+    public async Task AddToGroupCallAsync(IReadOnlyList<Id> people)
     {
         if (CallGroupId is not { } g || people.Count == 0)
         {
@@ -284,7 +284,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g), ring: people.Select(Interface.IdOf).ToArray())));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: g.Ref, ring: people.Select(p => p.Ref).ToArray())));
         await RefreshAsync();
     }
 
@@ -295,7 +295,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g), ring: [Interface.IdOf(who.Id)])));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: g.Ref, ring: [who.Id.Ref])));
         await RefreshAsync();
     }
 
@@ -307,7 +307,7 @@ public sealed partial class AppModel
             return;
         }
         CallAside = false;
-        await Do(() => service.AskAsync(new Asks.CallStart(group: Interface.IdOf(g.Id))));
+        await Do(() => service.AskAsync(new Asks.CallStart(group: g.Id.Ref)));
         await RefreshAsync();
     }
 

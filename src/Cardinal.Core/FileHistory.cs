@@ -22,15 +22,15 @@ public sealed record FileVersion(long Version, bool Current = false, string Devi
 }
 
 /// <summary>Something deleted from a folder, as `deleted` lists it.</summary>
-public sealed record DeletedFile(string Id, string Name, bool Folder = false, long? Time = null, string? By = null,
+public sealed record DeletedFile(Id Id, string Name, bool Folder = false, long? Time = null, string? By = null,
     bool Mine = false, long? Size = null)
 {
     /// <summary>Something deleted, as `deleted` lists it, typed.</summary>
     public static DeletedFile From(Records.DeletedFile d) =>
-        new(Interface.Hex(d.Id), d.Name, d.Folder, d.Time, d.By, d.Mine ?? false, d.Size);
+        new(new Id(d.Id), d.Name, d.Folder, d.Time, d.By, d.Mine ?? false, d.Size);
 
     public static DeletedFile From(JsonNode d) => new(
-        d["id"]?.GetValue<string>() ?? "",
+        Interface.IdIn(d["id"]?.GetValue<string>() ?? ""),
         d["name"]?.GetValue<string>() ?? "",
         d["folder"]?.GetValue<bool>() ?? false,
         d["time"]?.GetValue<long>(),

@@ -9,7 +9,7 @@ public class ConversationTest
         new DateTimeOffset(new DateTime(2026, 11, day, hour, minute, 0, DateTimeKind.Local)).ToUnixTimeMilliseconds();
 
     private static Message M(string id, bool mine, long at, string? state = null) =>
-        new Message(id, mine, id, at, state, state == null ? "" : Words.State(state, "Sam")) { Sender = mine ? "You" : "Sam" };
+        new Message(I(id), mine, id, at, state, state == null ? "" : Words.State(state, "Sam")) { Sender = mine ? "You" : "Sam" };
 
     [Fact]
     public void RunsAndDaysAreLaidOut()

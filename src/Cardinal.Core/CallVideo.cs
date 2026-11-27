@@ -184,8 +184,8 @@ public static class Pictures
 /// <param name="Key">A key picture of a size asked of a sender.</param>
 public sealed record GroupSend(
     Func<byte[], int, CancellationToken, Task> Picture,
-    Func<string, int, CancellationToken, Task> Level,
-    Func<string, int, CancellationToken, Task> Key);
+    Func<Id, int, CancellationToken, Task> Level,
+    Func<Id, int, CancellationToken, Task> Key);
 
 /// <summary>
 /// A call's video between two people (core proposals/video.md): this
@@ -259,8 +259,8 @@ public sealed class CallVideo : IAsyncDisposable
     private volatile bool camera, theyTake;
     /// <summary>Whether the person said yes to seeing video; set to yes, what comes starts again from a key picture.</summary>
     private volatile bool showing, restart;
-    /// <summary>When something of each sender's last came while not shown: "" between two.</summary>
-    private readonly Dictionary<string, TimeSpan> unseen = [];
+    /// <summary>When something of each sender's last came while not shown: none between two.</summary>
+    private readonly Dictionary<Id, TimeSpan> unseen = [];
     /// <summary>A sender whose pictures have not come for this long, while not shown, is no longer sharing.</summary>
     public static readonly TimeSpan SharingGone = TimeSpan.FromSeconds(2);
     private long sent, shown, pictures, cameHidden;
@@ -268,15 +268,15 @@ public sealed class CallVideo : IAsyncDisposable
     // A group's: those on it, the levels asked of them and said, the sizes
     // asked of this window, key pictures wanted and to ask, and what came.
     private readonly Faces faces = new();
-    private volatile IReadOnlyList<(string Voice, int Level)> levels = [];
-    private readonly Dictionary<string, int> levelsSaid = [];
+    private volatile IReadOnlyList<(Id Voice, int Level)> levels = [];
+    private readonly Dictionary<Id, int> levelsSaid = [];
     private volatile bool askedSmall, askedLarge;
     private readonly int[] keyWanted = new int[2];
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Voice, int Size)> keysToAsk = new();
-    private readonly Dictionary<(string Voice, int Size), Incoming> incoming = [];
-    private readonly Dictionary<string, (int Size, TimeSpan At)> shownSize = [];
-    private readonly Dictionary<string, Picture> newest = [];
-    private readonly Dictionary<string, long[]> shownOf = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(Id Voice, int Size)> keysToAsk = new();
+    private readonly Dictionary<(Id Voice, int Size), Incoming> incoming = [];
+    private readonly Dictionary<Id, (int Size, TimeSpan At)> shownSize = [];
+    private readonly Dictionary<Id, Picture> newest = [];
+    private readonly Dictionary<Id, long[]> shownOf = [];
     private bool decoderFailed;
     private readonly long[] sentOf = new long[2];
     private long keysAsked, keysMade;
@@ -352,7 +352,7 @@ public sealed class CallVideo : IAsyncDisposable
     /// voice; not one whose pictures stopped two seconds ago. Between two,
     /// nobody: nothing of theirs is sent until yes.
     /// </summary>
-    public List<string> SharingUnseen()
+    public List<Id> SharingUnseen()
     {
         lock (hearing)
         {
@@ -366,7 +366,7 @@ public sealed class CallVideo : IAsyncDisposable
     /// on yes, what is decoded starts again from the next key picture. Under
     /// the lock of hearing; false while not shown.
     /// </summary>
-    private bool TakeIn(string from)
+    private bool TakeIn(Id from)
     {
         if (!showing)
         {
@@ -407,7 +407,7 @@ public sealed class CallVideo : IAsyncDisposable
     public (bool Small, bool Large) Asked => (askedSmall, askedLarge);
 
     /// <summary>In a group: the pictures shown of a voice, small and large.</summary>
-    public (long Small, long Large) ShownOf(string voice)
+    public (long Small, long Large) ShownOf(Id voice)
     {
         lock (hearing)
         {
@@ -422,11 +422,11 @@ public sealed class CallVideo : IAsyncDisposable
     public Picture? TakeMine() => Interlocked.Exchange(ref mine, null);
 
     /// <summary>In a group: the newest picture of each sender since last asked.</summary>
-    public Dictionary<string, Picture> TakePictures()
+    public Dictionary<Id, Picture> TakePictures()
     {
         lock (newest)
         {
-            var now = new Dictionary<string, Picture>(newest);
+            var now = new Dictionary<Id, Picture>(newest);
             newest.Clear();
             return now;
         }
@@ -438,8 +438,8 @@ public sealed class CallVideo : IAsyncDisposable
     /// </summary>
     public Crop? Reticle => reticle is Crop r ? r : null;
 
-    /// <summary>A receiver's viewport, as the service gives it: <paramref name="from"/> is "" between two people.</summary>
-    public void HeardViewport(string from, long width, long height)
+    /// <summary>A receiver's viewport, as the service gives it: <paramref name="from"/> is none between two people.</summary>
+    public void HeardViewport(Id from, long width, long height)
     {
         viewports.Heard(from, width, height);
         if (group != null && from.Length > 0)
@@ -449,7 +449,7 @@ public sealed class CallVideo : IAsyncDisposable
     }
 
     /// <summary>In a group, 20 ms of <paramref name="voice"/>'s sound: sound comes only while someone speaks.</summary>
-    public void Spoke(string voice)
+    public void Spoke(Id voice)
     {
         if (group != null && voice.Length > 0)
         {
@@ -474,7 +474,7 @@ public sealed class CallVideo : IAsyncDisposable
     }
 
     /// <summary>Pins a face, or lets it go: a pinned face is large.</summary>
-    public void Pin(string voice) => faces.Pin(voice);
+    public void Pin(Id voice) => faces.Pin(voice);
 
     /// <summary>
     /// In a group, the faces in a room <paramref name="width"/> by
@@ -528,7 +528,7 @@ public sealed class CallVideo : IAsyncDisposable
                 Interlocked.Increment(ref cameHidden);
                 return;
             }
-            TakeIn("");
+            TakeIn(Id.None);
             foreach (var frame in reassembler.Push(packet))
             {
                 try
@@ -553,7 +553,7 @@ public sealed class CallVideo : IAsyncDisposable
     /// people (no voice, no size) theirs; in a group, a picture of
     /// <paramref name="from"/>'s at <paramref name="size"/>.
     /// </summary>
-    public void Heard(string from, int size, byte[] packet)
+    public void Heard(Id from, int size, byte[] packet)
     {
         if (group == null)
         {
@@ -565,7 +565,7 @@ public sealed class CallVideo : IAsyncDisposable
         }
     }
 
-    private void HeardPicture(string from, int size, byte[] packet)
+    private void HeardPicture(Id from, int size, byte[] packet)
     {
         lock (hearing)
         {

@@ -27,10 +27,10 @@ public class SuccessionTest
         Assert.Equal(NoteAct.Confirm, note.Act);
         Assert.Equal("OK", note.Button);
         // OK names the move shown, by the group it left.
-        Assert.Equal(["aa"], note.Moves);
+        Assert.Equal([I("aa")], note.Moves);
         // And where it went, beside it (`to`).
-        Assert.Equal(["bb"], note.MovesTo);
-        Assert.Equal("bb", club.ToConfirm[0].To);
+        Assert.Equal([I("bb")], note.MovesTo);
+        Assert.Equal(I("bb"), club.ToConfirm[0].To);
         // Every move awaiting the OK is shown, each with its device and what it changed.
         var two = G("""
             {"group":"bb","name":"Garden club","members":3,"confirm":["a1","a0"],
@@ -43,8 +43,8 @@ public class SuccessionTest
         var both = Assert.Single(Succession.Notes(two, "owner"));
         Assert.Equal("Your tablet made Bo a reader in Garden club and made Cy an admin. "
             + "Your phone removed Di from Garden club. OK?", both.Words);
-        Assert.Equal(["a1", "a0"], both.Moves);
-        Assert.Equal(["bb", "a1"], both.MovesTo);
+        Assert.Equal([I("a1"), I("a0")], both.Moves);
+        Assert.Equal([I("bb"), I("a1")], both.MovesTo);
         // A move that came after is another note: the one drawn names only its own.
         var later = G("""
             {"group":"bb","name":"Garden club","members":3,"confirm":["a1","a0"],
@@ -123,9 +123,9 @@ public class SuccessionTest
     public void A_group_open_under_its_old_id_is_found_under_its_new_one()
     {
         var list = new[] { G("""{"group":"bb","name":"C","was":"aa"}"""), G("""{"group":"cc","name":"D"}""") };
-        Assert.Equal("bb", Succession.MovedTo(list, "aa"));
-        Assert.Null(Succession.MovedTo(list, "bb"));
-        Assert.Null(Succession.MovedTo(list, "zz"));
+        Assert.Equal(I("bb"), Succession.MovedTo(list, I("aa")));
+        Assert.Null(Succession.MovedTo(list, I("bb")));
+        Assert.Null(Succession.MovedTo(list, I("zz")));
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public class FileHistoryTest
         var folder = new FileEntry("trip", true, "");
         Assert.True(FileHistory.OffersVersions(file, new Place()));
         Assert.False(FileHistory.OffersVersions(folder, new Place()));
-        Assert.True(FileHistory.OffersVersions(file, new Place("shared", Who: "ab", Name: "Bo")));
+        Assert.True(FileHistory.OffersVersions(file, new Place("shared", Who: I("ab"), Name: "Bo")));
         Assert.False(FileHistory.OffersVersions(file, new Place("category")));
         Assert.True(FileHistory.OffersDeleted(new Place("shared")));
         Assert.False(FileHistory.OffersDeleted(new Place("category")));
@@ -62,26 +62,26 @@ public class FileHistoryTest
     public void RecentlyDeletedSaysWhenByWhomAndHowLarge()
     {
         var now = DateTime.Now;
-        var mine = new DeletedFile("ab", "a.txt", By: "Laptop", Mine: true, Size: 2048);
+        var mine = new DeletedFile(I("ab"), "a.txt", By: "Laptop", Mine: true, Size: 2048);
         Assert.Equal($"Deleted by you, on Laptop · {Words.Size(2048)}", FileHistory.DeletedLine(mine, now));
         var theirs = mine with { By = "Bo", Mine = false, Folder = true, Size = null };
         Assert.Equal("Deleted by Bo · Folder", FileHistory.DeletedLine(theirs, now));
         Assert.Equal("Deleted by someone else · Folder", FileHistory.DeletedLine(theirs with { By = "0123abcd" }, now));
-        Assert.Equal("Deleted by you", FileHistory.DeletedLine(new DeletedFile("ab", "a.txt", Mine: true, By: "0123abcd"), now));
+        Assert.Equal("Deleted by you", FileHistory.DeletedLine(new DeletedFile(I("ab"), "a.txt", Mine: true, By: "0123abcd"), now));
         var t = DateTimeOffset.Now.ToUnixTimeMilliseconds();
         var timed = FileHistory.DeletedLine(theirs with { Time = t }, now);
         Assert.StartsWith($"Deleted {Words.When(t, now)} by Bo", timed);
         var read = DeletedFile.From(JsonNode.Parse("""{"id": "aa01", "name": "a.txt", "mine": true, "by": "Laptop", "size": 3, "time": 1}""")!);
-        Assert.Equal(new DeletedFile("aa01", "a.txt", false, 1, "Laptop", true, 3), read);
+        Assert.Equal(new DeletedFile(I("aa01"), "a.txt", false, 1, "Laptop", true, 3), read);
     }
 
     [Fact]
     public void TwoDeletedOfOneNameNeedAnId()
     {
-        var one = new DeletedFile("aa", "a.txt");
-        var other = new DeletedFile("bb", "b.txt");
+        var one = new DeletedFile(I("aa"), "a.txt");
+        var other = new DeletedFile(I("bb"), "b.txt");
         Assert.False(FileHistory.NeedsId([one, other], "a.txt"));
-        Assert.True(FileHistory.NeedsId([one, other, one with { Id = "cc" }], "a.txt"));
+        Assert.True(FileHistory.NeedsId([one, other, one with { Id = I("cc") }], "a.txt"));
     }
 
     [Fact]

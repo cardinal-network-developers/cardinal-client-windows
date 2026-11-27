@@ -10,8 +10,10 @@ namespace Cardinal.Core.Tests;
 /// <summary>
 /// Every request the window makes typed (Asked) is the bytes main made by
 /// name (ByName, its constructions kept whole), for every way the window
-/// makes it; and one the way by name refused before it went, the typed way
-/// refuses in the same words.
+/// makes it, from the same model (ids its bytes, which by name went as their
+/// hex); and one the way by name refused before it went (a member's name
+/// marked as an id, with no hex after the mark), the typed way refuses in the
+/// same words.
 /// </summary>
 public class TypedWritesTest(ITestOutputHelper output)
 {
@@ -19,20 +21,28 @@ public class TypedWritesTest(ITestOutputHelper output)
 
     private static readonly Talk[] Talks =
     [
-        new Person("Ana", Ana, true, true, 0, ""), new Group("Choir", Choir, 3, false, false, 0, ""),
-        new Person("Nobody", "", true, true, 0, ""),
+        new Person("Ana", I(Ana), true, true, 0, ""), new Group("Choir", I(Choir), 3, false, false, 0, ""),
+        new Person("Nobody", I(""), true, true, 0, ""),
     ];
 
     private static readonly string[] Texts = ["", "hi", "Two lines\nand é, 😀", "a\0b", "a\uD800b", " spaced "];
 
     private static readonly string[] Paths = ["", "People/Ana", "Ünï cødé/😀 x.pdf", "C:\\Users\\cardinal\\b c.txt"];
 
-    private static readonly string[] Ids = [Msg, "", "zz", "0"];
+    /// <summary>
+    /// Ids as the window holds them, by their hex: the window holds an id's
+    /// bytes, so one that is not the hex of bytes (which by name was refused
+    /// before it went) can no longer be held, and is not asked.
+    /// </summary>
+    private static readonly string[] Ids = [Msg, "", "00ff"];
 
     /// <summary>Member names as the service finds them: a name, one that is an id marked as one, and a mark before no hex.</summary>
     private static readonly string[] Members = ["Bo", "", "\0" + Ana, "\0zz", "élan"];
 
     private readonly List<string> asked = [];
+
+    /// <summary>Ids by their hex, as the window holds them.</summary>
+    private static List<Id> Each(IEnumerable<string> hex) => hex.Select(I).ToList();
     private int refusedAlike;
 
     private void Same(Func<JsonObject> byName, Func<WireRecord> typed)
@@ -89,13 +99,13 @@ public class TypedWritesTest(ITestOutputHelper output)
             {
                 foreach (var text in Texts)
                 {
-                    Same(() => ByName.EditMessage(talk, id, text), () => Asked.EditMessage(talk, id, text));
-                    Same(() => ByName.React(talk, id, text), () => Asked.React(talk, id, text));
+                    Same(() => ByName.EditMessage(talk, id, text), () => Asked.EditMessage(talk, I(id), text));
+                    Same(() => ByName.React(talk, id, text), () => Asked.React(talk, I(id), text));
                 }
-                Same(() => ByName.DeleteMessage(talk, id), () => Asked.DeleteMessage(talk, id));
+                Same(() => ByName.DeleteMessage(talk, id), () => Asked.DeleteMessage(talk, I(id)));
                 foreach (var (index, to) in new[] { (0L, "C:\\Users\\cardinal\\a.png"), (3L, ""), (127L, "x/ü 😀.pdf"), (128L, "y") })
                 {
-                    Same(() => ByName.SaveAttachment(talk, id, index, to), () => Asked.SaveAttachment(talk, id, index, to));
+                    Same(() => ByName.SaveAttachment(talk, id, index, to), () => Asked.SaveAttachment(talk, I(id), index, to));
                 }
             }
         }
@@ -116,33 +126,33 @@ public class TypedWritesTest(ITestOutputHelper output)
             Same(() => ByName.Restore(path, 300), () => Asked.Restore(path, 300));
             foreach (var id in Ids.Append(null))
             {
-                Same(() => ByName.Undelete(path, id), () => Asked.Undelete(path, id));
+                Same(() => ByName.Undelete(path, id), () => Asked.Undelete(path, id == null ? null : I(id)));
             }
             foreach (var who in Ids)
             {
                 foreach (var text in Texts)
                 {
-                    Same(() => ByName.Share(who, path, text), () => Asked.Share(who, path, text));
+                    Same(() => ByName.Share(who, path, text), () => Asked.Share(I(who), path, text));
                 }
-                Same(() => ByName.ContactPicture(who, path), () => Asked.ContactPicture(who, path));
+                Same(() => ByName.ContactPicture(who, path), () => Asked.ContactPicture(I(who), path));
             }
         }
         foreach (var who in Ids.Append(Ana))
         {
             foreach (var text in Texts)
             {
-                Same(() => ByName.ContactName(who, text), () => Asked.ContactName(who, text));
-                Same(() => ByName.DeviceRename(who, text), () => Asked.DeviceRename(who, text));
+                Same(() => ByName.ContactName(who, text), () => Asked.ContactName(I(who), text));
+                Same(() => ByName.DeviceRename(who, text), () => Asked.DeviceRename(I(who), text));
             }
             foreach (var setting in new[] { "trust", "relay-only", "refuse", "introductions-on", "introductions-off" })
             {
-                Same(() => ByName.ContactSetting(who, setting), () => Asked.ContactSetting(who, setting));
+                Same(() => ByName.ContactSetting(who, setting), () => Asked.ContactSetting(I(who), setting));
             }
             foreach (var to in Ids.Append(Ana))
             {
                 foreach (var note in new[] { null, "You two should meet", "é😀" })
                 {
-                    Same(() => ByName.Introduce(who, to, note), () => Asked.Introduce(who, to, note));
+                    Same(() => ByName.Introduce(who, to, note), () => Asked.Introduce(I(who), I(to), note));
                 }
             }
         }
@@ -157,38 +167,38 @@ public class TypedWritesTest(ITestOutputHelper output)
             Same(() => ByName.ReadMarkers(b), () => Asked.ReadMarkers(b));
         }
         Same(() => ByName.ReadMarkers(null), () => new Asks.ReadMarkers());
-        IReadOnlyList<string>[] people = [[], [Ana], [Ana, "1112131415161718"], ["", "zz"], [Ana, "zz"]];
+        IReadOnlyList<string>[] people = [[], [Ana], [Ana, "1112131415161718"], ["", Ana]];
         foreach (var group in Ids.Append(Choir))
         {
             foreach (var them in people)
             {
-                Same(() => ByName.GroupAdd(group, them), () => Asked.GroupAdd(group, them));
+                Same(() => ByName.GroupAdd(group, them), () => Asked.GroupAdd(I(group), Each(them)));
                 foreach (var name in Texts)
                 {
-                    Same(() => ByName.GroupCreate(name, them), () => Asked.GroupCreate(name, them));
+                    Same(() => ByName.GroupCreate(name, them), () => Asked.GroupCreate(name, Each(them)));
                 }
             }
             foreach (var who in Members)
             {
-                Same(() => ByName.GroupRemove(group, who), () => Asked.GroupRemove(group, who));
-                Same(() => ByName.GroupConnect(group, who), () => Asked.GroupConnect(group, who));
+                Same(() => ByName.GroupRemove(group, who), () => Asked.GroupRemove(I(group), who));
+                Same(() => ByName.GroupConnect(group, who), () => Asked.GroupConnect(I(group), who));
                 foreach (var role in new[] { "admin", "member", "reader" })
                 {
-                    Same(() => ByName.GroupRole(group, who, role), () => Asked.GroupRole(group, who, role));
+                    Same(() => ByName.GroupRole(group, who, role), () => Asked.GroupRole(I(group), who, role));
                 }
             }
             foreach (var name in Texts)
             {
-                Same(() => ByName.KeepForGood(group, name), () => Asked.KeepForGood(group, name));
+                Same(() => ByName.KeepForGood(group, name), () => Asked.KeepForGood(I(group), name));
             }
-            Same(() => ByName.PostAgain(group), () => Asked.PostAgain(group));
-            Same(() => ByName.MovedSeen(group), () => Asked.MovedSeen(group));
-            IReadOnlyList<string>[] moves = [[], [Move], [Move, Choir], ["zz"]];
+            Same(() => ByName.PostAgain(group), () => Asked.PostAgain(I(group)));
+            Same(() => ByName.MovedSeen(group), () => Asked.MovedSeen(I(group)));
+            IReadOnlyList<string>[] moves = [[], [Move], [Move, Choir]];
             foreach (var m in moves)
             {
                 foreach (var to in moves)
                 {
-                    Same(() => ByName.ConfirmMove(group, m, to), () => Asked.ConfirmMove(group, m, to));
+                    Same(() => ByName.ConfirmMove(group, m, to), () => Asked.ConfirmMove(I(group), Each(m), Each(to)));
                 }
             }
         }
@@ -223,34 +233,34 @@ public class TypedWritesTest(ITestOutputHelper output)
         // The lists, and what writes and answers with them.
         foreach (var id in Ids.Append(Ana).Append(Choir))
         {
-            Same(() => ByName.GroupMembers(id), () => Asked.GroupMembers(id));
-            Same(() => ByName.ContactStatus(id), () => Asked.ContactStatus(id));
-            Same(() => ByName.GroupLeaving(id), () => Asked.GroupLeaving(id));
-            Same(() => ByName.GroupRejoin(id), () => Asked.GroupRejoin(id));
-            Same(() => ByName.HostAccept(id), () => Asked.HostAccept(id));
-            Same(() => ByName.HostEnd(id), () => Asked.HostEnd(id));
+            Same(() => ByName.GroupMembers(id), () => Asked.GroupMembers(I(id)));
+            Same(() => ByName.ContactStatus(id), () => Asked.ContactStatus(I(id)));
+            Same(() => ByName.GroupLeaving(id), () => Asked.GroupLeaving(I(id)));
+            Same(() => ByName.GroupRejoin(id), () => Asked.GroupRejoin(I(id)));
+            Same(() => ByName.HostAccept(id), () => Asked.HostAccept(I(id)));
+            Same(() => ByName.HostEnd(id), () => Asked.HostEnd(I(id)));
             foreach (var b in new[] { true, false })
             {
-                Same(() => ByName.GroupReach(id, b), () => Asked.GroupReach(id, b));
-                foreach (var chosen in new IReadOnlyList<string>?[] { null, [Ana], [Ana, "1112131415161718"], ["zz"] })
+                Same(() => ByName.GroupReach(id, b), () => Asked.GroupReach(I(id), b));
+                foreach (var chosen in new IReadOnlyList<string>?[] { null, [Ana], [Ana, "1112131415161718"] })
                 {
-                    Same(() => ByName.GroupLeave(id, chosen, b), () => Asked.GroupLeave(id, chosen, b));
+                    Same(() => ByName.GroupLeave(id, chosen, b), () => Asked.GroupLeave(I(id), chosen == null ? null : Each(chosen), b));
                 }
             }
             foreach (var device in new[] { "Den", "", "Saint Joseph's 😀" })
             {
-                Same(() => ByName.ContactHostOut(id, device), () => Asked.ContactHostOut(id, device));
+                Same(() => ByName.ContactHostOut(id, device), () => Asked.ContactHostOut(I(id), device));
             }
             foreach (var devices in new IReadOnlyList<string>[] { [], ["Den"], ["Den", "Saint Joseph"] })
             {
-                Same(() => ByName.HostOffer(id, devices, 256, 50), () => Asked.HostOffer(id, devices, 256, 50));
-                Same(() => ByName.HostOffer(id, devices, 1, 1_000_000), () => Asked.HostOffer(id, devices, 1, 1_000_000));
+                Same(() => ByName.HostOffer(id, devices, 256, 50), () => Asked.HostOffer(I(id), devices, 256, 50));
+                Same(() => ByName.HostOffer(id, devices, 1, 1_000_000), () => Asked.HostOffer(I(id), devices, 1, 1_000_000));
             }
             foreach (var keep in new[] { "30d", "forever", "1d" })
             {
-                Same(() => ByName.KeepOld(keep, id), () => Asked.KeepOld(keep, id));
+                Same(() => ByName.KeepOld(keep, id), () => Asked.KeepOld(keep, I(id)));
             }
-            Same(() => ByName.HistoryEmpty(id), () => Asked.HistoryEmpty(id));
+            Same(() => ByName.HistoryEmpty(id), () => Asked.HistoryEmpty(I(id)));
         }
         Same(() => ByName.KeepOld("30d", null), () => Asked.KeepOld("30d", null));
         Same(() => ByName.HistoryEmpty(null), () => Asked.HistoryEmpty(null));
@@ -258,7 +268,7 @@ public class TypedWritesTest(ITestOutputHelper output)
         {
             foreach (var name in Texts)
             {
-                Same(() => ByName.GroupForCall(name, them), () => Asked.GroupForCall(name, them));
+                Same(() => ByName.GroupForCall(name, them), () => Asked.GroupForCall(name, Each(them)));
             }
         }
         foreach (var b in new[] { true, false })
@@ -336,11 +346,11 @@ public class TypedWritesTest(ITestOutputHelper output)
                 Same(() => Recovery.Finish(lostAt, without), () => Asked.RecoverFinish(lostAt, without));
             }
         }
-        foreach (var to in new[] { Choir, Move, "zz" })
+        foreach (var to in new[] { Choir, Move })
         {
-            var k = new KeptChange("Choir", to, "Undo", true, null, null);
+            var k = new KeptChange("Choir", I(to), "Undo", true, null, null);
             Same(() => Recovery.UndoKept(k), () => Asked.RecoverUndo(k.To));
-            Same(() => Recovery.KeptSeen([k, k with { To = Choir }]), () => Asked.RecoverKeptSeen([k.To, Choir]));
+            Same(() => Recovery.KeptSeen([k, k with { To = I(Choir) }]), () => Asked.RecoverKeptSeen([k.To, I(Choir)]));
         }
         Same(() => Recovery.KeptSeen([]), () => Asked.RecoverKeptSeen([]));
         foreach (var (cmd, typed) in new (string, WireRecord)[]
@@ -354,7 +364,7 @@ public class TypedWritesTest(ITestOutputHelper output)
         output.WriteLine($"{asked.Count} requests the same bytes both ways, of {asked.Select(a => a.Split(',')[0]).Distinct().Count()} kinds; " +
             $"{refusedAlike} refused before they went, in the same words");
         Assert.True(asked.Count > 500);
-        Assert.True(refusedAlike > 100);
+        Assert.True(refusedAlike > 50);
     }
 
     private void SameAnswers(List<ByName.OldAnswer> byName, IReadOnlyList<Answer> typed)
@@ -382,7 +392,7 @@ public class TypedWritesTest(ITestOutputHelper output)
     [Fact]
     public void EveryAnswerIsTheBytesItWasByName()
     {
-        foreach (var id in new[] { Choir, Ana, "ab12", "o1", "" })
+        foreach (var id in new[] { Choir, Ana, "ab12", "" })
         {
             foreach (var ask in new[] { true, false })
             {
@@ -397,7 +407,7 @@ public class TypedWritesTest(ITestOutputHelper output)
                 });
                 SameAnswers(ByName.OfferAnswers(id, ask), offer.Answers);
             }
-            var g = new Group("Choir", id, 3, false, false, 0, "", Told: new Reach(true, false, [], ["203.0.113.9:7171"], ["Cy"]));
+            var g = new Group("Choir", I(id), 3, false, false, 0, "", Told: new Reach(true, false, [], ["203.0.113.9:7171"], ["Cy"]));
             SameAnswers(ByName.AddedAnswers(id), Asking.Added(g).Answers);
             foreach (var kind in new[] { "introduced", "meet" })
             {
@@ -408,7 +418,7 @@ public class TypedWritesTest(ITestOutputHelper output)
         foreach (var groups in new[] { new[] { Choir }, [Choir, new string('f', 64)], ["cd34", "ef56"] })
         {
             var reply = new JsonObject { ["reach"] = new JsonArray(groups.Select(gr => (JsonNode?)new JsonObject { ["group"] = gr, ["name"] = "G" }).ToArray()) };
-            SameAnswers(ByName.StillSeesAnswers(groups), Asking.StillSees("Cy", "1", reply)!.Answers);
+            SameAnswers(ByName.StillSeesAnswers(groups), Asking.StillSees("Cy", I("1"), reply)!.Answers);
         }
         output.WriteLine($"{asked.Count} requests of answers the same bytes both ways");
         Assert.True(asked.Count >= 40);

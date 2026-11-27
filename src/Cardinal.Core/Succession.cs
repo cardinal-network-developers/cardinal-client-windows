@@ -12,26 +12,25 @@ namespace Cardinal.Core;
 /// where one did; `Group` the group it left, and `To` the one it moved to.
 /// </summary>
 public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(string Name, string From, string To)> Roles,
-    string? By = null, long? At = null, string? Group = null, string? Device = null, string? To = null)
+    string? By = null, long? At = null, Id? Group = null, string? Device = null, Id? To = null)
 {
     public static GroupChange? From(JsonNode? c) => c is not JsonObject ? null : new GroupChange(
         Strings(c["taken_out"]),
         Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
-        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]), StrOrNull(c["device"]) is { Length: > 0 } d ? d : null,
-        StrOrNull(c["to"]));
+        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]) is { } g ? Interface.IdIn(g) : null,
+        StrOrNull(c["device"]) is { Length: > 0 } d ? d : null, StrOrNull(c["to"]) is { } to ? Interface.IdIn(to) : null);
 
     /// <summary>The same, typed.</summary>
     public static GroupChange? From(Records.GroupChange? c) => c == null ? null : new GroupChange(
         c.TakenOut.Where(t => t.Length > 0).ToList(),
         c.Roles.Select(r => (r.Name, r.From, r.To)).ToList(),
-        c.By, c.At, c.Group is { } g ? Interface.Hex(g) : null, c.Device is { Length: > 0 } d ? d : null,
-        c.To is { } to ? Interface.Hex(to) : null);
+        c.By, c.At, Id.Of(c.Group), c.Device is { Length: > 0 } d ? d : null, Id.Of(c.To));
 
     /// <summary>What a kept change after a recovery changed (`kept_changes`), typed, as by name it was read as a move.</summary>
     public static GroupChange From(Records.KeptChange k) => new(
         k.TakenOut.Where(t => t.Length > 0).ToList(),
         k.Roles.Select(r => (r.Name, r.From, r.To)).ToList(),
-        k.By, k.At, Interface.Hex(k.Group), k.Device is { Length: > 0 } d ? d : null, Interface.Hex(k.To));
+        k.By, k.At, new Id(k.Group), k.Device is { Length: > 0 } d ? d : null, new Id(k.To));
 
     /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
     public string What
@@ -265,8 +264,8 @@ public static class Succession
             var shown = g.ToConfirm.Where(m => m.Group != null).ToList();
             notes.Add(new GroupNote(ConfirmLine(g), NoteAct.Confirm)
             {
-                Moves = shown.Select(m => m.Group!).ToList(),
-                MovesTo = shown.All(m => m.To is { Length: > 0 }) ? shown.Select(m => m.To!).ToList() : [],
+                Moves = shown.Select(m => m.Group!.Value).ToList(),
+                MovesTo = shown.All(m => m.To is { Length: > 0 }) ? shown.Select(m => m.To!.Value).ToList() : [],
             });
         }
         else if (ShowsMoved(g) && (g.Moved != null || myRole != "owner"))
@@ -290,7 +289,7 @@ public static class Succession
     /// that it moved on from and is no longer listed; null where it is listed
     /// as it is, or gone.
     /// </summary>
-    public static string? MovedTo(IEnumerable<Group> groups, string id)
+    public static Id? MovedTo(IEnumerable<Group> groups, Id id)
     {
         var list = groups.ToList();
         return list.Any(g => g.Id == id) ? null : list.FirstOrDefault(g => g.Was == id)?.Id;
@@ -309,14 +308,14 @@ public enum NoteAct
 public sealed record GroupNote(string Words, NoteAct Act = NoteAct.None)
 {
     /// <summary>For Confirm: the moves shown, by the earlier groups they left (`moves`).</summary>
-    public IReadOnlyList<string> Moves { get; init; } = [];
+    public IReadOnlyList<Id> Moves { get; init; } = [];
 
     /// <summary>
     /// For Confirm: the group each of those moved to, beside it (`to`), so
     /// that a group moved to more than one place is confirmed where it was
     /// shown going; empty where the service does not say.
     /// </summary>
-    public IReadOnlyList<string> MovesTo { get; init; } = [];
+    public IReadOnlyList<Id> MovesTo { get; init; } = [];
 
     public bool Equals(GroupNote? o) => o is not null && Words == o.Words && Act == o.Act && Moves.SequenceEqual(o.Moves)
         && MovesTo.SequenceEqual(o.MovesTo);

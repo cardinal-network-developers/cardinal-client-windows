@@ -27,7 +27,7 @@ public sealed record Said(string Id, bool Mine, string Text, long? Time, string?
                 text = $"{text} and {files.Count - 1} more";
             }
         }
-        return new Said(Interface.Hex(m.Id), m.Mine, text, m.Time, m.Mine ? null : m.From);
+        return new Said(new Id(m.Id).Hex, m.Mine, text, m.Time, m.Mine ? null : m.From);
     }
 
     /// <summary>A message with no words says what came with it instead.</summary>
@@ -114,8 +114,8 @@ public sealed record Ring(string Id, string Conversation, string Name, bool Grou
         {
             return null;
         }
-        var conversation = call.Group is { } g ? $"group:{Interface.Hex(g)}" : $"who:{Interface.Hex(call.Who)}";
-        return (new Ring(Interface.Hex(call.Id), conversation, name ?? call.Name, call.Group != null, CallGroups.Caller(call)),
+        var conversation = call.Group is { } g ? $"group:{new Id(g).Hex}" : $"who:{new Id(call.Who).Hex}";
+        return (new Ring(new Id(call.Id).Hex, conversation, name ?? call.Name, call.Group != null, CallGroups.Caller(call)),
             call.State);
     }
 }
@@ -243,7 +243,7 @@ public static class Notify
     /// <summary>The same, with how the call ended, typed.</summary>
     public static (Ring? Ringing, Ring? Missed) MissedOrNotOf(Ring? rang, (Ring Ring, string State)? now,
         string? declined, Records.CallEnded? ended) =>
-        MissedOrNot(rang, now, declined, ended is { } e ? Interface.Hex(e.Id) : null, ended?.How);
+        MissedOrNot(rang, now, declined, ended is { } e ? new Id(e.Id).Hex : null, ended?.How);
 
     private static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
         string? declined, string? endedId, string? endedHow)
@@ -410,8 +410,8 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
                 try
                 {
                     var reply = await service.AskAsync(talk is Group
-                        ? new Asks.Messages(group: Interface.IdOf(talk.Id))
-                        : new Asks.Messages(who: Interface.IdOf(talk.Id)));
+                        ? new Asks.Messages(group: talk.Id.Ref)
+                        : new Asks.Messages(who: talk.Id.Ref));
                     messages = reply.Messages.Select(Said.Of).ToList();
                 }
                 catch (ServiceError)

@@ -241,6 +241,15 @@ public static class Interface
     public static string Unmarked(string? r) => r is { Length: > 0 } && r[0] == Exact ? r[1..] : r ?? "";
 
     /// <summary>
+    /// An id as the way by name held it, read into the model's bytes: the
+    /// bytes of its hex, or, for an id a test made up that is not hex ("g1"),
+    /// the bytes of its text; nothing is none. The readers by name read ids
+    /// with it, and nothing in the window reads one by name.
+    /// </summary>
+    public static Cardinal.Core.Id IdIn(string held) => Cardinal.Core.Id.TryHex(held, out var id)
+        ? id : new Cardinal.Core.Id(System.Text.Encoding.UTF8.GetBytes(held));
+
+    /// <summary>
     /// An id's bytes as the window's model holds them while it keys by hex:
     /// the hex a person is shown, or the model compares. The typed records
     /// hold the bytes themselves.

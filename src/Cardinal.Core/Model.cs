@@ -8,7 +8,7 @@ namespace Cardinal.Core;
 /// Someone or a group to talk to: what the list on the left holds, the most
 /// recent first.
 /// </summary>
-public abstract record Talk(string Name, string Id, int Unread, string Preview, long? Time)
+public abstract record Talk(string Name, Id Id, int Unread, string Preview, long? Time)
 {
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
     public bool HasUnread => Unread > 0;
@@ -38,7 +38,13 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
     /// The colour of its picture where there is none: the same for this id in
     /// every client (the first four bytes of the id, big-endian, mod 8).
     /// </summary>
-    public int Hue => Words.HueOf(Id);
+    public int Hue => HueFrom is { } text ? Words.HueOf(text) : Words.HueOf(Id);
+
+    /// <summary>
+    /// For one that stands in for whoever a call is with, found by no id: the
+    /// text its colour is taken from, as an id's would be (the call's name).
+    /// </summary>
+    public string? HueFrom { get; init; }
 
     /// <summary>What a request names it by: `who` for a person, `group` for a group.</summary>
     public abstract string Key { get; }
@@ -64,7 +70,7 @@ public abstract record Talk(string Name, string Id, int Unread, string Preview, 
 /// <summary>One person this person talks to.</summary>
 public sealed record Person(
     string Name,
-    string Id,
+    Id Id,
     bool Trusted,
     bool Introductions,
     int Unread,
@@ -150,7 +156,7 @@ public sealed record Person(
             : (last["mine"]?.GetValue<bool>() == true ? "You: " : "") + OneLine(last["text"]?.GetValue<string>());
         return new Person(
             c["name"]!.GetValue<string>(),
-            c["id"]!.GetValue<string>(),
+            Interface.IdIn(c["id"]!.GetValue<string>()),
             c["trusted"]?.GetValue<bool>() ?? false,
             c["introductions"]?.GetValue<bool>() ?? true,
             c["unread"]?.GetValue<int>() ?? 0,
@@ -170,7 +176,7 @@ public sealed record Person(
     {
         var last = c.Last;
         var preview = last == null ? "No messages yet" : (last.Mine ? "You: " : "") + OneLine(last.Text);
-        return new Person(c.Name, Interface.Hex(c.Id), c.Trusted, c.Introductions, (int)c.Unread, preview, c.Connected,
+        return new Person(c.Name, new Id(c.Id), c.Trusted, c.Introductions, (int)c.Unread, preview, c.Connected,
             c.Relayed, last?.Time, c.Picture, c.Own, c.Suggested, c.Nearby, Reach.From(c.Reach));
     }
 }
@@ -178,7 +184,7 @@ public sealed record Person(
 /// <summary>A group this person is in.</summary>
 public sealed record Group(
     string Name,
-    string Id,
+    Id Id,
     int Members,
     bool Admin,
     bool Introductions,
@@ -192,7 +198,7 @@ public sealed record Group(
     // ended here, with nothing in its place; what this device holds back,
     // or did not post again; who moved it here and what that changed, until
     // seen; and this person's changes that did not stand.
-    public string? Was { get; init; }
+    public Id? Was { get; init; }
     public string? Ended { get; init; }
     public long HeldBack { get; init; }
     public long NotPosted { get; init; }
@@ -204,10 +210,10 @@ public sealed record Group(
     /// made, which nothing of theirs keeps yet (`confirm`): while there are
     /// any, OK confirms the move (`group-confirm-move`).
     /// </summary>
-    public IReadOnlyList<string> Confirm { get; init; } = [];
+    public IReadOnlyList<Id> Confirm { get; init; } = [];
     /// <summary>Each of those moves (`to_confirm`): who made it, on which device, what it changed, and from what group.</summary>
     public IReadOnlyList<GroupChange> ToConfirm { get; init; } = [];
-    public IReadOnlyList<string> DidNotStand { get; init; } = [];
+    public IReadOnlyList<Id> DidNotStand { get; init; } = [];
     public IReadOnlyList<GroupChange> DidNotStandChanges { get; init; } = [];
     /// <summary>This person's role in it, where the service says (`role`); empty where it does not.</summary>
     public string Role { get; init; } = "";
@@ -267,7 +273,7 @@ public sealed record Group(
         var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last["text"]?.GetValue<string>())}";
         return new Group(
             g["name"]!.GetValue<string>(),
-            g["group"]!.GetValue<string>(),
+            Interface.IdIn(g["group"]!.GetValue<string>()),
             g["members"]?.GetValue<int>() ?? 0,
             g["admin"]?.GetValue<bool>() ?? false,
             g["introductions"]?.GetValue<bool>() ?? false,
@@ -277,15 +283,15 @@ public sealed record Group(
             g["public"]?.GetValue<bool>() ?? false,
             Reach.From(g["reach"]))
         {
-            Was = Guardians.StrOrNull(g["was"]),
+            Was = Guardians.StrOrNull(g["was"]) is { } was ? Interface.IdIn(was) : null,
             Ended = Guardians.StrOrNull(g["ended"]),
             HeldBack = Guardians.Long(g["held_back"]),
             NotPosted = Guardians.Long(g["not_posted"]),
             Moved = GroupChange.From(g["moved"]),
             SaysMoved = (g as JsonObject)?.ContainsKey("moved") ?? false,
-            Confirm = Guardians.Strings(g["confirm"]),
+            Confirm = Guardians.Strings(g["confirm"]).Select(Interface.IdIn).ToList(),
             ToConfirm = Guardians.Each(g["to_confirm"]).Select(GroupChange.From).OfType<GroupChange>().ToList(),
-            DidNotStand = Guardians.Strings(g["did_not_stand"]),
+            DidNotStand = Guardians.Strings(g["did_not_stand"]).Select(Interface.IdIn).ToList(),
             Role = Guardians.Str(g["role"]),
             ForCall = Guardians.True(g["for_call"]),
             LastCall = CallEnded.From(g["last_call"]),
@@ -301,18 +307,18 @@ public sealed record Group(
         var last = g.Last;
         var who = last?.Mine == true ? "You" : last?.From;
         var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last.Text)}";
-        return new Group(g.Name, Interface.Hex(g.Group_), (int)g.Members, g.Admin, g.Introductions, (int)g.Unread, preview,
+        return new Group(g.Name, new Id(g.Group_), (int)g.Members, g.Admin, g.Introductions, (int)g.Unread, preview,
             last?.Time, g.Public, Reach.From(g.Reach))
         {
-            Was = g.Was is { } was ? Interface.Hex(was) : null,
+            Was = Id.Of(g.Was),
             Ended = g.Ended,
             HeldBack = g.HeldBack,
             NotPosted = g.NotPosted,
             Moved = GroupChange.From(g.Moved),
             SaysMoved = g.Moved != null,
-            Confirm = g.Confirm?.Select(Interface.Hex).ToList() ?? [],
+            Confirm = g.Confirm?.Select(c => new Id(c)).ToList() ?? [],
             ToConfirm = g.ToConfirm?.Select(GroupChange.From).OfType<GroupChange>().ToList() ?? [],
-            DidNotStand = g.DidNotStand.Select(Interface.Hex).ToList(),
+            DidNotStand = g.DidNotStand.Select(d => new Id(d)).ToList(),
             Role = g.Role ?? "",
             ForCall = g.ForCall == true,
             LastCall = CallEnded.From(g.LastCall),
@@ -389,7 +395,7 @@ public sealed record Reach(
 public sealed record Member(
     string Name,
     string? Shown,
-    string Id,
+    Id Id,
     bool You,
     bool Contact,
     string Role,
@@ -458,7 +464,7 @@ public sealed record Member(
     public string Called => Contact ? Name : Shown ?? Name;
 
     /// <summary>A member, as `group-members` lists them, typed.</summary>
-    public static Member From(Records.Member m) => new(m.Name, m.Shown, Interface.Hex(m.Id), m.You, m.Contact, m.Role, m.Introduce,
+    public static Member From(Records.Member m) => new(m.Name, m.Shown, new Id(m.Id), m.You, m.Contact, m.Role, m.Introduce,
         Left: m.Left, TakenOut: m.TakenOut ?? false)
     {
         Reach = m.Reach is { Length: > 0 } r ? r : null,
@@ -469,7 +475,7 @@ public sealed record Member(
     public static Member From(JsonNode m) => new(
         m["name"]!.GetValue<string>(),
         m["shown"]?.GetValue<string>(),
-        m["id"]?.GetValue<string>() ?? "",
+        Interface.IdIn(m["id"]?.GetValue<string>() ?? ""),
         m["you"]?.GetValue<bool>() ?? false,
         m["contact"]?.GetValue<bool>() ?? false,
         m["role"]?.GetValue<string>() ?? "member",
@@ -515,7 +521,7 @@ public sealed record Answer(string Words, IReadOnlyList<WireRecord> Requests, bo
 /// </summary>
 public sealed record Asking(
     string Kind,
-    string Id,
+    Id Id,
     string Text,
     string? Note,
     IReadOnlyList<Answer> Answers,
@@ -542,7 +548,7 @@ public sealed record Asking(
     /// first, joining takes their answer: with it or without it.
     /// </summary>
     public static Asking Offer(JsonNode o) => Offer(
-        o["group"]!.GetValue<string>(),
+        Interface.IdIn(o["group"]!.GetValue<string>()),
         o["name"]?.GetValue<string>() ?? "",
         Reach.From(o["reach"]),
         o["from"]?.GetValue<string>() ?? "",
@@ -551,9 +557,9 @@ public sealed record Asking(
 
     /// <summary>A group offered, as `groups` lists it, typed.</summary>
     public static Asking Offer(Records.Offer o) =>
-        Offer(Interface.Hex(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Public, o.Members);
+        Offer(new Id(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Public, o.Members);
 
-    private static Asking Offer(string id, string name, Reach reach, string from, bool isPublic, long? members)
+    private static Asking Offer(Id id, string name, Reach reach, string from, bool isPublic, long? members)
     {
         var no = Answer.Of(Words.NoThanks, Asked.GroupDecline(id));
         Answer[] answers = reach.Ask
@@ -582,14 +588,14 @@ public sealed record Asking(
     /// refusal: once, then, and not again. Nothing where there is no such
     /// group.
     /// </summary>
-    public static Asking? StillSees(string who, string id, JsonNode reply) => StillSees(who, id,
-        reply["reach"]?.AsArray().Select(g => (g!["group"]!.GetValue<string>(), g["name"]?.GetValue<string>() ?? "")).ToList() ?? []);
+    public static Asking? StillSees(string who, Id id, JsonNode reply) => StillSees(who, id,
+        reply["reach"]?.AsArray().Select(g => (Interface.IdIn(g!["group"]!.GetValue<string>()), g["name"]?.GetValue<string>() ?? "")).ToList() ?? []);
 
     /// <summary>The same, of `contact`'s answer to `refuse`, typed.</summary>
-    public static Asking? StillSees(string who, string id, Records.ContactReply reply) =>
-        StillSees(who, id, (reply.Reach ?? []).Select(g => (Interface.Hex(g.Group), g.Name)).ToList());
+    public static Asking? StillSees(string who, Id id, Records.ContactReply reply) =>
+        StillSees(who, id, (reply.Reach ?? []).Select(g => (new Id(g.Group), g.Name)).ToList());
 
-    private static Asking? StillSees(string who, string id, List<(string Group, string Name)> groups)
+    private static Asking? StillSees(string who, Id id, List<(Id Group, string Name)> groups)
     {
         if (groups.Count == 0)
         {
@@ -623,12 +629,12 @@ public sealed record Asking(
         ]);
 
     public static Asking Introduction(JsonNode i) => Introduction(i["from"]?.GetValue<string>() ?? "",
-        i["name"]?.GetValue<string>() ?? "", i["note"]?.GetValue<string>(), i["id"]!.GetValue<string>(), i["kind"]?.GetValue<string>());
+        i["name"]?.GetValue<string>() ?? "", i["note"]?.GetValue<string>(), Interface.IdIn(i["id"]!.GetValue<string>()), i["kind"]?.GetValue<string>());
 
     /// <summary>An introduction waiting, as `introductions` lists it, typed.</summary>
-    public static Asking Introduction(Records.Introduction i) => Introduction(i.From, i.Name, i.Note, Interface.Hex(i.Id), i.Kind);
+    public static Asking Introduction(Records.Introduction i) => Introduction(i.From, i.Name, i.Note, new Id(i.Id), i.Kind);
 
-    private static Asking Introduction(string from, string name, string? note, string id, string? kind)
+    private static Asking Introduction(string from, string name, string? note, Id id, string? kind)
     {
         var no = Answer.Of(Words.NoThanks, Asked.IntroductionDecline(id));
         return kind == "introduced"
@@ -652,9 +658,9 @@ public sealed record Asking(
 /// already shared with comes ticked, as the service's reach says; once the
 /// person ticks or unticks it, their choice holds.
 /// </summary>
-public sealed class GroupToTick(string id, string name, Reach? reach = null)
+public sealed class GroupToTick(Id id, string name, Reach? reach = null)
 {
-    public string Id { get; } = id;
+    public Id Id { get; } = id;
     public string Name { get; } = name;
 
     /// <summary>What the group's people are told of the always-on device, as the service said it.</summary>
@@ -682,26 +688,26 @@ public sealed class GroupToTick(string id, string name, Reach? reach = null)
 /// tick. The service shares it by itself only with groups where everyone
 /// else is the person's contact (D75); those come ticked.
 /// </summary>
-public sealed record NewDevice(string Name, string Key, IReadOnlyList<GroupToTick> Groups)
+public sealed record NewDevice(string Name, Id Key, IReadOnlyList<GroupToTick> Groups)
 {
     public string Asks => Words.ShareWithYourGroups(Name);
 
     /// <summary>The always-on devices the service lists: what each is called, and what tells it apart.</summary>
-    public static List<(string Name, string Key)> Listed(Records.RecoverySheetReply sheet) =>
-        sheet.Hosts.Select(h => (h.Name, Interface.Hex(h.Key))).ToList();
+    public static List<(string Name, Id Key)> Listed(Records.RecoverySheetReply sheet) =>
+        sheet.Hosts.Select(h => (h.Name, new Id(h.Key))).ToList();
 
-    public static List<(string Name, string Key)> Listed(JsonNode sheet) =>
+    public static List<(string Name, Id Key)> Listed(JsonNode sheet) =>
         sheet["hosts"]?.AsArray()
-            .Select(h => (h!["name"]?.GetValue<string>() ?? "", h["key"]?.GetValue<string>() ?? "")).ToList() ?? [];
+            .Select(h => (h!["name"]?.GetValue<string>() ?? "", Interface.IdIn(h["key"]?.GetValue<string>() ?? ""))).ToList() ?? [];
 
     /// <summary>
     /// Those that are new to this window: there now, and not seen. None
     /// where nothing was ever noted: a window opened for the first time
     /// cannot tell which is new, and asks about none.
     /// </summary>
-    public static List<(string Name, string Key)> New(
-        IReadOnlySet<string>? seen, IEnumerable<(string Name, string Key)> now) =>
-        seen == null ? [] : now.Where(d => !seen.Contains(d.Key)).ToList();
+    public static List<(string Name, Id Key)> New(
+        IReadOnlySet<string>? seen, IEnumerable<(string Name, Id Key)> now) =>
+        seen == null ? [] : now.Where(d => !seen.Contains(d.Key.Hex)).ToList();
 
     /// <summary>
     /// The same if it asks the same: the same groups, each shared or not as
@@ -775,13 +781,13 @@ public sealed record Store(
 
 /// <summary>One message, with the line under it worked out.</summary>
 public sealed record Message(
-    string Id,
+    Id Id,
     bool Mine,
     string Text,
     long? Time,
     string? State,
     string Line,
-    string? ReplyTo = null,
+    Id? ReplyTo = null,
     bool Edited = false,
     IReadOnlyList<Reactions>? Reactions = null,
     string? Quote = null,
@@ -895,7 +901,7 @@ public sealed record Message(
     /// </summary>
     public static Message From(JsonNode m, string name, DateTime now, bool group = false)
     {
-        var id = m["id"]!.GetValue<string>();
+        var id = Interface.IdIn(m["id"]!.GetValue<string>());
         var mine = m["mine"]?.GetValue<bool>() ?? false;
         var time = m["time"]?.GetValue<long>();
         var state = m["state"]?.GetValue<string>();
@@ -920,7 +926,7 @@ public sealed record Message(
             time,
             state,
             Words.MessageLine(time, state, name, now, edited),
-            m["reply_to"]?.GetValue<string>(),
+            m["reply_to"]?.GetValue<string>() is { } replyTo ? Interface.IdIn(replyTo) : null,
             edited,
             reactions,
             null,
@@ -934,7 +940,7 @@ public sealed record Message(
     /// <summary>A message as `messages` lists it, typed.</summary>
     public static Message From(Records.Message m, string name, DateTime now, bool group = false)
     {
-        var id = Interface.Hex(m.Id);
+        var id = new Id(m.Id);
         var reactions = m.Reactions.Select(r => new Reactions(r.Text, (int)r.Count, r.Mine, id)).ToList();
         var files = m.Attachments.Select((a, i) => new Attached(a.Name, a.Size, i, id, a.Type, InGroup: group)).ToList();
         var writer = m.Mine ? null : m.From;
@@ -945,7 +951,7 @@ public sealed record Message(
             m.Time,
             m.State,
             Words.MessageLine(m.Time, m.State, name, now, m.Edited),
-            m.ReplyTo is { } to ? Interface.Hex(to) : null,
+            Id.Of(m.ReplyTo),
             m.Edited,
             reactions,
             null,
@@ -971,7 +977,7 @@ public sealed record Message(
 /// A file that came with a message. One in a group cannot be saved yet: the
 /// service saves only those of a conversation with one person.
 /// </summary>
-public sealed record Attached(string Name, long? Size, int Index, string MessageId, string Kind = "", string? Picture = null, bool Savable = true, bool InGroup = false)
+public sealed record Attached(string Name, long? Size, int Index, Id MessageId, string Kind = "", string? Picture = null, bool Savable = true, bool InGroup = false)
 {
     public string Line => Size is { } n ? $"{Name} · {Words.Size(n)}" : Name;
 
@@ -986,13 +992,13 @@ public sealed record Attached(string Name, long? Size, int Index, string Message
 }
 
 /// <summary>One reaction to a message, with how many gave it.</summary>
-public sealed record Reactions(string Text, int Count, bool Mine, string MessageId)
+public sealed record Reactions(string Text, int Count, bool Mine, Id MessageId)
 {
     public string Label => Count > 1 ? $"{Text} {Count}" : Text;
 }
 
-public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, string? Who = null,
-    string? Group = null, long? Size = null, long? Time = null, string? Thumb = null)
+public sealed record FileEntry(string Name, bool Folder, string Facts, bool Category = false, Id? Who = null,
+    Id? Group = null, long? Size = null, long? Time = null, string? Thumb = null)
 {
     /// <summary>A small picture of it, once made: a picture or a PDF's first page, in this window's cache.</summary>
     public bool HasThumb => Thumb != null;
@@ -1031,8 +1037,8 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
             folder,
             string.Join(" · ", facts),
             f["category"]?.GetValue<bool>() ?? false,
-            f["who"]?.GetValue<string>(),
-            f["group"]?.GetValue<string>(),
+            f["who"]?.GetValue<string>() is { } who ? Interface.IdIn(who) : null,
+            f["group"]?.GetValue<string>() is { } group ? Interface.IdIn(group) : null,
             f["size"]?.GetValue<long>(),
             f["time"]?.GetValue<long>());
     }
@@ -1050,7 +1056,7 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
             facts.Add(Words.When(time, now));
         }
         return new FileEntry(f.Name, f.Folder, string.Join(" · ", facts), f.Category ?? false,
-            f.Who is { } who ? Interface.Hex(who) : null, f.Group is { } g ? Interface.Hex(g) : null, f.Size, f.Time);
+            Id.Of(f.Who), Id.Of(f.Group), f.Size, f.Time);
     }
 }
 
@@ -1119,7 +1125,7 @@ public static class Thumbs
 }
 
 /// <summary>What a folder of the Cardinal folder is, as the service says.</summary>
-public sealed record Place(string Kind = "", string? Who = null, string? Name = null, string? Group = null)
+public sealed record Place(string Kind = "", Id? Who = null, string? Name = null, Id? Group = null)
 {
     /// <summary>The one folder's category of groups' folders (D88).</summary>
     public const string Groups = "Groups";
@@ -1133,13 +1139,12 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
 
     public static Place From(JsonNode? p) => new(
         p?["kind"]?.GetValue<string>() ?? "",
-        p?["who"]?.GetValue<string>(),
+        p?["who"]?.GetValue<string>() is { } who ? Interface.IdIn(who) : null,
         p?["name"]?.GetValue<string>(),
-        p?["group"]?.GetValue<string>());
+        p?["group"]?.GetValue<string>() is { } group ? Interface.IdIn(group) : null);
 
     /// <summary>What a folder is, as `files` says it, typed.</summary>
-    public static Place From(Records.Place p) => new(p.Kind, p.Who is { } who ? Interface.Hex(who) : null, p.Name,
-        p.Group is { } g ? Interface.Hex(g) : null);
+    public static Place From(Records.Place p) => new(p.Kind, Id.Of(p.Who), p.Name, Id.Of(p.Group));
 
     /// <summary>The page's title, and the line under it.</summary>
     public (string Title, string Note) Heading(string path)
@@ -1157,7 +1162,7 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
     }
 }
 
-public sealed record Device(string Name, string Note, string Seen, string Key = "", bool This = false,
+public sealed record Device(string Name, string Note, string Seen, Id Key = default, bool This = false,
     string Unreadable = "")
 {
     /// <summary>One of the person's devices, as `status` lists it, typed.</summary>
@@ -1167,7 +1172,7 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
             : d.Power is "admin" or "root" ? "Manages your other devices"
             : "One of your devices";
         var online = d.This || d.Online;
-        return new Device(d.Name, note, online ? "Online" : "Offline", Interface.Hex(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says));
+        return new Device(d.Name, note, online ? "Online" : "Offline", new Id(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says));
     }
 
     public static Device From(JsonNode d)
@@ -1181,7 +1186,7 @@ public sealed record Device(string Name, string Note, string Seen, string Key = 
         // It speaks a Cardinal this one cannot read: the service's sentence,
         // plainly, until the two sync (`unreadable` `says`).
         return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline",
-            d["key"]?.GetValue<string>() ?? "", self, Words.Unreadable(d["unreadable"]?["says"]));
+            Interface.IdIn(d["key"]?.GetValue<string>() ?? ""), self, Words.Unreadable(d["unreadable"]?["says"]));
     }
 }
 
@@ -1662,6 +1667,9 @@ public static class Words
     /// into the shared palette (blue, cyan, green, yellow, orange, red,
     /// purple, brown). An id that is not hex is read as UTF-8.
     /// </summary>
+    /// <summary>The same of an id's bytes: its first four, where it has as many (as every id the service gives has), else of its hex.</summary>
+    public static int HueOf(Id id) => id.Length >= 4 ? (int)(id.First4 % 8) : HueOf(id.Hex);
+
     public static int HueOf(string id)
     {
         var hex = id.Length >= 8 && id[..8].All(Uri.IsHexDigit);

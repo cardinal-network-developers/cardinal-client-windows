@@ -9,7 +9,7 @@ namespace Cardinal.Core;
 /// words as every other client.
 /// </summary>
 public sealed record Hosting(
-    string Who,
+    Id Who,
     string Name,
     bool Mine,
     bool Accepted,
@@ -29,8 +29,8 @@ public sealed record Hosting(
     public long? OfferedAt { get; init; }
     public long? AcceptedAt { get; init; }
     public long? EndedAt { get; init; }
-    public string? After { get; init; }
-    public string EndedBy { get; init; } = "";
+    public Id? After { get; init; }
+    public Id EndedBy { get; init; }
     public bool IsEnded { get; init; }
     public bool WasDeclined { get; init; }
 
@@ -40,7 +40,7 @@ public sealed record Hosting(
 
     /// <summary>A hosting, as `hosting` lists it, typed.</summary>
     public static Hosting From(Records.Hosting h) => new(
-        Interface.Hex(h.Who),
+        new Id(h.Who),
         h.Name,
         h.Mine,
         h.Accepted,
@@ -54,14 +54,14 @@ public sealed record Hosting(
         OfferedAt = h.OfferedAt,
         AcceptedAt = h.AcceptedAt,
         EndedAt = h.EndedAt,
-        After = h.After is { Length: > 0 } a ? Interface.Hex(a) : null,
-        EndedBy = h.EndedBy is { } by ? Interface.Hex(by) : "",
+        After = h.After is { Length: > 0 } a ? new Id(a) : null,
+        EndedBy = h.EndedBy is { } by ? new Id(by) : Id.None,
         IsEnded = h.Ended,
         WasDeclined = h.Declined,
     };
 
     public static Hosting From(JsonNode h) => new(
-        Str(h["who"]),
+        Interface.IdIn(Str(h["who"])),
         Str(h["name"]),
         True(h["mine"]),
         True(h["accepted"]),
@@ -75,8 +75,8 @@ public sealed record Hosting(
         OfferedAt = Num(h["offered_at"]),
         AcceptedAt = Num(h["accepted_at"]),
         EndedAt = Num(h["ended_at"]),
-        After = Str(h["after"]) is { Length: > 0 } a ? a : null,
-        EndedBy = Str(h["ended_by"]),
+        After = Str(h["after"]) is { Length: > 0 } a ? Interface.IdIn(a) : null,
+        EndedBy = Interface.IdIn(Str(h["ended_by"])),
         IsEnded = True(h["ended"]),
         WasDeclined = True(h["declined"]),
     };
@@ -88,9 +88,11 @@ public sealed record Hosting(
 
     public override int GetHashCode() => HashCode.Combine(Who, Mine, Accepted, Envelopes, RelayBytes, Waiting);
 
-    /// <summary>Whether it is with <paramref name="who"/>: their whole id, or its start, as the list of people gives it.</summary>
-    public bool Is(string who) => who.Length > 0 && Who.Length > 0
-        && (Who.StartsWith(who, StringComparison.OrdinalIgnoreCase) || who.StartsWith(Who, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Whether it is with <paramref name="who"/>, as the list of people gives them.</summary>
+    public bool Is(Id who) => !who.IsNone && who == Who;
+
+    /// <summary>Whether it is with the one a card names, in hex: their whole id, or its start.</summary>
+    public bool Is(string who) => HostCard.SameWho(Who.Hex, who);
 
     /// <summary>An offer to this person not yet answered.</summary>
     public bool IsOffer => !Mine && !Accepted;
@@ -332,10 +334,10 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
     public bool Timed => History.Count > 0 && History.All(h => h.OfferedAt != null);
 
     /// <summary>This person hosts them, or offered to.</summary>
-    public Hosting? Hosts(string who) => All.FirstOrDefault(h => h.Mine && h.Is(who));
+    public Hosting? Hosts(Id who) => All.FirstOrDefault(h => h.Mine && h.Is(who));
 
     /// <summary>They host this person, or offered to.</summary>
-    public Hosting? HostedBy(string who) => All.FirstOrDefault(h => !h.Mine && h.Is(who));
+    public Hosting? HostedBy(Id who) => All.FirstOrDefault(h => !h.Mine && h.Is(who));
 
     public IEnumerable<Hosting> Offers => All.Where(h => h.IsOffer);
 
@@ -485,9 +487,18 @@ public enum CardState { Offered, Accepted, Declined, Ended }
 /// </summary>
 public sealed record HostCard(string Who, string Name, bool Mine, long At, CardState State, bool Mail, bool EndedHere = false)
 {
+    // A card is kept in the window's own file, and names whom it is with,
+    // and the message it comes after, by the hex of their ids.
+
     /// <summary>Whether it is with <paramref name="who"/>, as the list of people names them.</summary>
-    public bool Is(string who) => who.Length > 0 && Who.Length > 0
-        && (Who.StartsWith(who, StringComparison.OrdinalIgnoreCase) || who.StartsWith(Who, StringComparison.OrdinalIgnoreCase));
+    public bool Is(Id who) => Is(who.Hex);
+
+    /// <summary>The same, of an id in hex: the whole of it, or its start.</summary>
+    public bool Is(string who) => SameWho(Who, who);
+
+    /// <summary>Whether two ids in hex are the same one: the whole of either, or its start.</summary>
+    public static bool SameWho(string a, string b) => a.Length > 0 && b.Length > 0
+        && (a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Where the card is placed among the messages. Today the time this
@@ -518,10 +529,10 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
             : CardState.Ended;
         // Who ended it: the other person, or this one (on any of their devices).
         var endedHere = h.IsEnded && h.EndedBy.Length > 0 && !h.Is(h.EndedBy);
-        return new HostCard(h.Who, h.Name, h.Mine, h.OfferedAt ?? 0, state, KeepsMail(h), endedHere)
+        return new HostCard(h.Who.Hex, h.Name, h.Mine, h.OfferedAt ?? 0, state, KeepsMail(h), endedHere)
         {
             Placed = true,
-            After = h.After,
+            After = h.After?.Hex,
             StateAt = state switch
             {
                 CardState.Accepted => h.AcceptedAt,
@@ -607,7 +618,7 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
                 matched[i] = true;
                 continue;
             }
-            var card = new HostCard(h.Who, h.Name, h.Mine, now, state, KeepsMail(h));
+            var card = new HostCard(h.Who.Hex, h.Name, h.Mine, now, state, KeepsMail(h));
             if (!card.Mine && card.State == CardState.Offered)
             {
                 fresh.Add(card);
@@ -632,6 +643,8 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     /// The cards of the conversation with <paramref name="who"/>, oldest
     /// first; the newest is live while it is an offer.
     /// </summary>
+    public static List<HostCard> Of(IEnumerable<HostCard> cards, Id who) => Of(cards, who.Hex);
+
     public static List<HostCard> Of(IEnumerable<HostCard> cards, string who)
     {
         var mine = cards.Where(c => c.Is(who)).OrderBy(c => c.PlacedAt).Select(c => c with { Live = false }).ToList();
@@ -658,7 +671,9 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
             }
             else
             {
-                var m = out_.FindIndex(x => !x.IsCard && x.Id == c.After);
+                // Its message by its id, which the card keeps as hex; none is one that is not.
+                var after = Id.TryHex(c.After, out var a) ? a : (Id?)null;
+                var m = after == null ? -1 : out_.FindIndex(x => !x.IsCard && x.Id == after);
                 i = m >= 0 ? m + 1 : out_.FindIndex(x => !x.IsCard && x.Time > c.PlacedAt) is var t and >= 0 ? t : out_.Count;
             }
             while (i < out_.Count && out_[i].Card is { Placed: true } before && before.PlacedAt <= c.PlacedAt)
@@ -688,9 +703,10 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
         return out_;
     }
 
-    /// <summary>A card, as an item among the messages.</summary>
+    /// <summary>A card, as an item among the messages: its id the bytes of what tells it apart, no message's.</summary>
     public static Message AsMessage(HostCard c, DateTime now) =>
-        new($"host-card:{c.Who}:{c.Mine}:{c.At}", false, "", c.PlacedAt, null, c.When(now)) { Card = c };
+        new(new Id(System.Text.Encoding.UTF8.GetBytes($"host-card:{c.Who}:{c.Mine}:{c.At}")), false, "", c.PlacedAt, null,
+            c.When(now)) { Card = c };
 
     public static List<HostCard> Read(string text)
     {
