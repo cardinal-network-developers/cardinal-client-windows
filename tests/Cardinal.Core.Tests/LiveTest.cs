@@ -466,6 +466,18 @@ public class LiveTest(ITestOutputHelper output)
         await ana.OpenVersionAsync("plan.txt", "plan.txt", versions[1].Version);
         Assert.Equal("plan.txt", Path.GetFileName(opened));
         Assert.Equal("the plan\n", File.ReadAllText(opened!));
+        // Opened again, after its copy was changed where it was opened: a
+        // copy of that version again, where before `save` refused ("… is
+        // there already"), the copy opened first being still there.
+        var first = opened!;
+        File.WriteAllText(first, "changed where it was opened\n");
+        opened = null;
+        await ana.OpenVersionAsync("plan.txt", "plan.txt", versions[1].Version);
+        Assert.NotNull(opened);
+        Assert.NotEqual(first, opened);
+        Assert.Equal("plan.txt", Path.GetFileName(opened));
+        Assert.Equal("the plan\n", File.ReadAllText(opened!));
+        Assert.Equal("changed where it was opened\n", File.ReadAllText(first));
         Assert.Equal("a changed plan\n", Content());
         Assert.True(await ana.RestoreVersionAsync("plan.txt", versions[1].Version));
         Assert.Equal("Restored", ana.Note);

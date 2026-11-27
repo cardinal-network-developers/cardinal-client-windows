@@ -1956,11 +1956,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>
     /// Opens an earlier version without bringing it back: `save` with its
     /// `version` copies it out under the file's own name, and nothing in the
-    /// folder changes.
+    /// folder changes. Each time into a folder of its own, as a file opened
+    /// is: `save` will not write over a copy opened before (one that may be
+    /// open still, or changed), which stays in the temporary folder.
     /// </summary>
     public async Task OpenVersionAsync(string path, string name, long version)
     {
-        var here = FileHistory.VersionFile(Kept("open"), path, version, name);
+        var here = FileHistory.VersionFile(System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString()), path, version, name);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(here)!);
         if (await Do(() => service.AskAsync(Asked.Save(path, here, version))))
         {
