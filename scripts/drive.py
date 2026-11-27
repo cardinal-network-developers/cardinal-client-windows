@@ -1398,7 +1398,9 @@ def hosting(sam, them):
               bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
         shown("You offered to keep Sam's messages", 30)
         check("and Details says it is offered", True)
-        mail = "mailbox" in (here.get("services") or [])
+        # Every device that can host is offered at first, not this one alone
+        # (an always-on device the settings part left can give a mailbox).
+        mail = any("mailbox" in (d.get("services") or []) for d in mine["devices"])
         offered_line = "You offered to keep Sam's messages" if mail else "You offered to pass Sam's messages on"
         shown(offered_line, 30)
         check(f"and a card in the conversation says so ({offered_line})", True)
