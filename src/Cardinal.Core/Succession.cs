@@ -22,10 +22,16 @@ public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(
 
     /// <summary>The same, typed.</summary>
     public static GroupChange? From(Records.GroupChange? c) => c == null ? null : new GroupChange(
-        c.TakenOut,
+        c.TakenOut.Where(t => t.Length > 0).ToList(),
         c.Roles.Select(r => (r.Name, r.From, r.To)).ToList(),
         c.By, c.At, c.Group is { } g ? Interface.Hex(g) : null, c.Device is { Length: > 0 } d ? d : null,
         c.To is { } to ? Interface.Hex(to) : null);
+
+    /// <summary>What a kept change after a recovery changed (`kept_changes`), typed, as by name it was read as a move.</summary>
+    public static GroupChange From(Records.KeptChange k) => new(
+        k.TakenOut.Where(t => t.Length > 0).ToList(),
+        k.Roles.Select(r => (r.Name, r.From, r.To)).ToList(),
+        k.By, k.At, Interface.Hex(k.Group), k.Device is { Length: > 0 } d ? d : null, Interface.Hex(k.To));
 
     /// <summary>"Bo was taken out, and Cy is now a reader": what it changed, or nothing.</summary>
     public string What

@@ -374,6 +374,25 @@ public abstract class Ref
         public override string ToString() => $"h'{Convert.ToHexStringLower(Bytes)}'";
     }
 
+    /// <summary>
+    /// An id the window holds that is not the hex of bytes: never sent, and
+    /// refused when it would be, in the words the way by name refused it
+    /// (<paramref name="at"/>, the request and field, `say.who`), at the
+    /// time it refused it: when the request is sent, not when it is made.
+    /// </summary>
+    public sealed class NotHex(string held, string at) : Ref
+    {
+        public string Held { get; } = held;
+
+        public string At { get; } = at;
+
+        public override bool Equals(object? obj) => obj is NotHex n && n.Held == Held && n.At == At;
+
+        public override int GetHashCode() => Held.GetHashCode(StringComparison.Ordinal);
+
+        public override string ToString() => Show.Text(Held);
+    }
+
     public static Ref Of(string typed) => new Typed(typed);
 
     public static Ref Of(byte[] id) => new Id(id);
@@ -834,6 +853,7 @@ public static class Wire
                 {
                     Ref.Typed r => Measure(desc, f, TextType, 0, r.Text),
                     Ref.Id r => Measure(desc, f, BytesType, 0, r.Bytes),
+                    Ref.NotHex r => throw new ArgumentException($"{r.At} should be the hex of bytes"),
                     _ => throw Unencodable(desc, f, "should be a ref"),
                 };
             case Code.Kind:

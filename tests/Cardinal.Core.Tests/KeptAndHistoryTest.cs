@@ -43,7 +43,7 @@ public class KeptAndHistoryTest
         Assert.False(undone.Undoable);
         Assert.Equal("Undone: Garden club moved on again.", undone.UndoneLine);
         // A service with no recovery, or one before D84: nothing.
-        Assert.Empty(Recovery.Kept(null));
+        Assert.Empty(Recovery.Kept((JsonNode?)null));
         Assert.Empty(Recovery.Kept(JsonNode.Parse("""{"under_way": false}""")));
     }
 

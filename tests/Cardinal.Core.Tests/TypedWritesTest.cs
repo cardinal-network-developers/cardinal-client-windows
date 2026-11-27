@@ -288,9 +288,129 @@ public class TypedWritesTest(ITestOutputHelper output)
         {
             Same(() => Request.Make(cmd), () => typed);
         }
+        // Guardians and recovery.
+        foreach (var who in Members.Append("Sam"))
+        {
+            Same(() => ByName.GuardiansAsk(who), () => Asked.GuardiansAsk(who));
+            Same(() => ByName.GuardingAccept(who), () => Asked.GuardingAccept(who));
+            Same(() => ByName.GuardingInvite(who), () => Asked.GuardingInvite(who));
+            Same(() => ByName.GuardingCaution(who), () => Asked.GuardingCaution(who));
+            foreach (var print in new[] { "apple brick cloud delta eagle", "", " five  words " })
+            {
+                Same(() => ByName.GuardingNever(who, print), () => Asked.GuardingNever(who, print));
+                Same(() => ByName.GuardiansObject(print), () => Asked.GuardiansObject(print));
+                foreach (var act in new[] { Heed.Endorse, Heed.Confirm, Heed.Change })
+                {
+                    foreach (var understood in new[] { true, false })
+                    {
+                        foreach (var change in new[] { null, "fp1", "" })
+                        {
+                            Same(() => Guardians.Heeded(act, who, understood, print, change), () => Asked.Heeded(act, who, understood, print, change));
+                        }
+                    }
+                }
+            }
+            foreach (var code in new[] { "cardinal:abc", " x ", "" })
+            {
+                Same(() => ByName.AcceptFor(code, who), () => Asked.AcceptFor(code, who));
+            }
+        }
+        foreach (var chosen in new IReadOnlyList<string>[] { [], ["Sam"], ["Sam", "Tess", "\0" + Ana], ["\0zz"] })
+        {
+            foreach (var (threshold, days) in new[] { (1, 1), (2, 3), (3, 30) })
+            {
+                foreach (var words in new[] { null, "one two three", "  spaced words  " })
+                {
+                    Same(() => Guardians.Set(chosen, threshold, days, words), () => Asked.GuardiansSet(chosen, threshold, days, words));
+                }
+            }
+        }
+        foreach (var code in new[] { null, "cardinal:abc", "" })
+        {
+            Same(() => ByName.RecoverStart(code), () => Asked.RecoverStart(code));
+        }
+        foreach (var lostAt in new long?[] { null, 0, 1_764_000_000_000 })
+        {
+            foreach (var without in new[] { true, false })
+            {
+                Same(() => Recovery.Finish(lostAt, without), () => Asked.RecoverFinish(lostAt, without));
+            }
+        }
+        foreach (var to in new[] { Choir, Move, "zz" })
+        {
+            var k = new KeptChange("Choir", to, "Undo", true, null, null);
+            Same(() => Recovery.UndoKept(k), () => Asked.RecoverUndo(k.To));
+            Same(() => Recovery.KeptSeen([k, k with { To = Choir }]), () => Asked.RecoverKeptSeen([k.To, Choir]));
+        }
+        Same(() => Recovery.KeptSeen([]), () => Asked.RecoverKeptSeen([]));
+        foreach (var (cmd, typed) in new (string, WireRecord)[]
+        {
+            ("guardians", new Asks.Guardians()), ("guarding", new Asks.Guarding()), ("recover", new Asks.Recover()),
+            ("recover-invite", new Asks.RecoverInvite()),
+        })
+        {
+            Same(() => Request.Make(cmd), () => typed);
+        }
         output.WriteLine($"{asked.Count} requests the same bytes both ways, of {asked.Select(a => a.Split(',')[0]).Distinct().Count()} kinds; " +
             $"{refusedAlike} refused before they went, in the same words");
         Assert.True(asked.Count > 500);
         Assert.True(refusedAlike > 100);
+    }
+
+    private void SameAnswers(List<ByName.OldAnswer> byName, IReadOnlyList<Answer> typed)
+    {
+        Assert.Equal(byName.Count, typed.Count);
+        for (var i = 0; i < byName.Count; i++)
+        {
+            Assert.Equal((byName[i].Words, byName[i].Suggested), (typed[i].Words, typed[i].Suggested));
+            Assert.Equal(byName[i].Requests.Count, typed[i].Requests.Count);
+            for (var j = 0; j < byName[i].Requests.Count; j++)
+            {
+                var (old, now) = (byName[i].Requests[j], typed[i].Requests[j]);
+                Same(() => old, () => now);
+            }
+            // What the window reads of an answer: what it asks for.
+            Assert.Equal(byName[i].Requests.FirstOrDefault()?["cmd"]?.GetValue<string>() ?? "", typed[i].Cmd);
+        }
+    }
+
+    /// <summary>
+    /// Every answer to what waits (a group offered, someone added who can see
+    /// the address, someone refused who still sees it, an introduction) holds
+    /// the requests main held as JSON text, now typed: the same bytes, in order.
+    /// </summary>
+    [Fact]
+    public void EveryAnswerIsTheBytesItWasByName()
+    {
+        foreach (var id in new[] { Choir, Ana, "ab12", "o1", "" })
+        {
+            foreach (var ask in new[] { true, false })
+            {
+                var offer = Asking.Offer(new JsonObject
+                {
+                    ["group"] = id, ["name"] = "Club", ["from"] = "Ana", ["public"] = true, ["members"] = 3,
+                    ["reach"] = new JsonObject
+                    {
+                        ["shared"] = false, ["ask"] = ask, ["who"] = new JsonArray("Bo"), ["what"] = new JsonArray("203.0.113.9:7171"),
+                        ["added"] = new JsonArray(),
+                    },
+                });
+                SameAnswers(ByName.OfferAnswers(id, ask), offer.Answers);
+            }
+            var g = new Group("Choir", id, 3, false, false, 0, "", Told: new Reach(true, false, [], ["203.0.113.9:7171"], ["Cy"]));
+            SameAnswers(ByName.AddedAnswers(id), Asking.Added(g).Answers);
+            foreach (var kind in new[] { "introduced", "meet" })
+            {
+                var intro = Asking.Introduction(new JsonObject { ["id"] = id, ["from"] = "Ana", ["name"] = "Bo", ["kind"] = kind, ["note"] = "hi" });
+                SameAnswers(ByName.IntroductionAnswers(id, kind == "introduced"), intro.Answers);
+            }
+        }
+        foreach (var groups in new[] { new[] { Choir }, [Choir, new string('f', 64)], ["cd34", "ef56"] })
+        {
+            var reply = new JsonObject { ["reach"] = new JsonArray(groups.Select(gr => (JsonNode?)new JsonObject { ["group"] = gr, ["name"] = "G" }).ToArray()) };
+            SameAnswers(ByName.StillSeesAnswers(groups), Asking.StillSees("Cy", "1", reply)!.Answers);
+        }
+        output.WriteLine($"{asked.Count} requests of answers the same bytes both ways");
+        Assert.True(asked.Count >= 40);
     }
 }

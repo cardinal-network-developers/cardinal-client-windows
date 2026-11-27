@@ -131,12 +131,22 @@ public static class Asked
     /// The person's OK to the moves another of their devices made, those they
     /// were shown, and where each went where every one says.
     /// </summary>
-    public static Asks.GroupConfirmMove ConfirmMove(string group, IReadOnlyList<string> moves, IReadOnlyList<string> movesTo) => new(
-        group: Interface.IdOf(group, "group-confirm-move.group"),
-        moves: moves.Select((m, i) => Interface.BytesOf(m, $"group-confirm-move.moves[{i}]")).ToArray(),
-        to: movesTo.Count == moves.Count && movesTo.Count > 0
-            ? movesTo.Select((m, i) => Interface.BytesOf(m, $"group-confirm-move.to[{i}]")).ToArray()
-            : null);
+    public static Asks.GroupConfirmMove ConfirmMove(string group, IReadOnlyList<string> moves, IReadOnlyList<string> movesTo)
+    {
+        // Its moves are bytes, refused as they are made: so is the group
+        // before them, as by name it was refused first.
+        var g = Interface.IdOf(group, "group-confirm-move.group");
+        if (g is Typed.Ref.NotHex bad)
+        {
+            throw new ServiceError($"{bad.At} should be the hex of bytes.");
+        }
+        return new(
+            group: g,
+            moves: moves.Select((m, i) => Interface.BytesOf(m, $"group-confirm-move.moves[{i}]")).ToArray(),
+            to: movesTo.Count == moves.Count && movesTo.Count > 0
+                ? movesTo.Select((m, i) => Interface.BytesOf(m, $"group-confirm-move.to[{i}]")).ToArray()
+                : null);
+    }
 
     /// <summary>An admin asked to introduce this person to a member, by the name the group shows.</summary>
     public static Asks.GroupConnect GroupConnect(string group, string shown) =>
@@ -159,6 +169,17 @@ public static class Asked
     /// <summary>A device joining by the code it shows, and where it is where that is given; to manage the others where asked.</summary>
     public static Asks.PairType PairType(string code, string at, bool admin) =>
         new(code: code, at: at.Length > 0 ? at : null, admin: admin ? true : null);
+
+    // ---- answers to what waits (Answer) ----
+
+    /// <summary>A group offered, joined: with the answer about the always-on device where it was asked.</summary>
+    public static Asks.GroupJoin GroupJoin(string group, bool? reach) => new(group: Interface.IdOf(group, "group-join.group"), reach: reach);
+
+    public static Asks.GroupDecline GroupDecline(string group) => new(group: Interface.IdOf(group, "group-decline.group"));
+
+    public static Asks.IntroductionAccept IntroductionAccept(string id) => new(id: Interface.IdOf(id, "introduction-accept.id"));
+
+    public static Asks.IntroductionDecline IntroductionDecline(string id) => new(id: Interface.IdOf(id, "introduction-decline.id"));
 
     // ---- the lists, and what writes and answers with them ----
 
@@ -221,4 +242,56 @@ public static class Asked
     public static Asks.HostAccept HostAccept(string who) => new(who: Interface.IdOf(who, "host-accept.who"));
 
     public static Asks.HostEnd HostEnd(string who) => new(who: Interface.IdOf(who, "host-end.who"));
+
+    // ---- guardians, and recovery ----
+
+    /// <summary>A contact asked to be a guardian, by the name they are known by here.</summary>
+    public static Asks.GuardiansAsk GuardiansAsk(string who) => new(who: Interface.AsRef(who, "guardians-ask.who"));
+
+    public static Asks.GuardingAccept GuardingAccept(string who) => new(who: Interface.AsRef(who, "guarding-accept.who"));
+
+    /// <summary>
+    /// Guardians chosen. The first take the recovery words; a change asks
+    /// none (`words` null) and waits for the guardians in office.
+    /// </summary>
+    public static Asks.GuardiansSet GuardiansSet(IEnumerable<string> who, int threshold, int days, string? words) => new(
+        who: who.Select((n, i) => Interface.AsRef(n, $"guardians-set.who[{i}]")).ToArray(),
+        threshold: threshold, delay: (long)days * 86_400, words: words?.Trim());
+
+    /// <summary>A recovery, or a change of guardians, of this person's that is not them.</summary>
+    public static Asks.GuardiansObject GuardiansObject(string fingerprint) => new(fingerprint: fingerprint);
+
+    public static Asks.GuardingInvite GuardingInvite(string who) => new(who: Interface.AsRef(who, "guarding-invite.who"));
+
+    public static Asks.GuardingCaution GuardingCaution(string who) => new(who: Interface.AsRef(who, "guarding-caution.who"));
+
+    /// <summary>What a guardian sends after the warning: a change confirmed, or a recovery agreed to or confirmed with the five words typed.</summary>
+    public static WireRecord Heeded(Heed act, string who, bool understood, string typed, string? change) => act switch
+    {
+        Heed.Change => new Asks.GuardingConfirmChange(who: Interface.AsRef(who, "guarding-confirm-change.who"), fingerprint: change,
+            understood: understood),
+        Heed.Endorse => new Asks.GuardingEndorse(who: Interface.AsRef(who, "guarding-endorse.who"), fingerprint: typed.Trim(),
+            understood: understood),
+        _ => new Asks.GuardingConfirm(who: Interface.AsRef(who, "guarding-confirm.who"), fingerprint: typed.Trim(), understood: understood),
+    };
+
+    public static Asks.GuardingNever GuardingNever(string who, string fingerprint) =>
+        new(who: Interface.AsRef(who, "guarding-never.who"), fingerprint: fingerprint);
+
+    /// <summary>A new device's recovery invitation taken up for someone this person guards.</summary>
+    public static Asks.Accept AcceptFor(string code, string who) => new(code: code, @for: Interface.AsRef(who, "accept.for"));
+
+    /// <summary>A recovery started by a guardian's invitation, or, with none, one started here for a guardian beside the person.</summary>
+    public static Asks.RecoverStart RecoverStart(string? code) => new(code: code);
+
+    /// <summary>A recovery in effect finished: when the devices were lost, where asked, and whether without the account.</summary>
+    public static Asks.RecoverFinish RecoverFinish(long? lostAt, bool withoutAccount) =>
+        new(withoutAccount: withoutAccount ? true : null, lostAt: lostAt);
+
+    /// <summary>Undo of one kept change, by the group it moved to.</summary>
+    public static Asks.RecoverUndo RecoverUndo(string to) => new(to: Interface.BytesOf(to, "recover-undo.to"));
+
+    /// <summary>The kept changes shown dismissed, and only those.</summary>
+    public static Asks.RecoverKeptSeen RecoverKeptSeen(IEnumerable<string> shown) =>
+        new(to: shown.Select((t, i) => Interface.BytesOf(t, $"recover-kept-seen.to[{i}]")).ToArray());
 }

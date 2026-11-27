@@ -264,8 +264,9 @@ public static class Interface
         }
         catch (FormatException)
         {
-            // In the words the way by name said it, where the request and field are given.
-            throw at == null ? new ServiceError("An id should be the hex of bytes.") : Wrong(at, "the hex of bytes");
+            // Refused when sent, in the words the way by name refused it then,
+            // where the request and field are given.
+            return new Typed.Ref.NotHex(held, at ?? "An id");
         }
     }
 

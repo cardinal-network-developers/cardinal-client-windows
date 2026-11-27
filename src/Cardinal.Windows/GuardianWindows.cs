@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -52,7 +52,7 @@ internal static class Parts
 /// </summary>
 public sealed class AskGuardiansWindow : Window
 {
-    public AskGuardiansWindow(IReadOnlyList<string> trusted, JsonNode? mine, Func<string, Task<string?>> ask)
+    public AskGuardiansWindow(IReadOnlyList<string> trusted, Records.GuardiansReply? mine, Func<string, Task<string?>> ask)
     {
         Parts.Dialog(this, "Ask someone to be a guardian", 420);
         var col = new StackPanel { Margin = new Thickness(16) };
@@ -110,7 +110,7 @@ public sealed class ChooseGuardiansWindow : Window
     private readonly Guardians.Choosing how;
     private readonly Func<IReadOnlyList<string>, int, int, string?, Task<string?>> set;
 
-    public ChooseGuardiansWindow(IReadOnlyList<string> trusted, JsonNode? mine,
+    public ChooseGuardiansWindow(IReadOnlyList<string> trusted, Records.GuardiansReply? mine,
         Func<IReadOnlyList<string>, int, int, string?, Task<string?>> set)
     {
         this.set = set;
@@ -119,7 +119,7 @@ public sealed class ChooseGuardiansWindow : Window
         var col = new StackPanel { Margin = new Thickness(16) };
         col.Children.Add(Parts.Words(how.Heading, heading: true));
         col.Children.Add(Parts.Words(how.Why, 0.7));
-        var now = (mine?["names"] as JsonArray)?.Select(n => n?.ToString() ?? "").ToList() ?? [];
+        var now = mine?.Names.ToList() ?? [];
         var list = new StackPanel();
         foreach (var name in trusted)
         {

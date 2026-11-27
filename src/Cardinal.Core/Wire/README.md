@@ -178,6 +178,20 @@ name), `group-reach` (a new device's groups, About the group), `invite`,
 `accept`, and the group made for a call. The window does not ask
 `invitations`.
 
+The fourth: `Answer` holds typed requests (`IReadOnlyList<WireRecord>`,
+made whole when the answer is, by `Asked`), compared by what they hold,
+and asked through `ServiceLink.AskAnyAsync`: `group-join`,
+`group-decline`, `group-reach`, `introduction-accept`, `-decline`; then
+guardians and recovery: `guardians` and `guarding` (Your devices, the
+dialogs that ask and choose), `guardians-ask`, `-set`, `-object`,
+`guarding-accept`, `-invite`, `-caution`, `-endorse`, `-confirm`,
+`-confirm-change`, `-never`, `accept` for someone guarded, `recover`,
+`recover-start`, `-invite`, `-finish`, `-undo`, `-kept-seen`. Nothing is
+held as JSON text any more. An id the window holds that is not the hex
+of bytes is `Ref.NotHex`: refused when the request is sent, in the words
+the way by name refused it then, so that an answer can be made before it
+is given.
+
 Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
 107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
 Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept

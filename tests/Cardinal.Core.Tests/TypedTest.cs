@@ -331,6 +331,9 @@ public class TypedTest(ITestOutputHelper output)
         "group-members", "contact-status", "contact", "introductions", "hosting", "host-offer", "history", "deleted",
         "conflicts", "space-usage", "keep-old", "history-empty", "group-leaving", "group-leave", "group-rejoin", "group-reach",
         "invite", "accept",
+        // Guardians and recovery.
+        "guardians", "guarding", "guarding-accept", "guardians-set", "guarding-invite", "guarding-caution", "recover",
+        "recover-start", "recover-invite", "recover-finish", "recover-undo", "recover-kept-seen",
     ];
 
     private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
@@ -462,6 +465,11 @@ public class TypedTest(ITestOutputHelper output)
         ["contact's device.through"] = "a contact's device reached through a host's relay; the captures' meet directly",
         ["endpoint.why_not"] = "an address in a contact's reach node this device did not try; the captures' name none",
         ["reach seen.device"] = "a host in a contact's reach node that is one of their own devices; the captures' have none",
+        ["kept change.handed_to"] = "a group the old devices handed on to someone; the captures' move takes someone out",
+        ["kept change.undone"] = "a kept change undone (Undone: …); on node 4320b4e the capture's undo is refused (the one "
+            + "taken out had not heard of the recovery; fixed on interface-followups f03582c), and the refusals are compared",
+        ["recover reply.finished"] = "a finish the service stopped before its end, said again by `recover`; no capture stops one",
+        ["recover reply.words"] = "the same: the new words `recover` says again of such a finish",
     };
 
     /// <summary>The records a reply holds, itself among them, by name.</summary>
@@ -799,6 +807,78 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.AcceptReply ac:
                 Pairs([old["recovery_of"] is JsonValue], [ac.RecoveryOf != null], ref n);
+                return n;
+            case Records.GuardiansReply mine:
+                var nowMs = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+                Pairs([Guardians.Line(old), Guardians.ChooseButton(old), Guardians.Ready(old), Guardians.IsFrozen(old).ToString(),
+                    Guardians.Chosen(old).ToString()], [Guardians.Line(mine), Guardians.ChooseButton(mine), Guardians.Ready(mine),
+                    Guardians.IsFrozen(mine).ToString(), Guardians.Chosen(mine).ToString()], ref n);
+                foreach (var at in new[] { 0L, nowMs, long.MaxValue / 2 })
+                {
+                    Pairs(Guardians.Changes(old, at), Guardians.Changes(mine, at), ref n);
+                }
+                Pairs(Guardians.Mine(old), Guardians.Mine(mine), ref n);
+                Pairs([Guardians.ChoosingAs(old)], [Guardians.ChoosingAs(mine)], ref n);
+                foreach (var someone in Guardians.Strings(old["names"]).Concat(Guardians.Strings(old["asked"]))
+                    .Concat(Guardians.Strings(old["ready"])).Append("Nobody"))
+                {
+                    Pairs([Guardians.ChooseNote(someone, old), Guardians.AskState(someone, old)],
+                        [Guardians.ChooseNote(someone, mine), Guardians.AskState(someone, mine)], ref n);
+                }
+                Pairs((old["names"] as JsonArray)?.Select(x => x?.ToString() ?? "") ?? [], mine.Names, ref n);
+                return n;
+            case Records.GuardingReply theirs:
+                Pairs(Guardians.Asked(old), Guardians.Asked(theirs), ref n);
+                Pairs(Guardians.Accepted(old), Guardians.Accepted(theirs), ref n);
+                Pairs(Guardians.Guarding(old), Guardians.Guarding(theirs), ref n);
+                Pairs(Guardians.Guarding(old).SelectMany(g => g.Recoveries.Select(r => (r.Button, r.Caution, r.CanNever, r.Fingerprint))),
+                    Guardians.Guarding(theirs).SelectMany(g => g.Recoveries.Select(r => (r.Button, r.Caution, r.CanNever, r.Fingerprint))), ref n);
+                Pairs(Guardians.Guarding(old).SelectMany(g => g.Changes.Select(c => (c.Fingerprint, c.CanConfirm, c.Caution))),
+                    Guardians.Guarding(theirs).SelectMany(g => g.Changes.Select(c => (c.Fingerprint, c.CanConfirm, c.Caution))), ref n);
+                Pairs(Guardians.NoLongerNeeded(old), Guardians.NoLongerNeeded(theirs), ref n);
+                Pairs([Guardians.NextWait(old)], [Guardians.NextWait(theirs)], ref n);
+                Pairs(Guardians.Each(old["guarding"]).Select(g => Guardians.Str(g?["name"])).Where(x => x.Length > 0),
+                    theirs.Guarding.Select(g => g.Name).Where(x => x.Length > 0), ref n);
+                return n;
+            case Records.GuardingAcceptReply ga:
+                Pairs([Guardians.StrOrNull(old["name"]) ?? "Sam"], [ga.Name], ref n);
+                return n;
+            case Records.GuardiansSetReply gs:
+                Pairs([Guardians.SetSaid(old)], [Guardians.SetSaid(gs)], ref n);
+                return n;
+            case Records.GuardingInviteReply gi:
+                Pairs([Guardians.StrOrNull(old["code"])], [gi.Code], ref n);
+                return n;
+            case Records.GuardingCautionReply gcr:
+                Pairs([Guardians.Str(old["caution"])], [gcr.Caution], ref n);
+                return n;
+            case Records.RecoverReply rec:
+                Pairs(Recovery.Steps(old), Recovery.Steps(rec), ref n);
+                Pairs([(Recovery.Finishing(old), Recovery.AsksWhenLost(old), Recovery.Held(old))],
+                    [(Recovery.Finishing(rec), Recovery.AsksWhenLost(rec), Recovery.Held(rec))], ref n);
+                Pairs(Recovery.NewWords(old), Recovery.NewWords(rec.Words), ref n);
+                Pairs(Recovery.ToPairAgain(old), Recovery.ToPairAgain(rec.PairAgain), ref n);
+                Pairs(Recovery.SetAside(old), Recovery.SetAside(rec.LostDevices), ref n);
+                Pairs(Recovery.Kept(old), Recovery.Kept(rec.KeptChanges), ref n);
+                Pairs(Recovery.Kept(old).Select(k => k.What + k.UndoneLine), Recovery.Kept(rec.KeptChanges).Select(k => k.What + k.UndoneLine), ref n);
+                Pairs([ByName.Recover(old)], [(rec.UnderWay, rec.Finished == true, rec.Fingerprint ?? "")], ref n);
+                return n;
+            case Records.RecoverStartReply rs:
+                Pairs([Guardians.Str(old["fingerprint"])], [rs.Fingerprint], ref n);
+                return n;
+            case Records.RecoverInviteReply ri:
+                Pairs([Guardians.StrOrNull(old["code"])], [ri.Code], ref n);
+                return n;
+            case Records.RecoverFinishReply rf:
+                Pairs(Recovery.NewWords(old), Recovery.NewWords(rf.Words), ref n);
+                Pairs(Recovery.ToPairAgain(old), Recovery.ToPairAgain(rf.PairAgain), ref n);
+                Pairs(Recovery.SetAside(old), Recovery.SetAside(rf.LostDevices), ref n);
+                return n;
+            case Records.RecoverUndoReply ru:
+                Pairs(Recovery.Kept(old), Recovery.Kept(ru.KeptChanges), ref n);
+                return n;
+            case Records.RecoverKeptSeenReply rk:
+                Pairs(Recovery.Kept(old), Recovery.Kept(rk.KeptChanges), ref n);
                 return n;
             default:
                 throw new InvalidOperationException($"{name}: no comparison for {typed.WireName}");

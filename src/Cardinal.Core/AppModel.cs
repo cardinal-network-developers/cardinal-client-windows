@@ -859,7 +859,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 PairingPower = Step == SetupStep.Pairing ? Words.JoinsAsOf(status.Pairing?.Power) : "";
                 // A recovery under way on this device goes on where it was.
                 if (Step == SetupStep.Start && await RecoverAsync() is { } now
-                    && (Guardians.True(now["under_way"]) || Guardians.True(now["finished"])) && Step == SetupStep.Start)
+                    && (now.UnderWay || now.Finished == true) && Step == SetupStep.Start)
                 {
                     await LostAsync();
                 }
@@ -959,16 +959,16 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         keptAskedAt = at;
-        JsonObject? now;
+        Records.RecoverReply? now;
         try
         {
-            now = await service.AskAsync(Request.Make("recover"));
+            now = await service.AskAsync(new Asks.Recover());
         }
         catch (ServiceError)
         {
             now = null;
         }
-        Replace(KeptChanges, Recovery.Kept(now));
+        Replace(KeptChanges, Recovery.Kept(now?.KeptChanges));
     }
 
     private long? keptAskedAt;
@@ -976,14 +976,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Undoes one kept change: the person, as the group's owner, moves it on again.</summary>
     public async Task UndoKeptAsync(KeptChange k)
     {
-        var (v, error) = await TryAsync(Recovery.UndoKept(k));
+        var (v, error) = await TryAsync(Asked.RecoverUndo(k.To));
         if (error != null)
         {
             Note = error;
         }
         else
         {
-            Replace(KeptChanges, Recovery.Kept(v));
+            Replace(KeptChanges, Recovery.Kept(v?.KeptChanges));
         }
         await RefreshAsync();
     }
@@ -996,14 +996,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var (v, error) = await TryAsync(Recovery.KeptSeen(shown));
+        var (v, error) = await TryAsync(Asked.RecoverKeptSeen(shown.Select(k => k.To)));
         if (error != null)
         {
             Note = error;
         }
         else
         {
-            Replace(KeptChanges, Recovery.Kept(v));
+            Replace(KeptChanges, Recovery.Kept(v?.KeptChanges));
         }
     }
 
@@ -1355,11 +1355,17 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
     }
 
-    private void TellIfWaiting(JsonNode reply, string group)
+    /// <summary>The same, of whatever an answer's request answered: a group joined says its name.</summary>
+    private void TellIfWaiting(WireRecord reply, string group)
     {
-        if (reply["waiting"]?.GetValue<bool>() == true)
+        switch (reply)
         {
-            Note = Words.WaitingForDevice(reply["name"]?.GetValue<string>() ?? group);
+            case Records.GroupReachReply r:
+                TellIfWaiting(r, group);
+                break;
+            case Records.GroupJoinReply { Waiting: true } j:
+                Note = Words.WaitingForDevice(j.Name ?? group);
+                break;
         }
     }
 
@@ -2708,8 +2714,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var done = true;
         foreach (var request in answer.Requests)
         {
-            var group = Interface.Unmarked(request["group"]?.GetValue<string>());
-            done &= await Do(async () => TellIfWaiting(await service.AskAsync(request), GroupName(group)));
+            var group = request switch
+            {
+                Asks.GroupJoin j => j.Group,
+                Asks.GroupDecline d => d.Group,
+                Asks.GroupReach r => r.Group,
+                _ => null,
+            } is Typed.Ref.Id id ? Interface.Hex(id.Bytes) : null;
+            done &= await Do(async () => TellIfWaiting(await service.AskAnyAsync(request), GroupName(group)));
         }
         if (done && answer.Cmd == "group-join")
         {
@@ -2864,11 +2876,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task LoadGuardiansAsync()
     {
-        JsonObject mine, theirs;
+        Records.GuardiansReply mine;
+        Records.GuardingReply theirs;
         try
         {
-            mine = await service.AskAsync(Request.Make("guardians"));
-            theirs = await service.AskAsync(Request.Make("guarding"));
+            mine = await service.AskAsync(new Asks.Guardians());
+            theirs = await service.AskAsync(new Asks.Guarding());
         }
         catch (ServiceError)
         {
@@ -2899,11 +2912,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public long? NextGuardianWait { get; private set; }
 
     /// <summary>The service's `guardians`, for the dialogs that choose and ask; null where it has none.</summary>
-    public async Task<JsonObject?> MyGuardiansAsync()
+    public async Task<Records.GuardiansReply?> MyGuardiansAsync()
     {
         try
         {
-            return await service.AskAsync(Request.Make("guardians"));
+            return await service.AskAsync(new Asks.Guardians());
         }
         catch (Exception e) when (e is ServiceError or IOException)
         {
@@ -2929,6 +2942,23 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
     }
 
+    /// <summary>The same, of a request held as any (a guardian's after the warning).</summary>
+    private async Task<(WireRecord? Reply, string? Error)> TryAnyAsync(WireRecord request)
+    {
+        try
+        {
+            return (await service.AskAnyAsync(request), null);
+        }
+        catch (ServiceError e)
+        {
+            return (null, e.Message);
+        }
+        catch (IOException)
+        {
+            return (null, "Cardinal is not running");
+        }
+    }
+
     /// <summary>A request whose failure is said where it was made, typed: its reply if done, else the service's words.</summary>
     private async Task<(R? Reply, string? Error)> TryAsync<R>(Args<R> request) where R : WireRecord
     {
@@ -2946,27 +2976,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
     }
 
-    /// <summary>A request whose failure is said where it was made: null if done, else the service's words.</summary>
-    private async Task<(JsonObject? Reply, string? Error)> TryAsync(JsonObject request)
-    {
-        try
-        {
-            return (await service.AskAsync(request), null);
-        }
-        catch (ServiceError e)
-        {
-            return (null, e.Message);
-        }
-        catch (IOException)
-        {
-            return (null, "Cardinal is not running");
-        }
-    }
 
     /// <summary>Asks a contact to be a guardian; they accept on their own device. Null if asked.</summary>
     public async Task<string?> AskGuardianAsync(string who)
     {
-        var (_, error) = await TryAsync(Request.Make("guardians-ask", ("who", who)));
+        var (_, error) = await TryAsync(Asked.GuardiansAsk(who));
         if (error != null)
         {
             Note = error;
@@ -2977,15 +2991,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Accepts guarding someone who asked: they can then choose this person.</summary>
     public async Task AcceptGuardingAsync(GuardRequest asked)
     {
-        var (reply, error) = await TryAsync(Request.Make("guarding-accept", ("who", asked.Name)));
-        Note = error ?? $"You accepted. {Guardians.StrOrNull(reply?["name"]) ?? asked.Name} can now choose you as a guardian.";
+        var (reply, error) = await TryAsync(Asked.GuardingAccept(asked.Name));
+        Note = error ?? $"You accepted. {reply?.Name ?? asked.Name} can now choose you as a guardian.";
         await RefreshAsync();
     }
 
     /// <summary>Chooses guardians, or changes them (no words). Null if done, or what the service said is wrong.</summary>
     public async Task<string?> ChooseGuardiansAsync(IReadOnlyList<string> who, int threshold, int days, string? words)
     {
-        var (reply, error) = await TryAsync(Guardians.Set(who, threshold, days, words));
+        var (reply, error) = await TryAsync(Asked.GuardiansSet(who, threshold, days, words));
         if (error != null)
         {
             return error;
@@ -2998,7 +3012,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Says a recovery, or a change of guardians, of this person's is not them: it waits twice as long.</summary>
     public async Task ObjectAsync(string fingerprint)
     {
-        var (_, error) = await TryAsync(Request.Make("guardians-object", ("fingerprint", fingerprint)));
+        var (_, error) = await TryAsync(Asked.GuardiansObject(fingerprint));
         Note = error ?? Guardians.Objecting;
         await RefreshAsync();
     }
@@ -3006,22 +3020,22 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>A recovery invitation for the new device of someone this person guards; null if there is none.</summary>
     public async Task<string?> RecoveryInvitationAsync(Guarded g)
     {
-        var (reply, error) = await TryAsync(Request.Make("guarding-invite", ("who", g.Name)));
+        var (reply, error) = await TryAsync(Asked.GuardingInvite(g.Name));
         if (error != null)
         {
             Note = error;
         }
-        return Guardians.StrOrNull(reply?["code"]);
+        return reply?.Code;
     }
 
     /// <summary>The warning to show before agreeing or confirming, where the service gave none with it.</summary>
     public async Task<string> CautionAsync(string who) =>
-        Guardians.Str((await TryAsync(Request.Make("guarding-caution", ("who", who)))).Reply?["caution"]);
+        (await TryAsync(Asked.GuardingCaution(who))).Reply?.Caution ?? "";
 
     /// <summary>Agrees, confirms, or confirms a change, after the warning. Null if done, else the service's words.</summary>
     public async Task<string?> HeedAsync(Heed act, string who, bool understood, string typed, string? change)
     {
-        var (_, error) = await TryAsync(Guardians.Heeded(act, who, understood, typed, change));
+        var (_, error) = await TryAnyAsync(Asked.Heeded(act, who, understood, typed, change));
         if (error == null)
         {
             Note = act.Done(who);
@@ -3033,7 +3047,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Never to confirm a recovery, on all this person's devices. Null if done.</summary>
     public async Task<string?> NeverAsync(string who, string fingerprint)
     {
-        var (_, error) = await TryAsync(Request.Make("guarding-never", ("who", who), ("fingerprint", fingerprint)));
+        var (_, error) = await TryAsync(Asked.GuardingNever(who, fingerprint));
         if (error == null)
         {
             await RefreshAsync();
@@ -3046,13 +3060,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     /// <summary>The people this person guards, by the names their contacts call them.</summary>
     public async Task<List<string>> GuardedNamesAsync() =>
-        Guardians.Each((await TryAsync(Request.Make("guarding"))).Reply?["guarding"])
-            .Select(g => Guardians.Str(g?["name"])).Where(n => n.Length > 0).ToList();
+        ((await TryAsync(new Asks.Guarding())).Reply?.Guarding ?? []).Select(g => g.Name).Where(n => n.Length > 0).ToList();
 
     /// <summary>Takes up a new device's recovery invitation for someone this person guards. Null if done.</summary>
     public async Task<string?> AcceptForAsync(string code, string who)
     {
-        var (_, error) = await TryAsync(Request.Make("accept", ("code", code.Trim()), ("for", who)));
+        var (_, error) = await TryAsync(Asked.AcceptFor(code.Trim(), who));
         if (error == null)
         {
             Note = Guardians.RecoveryFor(who);
@@ -3062,11 +3075,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
     /// <summary>The service's `recover`, or null where it has none.</summary>
-    private async Task<JsonObject?> RecoverAsync()
+    private async Task<Records.RecoverReply?> RecoverAsync()
     {
         try
         {
-            return await service.AskAsync(Request.Make("recover"));
+            return await service.AskAsync(new Asks.Recover());
         }
         catch (ServiceError)
         {
@@ -3110,11 +3123,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         RecoverSaid = "";
         Step = SetupStep.Recover;
         var now = await RecoverAsync();
-        if (Guardians.True(now?["finished"]))
+        if (now?.Finished == true)
         {
-            ShowNewWords(now);
+            ShowNewWords(now.Words, now.PairAgain, now.LostDevices);
         }
-        else if (Guardians.True(now?["under_way"]))
+        else if (now?.UnderWay == true)
         {
             DrawProgress(now);
             Step = SetupStep.Reading;
@@ -3123,9 +3136,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     public void RecoverBack() => Step = SetupStep.Start;
 
-    private void DrawProgress(JsonNode? v)
+    private void DrawProgress(Records.RecoverReply? v)
     {
-        Fingerprint = Guardians.Str(v?["fingerprint"]);
+        Fingerprint = v?.Fingerprint ?? "";
         Replace(RecoverySteps, Recovery.Steps(v));
         Finishing = Recovery.Finishing(v);
         AsksWhenLost = Recovery.AsksWhenLost(v);
@@ -3133,11 +3146,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         RecoveryHeld = Recovery.Held(v);
     }
 
-    private void ShowNewWords(JsonNode? v)
+    /// <summary>The new words, the devices to pair again, and what was set aside: of the finish, or of `recover` once finished.</summary>
+    private void ShowNewWords(string? words, IReadOnlyList<Records.PairAgain>? pair, IReadOnlyList<Records.LostDevice>? lost)
     {
-        Replace(NewWords, Recovery.NewWords(v));
-        Replace(PairList, Recovery.ToPairAgain(v));
-        Replace(SetAside, Recovery.SetAside(v));
+        Replace(NewWords, Recovery.NewWords(words));
+        Replace(PairList, Recovery.ToPairAgain(pair));
+        Replace(SetAside, Recovery.SetAside(lost));
         Step = SetupStep.Back;
     }
 
@@ -3150,7 +3164,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return false;
         }
         RecoverSaid = Recovery.Reaching;
-        var (v, error) = await TryAsync(Request.Make("recover-start", ("code", code)));
+        var (v, error) = await TryAsync(Asked.RecoverStart(code));
         if (error != null)
         {
             RecoverSaid = error;
@@ -3158,7 +3172,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         RecoverSaid = "";
         FinishSaid = "";
-        Fingerprint = Guardians.Str(v?["fingerprint"]);
+        Fingerprint = v?.Fingerprint ?? "";
         Step = SetupStep.Reading;
         if (await RecoverAsync() is { } now)
         {
@@ -3175,7 +3189,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return false;
         }
-        var (_, error) = await TryAsync(Request.Make("recover-start", ("code", code)));
+        var (_, error) = await TryAsync(Asked.RecoverStart(code));
         FinishSaid = error ?? Recovery.AnotherHasIt;
         return error == null;
     }
@@ -3198,12 +3212,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 FinishSaid = e;
             }
         }
-        if (first && (await TryAsync(Request.Make("recover-start"))).Error is { } failed)
+        if (first && (await TryAsync(Asked.RecoverStart(null))).Error is { } failed)
         {
             Said(failed);
             return null;
         }
-        var (v, error) = await TryAsync(Request.Make("recover-invite"));
+        var (v, error) = await TryAsync(new Asks.RecoverInvite());
         if (error != null)
         {
             Said(error);
@@ -3219,7 +3233,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             }
             Step = SetupStep.Reading;
         }
-        return Guardians.StrOrNull(v?["code"]);
+        return v?.Code;
     }
 
     /// <summary>While the five words are on show, how far the recovery has come; never while it finishes.</summary>
@@ -3230,7 +3244,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         recoveryAsking = true;
-        JsonObject? now;
+        Records.RecoverReply? now;
         try
         {
             now = await RecoverAsync();
@@ -3247,11 +3261,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        if (Guardians.True(now["finished"]))
+        if (now.Finished == true)
         {
-            ShowNewWords(now);
+            ShowNewWords(now.Words, now.PairAgain, now.LostDevices);
         }
-        else if (Guardians.True(now["under_way"]))
+        else if (now.UnderWay)
         {
             DrawProgress(now);
         }
@@ -3266,7 +3280,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var at = AsksWhenLost ? Recovery.LostAt(lostWhen, DateTimeOffset.Now) : null;
         RecoveryBusy = true;
         FinishSaid = "Finishing…";
-        var (v, error) = await TryAsync(Recovery.Finish(at, withoutAccount));
+        var (v, error) = await TryAsync(Asked.RecoverFinish(at, withoutAccount));
         RecoveryBusy = false;
         if (error != null)
         {
@@ -3274,7 +3288,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         FinishSaid = "";
-        ShowNewWords(v);
+        ShowNewWords(v!.Words, v.PairAgain, v.LostDevices);
     }
 
     /// <summary>The new words are written down: the devices to pair again, if the account remembers any.</summary>

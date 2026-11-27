@@ -368,4 +368,74 @@ internal static class ByName
         var out_ = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
         return (left.Count > 0 ? Words.LeftTheGroup(left) : "", out_.Count > 0 ? Succession.TakenOutOf(out_) : "");
     }
+
+    // ---- the answers to what waits, as main held them: requests by name ----
+
+    public sealed record OldAnswer(string Words, IReadOnlyList<JsonObject> Requests, bool Suggested = false);
+
+    private static OldAnswer Of(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
+        new(words, [Request.Make(cmd, fields)]);
+
+    private static OldAnswer First(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
+        Of(words, cmd, fields) with { Suggested = true };
+
+    /// <summary>Asking.Offer's answers, by name.</summary>
+    public static List<OldAnswer> OfferAnswers(string id, bool ask)
+    {
+        var group = Interface.Id(id);
+        var no = Of(Words.NoThanks, "group-decline", ("group", group));
+        return ask
+            ?
+            [
+                First(Words.JoinSharing, "group-join", ("group", group), ("reach", true)),
+                Of(Words.JoinNotSharing, "group-join", ("group", group), ("reach", false)),
+                no,
+            ]
+            : [First("Join", "group-join", ("group", group)), no];
+    }
+
+    /// <summary>Asking.StillSees's answers, by name.</summary>
+    public static List<OldAnswer> StillSeesAnswers(IEnumerable<string> groups) =>
+    [
+        new(Words.StopSharingThere, groups.Select(g => Request.Make("group-reach", ("group", Interface.Id(g)), ("share", false))).ToList(), true),
+        new(Words.KeepSharing, []),
+    ];
+
+    /// <summary>Asking.Added's answers, by name.</summary>
+    public static List<OldAnswer> AddedAnswers(string id) =>
+    [
+        First(Words.KeepSharing, "group-reach", ("group", Interface.Id(id)), ("share", true)),
+        Of(Words.StopSharing, "group-reach", ("group", Interface.Id(id)), ("share", false)),
+    ];
+
+    /// <summary>Asking.Introduction's answers, by name.</summary>
+    public static List<OldAnswer> IntroductionAnswers(string id, bool introduced)
+    {
+        var no = Of(Words.NoThanks, "introduction-decline", ("id", Interface.Id(id)));
+        return [First(introduced ? "Connect" : "Meet", "introduction-accept", ("id", Interface.Id(id))), no];
+    }
+
+    // ---- guardians and recovery, as main made them (Guardians.Set, Heeded and
+    // Recovery's builders are main's own, still in the client until the tree goes) ----
+
+    public static JsonObject GuardiansAsk(string who) => Request.Make("guardians-ask", ("who", who));
+
+    public static JsonObject GuardingAccept(string who) => Request.Make("guarding-accept", ("who", who));
+
+    public static JsonObject GuardiansObject(string fingerprint) => Request.Make("guardians-object", ("fingerprint", fingerprint));
+
+    public static JsonObject GuardingInvite(string who) => Request.Make("guarding-invite", ("who", who));
+
+    public static JsonObject GuardingCaution(string who) => Request.Make("guarding-caution", ("who", who));
+
+    public static JsonObject GuardingNever(string who, string fingerprint) =>
+        Request.Make("guarding-never", ("who", who), ("fingerprint", fingerprint));
+
+    public static JsonObject AcceptFor(string code, string who) => Request.Make("accept", ("code", code), ("for", who));
+
+    public static JsonObject RecoverStart(string? code) => code == null ? Request.Make("recover-start") : Request.Make("recover-start", ("code", code));
+
+    /// <summary>What AppModel made of `recover` by name, beside the readers it called.</summary>
+    public static (bool UnderWay, bool Finished, string Fingerprint) Recover(JsonNode v) =>
+        (Guardians.True(v["under_way"]), Guardians.True(v["finished"]), Guardians.Str(v["fingerprint"]));
 }

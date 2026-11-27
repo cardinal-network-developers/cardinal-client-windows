@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -204,6 +205,66 @@ public static class Recovery
             Str(k?["undo"]),
             True(k?["can_undo"]),
             StrOrNull(k?["undone"]) is { Length: > 0 } u ? u : null,
+            GroupChange.From(k))).ToList();
+
+    // ---- the same, of `recover` and `recover-finish` typed ----
+
+    public static List<RecoveryStep> Steps(Records.RecoverReply? v)
+    {
+        var (met, threshold) = (v?.Guardians ?? 0, v?.Threshold ?? 0);
+        var inEffect = v?.InEffect == true;
+        var asked = v?.Asked == true;
+        string Of(long n) => threshold == 0 ? $"{n}" : $"{n} of the {threshold} needed";
+        var held = (v?.Held ?? 0) > 0;
+        return
+        [
+            new(met > 0, met switch
+            {
+                0 => "No guardian is in touch yet. Their device may be away; it can take a moment.",
+                1 => "1 guardian is in touch.",
+                _ => $"{met} guardians are in touch.",
+            }),
+            new(asked, asked
+                ? "Asked: a guardian's device proposed your recovery."
+                : "Waiting for a guardian's device to propose your recovery."),
+            new(threshold > 0 && (v?.Endorsed ?? 0) >= threshold, $"Agreed: {Of(v?.Endorsed ?? 0)}."),
+            new(inEffect, $"Confirmed, after the wait: {Of(v?.Confirmed ?? 0)}."),
+            new(inEffect, inEffect
+                ? "In effect: you are you again, once you finish."
+                : "In effect once enough of them confirm."),
+            new(held, held
+                ? "Your guardians gave back what they hold of yours, your account among it."
+                : "Your account comes back once a guardian who holds it and this device are in touch."),
+        ];
+    }
+
+    public static bool Finishing(Records.RecoverReply? v) => v?.InEffect == true;
+
+    public static bool AsksWhenLost(Records.RecoverReply? v) => v?.LostDevices?.Count > 0;
+
+    public static bool Held(Records.RecoverReply? v) => (v?.Held ?? 0) > 0;
+
+    /// <summary>The new words, of the finish or of `recover` once finished.</summary>
+    public static List<string> NewWords(string? words) =>
+        (words ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((w, i) => $"{i + 1}. {w}").ToList();
+
+    public static List<PairAgain> ToPairAgain(IReadOnlyList<Records.PairAgain>? pair) => (pair ?? []).Select(p => new PairAgain(
+        p.Name ?? "A device whose name is not remembered", Interface.Hex(p.Key))).ToList();
+
+    public static List<string> SetAside(IReadOnlyList<Records.LostDevice>? lost) =>
+        (lost ?? []).Where(l => (l.SetAside ?? 0) > 0).Select(l =>
+        {
+            var name = l.Name ?? $"the device {Interface.Hex(l.Key)}";
+            return $"{l.SetAside} things written with {name} are set aside, not kept, since they may not be yours.";
+        }).ToList();
+
+    public static List<KeptChange> Kept(IReadOnlyList<Records.KeptChange>? kept) =>
+        (kept ?? []).Where(k => k.To.Length > 0).Select(k => new KeptChange(
+            k.Name is { Length: > 0 } n ? n : "A group",
+            Interface.Hex(k.To),
+            k.Undo,
+            k.CanUndo,
+            k.Undone is { Length: > 0 } u ? Interface.Hex(u) : null,
             GroupChange.From(k))).ToList();
 
     /// <summary>Undo of one kept change, by the group it moved to (`recover-undo`).</summary>

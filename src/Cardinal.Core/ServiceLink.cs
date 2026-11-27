@@ -102,6 +102,47 @@ public abstract class Connection : IAsyncDisposable
         return Read(args, reply);
     }
 
+    /// <summary>
+    /// Sends a request held as any (an answer's), typed, and reads its reply
+    /// as its declaration says: for a request whose answer comes whole.
+    /// </summary>
+    public async Task<WireRecord> AskAnyAsync(WireRecord args, CancellationToken ct = default)
+    {
+        byte[] message;
+        try
+        {
+            message = Wire.EncodeRequest(args);
+        }
+        catch (ArgumentException e)
+        {
+            throw new ServiceError($"{e.Message}.");
+        }
+        if (message.Length > Wire.MaxMessage)
+        {
+            throw new ServiceError("That is too much to send at once.");
+        }
+        await SendAsync(message, ct);
+        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
+        return ReadAny(args, reply);
+    }
+
+    /// <summary>A reply to a request held as any, typed. Throws <see cref="ServiceError"/> where it says no or cannot be read.</summary>
+    internal static WireRecord ReadAny(WireRecord args, byte[] reply)
+    {
+        try
+        {
+            return Wire.ReplyOf(args, reply);
+        }
+        catch (Malformed e)
+        {
+            throw new ServiceError($"The answer to {args.WireName} was not one record ({e.Rule}).");
+        }
+        catch (NotAsDeclared e)
+        {
+            throw new ServiceError($"The answer to {args.WireName} could not be read: {e.Message}.");
+        }
+    }
+
     /// <summary>A reply, typed. Throws <see cref="ServiceError"/> where it says no or cannot be read.</summary>
     internal static R Read<R>(Args<R> args, byte[] reply) where R : WireRecord
     {
@@ -394,6 +435,13 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
         return reply == null
             ? throw tooLarge ?? new ServiceError($"{args.RequestName}: no answer")
             : Wire.Whole(args, reply);
+    }
+
+    /// <summary>A request held as any (an answer's), whose answer comes whole, on a connection of its own.</summary>
+    public async Task<WireRecord> AskAnyAsync(WireRecord args, CancellationToken ct = default)
+    {
+        await using var channel = await open(ct);
+        return await channel.AskAnyAsync(args, ct);
     }
 
     /// <summary>

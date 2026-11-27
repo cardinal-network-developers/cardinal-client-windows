@@ -245,8 +245,8 @@ public class WordsTest
             asks.Question);
         Assert.Equal(["Join and share it", "Join without sharing it", "Decline"], asks.Answers.Select(a => a.Words));
         Assert.Equal(["group-join", "group-join", "group-decline"], asks.Answers.Select(a => a.Cmd));
-        Assert.True(JsonNode.Parse(asks.Answers[0].Request)!["reach"]!.GetValue<bool>());
-        Assert.False(JsonNode.Parse(asks.Answers[1].Request)!["reach"]!.GetValue<bool>());
+        Assert.True(((Cardinal.Core.Typed.Asks.GroupJoin)asks.Answers[0].Requests[0]).Reach);
+        Assert.False(((Cardinal.Core.Typed.Asks.GroupJoin)asks.Answers[1].Requests[0]).Reach);
         Assert.True(asks.Answers[0].Suggested);
 
         // Where the service does not say to ask, nothing is asked, and joining says nothing of it.
@@ -257,7 +257,7 @@ public class WordsTest
         Assert.Equal("", plain.Question);
         Assert.Equal("", plain.Public);
         Assert.Equal(["Join", "Decline"], plain.Answers.Select(a => a.Words));
-        Assert.Null(JsonNode.Parse(plain.Answers[0].Request)!["reach"]);
+        Assert.Null(((Cardinal.Core.Typed.Asks.GroupJoin)plain.Answers[0].Requests[0]).Reach);
         // An older service says nothing of any of it.
         var old = Asking.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);
         Assert.Equal(plain, old);
@@ -286,8 +286,8 @@ public class WordsTest
         Assert.False(Group.From(JsonNode.Parse("""{"group": "cd34", "name": "Choir", "members": 3}""")!).CanShare);
         Assert.Equal("Left the group: Ben, Cy", Words.LeftTheGroup(["Ben", "Cy"]));
         Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(a => a.Words));
-        Assert.True(JsonNode.Parse(told.Answers[0].Request)!["share"]!.GetValue<bool>());
-        Assert.False(JsonNode.Parse(told.Answers[1].Request)!["share"]!.GetValue<bool>());
+        Assert.True(((Cardinal.Core.Typed.Asks.GroupReach)told.Answers[0].Requests[0]).Share);
+        Assert.False(((Cardinal.Core.Typed.Asks.GroupReach)told.Answers[1].Requests[0]).Share);
         Assert.Equal("Share my always-on device with this group", Words.ShareHere);
         // What the service said again is the same, so that nothing is drawn again for it.
         Assert.Equal(choir, Group.From(JsonNode.Parse("""
@@ -322,12 +322,13 @@ public class WordsTest
         Assert.Equal("refused", still.Kind);
         Assert.Equal("Cy is in Choir, Club and can still see your always-on device's address there.", still.Text);
         Assert.Equal(["Stop sharing it there", "Keep sharing it"], still.Answers.Select(a => a.Words));
-        Assert.Equal(["cd34", "ef56"], still.Answers[0].Requests.Select(r => Interface.Unmarked(r["group"]!.GetValue<string>())));
+        var stops = still.Answers[0].Requests.Cast<Cardinal.Core.Typed.Asks.GroupReach>().ToList();
         // The groups go as the ids the service gave, and nothing else.
-        Assert.All(still.Answers[0].Requests, r => Assert.IsType<Value.Bytes>(
-            Interface.Record(Interface.Encode(r), "group-reach")[Interface.Request("group-reach")!.Arg("group")!.N]));
-        Assert.All(still.Answers[0].Requests, r => Assert.False(r["share"]!.GetValue<bool>()));
-        Assert.All(still.Answers[0].Requests, r => Assert.Equal("group-reach", r["cmd"]!.GetValue<string>()));
+        Assert.Equal(["cd34", "ef56"], stops.Select(r => Interface.Hex(((Cardinal.Core.Typed.Ref.Id)r.Group!).Bytes)));
+        Assert.All(still.Answers[0].Requests, r => Assert.IsType<Value.Bytes>(((Value.Record)Value.Decode(
+            Cardinal.Core.Typed.Wire.EncodeRequest(r)))[Interface.Request("group-reach")!.Arg("group")!.N]));
+        Assert.All(stops, r => Assert.False(r.Share));
+        Assert.All(still.Answers[0].Requests, r => Assert.Equal("group-reach", r.WireName));
         // Keep sharing it sends nothing.
         Assert.Empty(still.Answers[1].Requests);
         Assert.Equal("", still.Answers[1].Cmd);

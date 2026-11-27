@@ -409,6 +409,232 @@ public static class Guardians
         return ends.Count == 0 ? null : ends.Min();
     }
 
+    // ---- the same, of `guardians` and `guarding` typed ----
+
+    private static List<string> Named(IReadOnlyList<string>? names) => names?.Where(s => s.Length > 0).ToList() ?? [];
+
+    /// <summary>Whether this person has guardians yet.</summary>
+    public static bool Chosen(Records.GuardiansReply? mine) => (mine?.Guardians ?? 0) > 0;
+
+    public static string ChooseButton(Records.GuardiansReply? mine) => Chosen(mine) ? "Change guardians…" : "Choose guardians…";
+
+    public static string Line(Records.GuardiansReply? mine)
+    {
+        var count = mine?.Guardians ?? 0;
+        if (count == 0)
+        {
+            return None;
+        }
+        var names = Named(mine!.Names);
+        var who = names.Count == 0 ? $"{count} guardians" : AndList(names);
+        var wait = mine.DelayText;
+        var t = mine.Threshold;
+        if (t >= count)
+        {
+            var all = count == 1 ? "" : ", all of them,";
+            return $"{who}{all} can give you back who you are, after {wait}.";
+        }
+        return $"{who}: any {t} of them can give you back who you are, after {wait}.";
+    }
+
+    public static string Ready(Records.GuardiansReply? mine)
+    {
+        var (asked, ready) = (Named(mine?.Asked), Named(mine?.Ready));
+        var said = new List<string>();
+        if (ready.Count > 0)
+        {
+            said.Add($"Accepted, and can be chosen: {AndList(ready)}.");
+        }
+        if (asked.Count > 0)
+        {
+            said.Add($"Asked, with no answer yet: {AndList(asked)}.");
+        }
+        return string.Join(" ", said);
+    }
+
+    public static List<OwnChange> Changes(Records.GuardiansReply? mine, long nowMs) =>
+        (mine?.Changes ?? []).Select(c =>
+        {
+            var when = c.WaitsUntilMs is { } t && t > nowMs
+                ? $"They can confirm it in about {WaitMs(t - nowMs)}."
+                : "They can confirm it now.";
+            var line = $"A change of your guardians to {AndList(Named(c.Names))}, any {c.Threshold} of them, " +
+                       $"waits for your guardians: {c.Confirmed} of the {c.Needed ?? 0} needed confirmed. " +
+                       $"{when} Until then your guardians stay as they are.";
+            return new OwnChange(c.Fingerprint, line, c.Objected ? YouObjected : null, !c.Objected);
+        }).ToList();
+
+    public static List<MyRecovery> Mine(Records.GuardiansReply? mine)
+    {
+        var out_ = new List<MyRecovery>();
+        foreach (var r in mine?.Recoveries ?? [])
+        {
+            var print = r.Fingerprint;
+            if (r.InEffect)
+            {
+                out_.Add(new MyRecovery(print,
+                    $"Your guardians gave you back who you are, on the new device that showed “{print}”.",
+                    false, null, false));
+                continue;
+            }
+            out_.Add(new MyRecovery(print,
+                $"Someone asked your guardians to recover who you are, on a new device that shows “{print}”: " +
+                $"{r.Endorsed} of them agreed, {r.Confirmed} confirmed. If it is not you, " +
+                "say so here, and tell your guardians.",
+                true, r.Objected ? YouObjected : null, !r.Objected));
+        }
+        return out_;
+    }
+
+    public static bool IsFrozen(Records.GuardiansReply? mine) => mine?.Frozen == true;
+
+    public static List<GuardRequest> Asked(Records.GuardingReply? theirs) =>
+        Named(theirs?.Asked).Select(name => new GuardRequest(name,
+            $"{name} asked you to be their guardian. If they lose every device and their words, you and their " +
+            "other guardians can give them back who they are.")).ToList();
+
+    public static List<string> Accepted(Records.GuardingReply? theirs)
+    {
+        var named = Named(theirs?.NamedInChange);
+        return Named(theirs?.Accepted).Concat(named).Distinct().Select(name => named.Contains(name)
+            ? $"You accepted guarding {name}, and they named you in a change of their guardians, which waits for " +
+              "their guardians now to confirm it."
+            : $"You accepted guarding {name}. They have not chosen you yet.").ToList();
+    }
+
+    public static List<string> NoLongerNeeded(Records.GuardingReply? theirs) =>
+        (theirs?.NoLongerNeeded ?? []).Select(n => n.Text).ToList();
+
+    public static List<Guarded> Guarding(Records.GuardingReply? theirs)
+    {
+        var now = theirs?.NowMs ?? 0;
+        var people = new List<Guarded>();
+        foreach (var g in theirs?.Guarding ?? [])
+        {
+            var name = g.Name.Length == 0 ? "?" : g.Name;
+            var line = $"{name}: one of {g.Guardians} guardians, any {g.Threshold} of them after {g.DelayText}.";
+            var copy = g.AccountCopy
+                ? $"You hold a sealed copy of {name}'s account, which you cannot read, to give back if they recover."
+                : null;
+            var recoveries = g.Recoveries.Select(r => Recovery(name, g.Threshold, r, now)).ToList();
+            var never = Named(g.Never).Select(fp => $"You said never to confirm the recovery “{fp}”.").ToList();
+            var changes = g.Changes.Where(c => c.InEffect != true).Select(c => Change(name, c, now)).ToList();
+            people.Add(new Guarded(name, line, copy, recoveries, g.Warning, never, changes));
+        }
+        return people;
+    }
+
+    private static GuardedRecovery Recovery(string name, long threshold, Records.Recovery r, long now)
+    {
+        var print = r.Fingerprint;
+        if (r.InEffect)
+        {
+            return new GuardedRecovery(name, print, "", $"{name} is back, on their new device.", null, null, r.Caution, false);
+        }
+        var endorsed = r.Endorsed;
+        var from = r.ConfirmFromMs;
+        string state;
+        Heed? act = null;
+        if (r.KeepsKeys == true)
+        {
+            state = $"Someone asked to recover {name} keeping some of their old devices. Guardians never agree to " +
+                    "that: someone else may be trying to take their identity.";
+        }
+        else if (r.ConfirmedByMe == true)
+        {
+            state = $"{name} is recovering on a new device. You confirmed; {r.Confirmed} of the {threshold} needed have.";
+        }
+        else if (r.EndorsedByMe == true && r.Pending == true)
+        {
+            if (from is { } t && t > now)
+            {
+                state = $"{name} is recovering on a new device, and enough of their guardians agreed. You can confirm in " +
+                        $"{WaitMs(t - now)}, after checking with {name} again.";
+            }
+            else
+            {
+                state = $"{name} is recovering on a new device, and the wait is over. Confirm it only if it is still " +
+                        "them: check with them again.";
+                act = Heed.Confirm;
+            }
+        }
+        else if (r.EndorsedByMe == true)
+        {
+            state = $"{name} is recovering on a new device. You agreed; {endorsed} of the {threshold} needed have.";
+        }
+        else
+        {
+            state = $"{name} is recovering on a new device: {endorsed} of the {threshold} needed agreed. Agree only once " +
+                    $"{name} has read you, themselves, the five words their new device shows.";
+            act = Heed.Endorse;
+        }
+        var objected = r.Objected
+            ? $"One of {name}'s own devices said it is not them, so the wait is twice as long."
+            : null;
+        return new GuardedRecovery(name, print, $"The new device shows “{print}”.", state, objected, act, r.Caution, true);
+    }
+
+    private static GuardedChange Change(string name, Records.GuardianChange c, long now)
+    {
+        var what = $"{name} asked to change their guardians: {c.Guardians} guardians, any {c.Threshold} " +
+                   $"of them after {c.DelayText}.";
+        string state;
+        var can = false;
+        if (c.ConfirmedByMe == true)
+        {
+            state = $"You confirmed; {c.Confirmed} have.";
+        }
+        else if (c.ConfirmFromMs is { } t && t > now)
+        {
+            state = $"You can confirm it in {WaitMs(t - now)}, after checking with {name} that they asked.";
+        }
+        else
+        {
+            state = $"Confirm it once {name} tells you they asked for it.";
+            can = true;
+        }
+        var objected = c.Objected
+            ? $"One of {name}'s own devices objected, so the wait is twice as long."
+            : null;
+        return new GuardedChange(name, c.Fingerprint, $"{what} {state}", objected, can, c.Caution);
+    }
+
+    public static long? NextWait(Records.GuardingReply? theirs)
+    {
+        var now = theirs?.NowMs ?? 0;
+        var ends = (theirs?.Guarding ?? [])
+            .SelectMany(g => g.Recoveries.Select(r => r.ConfirmFromMs).Concat(g.Changes.Select(c => c.ConfirmFromMs)))
+            .Where(t => t > now)
+            .Select(t => t!.Value - now)
+            .ToList();
+        return ends.Count == 0 ? null : ends.Min();
+    }
+
+    public static string SetSaid(Records.GuardiansSetReply? reply) => reply?.Pending == true
+        ? "Your guardians are asked to confirm the change."
+        : "Your guardians are chosen.";
+
+    public static Choosing ChoosingAs(Records.GuardiansReply? mine) => Chosen(mine)
+        ? new Choosing("Change guardians",
+            "Choose who your guardians should be, from those who accepted. Your guardians now confirm the change, after " +
+            $"{mine!.DelayText}; until then they stay your guardians. Someone you name again accepts again first.",
+            false, "Ask them to confirm")
+        : new Choosing("Choose guardians",
+            "People you trust who accepted being your guardian. Nobody is told who the others are. More than half of " +
+            "them must agree before anyone can take your place, and only after a wait you choose.",
+            true, "Choose them");
+
+    public static string ChooseNote(string name, Records.GuardiansReply? mine) =>
+        Named(mine?.Ready).Contains(name) ? "accepted"
+        : Named(mine?.Asked).Contains(name) ? "asked, no answer yet"
+        : Named(mine?.Names).Contains(name) ? "your guardian now: kept, they accept again"
+        : "not asked yet";
+
+    public static string AskState(string name, Records.GuardiansReply? mine) =>
+        Named(mine?.Ready).Contains(name) ? "Accepted"
+        : Named(mine?.Asked).Contains(name) ? "Asked"
+        : "Ask";
+
     /// <summary>The words of a fingerprint as typed: letters only, any separator.</summary>
     public static int TypedWords(string text) =>
         new string(text.Select(c => char.IsLetter(c) ? c : ' ').ToArray())

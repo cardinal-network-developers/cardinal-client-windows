@@ -484,29 +484,27 @@ public sealed record Member(
 }
 
 /// <summary>
-/// One answer to something that waits: its words, and the request that says
-/// it to the service. An answer that takes several holds one to a line, and
-/// one that changes nothing holds none.
+/// One answer to something that waits: its words, and the requests that say
+/// it to the service, typed, in order, each made whole when the answer is
+/// (Asked). An answer that changes nothing holds none.
 /// </summary>
-public sealed record Answer(string Words, string Request, bool Suggested = false)
+public sealed record Answer(string Words, IReadOnlyList<WireRecord> Requests, bool Suggested = false)
 {
     /// <summary>An answer that sends every one of these requests, in order.</summary>
-    public static Answer All(string words, IEnumerable<JsonObject> requests) =>
-        new(words, string.Join("\n", requests.Select(r => r.ToJsonString())));
+    public static Answer All(string words, IEnumerable<WireRecord> requests) => new(words, requests.ToList());
 
-    /// <summary>Every request this answer sends.</summary>
-    public IReadOnlyList<JsonObject> Requests =>
-        Request.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => JsonNode.Parse(r)!.AsObject()).ToList();
-
-    public static Answer Of(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
-        new(words, Cardinal.Core.Request.Make(cmd, fields).ToJsonString());
+    public static Answer Of(string words, WireRecord request) => new(words, [request]);
 
     /// <summary>The answer suggested: the first of them.</summary>
-    public static Answer First(string words, string cmd, params (string Key, JsonNode? Value)[] fields) =>
-        Of(words, cmd, fields) with { Suggested = true };
+    public static Answer First(string words, WireRecord request) => Of(words, request) with { Suggested = true };
 
-    /// <summary>What the request asks for.</summary>
-    public string Cmd => Requests.FirstOrDefault()?["cmd"]?.GetValue<string>() ?? "";
+    /// <summary>What the request asks for, by its name in the tables (`group-join`); nothing for an answer that sends none.</summary>
+    public string Cmd => Requests.Count > 0 ? Requests[0].WireName : "";
+
+    /// <summary>The same if it says the same: the requests by what they hold.</summary>
+    public bool Equals(Answer? o) => o is not null && Words == o.Words && Suggested == o.Suggested && Requests.SequenceEqual(o.Requests);
+
+    public override int GetHashCode() => HashCode.Combine(Words, Suggested, Requests.Count);
 }
 
 /// <summary>
@@ -557,16 +555,15 @@ public sealed record Asking(
 
     private static Asking Offer(string id, string name, Reach reach, string from, bool isPublic, long? members)
     {
-        var group = Interface.Id(id);
-        var no = Answer.Of(Words.NoThanks, "group-decline", ("group", group));
+        var no = Answer.Of(Words.NoThanks, Asked.GroupDecline(id));
         Answer[] answers = reach.Ask
             ?
             [
-                Answer.First(Words.JoinSharing, "group-join", ("group", group), ("reach", true)),
-                Answer.Of(Words.JoinNotSharing, "group-join", ("group", group), ("reach", false)),
+                Answer.First(Words.JoinSharing, Asked.GroupJoin(id, true)),
+                Answer.Of(Words.JoinNotSharing, Asked.GroupJoin(id, false)),
                 no,
             ]
-            : [Answer.First("Join", "group-join", ("group", group)), no];
+            : [Answer.First("Join", Asked.GroupJoin(id, null)), no];
         return new Asking(
             "offer",
             id,
@@ -598,7 +595,7 @@ public sealed record Asking(
         {
             return null;
         }
-        var stop = groups.Select(g => Request.Make("group-reach", ("group", Interface.Id(g.Group)), ("share", false)));
+        var stop = groups.Select(g => Asked.GroupReach(g.Group, false));
         return new Asking(
             "refused",
             id,
@@ -606,7 +603,7 @@ public sealed record Asking(
             null,
             [
                 Answer.All(Words.StopSharingThere, stop) with { Suggested = true },
-                new Answer(Words.KeepSharing, ""),
+                new Answer(Words.KeepSharing, []),
             ]);
     }
 
@@ -621,8 +618,8 @@ public sealed record Asking(
         string.Join("\n", g.Reach.Added.Select(name => Words.WasAddedAndCanSee(name, g.Name))),
         null,
         [
-            Answer.First(Words.KeepSharing, "group-reach", ("group", Interface.Id(g.Id)), ("share", true)),
-            Answer.Of(Words.StopSharing, "group-reach", ("group", Interface.Id(g.Id)), ("share", false)),
+            Answer.First(Words.KeepSharing, Asked.GroupReach(g.Id, true)),
+            Answer.Of(Words.StopSharing, Asked.GroupReach(g.Id, false)),
         ]);
 
     public static Asking Introduction(JsonNode i) => Introduction(i["from"]?.GetValue<string>() ?? "",
@@ -633,12 +630,12 @@ public sealed record Asking(
 
     private static Asking Introduction(string from, string name, string? note, string id, string? kind)
     {
-        var no = Answer.Of(Words.NoThanks, "introduction-decline", ("id", Interface.Id(id)));
+        var no = Answer.Of(Words.NoThanks, Asked.IntroductionDecline(id));
         return kind == "introduced"
             ? new Asking("introduced", id, Words.IntroducedWhoSaidYes(from, name), note,
-                [Answer.First("Connect", "introduction-accept", ("id", Interface.Id(id))), no])
+                [Answer.First("Connect", Asked.IntroductionAccept(id)), no])
             : new Asking("meet", id, Words.WouldLikeYouToMeet(from, name), note,
-                [Answer.First("Meet", "introduction-accept", ("id", Interface.Id(id))), no]);
+                [Answer.First("Meet", Asked.IntroductionAccept(id)), no]);
     }
 
     /// <summary>The same if it asks the same: the answers by what they say.</summary>
