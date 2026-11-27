@@ -114,4 +114,119 @@ internal static class ByName
         var from = said[Interface.FrameFrom] is Value.Bytes whose ? Convert.ToHexStringLower(whose.B) : "";
         return $"sound {from} {Convert.ToHexStringLower(audio.B)}";
     }
+
+    // ---- the requests that only write, as main (b5c5280) made them, each
+    // as its place in AppModel made it from what it held ----
+
+    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, Interface.Id(talk.Id));
+
+    public static JsonObject SaveAttachment(Talk talk, string message, long index, string to) =>
+        Request.Make("save-attachment", Whose(talk), ("id", Interface.Id(message)), ("index", index), ("to", to));
+
+    public static JsonObject EditMessage(Talk talk, string message, string text) =>
+        Request.Make("edit-message", Whose(talk), ("id", Interface.Id(message)), ("text", text));
+
+    public static JsonObject React(Talk talk, string message, string text) =>
+        Request.Make("react", Whose(talk), ("id", Interface.Id(message)), ("text", text));
+
+    public static JsonObject DeleteMessage(Talk talk, string message) =>
+        Request.Make("delete-message", Whose(talk), ("id", Interface.Id(message)));
+
+    public static JsonObject Save(string path, string to, long? version = null) => version is { } v
+        ? Request.Make("save", ("path", path), ("to", to), ("version", v))
+        : Request.Make("save", ("path", path), ("to", to));
+
+    public static JsonObject CopyToMine(string path) => Request.Make("copy", ("from", path), ("to", ""));
+
+    public static JsonObject Share(string who, string path, string text)
+    {
+        var paths = new JsonArray(JsonValue.Create(path));
+        return Request.Make("share", ("who", Interface.Id(who)), ("paths", paths), ("text", text));
+    }
+
+    public static JsonObject Move(string from, string to) => Request.Make("move", ("from", from), ("to", to));
+
+    public static JsonObject Remove(string path) => Request.Make("remove", ("path", path));
+
+    public static JsonObject Restore(string path, long version) => Request.Make("restore", ("path", path), ("version", version));
+
+    public static JsonObject Undelete(string path, string? id)
+    {
+        var request = Request.Make("undelete", ("path", path));
+        if (id != null)
+        {
+            request["id"] = Interface.Id(id);
+        }
+        return request;
+    }
+
+    public static JsonObject Mkdir(string path) => Request.Make("mkdir", ("path", path));
+
+    public static JsonObject Put(string from, string to) => Request.Make("put", ("from", from), ("to", to));
+
+    public static JsonObject ContactName(string who, string name) => Request.Make("contact", ("who", Interface.Id(who)), ("name", name));
+
+    public static JsonObject ContactPicture(string who, string path) => Request.Make("contact", ("who", Interface.Id(who)), ("picture", path));
+
+    public static JsonObject ContactSetting(string who, string setting) =>
+        Request.Make("contact", ("who", Interface.Id(who)), ("setting", setting));
+
+    public static JsonObject Introduce(string who, string to, string? note)
+    {
+        var request = Request.Make("introduce", ("who", Interface.Id(who)), ("to", Interface.Id(to)));
+        if (note != null)
+        {
+            request["note"] = note;
+        }
+        return request;
+    }
+
+    public static JsonObject MyName(string name) => Request.Make("me", ("name", name));
+
+    public static JsonObject DeviceRename(string key, string name) => Request.Make("device-rename", ("device", Interface.Id(key)), ("name", name));
+
+    public static JsonObject Network(bool mine) => Request.Make("network", ("mine", mine));
+
+    public static JsonObject ReadMarkers(bool? on) => on is { } o ? Request.Make("read-markers", ("on", o)) : Request.Make("read-markers");
+
+    public static JsonObject SetupFinish(string name, string first, string second)
+    {
+        var answers = new JsonArray(first, second);
+        return Request.Make("setup-finish", ("name", name), ("answers", answers));
+    }
+
+    private static JsonArray Ids(IReadOnlyList<string> people) =>
+        new(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
+
+    public static JsonObject GroupCreate(string name, IReadOnlyList<string> people) =>
+        Request.Make("group-create", ("name", name), ("people", Ids(people)));
+
+    public static JsonObject GroupAdd(string group, IReadOnlyList<string> people) =>
+        Request.Make("group-add", ("group", Interface.Id(group)), ("people", Ids(people)));
+
+    public static JsonObject GroupRemove(string group, string who) => Request.Make("group-remove", ("group", Interface.Id(group)), ("who", who));
+
+    public static JsonObject GroupRole(string group, string who, string role) =>
+        Request.Make("group-role", ("group", Interface.Id(group)), ("who", who), ("role", role));
+
+    public static JsonObject KeepForGood(string group, string name) =>
+        Request.Make("group-set", ("group", Interface.Id(group)), ("name", name), ("for_call", false));
+
+    public static JsonObject PostAgain(string group) => Request.Make("group-post-again", ("group", Interface.Id(group)));
+
+    public static JsonObject MovedSeen(string group) => Request.Make("group-moved-seen", ("group", Interface.Id(group)));
+
+    public static JsonObject ConfirmMove(string group, IReadOnlyList<string> moves, IReadOnlyList<string> movesTo)
+    {
+        var list = new JsonArray(moves.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
+        var request = Request.Make("group-confirm-move", ("group", Interface.Id(group)), ("moves", list));
+        if (movesTo.Count == moves.Count && movesTo.Count > 0)
+        {
+            request["to"] = new JsonArray(movesTo.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
+        }
+        return request;
+    }
+
+    public static JsonObject GroupConnect(string group, string shown) =>
+        Request.Make("group-connect", ("group", Interface.Id(group)), ("who", shown));
 }

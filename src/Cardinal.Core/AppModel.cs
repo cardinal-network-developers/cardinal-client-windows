@@ -916,7 +916,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     // A service that cannot turn them off shows nothing to turn off.
                     try
                     {
-                        ReadMarkersOn = ReadMarkers.From((await service.AskAsync(Request.Make("read-markers")))["on"]);
+                        ReadMarkersOn = (await service.AskAsync(new Asks.ReadMarkers())).On;
                     }
                     catch (ServiceError)
                     {
@@ -1791,7 +1791,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 {
                     Directory.CreateDirectory(Kept("thumbs"));
                     Directory.CreateDirectory(Kept("thumbs-from"));
-                    await service.AskAsync(Request.Make("save", ("path", job.Path), ("to", from)));
+                    await service.AskAsync(Asked.Save(job.Path, from));
                     made = await make(from, Thumbs.IsPdf(job.Name), job.To, Thumbs.Size);
                 }
                 catch (Exception e) when (e is ServiceError or IOException or UnauthorizedAccessException)
@@ -1849,14 +1849,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         if (fetching.Add(here))
         {
             Directory.CreateDirectory(dir);
-            var request = Request.Make("save-attachment", Whose(talk), ("id", Interface.Id(a.MessageId)), ("index", a.Index), ("to", here));
-            _ = FetchPictureAsync(request, here);
+            _ = FetchPictureAsync(Asked.SaveAttachment(talk, a.MessageId, a.Index, here), here);
         }
         return null;
     }
 
     /// <summary>Fetches a picture, then draws the conversation again, on the thread that asked.</summary>
-    private async Task FetchPictureAsync(JsonObject request, string here)
+    private async Task FetchPictureAsync(Asks.SaveAttachment request, string here)
     {
         try
         {
@@ -1881,7 +1880,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var dir = System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString());
         Directory.CreateDirectory(dir);
         var here = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(entry.Name));
-        if (await Do(() => service.AskAsync(Request.Make("save", ("path", Words.Joined(Path, entry.Name)), ("to", here)))))
+        if (await Do(() => service.AskAsync(Asked.Save(Words.Joined(Path, entry.Name), here))))
         {
             Opening?.Invoke(here);
         }
@@ -1895,7 +1894,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Saves a copy at `to` on this computer.</summary>
     public async Task SaveAsAsync(FileEntry entry, string to)
     {
-        if (await Do(() => service.AskAsync(Request.Make("save", ("path", Words.Joined(Path, entry.Name)), ("to", to)))))
+        if (await Do(() => service.AskAsync(Asked.Save(Words.Joined(Path, entry.Name), to))))
         {
             Note = $"Saved {System.IO.Path.GetFileName(to)}";
         }
@@ -1903,7 +1902,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     public async Task SaveToMineAsync(FileEntry entry)
     {
-        if (await Do(() => service.AskAsync(Request.Make("copy", ("from", Words.Joined(Path, entry.Name)), ("to", "")))))
+        if (await Do(() => service.AskAsync(Asked.CopyToMine(Words.Joined(Path, entry.Name)))))
         {
             Note = "Saved to your files";
         }
@@ -1923,8 +1922,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Puts a file in the folder shared with someone, with a message if one is written.</summary>
     public async Task ShareAsync(FileEntry entry, string who, string name, string text)
     {
-        var paths = new JsonArray(JsonValue.Create(Words.Joined(Path, entry.Name)));
-        if (await Do(() => service.AskAsync(Request.Make("share", ("who", Interface.Id(who)), ("paths", paths), ("text", text.Trim())))))
+        if (await Do(() => service.AskAsync(Asked.Share(who, Words.Joined(Path, entry.Name), text.Trim()))))
         {
             Note = $"Shared with {name}";
         }
@@ -1935,14 +1933,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         if (!string.IsNullOrWhiteSpace(to) && to.Trim() != entry.Name)
         {
-            await Do(() => service.AskAsync(Request.Make("move", ("from", Words.Joined(Path, entry.Name)), ("to", Words.Joined(Path, to.Trim())))));
+            await Do(() => service.AskAsync(Asked.Move(Words.Joined(Path, entry.Name), Words.Joined(Path, to.Trim()))));
         }
         await RefreshAsync();
     }
 
     public async Task DeleteAsync(FileEntry entry)
     {
-        await Do(() => service.AskAsync(Request.Make("remove", ("path", Words.Joined(Path, entry.Name)))));
+        await Do(() => service.AskAsync(Asked.Remove(Words.Joined(Path, entry.Name))));
         await RefreshAsync();
     }
 
@@ -1977,7 +1975,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var here = FileHistory.VersionFile(Kept("open"), path, version, name);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(here)!);
-        if (await Do(() => service.AskAsync(Request.Make("save", ("path", path), ("to", here), ("version", version)))))
+        if (await Do(() => service.AskAsync(Asked.Save(path, here, version))))
         {
             Opening?.Invoke(here);
         }
@@ -1986,7 +1984,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Brings an earlier version back; the one there now is kept among the versions.</summary>
     public async Task<bool> RestoreVersionAsync(string path, long version)
     {
-        var ok = await Do(() => service.AskAsync(Request.Make("restore", ("path", path), ("version", version))));
+        var ok = await Do(() => service.AskAsync(Asked.Restore(path, version)));
         if (ok)
         {
             Note = "Restored";
@@ -2025,16 +2023,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public async Task<bool> UndeleteAsync(string folder, DeletedFile d, IReadOnlyList<DeletedFile> listed)
     {
         var path = Words.Joined(folder, d.Name);
-        var request = Request.Make("undelete", ("path", path));
-        if (FileHistory.NeedsId(listed, d.Name))
-        {
-            request["id"] = Interface.Id(d.Id);
-        }
-        JsonNode? reply = null;
+        var request = Asked.Undelete(path, FileHistory.NeedsId(listed, d.Name) ? d.Id : null);
+        Records.UndeleteReply? reply = null;
         var ok = await Do(async () => reply = await service.AskAsync(request));
         if (ok)
         {
-            Note = FileHistory.UndeletedNote(d.Name, reply?["path"]?.GetValue<string>() ?? path);
+            Note = FileHistory.UndeletedNote(d.Name, reply?.Path ?? path);
         }
         await RefreshAsync();
         return ok;
@@ -2044,7 +2038,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
-            await Do(() => service.AskAsync(Request.Make("mkdir", ("path", Words.Joined(Path, name.Trim())))));
+            await Do(() => service.AskAsync(Asked.Mkdir(Words.Joined(Path, name.Trim()))));
         }
         await RefreshAsync();
     }
@@ -2097,7 +2091,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             }
             foreach (var f in copied)
             {
-                ok = ok && await Do(() => service.AskAsync(Request.Make("put", ("from", f), ("to", to))));
+                ok = ok && await Do(() => service.AskAsync(Asked.Put(f, to)));
             }
         }
         if (ok)
@@ -2152,7 +2146,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var added = 0;
         foreach (var f in from)
         {
-            if (await Do(() => service.AskAsync(Request.Make("put", ("from", f), ("to", Path)))))
+            if (await Do(() => service.AskAsync(Asked.Put(f, Path))))
             {
                 added++;
             }
@@ -2168,8 +2162,6 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         _ = RefreshAsync();
     }
 
-    /// <summary>How a request names the conversation: `who` for a person, `group` for a group.</summary>
-    private static (string, JsonNode?) Whose(Talk talk) => (talk.Key, Interface.Id(talk.Id));
 
     public async Task SendAsync(string text)
     {
@@ -2186,7 +2178,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         SendNoFiles();
         if (changing != null)
         {
-            await Do(() => service.AskAsync(Request.Make("edit-message", Whose(talk), ("id", Interface.Id(changing)), ("text", text.Trim()))));
+            await Do(() => service.AskAsync(Asked.EditMessage(talk, changing, text.Trim())));
         }
         else
         {
@@ -2215,7 +2207,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var request = Request.Make("save-attachment", Whose(Current), ("id", Interface.Id(file.MessageId)), ("index", file.Index), ("to", to));
+        var request = Asked.SaveAttachment(Current, file.MessageId, file.Index, to);
         if (await Do(() => service.AskAsync(request)))
         {
             Note = $"Saved {System.IO.Path.GetFileName(to)}";
@@ -2251,8 +2243,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var whose = Whose(Current);
-        await Do(() => service.AskAsync(Request.Make("react", whose, ("id", Interface.Id(message)), ("text", text))));
+        var talk = Current;
+        await Do(() => service.AskAsync(Asked.React(talk, message, text)));
         await RefreshAsync();
     }
 
@@ -2262,8 +2254,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var whose = Whose(Current);
-        await Do(() => service.AskAsync(Request.Make("delete-message", whose, ("id", Interface.Id(message)))));
+        var talk = Current;
+        await Do(() => service.AskAsync(Asked.DeleteMessage(talk, message)));
         await RefreshAsync();
     }
 
@@ -2274,7 +2266,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         var (who, name) = (p.Id, Naming);
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("name", name))));
+        await Do(() => service.AskAsync(Asked.ContactName(who, name)));
         await RefreshAsync();
     }
 
@@ -2285,7 +2277,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(p.Id)), ("name", ""))));
+        await Do(() => service.AskAsync(Asked.ContactName(p.Id, "")));
         await RefreshAsync();
     }
 
@@ -2295,7 +2287,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     public async Task SetPictureAsync(string who, string path)
     {
-        if (await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("picture", path)))))
+        if (await Do(() => service.AskAsync(Asked.ContactPicture(who, path))))
         {
             Note = path.Length == 0 ? "" : "Picture set";
         }
@@ -2314,7 +2306,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         if (!File.Exists(here))
         {
             Directory.CreateDirectory(dir);
-            var request = Request.Make("save-attachment", Whose(p), ("id", Interface.Id(a.MessageId)), ("index", a.Index), ("to", here));
+            var request = Asked.SaveAttachment(p, a.MessageId, a.Index, here);
             if (!await Do(() => service.AskAsync(request)))
             {
                 return;
@@ -2331,7 +2323,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("me", ("name", name)))))
+        if (await Do(() => service.AskAsync(Asked.MyName(name))))
         {
             Note = "Your name is changed on all your devices.";
         }
@@ -2341,7 +2333,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Renames one of the person's devices.</summary>
     public async Task RenameDeviceAsync(Device d, string name)
     {
-        var request = Request.Make("device-rename", ("device", Interface.Id(d.Key)), ("name", name.Trim()));
+        var request = Asked.DeviceRename(d.Key, name.Trim());
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -2367,7 +2359,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         var who = p.Id;
-        await Do(() => service.AskAsync(Request.Make("contact", ("who", Interface.Id(who)), ("setting", setting))));
+        await Do(() => service.AskAsync(Asked.ContactSetting(who, setting)));
         await RefreshAsync();
     }
 
@@ -2378,7 +2370,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public async Task AnswerNetworkAsync(bool mine)
     {
         Network = Network with { Ask = false };
-        await Do(() => service.AskAsync(Request.Make("network", ("mine", mine))));
+        await Do(() => service.AskAsync(Asked.Network(mine)));
         await RefreshAsync();
         Redraw(nameof(Network));
     }
@@ -2403,8 +2395,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Whether others see what this person has read, on every device of theirs (`read-markers`).</summary>
     public async Task SetReadMarkersAsync(bool on)
     {
-        await Do(async () => ReadMarkersOn =
-            ReadMarkers.From((await service.AskAsync(Request.Make("read-markers", ("on", on))))["on"]) ?? on);
+        await Do(async () => ReadMarkersOn = (await service.AskAsync(Asked.ReadMarkers(on))).On);
         await RefreshAsync();
         Redraw(nameof(ReadMarkersOn));
     }
@@ -2485,12 +2476,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
         string? made = null;
         await Do(async () =>
         {
-            var reply = await service.AskAsync(Request.Make("group-create", ("name", name.Trim()), ("people", ids)));
-            made = reply["group"]?.GetValue<string>();
+            var reply = await service.AskAsync(Asked.GroupCreate(name.Trim(), people));
+            made = Interface.Hex(reply.Group);
         });
         await ShowGroupAsync(made);
     }
@@ -2520,8 +2510,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
-        await Do(() => service.AskAsync(Request.Make("group-add", ("group", Interface.Id(g.Id)), ("people", ids))));
+        await Do(() => service.AskAsync(Asked.GroupAdd(g.Id, people)));
         await RefreshAsync();
     }
 
@@ -2532,7 +2521,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-remove", ("group", Interface.Id(g.Id)), ("who", m.Called)))))
+        if (await Do(() => service.AskAsync(Asked.GroupRemove(g.Id, m.Called))))
         {
             Note = Succession.TakenOutLine(m.Name, g.Name);
         }
@@ -2546,7 +2535,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-role", ("group", Interface.Id(g.Id)), ("who", m.Called), ("role", role)))))
+        if (await Do(() => service.AskAsync(Asked.GroupRole(g.Id, m.Called, role))))
         {
             Note = Succession.RoleChangedLine(m.Name, role, g.Name);
         }
@@ -2560,29 +2549,21 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var cmd = note.Act switch
+        switch (note.Act)
         {
-            NoteAct.PostAgain => "group-post-again",
-            NoteAct.Seen => "group-moved-seen",
-            // Another of the person's devices moved it on: their OK makes it stand.
-            NoteAct.Confirm => "group-confirm-move",
-            _ => null,
-        };
-        if (note.Act == NoteAct.Confirm)
-        {
-            // Only the moves the person was shown: one that came after is asked again.
-            var moves = new JsonArray(note.Moves.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
-            var request = Request.Make(cmd!, ("group", Interface.Id(g.Id)), ("moves", moves));
-            // And where each went, so that a group moved to two places is kept where it was shown going.
-            if (note.MovesTo.Count == note.Moves.Count && note.MovesTo.Count > 0)
-            {
-                request["to"] = new JsonArray(note.MovesTo.Select(m => (JsonNode?)JsonValue.Create(m)).ToArray());
-            }
-            await Do(() => service.AskAsync(request));
-        }
-        else if (cmd != null)
-        {
-            await Do(() => service.AskAsync(Request.Make(cmd, ("group", Interface.Id(g.Id)))));
+            case NoteAct.PostAgain:
+                await Do(() => service.AskAsync(Asked.PostAgain(g.Id)));
+                break;
+            case NoteAct.Seen:
+                await Do(() => service.AskAsync(Asked.MovedSeen(g.Id)));
+                break;
+            // Another of the person's devices moved it on: their OK makes it
+            // stand. Only the moves the person was shown: one that came after
+            // is asked again; and where each went, so that a group moved to
+            // two places is kept where it was shown going.
+            case NoteAct.Confirm:
+                await Do(() => service.AskAsync(Asked.ConfirmMove(g.Id, note.Moves, note.MovesTo)));
+                break;
         }
         await RefreshAsync();
     }
@@ -2714,7 +2695,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-connect", ("group", Interface.Id(g.Id)), ("who", m.Shown)))))
+        if (await Do(() => service.AskAsync(Asked.GroupConnect(g.Id, m.Shown))))
         {
             askedToMeet.Add((g.Id, m.Shown));
         }
@@ -2735,11 +2716,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             return;
         }
-        var request = Request.Make("introduce", ("who", Interface.Id(p.Id)), ("to", Interface.Id(to)));
-        if (!string.IsNullOrWhiteSpace(note))
-        {
-            request["note"] = note.Trim();
-        }
+        var request = Asked.Introduce(p.Id, to, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
         await Do(() => service.AskAsync(request));
         await RefreshAsync();
     }
@@ -2881,8 +2858,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     public async Task FinishSetupAsync(string name, string first, string second)
     {
-        var answers = new JsonArray(first, second);
-        await Do(() => service.AskAsync(Request.Make("setup-finish", ("name", name), ("answers", answers))));
+        await Do(() => service.AskAsync(Asked.SetupFinish(name, first, second)));
         await RefreshAsync();
     }
 

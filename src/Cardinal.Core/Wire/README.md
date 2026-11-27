@@ -146,6 +146,18 @@ Typed (13 requests): `hello`, `conversations`, `contacts`, `groups`,
 `messages`, `say`, `mark-read`, `call`, `call-start`, `call-answer`,
 `call-end`, `call-media` and all its frames both ways, `files`.
 
+The first family (2026-11-27), the requests that only write, each made in
+one place (`Asked.cs`) and held by TypedWritesTest to the bytes main made
+(its constructions kept whole in the tests' `ByName.cs`): `save` (a file,
+a version, the small pictures' copies), `save-attachment`, `copy`,
+`share`, `move`, `remove`, `restore`, `undelete`, `mkdir`, `put`,
+`edit-message`, `react`, `delete-message`, `contact` (a name, a picture, a
+setting), `introduce`, `me` (the person's name), `device-rename`,
+`network`, `read-markers` (both ways), `setup-finish`, `group-create`,
+`group-add`, `group-remove`, `group-role`, `group-set` (Keep this group),
+`group-post-again`, `group-moved-seen`, `group-confirm-move`,
+`group-connect`.
+
 Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
 107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
 Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept

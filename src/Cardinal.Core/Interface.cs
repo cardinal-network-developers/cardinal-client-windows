@@ -252,7 +252,7 @@ public static class Interface
     /// the way by name held it: an id it was given, marked (<see cref="Id"/>),
     /// goes as that id's bytes; any other text as text.
     /// </summary>
-    public static Typed.Ref AsRef(string held)
+    public static Typed.Ref AsRef(string held, string? at = null)
     {
         if (held.Length == 0 || held[0] != Exact)
         {
@@ -264,12 +264,22 @@ public static class Interface
         }
         catch (FormatException)
         {
-            throw new ServiceError("An id should be the hex of bytes.");
+            // In the words the way by name said it, where the request and field are given.
+            throw at == null ? new ServiceError("An id should be the hex of bytes.") : Wrong(at, "the hex of bytes");
         }
     }
 
     /// <summary>An id the window was given, in hex, as a typed request names it: that id and nothing else.</summary>
     public static Typed.Ref IdOf(string hex) => AsRef(Id(hex));
+
+    /// <summary>The same, naming the request and field (`say.who`) in the words a bad one is refused in, as by name.</summary>
+    public static Typed.Ref IdOf(string hex, string at) => AsRef(Id(hex), at);
+
+    /// <summary>
+    /// The bytes of an id the window holds in hex, for a field of bytes:
+    /// refused, where it is not hex, in the words the way by name refused it.
+    /// </summary>
+    public static byte[] BytesOf(string hex, string at) => Hex(hex, at);
 
     /// <summary>Whether an id's bytes are the id the window holds in hex (lower case, as it is given): nothing is made to tell.</summary>
     public static bool Same(byte[] id, string? hex)

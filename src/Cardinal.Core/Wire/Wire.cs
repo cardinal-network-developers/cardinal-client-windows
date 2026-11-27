@@ -461,6 +461,11 @@ public static class Wire
     public static byte[] Encode<R>(Args<R> args) where R : WireRecord =>
         Write(args.WireDesc, args.Values(), args.Request.N);
 
+    /// <summary>A request as a message, whatever its reply: for a request held as any of them (an answer's).</summary>
+    public static byte[] EncodeRequest(WireRecord args) => args.WireDesc is RequestDesc q
+        ? Write(q, args.Values(), q.N)
+        : throw new ArgumentException($"{args.WireName} is not a request's arguments");
+
     /// <summary>A message of a stream: key 0 what it is, then its fields.</summary>
     public static byte[] EncodeMessage(WireRecord message) =>
         message.WireDesc is MessageDesc d

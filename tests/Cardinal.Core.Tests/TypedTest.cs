@@ -323,6 +323,8 @@ public class TypedTest(ITestOutputHelper output)
     internal static readonly string[] ReadTyped =
     [
         "hello", "conversations", "contacts", "groups", "messages", "call", "files",
+        // The requests that only write, of which the window reads a word.
+        "read-markers", "undelete", "group-create",
     ];
 
     private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
@@ -629,6 +631,16 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs([CallGroups.RingAsks(call)], [CallGroups.RingAsks(r.Call)], ref n);
                 Pairs([Guardians.StrOrNull(call["who"]), Guardians.StrOrNull(call["group"]), call["state"]!.GetValue<string>()],
                     [Interface.Hex(r.Call.Who), r.Call.Group is { } gr ? Interface.Hex(gr) : null, r.Call.State], ref n);
+                return n;
+            case Records.ReadMarkersReply rm:
+                Pairs([ReadMarkers.From(old["on"])], [(bool?)rm.On], ref n);
+                return n;
+            case Records.UndeleteReply u:
+                Pairs([FileHistory.UndeletedNote("plan.txt", old["path"]?.GetValue<string>() ?? "x")],
+                    [FileHistory.UndeletedNote("plan.txt", u.Path)], ref n);
+                return n;
+            case Records.GroupCreateReply gc:
+                Pairs([old["group"]?.GetValue<string>()], [Interface.Hex(gc.Group)], ref n);
                 return n;
             default:
                 throw new InvalidOperationException($"{name}: no comparison for {typed.WireName}");

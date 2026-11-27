@@ -282,8 +282,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        var ids = new JsonArray(people.Select(p => (JsonNode?)JsonValue.Create(Interface.Id(p))).ToArray());
-        if (!await Do(() => service.AskAsync(Request.Make("group-add", ("group", Interface.Id(g)), ("people", ids)))))
+        if (!await Do(() => service.AskAsync(Asked.GroupAdd(g, people))))
         {
             return;
         }
@@ -329,8 +328,7 @@ public sealed partial class AppModel
             return;
         }
         var name = typed.Trim().Length > 0 ? typed.Trim() : g.Stored ?? g.Name;
-        if (await Do(() => service.AskAsync(Request.Make("group-set", ("group", Interface.Id(g.Id)), ("name", name),
-                ("for_call", false)))))
+        if (await Do(() => service.AskAsync(Asked.KeepForGood(g.Id, name))))
         {
             Note = CallGroups.KeptLine(name);
         }
@@ -344,8 +342,7 @@ public sealed partial class AppModel
         {
             return;
         }
-        if (await Do(() => service.AskAsync(Request.Make("group-role", ("group", Interface.Id(g.Id)), ("who", m.Called),
-                ("role", "admin")))))
+        if (await Do(() => service.AskAsync(Asked.GroupRole(g.Id, m.Called, "admin"))))
         {
             Note = Succession.RoleChangedLine(m.Name, "admin", g.Name);
         }
