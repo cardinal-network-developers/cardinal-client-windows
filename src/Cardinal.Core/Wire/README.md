@@ -267,3 +267,20 @@ measured again (`TypedTest.Bench`, Saint Joseph, Release): a folder of
 -> 0.12 ms. To come back when the tree goes
 (step 6): `LocalInterface.txt` (35 KB), the converter by name, and the
 readers by name kept beside the typed ones.
+
+After steps 5 and 6 (2026-11-27, `typed-records` bb745dd; Release,
+published on Saint Joseph beside main b5c5280, each with the same
+`cardinald.exe` of node main 4320b4e and `cardinal_vpx.dll`):
+Cardinal.Core.dll 693,248 on main, 870,400 now (+177,152, +25.6%; 963,072
+before the tree went). What is left of the growth is the generated code
+alone: metadata 394,016 -> 528,544 (+134,528: types 493 -> 844, methods
+3,733 -> 4,571, fields 2,635 -> 4,142; #US 57 -> 60 KB, #Strings 57 -> 69
+KB, #Blob 67 -> 86 KB) and IL 259,415 -> 323,968 (+64,553: the typed code
+79,328, of it the records' constructors and `WireValues` 26,883, the
+descriptions' set-up 13,930, the requests 8,459, Wire.cs 7,322 and the rest
+of Wire/ 22,734; the window's own code 258,663 -> 243,888, −14,775, with
+the converter and the readers by name out of it), less the tables carried
+as text (35,368 of resources, now none). The published window 234,493,675
+-> 234,724,319 bytes (+230,644, +0.10%): Cardinal.Core.dll (+177,152), its
+pdb (+52,424) and Cardinal.dll (+1,024); its zip 91,376,519 -> 91,450,262
+(+73,743).
