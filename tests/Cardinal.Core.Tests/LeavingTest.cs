@@ -31,17 +31,17 @@ public class LeavingTest
             .With(2, new Value.List([new Value.Text("Lea")])).With(3, 1).With(4, new byte[] { 0xaa }).With(5, "Test Group")
             .With(6, new Value.List([new Value.Record().With(1, "Sam").With(2, new byte[] { 1 }).With(3, "Lea").With(4, new byte[] { 2 })]))
             .Encode());
-        var ask = LeaveAsk.From(leaving, I("x"), "y");
+        var ask = LeaveAskByName.From(leaving, I("x"), "y");
         Assert.Equal(new LeaveAsk(I("aa"), "Test Group", ["Lea"], true, [new RelayedFor("Sam", I("01"), "Lea", I("02"))]), ask);
         var groups = Interface.Decode(Interface.Request("groups")!, R().With(2, new Value.List([])).With(3, new Value.List([]))
             .With(6, new Value.List([new Value.Record().With(1, new byte[] { 0xbb }).With(2, 3).With(3, "Choir")])).Encode());
-        Assert.Equal(new Rejoin(I("bb"), "Choir", 3), Rejoin.From(groups["rejoin"]![0]));
+        Assert.Equal(new Rejoin(I("bb"), "Choir", 3), RejoinByName.From(groups["rejoin"]![0]));
         var members = Interface.Decode(Interface.Request("group-members")!, R().With(3, new Value.List([
             new Value.Record().With(2, new byte[] { 1 }).With(5, "Ivy").With(8, "member").With(13, "none").With(14, 0),
             new Value.Record().With(2, new byte[] { 2 }).With(5, "Ann").With(8, "member").With(13, "through").With(14, 1).With(15, "Lea"),
         ])).Encode());
-        var ivy = Member.From(members["members"]![0]!);
-        var ann = Member.From(members["members"]![1]!);
+        var ivy = MemberByName.From(members["members"]![0]!);
+        var ann = MemberByName.From(members["members"]![1]!);
         Assert.Equal(("none", (bool?)false, (string?)null), (ivy.Reach, ivy.ReachesYou, ivy.Through));
         Assert.Equal(("through", (bool?)true, (string?)"Lea"), (ann.Reach, ann.ReachesYou, ann.Through));
     }

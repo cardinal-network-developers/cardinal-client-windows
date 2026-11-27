@@ -24,7 +24,7 @@ internal static class ByName
             inGroup,
             Names(call["offered"]),
             state == "live" && !inGroup && Names(call["they_take"] ?? call["taken"]),
-            state == "live" && !inGroup ? Cameras.Of(call["camera"]) : null,
+            state == "live" && !inGroup ? CamerasByName.Of(call["camera"]) : null,
             state == "ringing" && inGroup ? "" : Words.CallLine(state, call["seconds"]?.GetValue<long>() ?? 0),
             state == "live" && people is { } n ? Words.OnTheCall(n) : "");
     }
@@ -39,9 +39,9 @@ internal static class ByName
 
     /// <summary>AppModel.TrustedAsync, by name.</summary>
     public static List<string> Trusted(JsonObject v) =>
-        Guardians.Each(v["contacts"])
-            .Where(c => Guardians.True(c?["trusted"]) && !Guardians.True(c?["refused"]))
-            .Select(c => Guardians.Str(c?["name"]))
+        Json.Each(v["contacts"])
+            .Where(c => Json.True(c?["trusted"]) && !Json.True(c?["refused"]))
+            .Select(c => Json.Str(c?["name"]))
             .Where(n => n.Length > 0)
             .ToList();
 
@@ -268,9 +268,9 @@ internal static class ByName
     public static (string? Identity, string Retention, bool Metered, string Keeps, bool TooOld, string Name) Status(JsonNode status) => (
         status["identity"]?.ToString(),
         status["retention"]?.GetValue<string>() ?? "",
-        Guardians.True(status["conditions"]?["metered"]),
-        Guardians.Str(status["old"]?["keep"]),
-        Guardians.True(status["bluetooth"]?["too_old"]),
+        Json.True(status["conditions"]?["metered"]),
+        Json.Str(status["old"]?["keep"]),
+        Json.True(status["bluetooth"]?["too_old"]),
         status["name"]?.GetValue<string>() ?? "");
 
     /// <summary>BeginSetupAsync, ShowPairingAsync and PairAsync's readings by name.</summary>
@@ -363,7 +363,7 @@ internal static class ByName
     /// <summary>LoadMembersAsync's lines beneath the members, by name.</summary>
     public static (string Left, string TakenOut) MembersBeneath(JsonNode reply)
     {
-        var everyone = reply["members"]!.AsArray().Select(m => Member.From(m!)).ToList();
+        var everyone = reply["members"]!.AsArray().Select(m => MemberByName.From(m!)).ToList();
         var left = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
         var out_ = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
         return (left.Count > 0 ? Words.LeftTheGroup(left) : "", out_.Count > 0 ? Succession.TakenOutOf(out_) : "");
@@ -437,5 +437,5 @@ internal static class ByName
 
     /// <summary>What AppModel made of `recover` by name, beside the readers it called.</summary>
     public static (bool UnderWay, bool Finished, string Fingerprint) Recover(JsonNode v) =>
-        (Guardians.True(v["under_way"]), Guardians.True(v["finished"]), Guardians.Str(v["fingerprint"]));
+        (Json.True(v["under_way"]), Json.True(v["finished"]), Json.Str(v["fingerprint"]));
 }

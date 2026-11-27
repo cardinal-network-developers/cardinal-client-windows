@@ -78,7 +78,7 @@ public class CallGroupsTest
             CallGroups.RowOf(G("aa"), now),
             CallGroups.RowOf(G("bb", at: 5), now),
             CallGroups.RowOf(G("cc", at: 7), now),
-            CallGroups.RowOf(offer, "Dee"),
+            CallGroupsByName.RowOf(offer, "Dee"),
             CallGroups.RowOf(G("zz"), now),
         };
         Assert.Equal([I("cc"), I("oo"), I("bb"), I("aa"), I("zz")], CallGroups.Listed(rows).Select(r => r.Id));
@@ -92,11 +92,11 @@ public class CallGroupsTest
     [Fact]
     public void A_group_made_for_a_call_is_read_from_the_service()
     {
-        var g = Group.From(J("""{"group":"aa","name":"Ana, Bo, Cy","members":3,"for_call":true,"last_call":{"how":"declined","at":1700000000000}}"""));
+        var g = GroupByName.From(J("""{"group":"aa","name":"Ana, Bo, Cy","members":3,"for_call":true,"last_call":{"how":"declined","at":1700000000000}}"""));
         Assert.True(g.ForCall);
         Assert.Equal(new CallEnded("declined", 1700000000000), g.LastCall);
         Assert.False(g.Said);
-        var plain = Group.From(J("""{"group":"aa","name":"Walk","members":3,"last":{"text":"hi","from":"Bo","time":5}}"""));
+        var plain = GroupByName.From(J("""{"group":"aa","name":"Walk","members":3,"last":{"text":"hi","from":"Bo","time":5}}"""));
         Assert.False(plain.ForCall);
         Assert.Null(plain.LastCall);
         Assert.True(plain.Said);
@@ -130,38 +130,38 @@ public class CallGroupsTest
             {"state":"ringing","group":"ff","name":"Ana, Bo, Cy, You","caller":{"id":"01","name":"Ana"},
              "admins":[{"id":"01","name":"Ana"},{"id":"02","name":"Bo"}],"for_call":true}
             """);
-        Assert.Equal("Ana", CallGroups.Caller(call));
-        var r = CallGroups.RingOf(call, ms);
+        Assert.Equal("Ana", CallGroupsByName.Caller(call));
+        var r = CallGroupsByName.RingOf(call, ms);
         Assert.Equal("Group call with Bo and Cy", r.With);
         // Who looks after it is said even where that is the caller.
         Assert.Equal("Looked after by Ana and Bo", r.Admins);
         Assert.Null(r.Joins);
         Assert.Null(r.Ask);
-        Assert.False(CallGroups.RingAsks(call));
+        Assert.False(CallGroupsByName.RingAsks(call));
         // No caller given: the heading is the group, and everyone else is in the line.
         var passedOn = J("""{"state":"ringing","group":"ff","admins":[{"id":"01","name":"Ana"}]}""");
-        Assert.Null(CallGroups.Caller(passedOn));
-        Assert.Equal("Group call with Ana, Bo and Cy", CallGroups.RingOf(passedOn, ms).With);
+        Assert.Null(CallGroupsByName.Caller(passedOn));
+        Assert.Equal("Group call with Ana, Bo and Cy", CallGroupsByName.RingOf(passedOn, ms).With);
         // A caller who is this person is no caller to show.
-        Assert.Null(CallGroups.Caller(J("""{"caller":{"id":"00","name":"You","you":true}}""")));
+        Assert.Null(CallGroupsByName.Caller(J("""{"caller":{"id":"00","name":"You","you":true}}""")));
         // Nobody but the caller and this person: just "Group call".
-        Assert.Equal("Group call", CallGroups.RingOf(call, [Me(), M("01", "Ana", "owner")]).With);
+        Assert.Equal("Group call", CallGroupsByName.RingOf(call, [Me(), M("01", "Ana", "owner")]).With);
         // Only offered: answering joins, and the question is asked there.
         var offered = J("""
             {"state":"ringing","group":"ff","caller":{"id":"01","name":"Ana"},
              "admins":[{"id":"01","name":"Ana"},{"id":"00","name":"You","you":true}],"joins":true,
              "reach":{"ask":true,"who":["Cy"],"what":["203.0.113.5:7000"]}}
             """);
-        r = CallGroups.RingOf(offered, ms);
+        r = CallGroupsByName.RingOf(offered, ms);
         Assert.Equal("Answering adds you to this group.", r.Joins);
         Assert.Equal("Looked after by Ana and you", r.Admins);
         Assert.StartsWith("You have not connected with Cy.", r.Ask);
-        Assert.True(CallGroups.RingAsks(offered));
+        Assert.True(CallGroupsByName.RingAsks(offered));
         Assert.Equal(4, r.Lines.Count);
         // Joins without the question: no question, and no answers about it.
         var joins = J("""{"state":"ringing","group":"ff","joins":true,"reach":{"ask":false}}""");
-        Assert.Null(CallGroups.RingOf(joins, ms).Ask);
-        Assert.False(CallGroups.RingAsks(joins));
+        Assert.Null(CallGroupsByName.RingOf(joins, ms).Ask);
+        Assert.False(CallGroupsByName.RingAsks(joins));
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public class CallGroupsTest
         var ms = new[] { Me(), M("01", "Bo", "admin"), M("02", "Cy", "member"), M("03", "Dee", "member", contact: false),
             M("04", "Eve", "member", left: true) };
         var call = J("""{"state":"live","group":"ff","voices":[{"identity":"01","name":"Bo"}]}""");
-        var people = CallGroups.People(ms, call);
+        var people = CallGroupsByName.People(ms, call);
         Assert.Equal(["Bo", "Cy", "Dee"], people.Select(p => p.Name));
         Assert.Equal("On the call", people[0].Standing);
         Assert.Equal("Bo · Admin", people[0].Label);
@@ -227,13 +227,13 @@ public class CallGroupsTest
     [Fact]
     public void A_group_ring_says_it_is_a_group_call_and_who_is_calling()
     {
-        var (r, _) = Ring.Of(J("""{"id":"c","who":"abc","name":"Bo, Cy","state":"ringing","group":"ff","caller":{"id":"01","name":"Ana"}}"""))!.Value;
+        var (r, _) = RingByName.Of(J("""{"id":"c","who":"abc","name":"Bo, Cy","state":"ringing","group":"ff","caller":{"id":"01","name":"Ana"}}"""))!.Value;
         Assert.Equal(("Ana is calling", "Group call · Bo, Cy"), CallGroups.RingSays(r));
         Assert.Equal("Missed group call from Ana", CallGroups.MissedLine(r));
-        (r, _) = Ring.Of(J("""{"id":"c","who":"abc","name":"Walk","state":"ringing","group":"ff"}"""))!.Value;
+        (r, _) = RingByName.Of(J("""{"id":"c","who":"abc","name":"Walk","state":"ringing","group":"ff"}"""))!.Value;
         Assert.Equal(("Walk", "Group call"), CallGroups.RingSays(r));
         Assert.Equal("Missed group call in Walk", CallGroups.MissedLine(r));
-        (r, _) = Ring.Of(J("""{"id":"c","who":"abc","name":"Ana","state":"ringing"}"""))!.Value;
+        (r, _) = RingByName.Of(J("""{"id":"c","who":"abc","name":"Ana","state":"ringing"}"""))!.Value;
         Assert.Equal(("Ana is calling", "Cardinal call"), CallGroups.RingSays(r));
         Assert.Equal("Missed call from Ana", CallGroups.MissedLine(r));
     }

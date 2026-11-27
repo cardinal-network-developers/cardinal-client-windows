@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using Cardinal.Core;
+using Cardinal.Core.Typed;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -1381,21 +1382,21 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Empty(toasts.Up);
 
         await sam.CallAsync();
-        JsonNode? call = null;
+        Records.CallReply? call = null;
         await Until(async () =>
         {
-            call = await a.Link.AskAsync(Request.Make("call"));
-            return call["call"]?["state"]?.GetValue<string>() == "ringing";
+            call = await a.Link.AskAsync(new Asks.Call());
+            return call.Call?.State == "ringing";
         }, "it rings");
-        after.Call(call, null);
+        after.Call(call, null, null);
         Assert.Equal("Sam", toasts.Ring?.Name);
         await sam.EndCallAsync();
         await Until(async () =>
         {
-            call = await a.Link.AskAsync(Request.Make("call"));
-            return call["call"] == null;
+            call = await a.Link.AskAsync(new Asks.Call());
+            return call.Call == null;
         }, "it stops");
-        after.Call(call, null);
+        after.Call(call, null, null);
         Assert.Null(toasts.Ring);
         Assert.Equal("Sam", Assert.Single(toasts.Missed).Name);
     }
@@ -1547,7 +1548,7 @@ public class LiveTest(ITestOutputHelper output)
             // offers days only.
             await Until(async () =>
             {
-                var set = Guardians.Set([Called("Bo"), Called("Cy")], 2, 1, words);
+                var set = GuardiansByName.Set([Called("Bo"), Called("Cy")], 2, 1, words);
                 set["delay"] = 4;
                 try
                 {
@@ -1775,7 +1776,7 @@ public class LiveTest(ITestOutputHelper output)
         }
         await Until(async () =>
         {
-            var set = Guardians.Set([Called("Bo"), Called("Cy")], 2, 1, words);
+            var set = GuardiansByName.Set([Called("Bo"), Called("Cy")], 2, 1, words);
             set["delay"] = 4;
             try
             {

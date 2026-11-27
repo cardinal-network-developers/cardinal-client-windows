@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -11,14 +10,6 @@ public sealed record FileVersion(long Version, bool Current = false, string Devi
     public static FileVersion From(Records.Version v) =>
         new(v.Version_ ?? 0, v.Current ?? false, v.Device, v.Size, v.Time, v.Here ?? true, v.By);
 
-    public static FileVersion From(JsonNode v) => new(
-        v["version"]?.GetValue<long>() ?? 0,
-        v["current"]?.GetValue<bool>() ?? false,
-        v["device"]?.GetValue<string>() ?? "",
-        v["size"]?.GetValue<long>(),
-        v["time"]?.GetValue<long>(),
-        v["here"]?.GetValue<bool>() ?? true,
-        v["by"]?.GetValue<string>());
 }
 
 /// <summary>Something deleted from a folder, as `deleted` lists it.</summary>
@@ -29,14 +20,6 @@ public sealed record DeletedFile(Id Id, string Name, bool Folder = false, long? 
     public static DeletedFile From(Records.DeletedFile d) =>
         new(new Id(d.Id), d.Name, d.Folder, d.Time, d.By, d.Mine ?? false, d.Size);
 
-    public static DeletedFile From(JsonNode d) => new(
-        Interface.IdIn(d["id"]?.GetValue<string>() ?? ""),
-        d["name"]?.GetValue<string>() ?? "",
-        d["folder"]?.GetValue<bool>() ?? false,
-        d["time"]?.GetValue<long>(),
-        d["by"]?.GetValue<string>(),
-        d["mine"]?.GetValue<bool>() ?? false,
-        d["size"]?.GetValue<long>());
 }
 
 /// <summary>

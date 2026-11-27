@@ -315,7 +315,7 @@ public class TypedWritesTest(ITestOutputHelper output)
                     {
                         foreach (var change in new[] { null, "fp1", "" })
                         {
-                            Same(() => Guardians.Heeded(act, who, understood, print, change), () => Asked.Heeded(act, who, understood, print, change));
+                            Same(() => GuardiansByName.Heeded(act, who, understood, print, change), () => Asked.Heeded(act, who, understood, print, change));
                         }
                     }
                 }
@@ -331,7 +331,7 @@ public class TypedWritesTest(ITestOutputHelper output)
             {
                 foreach (var words in new[] { null, "one two three", "  spaced words  " })
                 {
-                    Same(() => Guardians.Set(chosen, threshold, days, words), () => Asked.GuardiansSet(chosen, threshold, days, words));
+                    Same(() => GuardiansByName.Set(chosen, threshold, days, words), () => Asked.GuardiansSet(chosen, threshold, days, words));
                 }
             }
         }
@@ -343,16 +343,16 @@ public class TypedWritesTest(ITestOutputHelper output)
         {
             foreach (var without in new[] { true, false })
             {
-                Same(() => Recovery.Finish(lostAt, without), () => Asked.RecoverFinish(lostAt, without));
+                Same(() => RecoveryByName.Finish(lostAt, without), () => Asked.RecoverFinish(lostAt, without));
             }
         }
         foreach (var to in new[] { Choir, Move })
         {
             var k = new KeptChange("Choir", I(to), "Undo", true, null, null);
-            Same(() => Recovery.UndoKept(k), () => Asked.RecoverUndo(k.To));
-            Same(() => Recovery.KeptSeen([k, k with { To = I(Choir) }]), () => Asked.RecoverKeptSeen([k.To, I(Choir)]));
+            Same(() => RecoveryByName.UndoKept(k), () => Asked.RecoverUndo(k.To));
+            Same(() => RecoveryByName.KeptSeen([k, k with { To = I(Choir) }]), () => Asked.RecoverKeptSeen([k.To, I(Choir)]));
         }
-        Same(() => Recovery.KeptSeen([]), () => Asked.RecoverKeptSeen([]));
+        Same(() => RecoveryByName.KeptSeen([]), () => Asked.RecoverKeptSeen([]));
         foreach (var (cmd, typed) in new (string, WireRecord)[]
         {
             ("guardians", new Asks.Guardians()), ("guarding", new Asks.Guarding()), ("recover", new Asks.Recover()),
@@ -396,7 +396,7 @@ public class TypedWritesTest(ITestOutputHelper output)
         {
             foreach (var ask in new[] { true, false })
             {
-                var offer = Asking.Offer(new JsonObject
+                var offer = AskingByName.Offer(new JsonObject
                 {
                     ["group"] = id, ["name"] = "Club", ["from"] = "Ana", ["public"] = true, ["members"] = 3,
                     ["reach"] = new JsonObject
@@ -411,14 +411,14 @@ public class TypedWritesTest(ITestOutputHelper output)
             SameAnswers(ByName.AddedAnswers(id), Asking.Added(g).Answers);
             foreach (var kind in new[] { "introduced", "meet" })
             {
-                var intro = Asking.Introduction(new JsonObject { ["id"] = id, ["from"] = "Ana", ["name"] = "Bo", ["kind"] = kind, ["note"] = "hi" });
+                var intro = AskingByName.Introduction(new JsonObject { ["id"] = id, ["from"] = "Ana", ["name"] = "Bo", ["kind"] = kind, ["note"] = "hi" });
                 SameAnswers(ByName.IntroductionAnswers(id, kind == "introduced"), intro.Answers);
             }
         }
         foreach (var groups in new[] { new[] { Choir }, [Choir, new string('f', 64)], ["cd34", "ef56"] })
         {
             var reply = new JsonObject { ["reach"] = new JsonArray(groups.Select(gr => (JsonNode?)new JsonObject { ["group"] = gr, ["name"] = "G" }).ToArray()) };
-            SameAnswers(ByName.StillSeesAnswers(groups), Asking.StillSees("Cy", I("1"), reply)!.Answers);
+            SameAnswers(ByName.StillSeesAnswers(groups), AskingByName.StillSees("Cy", I("1"), reply)!.Answers);
         }
         output.WriteLine($"{asked.Count} requests of answers the same bytes both ways");
         Assert.True(asked.Count >= 40);

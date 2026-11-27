@@ -82,10 +82,10 @@ public class WordsTest
     [Fact]
     public void SyncSaysWhatIsGoingOn()
     {
-        Assert.Equal("Up to date", Words.Sync(new JsonObject()));
-        Assert.Equal("Saving your changes", Words.Sync(new JsonObject { ["pending_changes"] = true }));
+        Assert.Equal("Up to date", WordsByName.Sync(new JsonObject()));
+        Assert.Equal("Saving your changes", WordsByName.Sync(new JsonObject { ["pending_changes"] = true }));
         var fetching = new JsonObject { ["progress"] = new JsonObject { ["files_pending"] = 3L } };
-        Assert.Equal("Fetching 3 files", Words.Sync(fetching));
+        Assert.Equal("Fetching 3 files", WordsByName.Sync(fetching));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class WordsTest
     [Fact]
     public void AGroupSaysHowManyAreInIt()
     {
-        var g = Group.From(JsonNode.Parse("""
+        var g = GroupByName.From(JsonNode.Parse("""
             {"group": "ab", "name": "Garden", "members": 3, "admin": false, "introductions": true, "unread": 2,
              "last": {"mine": false, "from": "Ana", "text": "hello", "time": 5}}
             """)!);
@@ -128,9 +128,9 @@ public class WordsTest
         Assert.Equal("Ana: hello", g.Preview);
         Assert.Equal("group", g.Key);
         Assert.Equal("1 person", Words.People(1));
-        var mine = Group.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": {"mine": true, "text": "hi"}}""")!);
+        var mine = GroupByName.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": {"mine": true, "text": "hi"}}""")!);
         Assert.Equal("You: hi", mine.Preview);
-        var none = Group.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": null}""")!);
+        var none = GroupByName.From(JsonNode.Parse("""{"group": "ab", "name": "G", "members": 2, "last": null}""")!);
         Assert.Equal("No messages yet", none.Preview);
     }
 
@@ -145,7 +145,7 @@ public class WordsTest
     [Fact]
     public void WhatThisPersonCallsSomeoneAndTheNameTheyGaveThemselves()
     {
-        Person Of(string json) => Person.From(JsonNode.Parse(json)!);
+        Person Of(string json) => PersonByName.From(JsonNode.Parse(json)!);
         var given = Of("""{"name": "Samuel", "id": "1", "own": true, "suggested": "Sam", "picture": "C:\\p\\s.jpg"}""");
         Assert.Equal("Their name: Sam", given.TheirNameLine);
         Assert.True(given.CanClearName);
@@ -159,7 +159,7 @@ public class WordsTest
         // A service from before D71 says neither: the name is taken as given here.
         var old = Of("""{"name": "Sam", "id": "1"}""");
         Assert.Null(old.TheirNameLine);
-        var d = Device.From(JsonNode.Parse("""{"name": "Desk", "key": "ab12", "this": true}""")!);
+        var d = DeviceByName.From(JsonNode.Parse("""{"name": "Desk", "key": "ab12", "this": true}""")!);
         Assert.Equal((I("ab12"), true), (d.Key, d.This));
         Assert.Equal("", d.Unreadable);
     }
@@ -169,20 +169,20 @@ public class WordsTest
     {
         const string says = "alpha speaks a Cardinal this one (0.1.19) cannot read: it runs another release. " +
             "Update the older of the two to sync.";
-        var d = Device.From(JsonNode.Parse($$"""
+        var d = DeviceByName.From(JsonNode.Parse($$"""
             {"name": "alpha", "key": "ab12", "unreadable": {"says": "{{says}}", "theirs": true, "retry_in_s": 30} }
             """)!);
         Assert.Equal(says, d.Unreadable);
-        Assert.Equal(says, Words.Unreadable(JsonNode.Parse($$"""{"unreadable": "{{says}}"}""")!["unreadable"]));
+        Assert.Equal(says, WordsByName.Unreadable(JsonNode.Parse($$"""{"unreadable": "{{says}}"}""")!["unreadable"]));
         // Cleared once they sync, or a service before 0.1.19: nothing said.
-        Assert.Equal("", Words.Unreadable(null));
-        Assert.Equal("", Words.Unreadable(JsonNode.Parse("""{"unreadable": {}}""")!["unreadable"]));
+        Assert.Equal("", WordsByName.Unreadable(null));
+        Assert.Equal("", WordsByName.Unreadable(JsonNode.Parse("""{"unreadable": {}}""")!["unreadable"]));
     }
 
     [Fact]
     public void ALongMessageIsPreviewedOnOneLineAndReadAsWhoSaidWhat()
     {
-        var p = Person.From(JsonNode.Parse("""
+        var p = PersonByName.From(JsonNode.Parse("""
             {"name": "Sam", "id": "1", "trusted": true, "unread": 1,
              "last": {"mine": false, "text": "one\ntwo\r\n\nthree", "time": 5}}
             """)!);
@@ -211,7 +211,7 @@ public class WordsTest
     [Fact]
     public void WhatWaitsForAnAnswerSaysWhat()
     {
-        var offer = Asking.Offer(JsonNode.Parse("""{"group": "ab", "name": "Garden", "from": "Carol", "members": 3}""")!);
+        var offer = AskingByName.Offer(JsonNode.Parse("""{"group": "ab", "name": "Garden", "from": "Carol", "members": 3}""")!);
         Assert.Equal("Carol added you to Garden.", offer.Text);
         Assert.Equal("Join", offer.Yes);
         Assert.Equal("Decline", Words.NoThanks);
@@ -220,12 +220,12 @@ public class WordsTest
         Assert.Equal(["Carol added you to Garden.", "3 people are in it.",
             "If you join, the people in it can see your name and what you send to the group. You can leave whenever you like."],
             offer.MoreInfo);
-        var meet = Asking.Introduction(JsonNode.Parse("""{"id": "1", "from": "Carol", "name": "Ana", "note": "you both garden", "group": null, "kind": "meet"}""")!);
+        var meet = AskingByName.Introduction(JsonNode.Parse("""{"id": "1", "from": "Carol", "name": "Ana", "note": "you both garden", "group": null, "kind": "meet"}""")!);
         Assert.Equal("Carol would like you to meet Ana.", meet.Text);
         Assert.Equal("Meet", meet.Yes);
         Assert.Equal("you both garden", meet.Note);
         Assert.False(meet.HasMoreInfo);
-        var met = Asking.Introduction(JsonNode.Parse("""{"id": "2", "from": "Carol", "name": "Ben", "note": null, "group": null, "kind": "introduced"}""")!);
+        var met = AskingByName.Introduction(JsonNode.Parse("""{"id": "2", "from": "Carol", "name": "Ben", "note": null, "group": null, "kind": "introduced"}""")!);
         Assert.Equal("Carol introduced you to Ben, who said yes.", met.Text);
         Assert.Equal("Connect", met.Yes);
     }
@@ -233,7 +233,7 @@ public class WordsTest
     [Fact]
     public void AGroupAsksBeforeItIsShownWhereTheAlwaysOnDeviceIs()
     {
-        var asks = Asking.Offer(JsonNode.Parse("""
+        var asks = AskingByName.Offer(JsonNode.Parse("""
             {"group": "ab12", "name": "Club", "from": "Ana", "members": 3, "public": true,
              "reach": {"shared": false, "ask": true, "who": ["Bo", "Dee"], "what": ["203.0.113.9:7171"], "added": []}}
             """)!);
@@ -250,7 +250,7 @@ public class WordsTest
         Assert.True(asks.Answers[0].Suggested);
 
         // Where the service does not say to ask, nothing is asked, and joining says nothing of it.
-        var plain = Asking.Offer(JsonNode.Parse("""
+        var plain = AskingByName.Offer(JsonNode.Parse("""
             {"group": "ab12", "name": "Club", "from": "Ana", "public": false,
              "reach": {"shared": false, "ask": false, "who": ["Bo"], "what": [], "added": []}}
             """)!);
@@ -259,10 +259,10 @@ public class WordsTest
         Assert.Equal(["Join", "Decline"], plain.Answers.Select(a => a.Words));
         Assert.Null(((Cardinal.Core.Typed.Asks.GroupJoin)plain.Answers[0].Requests[0]).Reach);
         // An older service says nothing of any of it.
-        var old = Asking.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);
+        var old = AskingByName.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);
         Assert.Equal(plain, old);
 
-        var choir = Group.From(JsonNode.Parse("""
+        var choir = GroupByName.From(JsonNode.Parse("""
             {"group": "cd34", "name": "Choir", "members": 3, "public": true,
              "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
             """)!);
@@ -283,14 +283,14 @@ public class WordsTest
         // The choice in About the group is there only with an always-on device to share.
         Assert.True(choir.CanShare);
         Assert.False((choir with { Told = choir.Reach with { What = [] } }).CanShare);
-        Assert.False(Group.From(JsonNode.Parse("""{"group": "cd34", "name": "Choir", "members": 3}""")!).CanShare);
+        Assert.False(GroupByName.From(JsonNode.Parse("""{"group": "cd34", "name": "Choir", "members": 3}""")!).CanShare);
         Assert.Equal("Left the group: Ben, Cy", Words.LeftTheGroup(["Ben", "Cy"]));
         Assert.Equal(["Keep sharing it", "Stop sharing it"], told.Answers.Select(a => a.Words));
         Assert.True(((Cardinal.Core.Typed.Asks.GroupReach)told.Answers[0].Requests[0]).Share);
         Assert.False(((Cardinal.Core.Typed.Asks.GroupReach)told.Answers[1].Requests[0]).Share);
         Assert.Equal("Share my always-on device with this group", Words.ShareHere);
         // What the service said again is the same, so that nothing is drawn again for it.
-        Assert.Equal(choir, Group.From(JsonNode.Parse("""
+        Assert.Equal(choir, GroupByName.From(JsonNode.Parse("""
             {"group": "cd34", "name": "Choir", "members": 3, "public": true,
              "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
             """)!));
@@ -302,7 +302,7 @@ public class WordsTest
             + "see its address, 203.0.113.9:7171.",
             Words.NotConnected([], ["203.0.113.9:7171"]));
         // A yes that waits for the always-on device says so, and is still a yes.
-        var waits = Group.From(JsonNode.Parse("""
+        var waits = GroupByName.From(JsonNode.Parse("""
             {"group": "cd34", "name": "Choir", "members": 3,
              "reach": {"shared": false, "ask": false, "who": [], "what": [], "added": [], "waiting": true}}
             """)!);
@@ -315,7 +315,7 @@ public class WordsTest
         Assert.NotEqual(waits.Reach, waits.Reach with { Waiting = false });
 
         // Refusing someone answers with the groups where they still see it: asked once, then.
-        var still = Asking.StillSees("Cy", I("1"), JsonNode.Parse("""
+        var still = AskingByName.StillSees("Cy", I("1"), JsonNode.Parse("""
             {"ok": true, "reach": [{"group": "cd34", "name": "Choir", "what": ["203.0.113.9:7171"]},
                                    {"group": "ef56", "name": "Club", "what": ["203.0.113.9:7171"]}]}
             """)!)!;
@@ -332,26 +332,26 @@ public class WordsTest
         // Keep sharing it sends nothing.
         Assert.Empty(still.Answers[1].Requests);
         Assert.Equal("", still.Answers[1].Cmd);
-        Assert.Null(Asking.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true}""")!));
-        Assert.Null(Asking.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true, "reach": []}""")!));
+        Assert.Null(AskingByName.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true}""")!));
+        Assert.Null(AskingByName.StillSees("Cy", I("1"), JsonNode.Parse("""{"ok": true, "reach": []}""")!));
 
         // An always-on device that is new is asked about once.
-        var now = NewDevice.Listed(JsonNode.Parse("""{"hosts": [{"name": "nuc", "addresses": [], "key": "k1"}]}""")!);
+        var now = NewDeviceByName.Listed(JsonNode.Parse("""{"hosts": [{"name": "nuc", "addresses": [], "key": "k1"}]}""")!);
         Assert.Equal([("nuc", I("k1"))], now);
         Assert.Empty(NewDevice.New(null, now));
         Assert.Equal(now, NewDevice.New(new HashSet<string>(), now));
         Assert.Empty(NewDevice.New(new HashSet<string> { I("k1").Hex }, now));
-        Assert.Empty(NewDevice.Listed(JsonNode.Parse("{}")!));
+        Assert.Empty(NewDeviceByName.Listed(JsonNode.Parse("{}")!));
         Assert.Equal("Share nuc with your groups?", new NewDevice("nuc", I("k1"), []).Asks);
 
         // Deletions and choices between two versions are undone, and said apart.
         Assert.Equal(
             "1 change in your Cardinal folder could not be saved. It is still on this device. 2 deletions or "
             + "choices between two versions could not be saved, and are undone: those files are as they were.",
-            Words.NotSaved(JsonNode.Parse("""{"not_saved": 3, "not_saved_undone": 2}""")!));
+            WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 3, "not_saved_undone": 2}""")!));
         Assert.Equal(
             "1 deletion or choice between two versions could not be saved, and is undone: that file is as it was.",
-            Words.NotSaved(JsonNode.Parse("""{"not_saved": 1, "not_saved_undone": 1}""")!));
+            WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 1, "not_saved_undone": 1}""")!));
         // What each device that does not count as a copy is doing, under how many count.
         var copies = JsonNode.Parse("""
             {"copies": {"count": 1, "holders": [
@@ -364,30 +364,30 @@ public class WordsTest
             ["nuc: still copying", "phone: missing pieces",
              "old: did not answer its last 3 checks, so it is not counted for now",
              "quiet: has not answered lately, so it is not counted for now"],
-            Words.Holders(copies));
+            WordsByName.Holders(copies));
         Assert.Equal(
             "Your files older than an hour are on one device\nnuc: still copying\nphone: missing pieces\n"
             + "old: did not answer its last 3 checks, so it is not counted for now\n"
             + "quiet: has not answered lately, so it is not counted for now",
-            Words.Copies(copies));
-        Assert.Equal("No copies of your files have been checked yet", Words.Copies(JsonNode.Parse("{}")!));
+            WordsByName.Copies(copies));
+        Assert.Equal("No copies of your files have been checked yet", WordsByName.Copies(JsonNode.Parse("{}")!));
 
         // The power a device being added joins at, said on it before it signs.
         Assert.Equal("This device will be able to manage your other devices: add and remove them.",
-            Words.JoinsAs(JsonNode.Parse("\"admin\"")));
+            WordsByName.JoinsAs(JsonNode.Parse("\"admin\"")));
         Assert.Equal("This device will join as one of your devices. It will not manage your others.",
-            Words.JoinsAs(JsonNode.Parse("\"device\"")));
-        Assert.Equal("", Words.JoinsAs(null));
+            WordsByName.JoinsAs(JsonNode.Parse("\"device\"")));
+        Assert.Equal("", WordsByName.JoinsAs(null));
 
         // Changes that could not be saved.
-        Assert.Equal("", Words.NotSaved(JsonNode.Parse("{}")!));
-        Assert.Equal("", Words.NotSaved(JsonNode.Parse("""{"not_saved": 0}""")!));
+        Assert.Equal("", WordsByName.NotSaved(JsonNode.Parse("{}")!));
+        Assert.Equal("", WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 0}""")!));
         Assert.Equal(
             "3 changes in your Cardinal folder could not be saved. They are still on this device.",
-            Words.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!));
+            WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!));
         Assert.Equal(
             "1 change in your Cardinal folder could not be saved. It is still on this device.",
-            Words.NotSaved(JsonNode.Parse("""{"not_saved": 1}""")!));
+            WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 1}""")!));
 
         var said = new[]
         {
@@ -395,7 +395,7 @@ public class WordsTest
             Words.StopSharing, Words.ShareHere, Words.OldData, Words.LaterData, Words.OtherData, Words.StartAgain,
             Words.StartAgainYes, Words.LeftTheGroup(["Ben"]), waits.WaitingLine, still.Text, Words.StopSharingThere,
             Words.ShareWithYourGroups("nuc"), Words.NewDeviceSeen, Words.Share, Words.NotNow, Words.UnreadableData,
-            Words.AlreadyRunning, Words.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!),
+            Words.AlreadyRunning, WordsByName.NotSaved(JsonNode.Parse("""{"not_saved": 3}""")!),
             Words.StartAgainAsks(new Store("other", "earlier", "", true, 3, 2_400_000, 2)),
         };
         foreach (var word in new[] { "host", "key", "session", "token", "identity", "space", "object" })
@@ -407,7 +407,7 @@ public class WordsTest
     [Fact]
     public void DataFromAnotherVersionIsRefusedInWords()
     {
-        var earlier = Store.From(JsonNode.Parse("""
+        var earlier = StoreByName.From(JsonNode.Parse("""
             {"store": "other", "written_by": "earlier", "refusal": "The Cardinal data in /x was written by an earlier version of Cardinal, and this version cannot read it.",
              "holds": {"identity": true, "spaces": 3, "objects": 12, "bytes": 2400000, "unsaved": 1, "unsaved_bytes": 0,
                        "local": 0, "local_bytes": 0, "other": true}}
@@ -449,7 +449,7 @@ public class WordsTest
         Assert.False(later.Earlier);
         Assert.False((later with { WrittenBy = "another" }).Earlier);
         // A marker that is there and cannot be read: refused in its own words, and never cleared from here.
-        var unreadable = Store.From(JsonNode.Parse(
+        var unreadable = StoreByName.From(JsonNode.Parse(
             """{"store": "unreadable", "refusal": "Cardinal cannot tell which version …", "holds": {"identity": true}}""")!);
         Assert.True(unreadable.Refused);
         Assert.False(unreadable.Earlier);
@@ -462,19 +462,19 @@ public class WordsTest
         Assert.True(Words.SaysAlreadyRunning("Cardinal is running on this data. Stop it first. Nothing was changed."));
         Assert.False(Words.SaysAlreadyRunning(""));
         Assert.Equal("Cardinal is already running.", Words.AlreadyRunning);
-        Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "written_by": "earlier"}""")!).Earlier);
-        Assert.False(Store.From(JsonNode.Parse("""{"store": "current", "holds": {"identity": true}}""")!).Refused);
-        Assert.False(Store.From(JsonNode.Parse("""{"store": "empty", "holds": {}}""")!).Refused);
+        Assert.False(StoreByName.From(JsonNode.Parse("""{"store": "current", "written_by": "earlier"}""")!).Earlier);
+        Assert.False(StoreByName.From(JsonNode.Parse("""{"store": "current", "holds": {"identity": true}}""")!).Refused);
+        Assert.False(StoreByName.From(JsonNode.Parse("""{"store": "empty", "holds": {}}""")!).Refused);
     }
 
     [Fact]
     public void HowTwoPeopleMet()
     {
-        Assert.Equal("You used their invitation", Words.Met(JsonNode.Parse("""{"how": "their invitation", "via": "QR code"}""")));
-        Assert.Equal("They used your invitation", Words.Met(JsonNode.Parse("""{"how": "your invitation"}""")));
-        Assert.Equal("Carol introduced you", Words.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": null}""")));
-        Assert.Equal("Carol introduced you in Garden", Words.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": "Garden"}""")));
-        Assert.Equal("", Words.Met(null));
+        Assert.Equal("You used their invitation", WordsByName.Met(JsonNode.Parse("""{"how": "their invitation", "via": "QR code"}""")));
+        Assert.Equal("They used your invitation", WordsByName.Met(JsonNode.Parse("""{"how": "your invitation"}""")));
+        Assert.Equal("Carol introduced you", WordsByName.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": null}""")));
+        Assert.Equal("Carol introduced you in Garden", WordsByName.Met(JsonNode.Parse("""{"how": "introduced", "by": "Carol", "group": "Garden"}""")));
+        Assert.Equal("", WordsByName.Met(null));
     }
 
     [Fact]
@@ -491,15 +491,15 @@ public class WordsTest
     public void AMessageInAGroupSaysWhoWroteIt()
     {
         var now = DateTime.Now;
-        var theirs = Message.From(JsonNode.Parse("""{"id": "1", "mine": false, "from": "Ana", "text": "hello", "attachments": [{"name": "a.txt", "size": 3}]}""")!, "Garden", now, group: true);
+        var theirs = MessageByName.From(JsonNode.Parse("""{"id": "1", "mine": false, "from": "Ana", "text": "hello", "attachments": [{"name": "a.txt", "size": 3}]}""")!, "Garden", now, group: true);
         Assert.Equal("Ana", theirs.Writer);
         Assert.True(theirs.Files.Single().Savable);
-        var mine = Message.From(JsonNode.Parse("""{"id": "2", "mine": true, "from": "You", "text": "hi", "state": "read", "read_by": 2}""")!, "Garden", now, group: true);
+        var mine = MessageByName.From(JsonNode.Parse("""{"id": "2", "mine": true, "from": "You", "text": "hi", "state": "read", "read_by": 2}""")!, "Garden", now, group: true);
         Assert.Null(mine.Writer);
         Assert.Equal("Read", mine.Line);
         Assert.Equal("Replying to Ana: hello", Words.ReplyingTo(theirs, "Garden"));
         // Between two people nobody is named: the conversation is with them.
-        var two = Message.From(JsonNode.Parse("""{"id": "3", "mine": false, "text": "hey"}""")!, "Ben", now);
+        var two = MessageByName.From(JsonNode.Parse("""{"id": "3", "mine": false, "text": "hey"}""")!, "Ben", now);
         Assert.Null(two.Writer);
         Assert.Equal("Replying to Ben: hey", Words.ReplyingTo(two, "Ben"));
     }

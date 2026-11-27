@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
 using Cardinal.Core.Typed;
 
@@ -14,11 +13,6 @@ namespace Cardinal.Core;
 public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(string Name, string From, string To)> Roles,
     string? By = null, long? At = null, Id? Group = null, string? Device = null, Id? To = null)
 {
-    public static GroupChange? From(JsonNode? c) => c is not JsonObject ? null : new GroupChange(
-        Strings(c["taken_out"]),
-        Each(c["roles"]).Select(r => (Str(r?["name"]), Str(r?["from"]), Str(r?["to"]))).ToList(),
-        StrOrNull(c["by"]), Maybe(c["at"]), StrOrNull(c["group"]) is { } g ? Interface.IdIn(g) : null,
-        StrOrNull(c["device"]) is { Length: > 0 } d ? d : null, StrOrNull(c["to"]) is { } to ? Interface.IdIn(to) : null);
 
     /// <summary>The same, typed.</summary>
     public static GroupChange? From(Records.GroupChange? c) => c == null ? null : new GroupChange(

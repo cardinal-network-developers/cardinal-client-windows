@@ -31,44 +31,44 @@ public class GuardiansTest
     public void Your_guardians_are_said_with_the_services_wait()
     {
         var none = JsonNode.Parse("""{"guardians":0}""");
-        Assert.Equal(Guardians.None, Guardians.Line(none));
-        Assert.Equal("Choose guardians…", Guardians.ChooseButton(none));
+        Assert.Equal(Guardians.None, GuardiansByName.Line(none));
+        Assert.Equal("Choose guardians…", GuardiansByName.ChooseButton(none));
         var three = JsonNode.Parse("""{"guardians":3,"threshold":2,"delay":604800,"delay_text":"7 days","names":["Bo","Cy","Di"]}""");
-        Assert.Equal("Bo, Cy and Di: any 2 of them can give you back who you are, after 7 days.", Guardians.Line(three));
-        Assert.Equal("Change guardians…", Guardians.ChooseButton(three));
+        Assert.Equal("Bo, Cy and Di: any 2 of them can give you back who you are, after 7 days.", GuardiansByName.Line(three));
+        Assert.Equal("Change guardians…", GuardiansByName.ChooseButton(three));
         Assert.Equal("Bo and Cy, all of them, can give you back who you are, after 4 seconds.",
-            Guardians.Line(JsonNode.Parse("""{"guardians":2,"threshold":2,"delay_text":"4 seconds","names":["Bo","Cy"]}""")));
+            GuardiansByName.Line(JsonNode.Parse("""{"guardians":2,"threshold":2,"delay_text":"4 seconds","names":["Bo","Cy"]}""")));
         Assert.Equal("1 guardians can give you back who you are, after 1 day.",
-            Guardians.Line(JsonNode.Parse("""{"guardians":1,"threshold":1,"delay_text":"1 day","names":[]}""")));
+            GuardiansByName.Line(JsonNode.Parse("""{"guardians":1,"threshold":1,"delay_text":"1 day","names":[]}""")));
     }
 
     [Fact]
     public void Who_was_asked_and_who_is_ready_is_said()
     {
-        Assert.Equal("", Guardians.Ready(JsonNode.Parse("{}")));
+        Assert.Equal("", GuardiansByName.Ready(JsonNode.Parse("{}")));
         var mine = JsonNode.Parse("""{"guardians":1,"names":["Ed"],"asked":["Di"],"ready":["Bo","Cy"]}""");
-        Assert.Equal("Accepted, and can be chosen: Bo and Cy. Asked, with no answer yet: Di.", Guardians.Ready(mine));
-        Assert.Equal("accepted", Guardians.ChooseNote("Bo", mine));
-        Assert.Equal("asked, no answer yet", Guardians.ChooseNote("Di", mine));
-        Assert.Equal("your guardian now: kept, they accept again", Guardians.ChooseNote("Ed", mine));
-        Assert.Equal("not asked yet", Guardians.ChooseNote("Flo", mine));
-        Assert.Equal("Accepted", Guardians.AskState("Bo", mine));
-        Assert.Equal("Asked", Guardians.AskState("Di", mine));
-        Assert.Equal("Ask", Guardians.AskState("Flo", mine));
+        Assert.Equal("Accepted, and can be chosen: Bo and Cy. Asked, with no answer yet: Di.", GuardiansByName.Ready(mine));
+        Assert.Equal("accepted", GuardiansByName.ChooseNote("Bo", mine));
+        Assert.Equal("asked, no answer yet", GuardiansByName.ChooseNote("Di", mine));
+        Assert.Equal("your guardian now: kept, they accept again", GuardiansByName.ChooseNote("Ed", mine));
+        Assert.Equal("not asked yet", GuardiansByName.ChooseNote("Flo", mine));
+        Assert.Equal("Accepted", GuardiansByName.AskState("Bo", mine));
+        Assert.Equal("Asked", GuardiansByName.AskState("Di", mine));
+        Assert.Equal("Ask", GuardiansByName.AskState("Flo", mine));
     }
 
     [Fact]
     public void Choosing_the_first_asks_the_words_and_a_change_does_not()
     {
-        var first = Guardians.ChoosingAs(JsonNode.Parse("""{"guardians":0}"""));
+        var first = GuardiansByName.ChoosingAs(JsonNode.Parse("""{"guardians":0}"""));
         Assert.Equal(("Choose guardians", true, "Choose them"), (first.Heading, first.AsksWords, first.Button));
-        var change = Guardians.ChoosingAs(JsonNode.Parse("""{"guardians":2,"delay_text":"3 days"}"""));
+        var change = GuardiansByName.ChoosingAs(JsonNode.Parse("""{"guardians":2,"delay_text":"3 days"}"""));
         Assert.Equal(("Change guardians", false, "Ask them to confirm"), (change.Heading, change.AsksWords, change.Button));
         Assert.Contains("Your guardians now confirm the change, after 3 days;", change.Why);
         Assert.Equal("""{"cmd":"guardians-set","who":["Bo","Di"],"threshold":2,"delay":259200}""",
-            Guardians.Set(["Bo", "Di"], 2, 3, null).ToJsonString());
-        Assert.Equal("Your guardians are asked to confirm the change.", Guardians.SetSaid(JsonNode.Parse("""{"pending":true}""")));
-        Assert.Equal("Your guardians are chosen.", Guardians.SetSaid(JsonNode.Parse("""{"pending":false}""")));
+            GuardiansByName.Set(["Bo", "Di"], 2, 3, null).ToJsonString());
+        Assert.Equal("Your guardians are asked to confirm the change.", GuardiansByName.SetSaid(JsonNode.Parse("""{"pending":true}""")));
+        Assert.Equal("Your guardians are chosen.", GuardiansByName.SetSaid(JsonNode.Parse("""{"pending":false}""")));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class GuardiansTest
               {"fingerprint":"able baby cable dad each","names":["Cy"],"threshold":1,"confirmed":0,"needed":2,
                "waits_until_ms":900000,"objected":true}]}
             """);
-        var changes = Guardians.Changes(mine, 1_000_000);
+        var changes = GuardiansByName.Changes(mine, 1_000_000);
         Assert.Equal(2, changes.Count);
         Assert.Equal("A change of your guardians to Bo and Di, any 2 of them, waits for your guardians: 1 of the 2 needed " +
                      "confirmed. They can confirm it in about 2 minutes. Until then your guardians stay as they are.",
@@ -96,7 +96,7 @@ public class GuardiansTest
     [Fact]
     public void A_recovery_of_yours_can_be_objected_to_once()
     {
-        var mine = Guardians.Mine(JsonNode.Parse("""
+        var mine = GuardiansByName.Mine(JsonNode.Parse("""
             {"guardians":3,"frozen":false,"recoveries":[
               {"fingerprint":"one two three four five","endorsed":1,"confirmed":0,"in_effect":false,"objected":false},
               {"fingerprint":"six seven eight nine ten","endorsed":2,"confirmed":1,"in_effect":false,"objected":true},
@@ -114,14 +114,14 @@ public class GuardiansTest
         Assert.False(mine[2].Warning);
         Assert.Equal("Your guardians gave you back who you are, on the new device that showed “able baby cable dad each”.",
             mine[2].Line);
-        Assert.True(Guardians.IsFrozen(JsonNode.Parse("""{"frozen":true}""")));
+        Assert.True(GuardiansByName.IsFrozen(JsonNode.Parse("""{"frozen":true}""")));
     }
 
     [Fact]
     public void Requests_and_those_accepted_are_shown_to_the_guardian()
     {
         var theirs = JsonNode.Parse("""{"asked":["Ana"],"accepted":["Bo"],"named_in_change":["Cy"],"guarding":[]}""");
-        var asked = Assert.Single(Guardians.Asked(theirs));
+        var asked = Assert.Single(GuardiansByName.Asked(theirs));
         Assert.Equal("Accept guarding Ana", asked.AcceptName);
         Assert.StartsWith("Ana asked you to be their guardian.", asked.Line);
         Assert.Equal(asked.Line, asked.ToString());
@@ -130,9 +130,9 @@ public class GuardiansTest
             "You accepted guarding Bo. They have not chosen you yet.",
             "You accepted guarding Cy, and they named you in a change of their guardians, which waits for their " +
             "guardians now to confirm it.",
-        ], Guardians.Accepted(theirs));
+        ], GuardiansByName.Accepted(theirs));
         // Listed in both, by a service that does, it is said once.
-        Assert.Single(Guardians.Accepted(JsonNode.Parse("""{"accepted":["Cy"],"named_in_change":["Cy"]}""")));
+        Assert.Single(GuardiansByName.Accepted(JsonNode.Parse("""{"accepted":["Cy"],"named_in_change":["Cy"]}""")));
     }
 
     [Fact]
@@ -147,8 +147,8 @@ public class GuardiansTest
             "Ana no longer needs you as a guardian",
             "Bo no longer needs you as a guardian",
             "Someone no longer needs you as a guardian",
-        ], Guardians.NoLongerNeeded(theirs));
-        Assert.Empty(Guardians.NoLongerNeeded(JsonNode.Parse("""{"guarding": []}""")));
+        ], GuardiansByName.NoLongerNeeded(theirs));
+        Assert.Empty(GuardiansByName.NoLongerNeeded(JsonNode.Parse("""{"guarding": []}""")));
     }
 
     private static readonly JsonNode Reply = JsonNode.Parse("""
@@ -168,7 +168,7 @@ public class GuardiansTest
     [Fact]
     public void Someone_you_guard_is_shown_with_their_copy_warning_never_and_changes()
     {
-        var g = Assert.Single(Guardians.Guarding(Reply));
+        var g = Assert.Single(GuardiansByName.Guarding(Reply));
         Assert.Equal("Ana: one of 3 guardians, any 2 of them after 1 day.", g.Line);
         Assert.Equal("A recovery invitation for Ana", g.InviteName);
         Assert.Equal("You hold a sealed copy of Ana's account, which you cannot read, to give back if they recover.", g.Copy);
@@ -192,10 +192,10 @@ public class GuardiansTest
         Assert.Equal("One of Ana's own devices objected, so the wait is twice as long.", g.Changes[1].Objected);
         Assert.Equal("Confirm the change…", g.Changes[1].Button);
         // The next wait to end, from the service's own clock.
-        Assert.Equal(30_000, Guardians.NextWait(Reply));
+        Assert.Equal(30_000, GuardiansByName.NextWait(Reply));
         // The same look twice is the same page.
-        Assert.Equal(g, Assert.Single(Guardians.Guarding(Reply)));
-        Assert.Empty(Guardians.Guarding(JsonNode.Parse("{}")));
+        Assert.Equal(g, Assert.Single(GuardiansByName.Guarding(Reply)));
+        Assert.Empty(GuardiansByName.Guarding(JsonNode.Parse("{}")));
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class GuardiansTest
               {"fingerprint":"f","in_effect":true},
               {"fingerprint":"g","keeps_keys":true}]}]}
             """);
-        var r = Assert.Single(Guardians.Guarding(reply)).Recoveries;
+        var r = Assert.Single(GuardiansByName.Guarding(reply)).Recoveries;
         Assert.Null(r[0].Action);
         Assert.Equal("Ana is recovering on a new device, and enough of their guardians agreed. You can confirm in 1 minute, " +
                      "after checking with Ana again.", r[0].State);
@@ -247,13 +247,13 @@ public class GuardiansTest
         Assert.Equal("Confirm Ana's change of guardians", Heed.Change.Title("Ana"));
         Assert.Equal("You confirmed Ana's change of guardians.", Heed.Change.Done("Ana"));
         Assert.Equal("""{"cmd":"guarding-endorse","who":"Ana","fingerprint":"a b c d e","understood":true}""",
-            Guardians.Heeded(Heed.Endorse, "Ana", true, " a b c d e ", null).ToJsonString());
+            GuardiansByName.Heeded(Heed.Endorse, "Ana", true, " a b c d e ", null).ToJsonString());
         Assert.Equal("""{"cmd":"guarding-confirm","who":"Ana","fingerprint":"a b c d e","understood":true}""",
-            Guardians.Heeded(Heed.Confirm, "Ana", true, "a b c d e", null).ToJsonString());
+            GuardiansByName.Heeded(Heed.Confirm, "Ana", true, "a b c d e", null).ToJsonString());
         Assert.Equal("""{"cmd":"guarding-confirm-change","who":"Ana","understood":true,"fingerprint":"c c c c c"}""",
-            Guardians.Heeded(Heed.Change, "Ana", true, "", "c c c c c").ToJsonString());
+            GuardiansByName.Heeded(Heed.Change, "Ana", true, "", "c c c c c").ToJsonString());
         Assert.Equal("""{"cmd":"guarding-confirm-change","who":"Ana","understood":false}""",
-            Guardians.Heeded(Heed.Change, "Ana", false, "", null).ToJsonString());
+            GuardiansByName.Heeded(Heed.Change, "Ana", false, "", null).ToJsonString());
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public class GuardiansTest
         Assert.Equal(2, Guardians.Least(2));
         Assert.Equal(2, Guardians.Least(3));
         Assert.Equal(3, Guardians.Least(4));
-        var r = Guardians.Set(["Bo", "Cy"], 2, 7, "  one two  ");
+        var r = GuardiansByName.Set(["Bo", "Cy"], 2, 7, "  one two  ");
         Assert.Equal("""{"cmd":"guardians-set","who":["Bo","Cy"],"threshold":2,"delay":604800,"words":"one two"}""",
             r.ToJsonString());
     }
@@ -272,9 +272,9 @@ public class GuardiansTest
     public void Someone_recovered_is_said_under_their_name_in_the_services_words()
     {
         var said = "was recovered by guardians they chose on 2026-11-21, after 7 days. If in doubt, check with them in person.";
-        Assert.Equal($"Ana {said}", Guardians.Recovered("Ana", JsonNode.Parse($$"""{"recovered":"{{said}}"}""")));
-        Assert.Equal("", Guardians.Recovered("Ana", JsonNode.Parse("""{"recovered":null}""")));
-        Assert.Equal("", Guardians.Recovered("Ana", null));
+        Assert.Equal($"Ana {said}", GuardiansByName.Recovered("Ana", JsonNode.Parse($$"""{"recovered":"{{said}}"}""")));
+        Assert.Equal("", GuardiansByName.Recovered("Ana", JsonNode.Parse("""{"recovered":null}""")));
+        Assert.Equal("", GuardiansByName.Recovered("Ana", null));
     }
 
     [Fact]
@@ -287,16 +287,16 @@ public class GuardiansTest
              "recovered_seen":{{seen}},"recovered_new_guardians":false,"recovered_delay":604800}
             """);
         Assert.Equal("Ana was recovered by guardians they had chosen by 14 March 2026, after 7 days. "
-            + "If in doubt, check with them in person.", Guardians.Recovered("Ana", chosen));
+            + "If in doubt, check with them in person.", GuardiansByName.Recovered("Ana", chosen));
         var fresh = JsonNode.Parse("""
             {"recovered":"was recovered by guardians, after 5 days. These guardians were new to this device when the recovery came. Check with Ana another way.",
              "recovered_seen":null,"recovered_new_guardians":true,"recovered_delay":172800}
             """);
         Assert.Equal("Ana was recovered by guardians, after 2 days. These guardians were new to this device when the "
-            + "recovery came. Check with Ana another way.", Guardians.Recovered("Ana", fresh));
+            + "recovery came. Check with Ana another way.", GuardiansByName.Recovered("Ana", fresh));
         // The wait is its own field, not the text's: without it, none is given.
         Assert.Equal("Ana was recovered by guardians. These guardians were new to this device when the recovery came. "
-            + "Check with Ana another way.", Guardians.Recovered("Ana", JsonNode.Parse(
+            + "Check with Ana another way.", GuardiansByName.Recovered("Ana", JsonNode.Parse(
                 """{"recovered":"was recovered by guardians, after 2 days.","recovered_new_guardians":true}""")));
     }
 }
@@ -306,7 +306,7 @@ public class RecoveryTest
     [Fact]
     public void How_far_a_recovery_has_come_is_a_line_a_step()
     {
-        var none = Recovery.Steps(JsonNode.Parse("""{"under_way":true,"guardians":0,"threshold":0}"""));
+        var none = RecoveryByName.Steps(JsonNode.Parse("""{"under_way":true,"guardians":0,"threshold":0}"""));
         Assert.Equal(6, none.Count);
         Assert.All(none, s => Assert.False(s.Done));
         Assert.Equal("No guardian is in touch yet. Their device may be away; it can take a moment.", none[0].Words);
@@ -319,7 +319,7 @@ public class RecoveryTest
             {"under_way":true,"fingerprint":"a b c d e","guardians":2,"asked":true,"endorsed":2,"confirmed":2,
              "threshold":2,"in_effect":true,"held":1,"lost_devices":[{"key":"0123456789abcdef","name":null}]}
             """);
-        var steps = Recovery.Steps(v);
+        var steps = RecoveryByName.Steps(v);
         Assert.All(steps, s => Assert.True(s.Done));
         Assert.Equal(
         [
@@ -332,13 +332,13 @@ public class RecoveryTest
         ], steps.Select(s => s.Words));
         Assert.Equal("Done: 2 guardians are in touch.", steps[0].ToString());
         Assert.Equal("✓", steps[0].Mark);
-        Assert.True(Recovery.Finishing(v));
-        Assert.True(Recovery.AsksWhenLost(v));
-        Assert.True(Recovery.Held(v));
+        Assert.True(RecoveryByName.Finishing(v));
+        Assert.True(RecoveryByName.AsksWhenLost(v));
+        Assert.True(RecoveryByName.Held(v));
         var bare = JsonNode.Parse("""{"in_effect":true,"held":0,"lost_devices":[]}""");
-        Assert.False(Recovery.AsksWhenLost(bare));
-        Assert.False(Recovery.Held(bare));
-        Assert.Equal("1 guardian is in touch.", Recovery.Steps(JsonNode.Parse("""{"guardians":1}"""))[0].Words);
+        Assert.False(RecoveryByName.AsksWhenLost(bare));
+        Assert.False(RecoveryByName.Held(bare));
+        Assert.Equal("1 guardian is in touch.", RecoveryByName.Steps(JsonNode.Parse("""{"guardians":1}"""))[0].Words);
     }
 
     [Fact]
@@ -351,8 +351,8 @@ public class RecoveryTest
         Assert.Equal(new DateTimeOffset(2026, 11, 20, 0, 0, 0, now.Offset).ToUnixTimeMilliseconds(), Recovery.LostAt(3, now));
         Assert.Equal(new DateTimeOffset(2026, 11, 14, 0, 0, 0, now.Offset).ToUnixTimeMilliseconds(), Recovery.LostAt(4, now));
         Assert.Equal(5, Recovery.LostWhen.Length);
-        Assert.Equal("""{"cmd":"recover-finish","lost_at":1000}""", Recovery.Finish(1000, false).ToJsonString());
-        Assert.Equal("""{"cmd":"recover-finish","without_account":true}""", Recovery.Finish(null, true).ToJsonString());
+        Assert.Equal("""{"cmd":"recover-finish","lost_at":1000}""", RecoveryByName.Finish(1000, false).ToJsonString());
+        Assert.Equal("""{"cmd":"recover-finish","without_account":true}""", RecoveryByName.Finish(null, true).ToJsonString());
     }
 
     [Fact]
@@ -363,15 +363,15 @@ public class RecoveryTest
              "lost_devices":[{"key":"0123456789abcdef","name":"Ana's laptop","set_aside":3},{"key":"fedcba9876543210","name":null,"set_aside":0},
                              {"key":"1111222233334444","name":null,"set_aside":1}]}
             """);
-        Assert.Equal(["1. one", "2. two", "3. three"], Recovery.NewWords(v));
-        var pair = Recovery.ToPairAgain(v);
+        Assert.Equal(["1. one", "2. two", "3. three"], RecoveryByName.NewWords(v));
+        var pair = RecoveryByName.ToPairAgain(v);
         Assert.Equal(new PairAgain("Ana's laptop", "0123456789abcdef"), pair[0]);
         Assert.Equal("A device whose name is not remembered", pair[1].Name);
         Assert.Equal(
         [
             "3 things written with Ana's laptop are set aside, not kept, since they may not be yours.",
             "1 things written with the device 1111222233334444 are set aside, not kept, since they may not be yours.",
-        ], Recovery.SetAside(v));
+        ], RecoveryByName.SetAside(v));
     }
 }
 

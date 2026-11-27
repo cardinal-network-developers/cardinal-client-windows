@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
 using Cardinal.Core.Typed;
 
@@ -136,76 +135,9 @@ public static class Recovery
         return at?.ToUnixTimeSeconds() * 1000;
     }
 
-    /// <summary>How far a recovery has come, a line a step, as `recover` says.</summary>
-    public static List<RecoveryStep> Steps(JsonNode? v)
-    {
-        long N(string k) => Long(v?[k]);
-        var (met, threshold) = (N("guardians"), N("threshold"));
-        var inEffect = True(v?["in_effect"]);
-        var asked = True(v?["asked"]);
-        string Of(string k) => threshold == 0 ? $"{N(k)}" : $"{N(k)} of the {threshold} needed";
-        var held = N("held") > 0;
-        return
-        [
-            new(met > 0, met switch
-            {
-                0 => "No guardian is in touch yet. Their device may be away; it can take a moment.",
-                1 => "1 guardian is in touch.",
-                _ => $"{met} guardians are in touch.",
-            }),
-            new(asked, asked
-                ? "Asked: a guardian's device proposed your recovery."
-                : "Waiting for a guardian's device to propose your recovery."),
-            new(threshold > 0 && N("endorsed") >= threshold, $"Agreed: {Of("endorsed")}."),
-            new(inEffect, $"Confirmed, after the wait: {Of("confirmed")}."),
-            new(inEffect, inEffect
-                ? "In effect: you are you again, once you finish."
-                : "In effect once enough of them confirm."),
-            new(held, held
-                ? "Your guardians gave back what they hold of yours, your account among it."
-                : "Your account comes back once a guardian who holds it and this device are in touch."),
-        ];
-    }
-
-    /// <summary>In effect: when the devices were lost, and Finish, are offered.</summary>
-    public static bool Finishing(JsonNode? v) => True(v?["in_effect"]);
-
-    /// <summary>"When did you lose your devices?" is asked only where the recovery removes some.</summary>
-    public static bool AsksWhenLost(JsonNode? v) => (v?["lost_devices"] as JsonArray)?.Count > 0;
-
-    /// <summary>Whether a guardian gave the account back; with none, Finish asks before going on without.</summary>
-    public static bool Held(JsonNode? v) => Long(v?["held"]) > 0;
-
-    /// <summary>The new words, numbered as the setup page shows its own.</summary>
-    public static List<string> NewWords(JsonNode? v) =>
-        Str(v?["words"]).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((w, i) => $"{i + 1}. {w}").ToList();
-
-    /// <summary>The devices the account remembers, to pair again.</summary>
-    public static List<PairAgain> ToPairAgain(JsonNode? v) =>
-        Each(v?["pair_again"]).Select(p => new PairAgain(
-            StrOrNull(p?["name"]) ?? "A device whose name is not remembered", Str(p?["key"]))).ToList();
-
-    /// <summary>What was set aside of each lost device, where anything was.</summary>
-    public static List<string> SetAside(JsonNode? v) =>
-        Each(v?["lost_devices"]).Where(l => Long(l?["set_aside"]) > 0).Select(l =>
-        {
-            var name = StrOrNull(l?["name"]) ?? $"the device {Str(l?["key"])}";
-            return $"{Long(l?["set_aside"])} things written with {name} are set aside, not kept, since they may not be yours.";
-        }).ToList();
-
     /// <summary>Above the kept group changes after a recovery (D84), as the spec words it.</summary>
     public const string KeptHeading =
         "These changes were confirmed by your old devices before you lost them. Undo any you don't recognise.";
-
-    /// <summary>The group changes kept after the recovery that the person has not dismissed (`kept_changes`).</summary>
-    public static List<KeptChange> Kept(JsonNode? v) =>
-        Each(v?["kept_changes"]).Where(k => Str(k?["to"]).Length > 0).Select(k => new KeptChange(
-            StrOrNull(k?["name"]) is { Length: > 0 } n ? n : "A group",
-            Interface.IdIn(Str(k?["to"])),
-            Str(k?["undo"]),
-            True(k?["can_undo"]),
-            StrOrNull(k?["undone"]) is { Length: > 0 } u ? Interface.IdIn(u) : null,
-            GroupChange.From(k))).ToList();
 
     // ---- the same, of `recover` and `recover-finish` typed ----
 
@@ -267,25 +199,4 @@ public static class Recovery
             k.Undone is { Length: > 0 } u ? new Id(u) : null,
             GroupChange.From(k))).ToList();
 
-    /// <summary>Undo of one kept change, by the group it moved to (`recover-undo`).</summary>
-    public static JsonObject UndoKept(KeptChange k) => Request.Make("recover-undo", ("to", k.To.Hex));
-
-    /// <summary>Dismisses the kept changes shown, and only those (`recover-kept-seen`).</summary>
-    public static JsonObject KeptSeen(IEnumerable<KeptChange> shown) => Request.Make("recover-kept-seen",
-        ("to", new JsonArray(shown.Select(k => (JsonNode?)JsonValue.Create(k.To.Hex)).ToArray())));
-
-    /// <summary>The finishing request: when the devices were lost, where asked, and whether without the account.</summary>
-    public static JsonObject Finish(long? lostAt, bool withoutAccount)
-    {
-        var r = Request.Make("recover-finish");
-        if (lostAt is { } at)
-        {
-            r["lost_at"] = at;
-        }
-        if (withoutAccount)
-        {
-            r["without_account"] = true;
-        }
-        return r;
-    }
 }

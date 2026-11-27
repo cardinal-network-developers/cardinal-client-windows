@@ -13,7 +13,7 @@ public class HostingTest
     private const string Sees = "The host's devices see who leaves you envelopes, when, and how big, "
         + "and whom you reach through them; never what anything says.";
 
-    private static HostingList ListOf(string json) => HostingList.From(JsonNode.Parse(json)!);
+    private static HostingList ListOf(string json) => HostingListByName.From(JsonNode.Parse(json)!);
 
     [Fact]
     public void HostingIsReadAndSaidEachWay()
@@ -152,19 +152,19 @@ public class HostingTest
     {
         static JsonNode S(string json) => JsonNode.Parse(json)!;
         var direct = S("""{"devices": [{"online": true, "route": "direct", "neighbour": true}]}""");
-        Assert.Equal("Reachable now", ReachNow.Line(direct));
-        Assert.Equal("This device keeps in touch with Ana's, so that news reaches you both.", ReachNow.Neighbour(direct, "Ana"));
+        Assert.Equal("Reachable now", ReachNowByName.Line(direct));
+        Assert.Equal("This device keeps in touch with Ana's, so that news reaches you both.", ReachNowByName.Neighbour(direct, "Ana"));
         var relayed = S("""{"devices": [{"online": true, "route": "relay"}]}""");
-        Assert.Equal("Reachable now, through an always-on device", ReachNow.Line(relayed));
-        Assert.Equal("", ReachNow.Neighbour(relayed, "Ana"));
+        Assert.Equal("Reachable now, through an always-on device", ReachNowByName.Line(relayed));
+        Assert.Equal("", ReachNowByName.Neighbour(relayed, "Ana"));
         Assert.Equal("Looking for them now, last seen 5 minutes ago",
-            ReachNow.Line(S("""{"looking": true, "devices": [{"online": false, "path": {"confirmed_s_ago": 300, "checking": false}}]}""")));
-        Assert.Equal("Last seen just now", ReachNow.Line(S("""
+            ReachNowByName.Line(S("""{"looking": true, "devices": [{"online": false, "path": {"confirmed_s_ago": 300, "checking": false}}]}""")));
+        Assert.Equal("Last seen just now", ReachNowByName.Line(S("""
             {"devices": [{"online": false, "path": {"confirmed_s_ago": 7200}}, {"online": false, "path": {"confirmed_s_ago": 30}}]}
             """)));
-        Assert.Equal("Looking for them now", ReachNow.Line(S("""{"devices": [{"online": false, "path": {"checking": true}}]}""")));
-        Assert.Equal("Not reachable now", ReachNow.Line(S("""{"devices": [{"online": false}]}""")));
-        Assert.Equal("Not reached yet", ReachNow.Line(S("""{"devices": []}""")));
+        Assert.Equal("Looking for them now", ReachNowByName.Line(S("""{"devices": [{"online": false, "path": {"checking": true}}]}""")));
+        Assert.Equal("Not reachable now", ReachNowByName.Line(S("""{"devices": [{"online": false}]}""")));
+        Assert.Equal("Not reached yet", ReachNowByName.Line(S("""{"devices": []}""")));
     }
 
     private static readonly string Who = new('a', 64);

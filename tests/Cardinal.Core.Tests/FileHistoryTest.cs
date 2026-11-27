@@ -28,7 +28,7 @@ public class FileHistoryTest
         Assert.Equal("By someone else · 10 bytes", FileHistory.VersionLine(v with { By = "9f3c2a1b" }));
         Assert.Equal("From Laptop", FileHistory.VersionLine(new FileVersion(1, Device: "Laptop")));
         Assert.Equal("From one of your devices", FileHistory.VersionLine(new FileVersion(1, Device: "0123abcd")));
-        var read = FileVersion.From(JsonNode.Parse("""{"version": 1, "device": "Laptop", "by": "Bo", "current": true}""")!);
+        var read = FileVersionByName.From(JsonNode.Parse("""{"version": 1, "device": "Laptop", "by": "Bo", "current": true}""")!);
         Assert.Equal("Bo", read.By);
         Assert.True(read.Current);
     }
@@ -71,7 +71,7 @@ public class FileHistoryTest
         var t = DateTimeOffset.Now.ToUnixTimeMilliseconds();
         var timed = FileHistory.DeletedLine(theirs with { Time = t }, now);
         Assert.StartsWith($"Deleted {Words.When(t, now)} by Bo", timed);
-        var read = DeletedFile.From(JsonNode.Parse("""{"id": "aa01", "name": "a.txt", "mine": true, "by": "Laptop", "size": 3, "time": 1}""")!);
+        var read = DeletedFileByName.From(JsonNode.Parse("""{"id": "aa01", "name": "a.txt", "mine": true, "by": "Laptop", "size": 3, "time": 1}""")!);
         Assert.Equal(new DeletedFile(I("aa01"), "a.txt", false, 1, "Laptop", true, 3), read);
     }
 

@@ -62,43 +62,43 @@ public class NotifyTest
     [Fact]
     public void AMessageWithNoWordsSaysWhatCameWithIt()
     {
-        var picture = Said.Of(JsonNode.Parse("""
+        var picture = SaidByName.Of(JsonNode.Parse("""
             {"id": "a", "mine": false, "text": "", "attachments": [{"name": "p.jpg", "type": "image/jpeg"}, {"name": "b"}]}
             """)!);
         Assert.Equal("Sent a picture and 1 more", picture.Text);
     }
 
     private static (Ring, string)? Call(string id, string state) =>
-        Ring.Of(JsonNode.Parse($$"""{"id": "{{id}}", "who": "abc", "name": "Sam", "state": "{{state}}", "group": null}"""));
+        RingByName.Of(JsonNode.Parse($$"""{"id": "{{id}}", "who": "abc", "name": "Sam", "state": "{{state}}", "group": null}"""));
 
     [Fact]
     public void ACallUnansweredHereIsMissedUnlessTakenElsewhereOrDeclinedHere()
     {
-        var (rang, _) = Notify.MissedOrNot(null, Call("c1", "ringing"), null, null);
+        var (rang, _) = NotifyByName.MissedOrNot(null, Call("c1", "ringing"), null, null);
         Assert.Equal("who:abc", rang!.Conversation);
-        Assert.Equal("Sam", Notify.MissedOrNot(rang, null, null, null).Missed!.Name);
-        Assert.Equal((null, null), Notify.MissedOrNot(rang, Call("c1", "live"), null, null));
-        Assert.Equal((null, null), Notify.MissedOrNot(rang, null, "c1", null));
+        Assert.Equal("Sam", NotifyByName.MissedOrNot(rang, null, null, null).Missed!.Name);
+        Assert.Equal((null, null), NotifyByName.MissedOrNot(rang, Call("c1", "live"), null, null));
+        Assert.Equal((null, null), NotifyByName.MissedOrNot(rang, null, "c1", null));
         foreach (var how in new[] { "answered_elsewhere", "declined_elsewhere" })
         {
             var ended = JsonNode.Parse($$"""{"id": "c1", "how": "{{how}}"}""");
-            Assert.Equal((null, null), Notify.MissedOrNot(rang, null, null, ended));
+            Assert.Equal((null, null), NotifyByName.MissedOrNot(rang, null, null, ended));
         }
-        Assert.NotNull(Notify.MissedOrNot(rang, null, null, JsonNode.Parse("""{"id": "c1", "how": "missed"}""")).Missed);
+        Assert.NotNull(NotifyByName.MissedOrNot(rang, null, null, JsonNode.Parse("""{"id": "c1", "how": "missed"}""")).Missed);
         // How another call ended says nothing of this one.
-        Assert.NotNull(Notify.MissedOrNot(rang, null, null, JsonNode.Parse("""{"id": "c0", "how": "answered_elsewhere"}""")).Missed);
+        Assert.NotNull(NotifyByName.MissedOrNot(rang, null, null, JsonNode.Parse("""{"id": "c0", "how": "answered_elsewhere"}""")).Missed);
     }
 
     [Fact]
     public void ACopyFromAnotherDeviceIsToldOfOnceByWhereAndItsStart()
     {
         var clip = JsonNode.Parse("""{"text": "first line\nsecond", "from": "Saint Joseph", "here": false}""");
-        var news = Notify.ClipIsNews(clip, null);
+        var news = NotifyByName.ClipIsNews(clip, null);
         Assert.Equal(("Saint Joseph", "first line\nsecond"), news);
         Assert.Equal(("Copied on Saint Joseph", "first line…"), Notify.ClipTold(news!.Value.From, news.Value.Text));
-        Assert.Null(Notify.ClipIsNews(clip, news));
-        Assert.Null(Notify.ClipIsNews(JsonNode.Parse("""{"text": "x", "from": "desk", "here": true}"""), null));
-        Assert.Null(Notify.ClipIsNews(JsonNode.Parse("""{"text": null}"""), null));
+        Assert.Null(NotifyByName.ClipIsNews(clip, news));
+        Assert.Null(NotifyByName.ClipIsNews(JsonNode.Parse("""{"text": "x", "from": "desk", "here": true}"""), null));
+        Assert.Null(NotifyByName.ClipIsNews(JsonNode.Parse("""{"text": null}"""), null));
         Assert.Equal(81, Notify.ClipTold("a", new string('x', 100)).Body.Length);
     }
 

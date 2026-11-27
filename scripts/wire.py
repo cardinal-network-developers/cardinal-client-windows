@@ -1,7 +1,8 @@
 """The local interface (apps.md#the-local-interface) for the scripts that
 drive the window: the base encoding (encoding.md), and requests and replies
-by the names in the spec's own tables, which the window carries
-(src/Cardinal.Core/LocalInterface.txt). A request is a dict that names
+by the names in the node's export of its tables, as the window is
+generated from (interface/interface.txt, the text rendering of
+interface/interface.bin). A request is a dict that names
 itself in "cmd"; a reply comes back as the window holds one, by name, with
 bytes as their hex, and "ok", or "error" with why. Bytes come back as an
 Id, which is text, and a ref given an Id goes as those bytes: an id the
@@ -11,7 +12,7 @@ import re
 import socket
 from pathlib import Path
 
-TABLES = Path(__file__).resolve().parent.parent / "src" / "Cardinal.Core" / "LocalInterface.txt"
+TABLES = Path(__file__).resolve().parent.parent / "interface" / "interface.txt"
 MAX = 262144
 DEPTH = 32
 NEEDS_WORDS, NEEDS_FOR = 5, 6
@@ -115,47 +116,81 @@ def decode(b):
 
 # ---- the tables ----
 
-_FIELD = re.compile(r"(\d+) `([^`]+)` ([^,]+?)\s*(?:,|$)")
-
-
-def _type(s):
-    s = s.strip()
-    if s.endswith("(no longer used)"):
-        return ("gone", _type(s[:-len("(no longer used)")]))
-    if s.startswith("[") and s.endswith("]"):
-        return ("list", _type(s[1:-1]))
-    if len(s) > 2 and s[0] == "*" and s[-1] == "*":
-        return ("record", s[1:-1])
-    return ({"int or text": "scalar"}.get(s, s),)
-
-
-def _fields(cell):
-    return [(int(m[1]), m[2], _type(m[3])) for m in _FIELD.finditer(cell.strip())]
-
-
 class Id(str):
     """The hex of bytes the service gave: a ref given one sends the bytes,
     which name that id and nothing else. Text made from one (a slice, a
     name) is text again."""
 
 
-REQUESTS, RECORDS, PROGRAM = {}, {}, {}
-for _line in TABLES.read_text().splitlines():
-    _line = _line.strip()
-    if not _line.startswith("|"):
-        continue
-    _c = [x.strip() for x in _line.strip("|").split("|")]
-    if len(_c) == 4 and _c[0].isdigit():
-        _name = re.search(r"`([^`]+)`", _c[1])[1]
-        REQUESTS[_name] = (int(_c[0]), _fields(_c[2]), _fields(_c[3]), "no longer answered" in _c[1])
-    elif len(_c) == 2 and _c[0].startswith("*"):
-        RECORDS[_c[0].strip("*")] = _fields(_c[1])
-    elif len(_c) == 2 and _c[0].startswith("`--"):
-        PROGRAM[_c[0].strip("`")] = _fields(_c[1])
+def _export(text):
+    """The export's text rendering read: records ({key: value}), lists,
+    quoted text and numbers, as the base encoding's rendering writes them."""
+    at = 0
 
-# What an error says after key 1: the sentence after the colon of its section.
-_said = TABLES.read_text().split("##### What an error says", 1)[1].split("\n\n")[1]
-ERROR_FIELDS = _fields(" ".join(_said.split()).split(": ", 1)[1].split(". ", 1)[0])
+    def space():
+        nonlocal at
+        while at < len(text) and text[at] in " \n\t,":
+            at += 1
+
+    def value():
+        nonlocal at
+        space()
+        c = text[at]
+        if c == "{":
+            at += 1
+            out = {}
+            while True:
+                space()
+                if text[at] == "}":
+                    at += 1
+                    return out
+                key = re.match(r"[A-Za-z_][A-Za-z0-9_]*", text[at:])[0]
+                at += len(key)
+                space()
+                assert text[at] == ":", text[at - 20:at + 20]
+                at += 1
+                out[key] = value()
+        if c == "[":
+            at += 1
+            out = []
+            while True:
+                space()
+                if text[at] == "]":
+                    at += 1
+                    return out
+                out.append(value())
+        if c == '"':
+            end = text.index('"', at + 1)
+            s = text[at + 1:end]
+            at = end + 1
+            return s
+        m = re.match(r"-?[0-9]+", text[at:])
+        at += len(m[0])
+        return int(m[0])
+
+    return value()
+
+
+def _ty(t):
+    k = t["is"]
+    if k == "list":
+        return ("list", _ty(t["item"]))
+    if k == "record":
+        return ("record", t["record"])
+    return ({"int or text": "scalar"}.get(k, k),)
+
+
+def _fields(fields):
+    """(number, name, type) of each, a field no longer used marked "gone"."""
+    return [(f["n"], f["name"], ("gone", _ty(f["type"])) if f["gone"] else _ty(f["type"])) for f in fields]
+
+
+EXPORT = _export(TABLES.read_text())
+REQUESTS = {r["name"]: (r["n"], _fields(r["args"]), _fields(r["reply"]), bool(r["gone"])) for r in EXPORT["requests"]}
+RECORDS = {r["name"]: _fields(r["fields"]) for r in EXPORT["records"]}
+PROGRAM = {p["name"]: _fields(p["reply"]) for p in EXPORT["program"]}
+# What an error says after key 1.
+ERROR_FIELDS = _fields(EXPORT["error"])
 
 
 def _in_use(fields):

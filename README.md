@@ -159,16 +159,14 @@ counts. Settings says where this computer's Bluetooth is too old to find
 people nearby (`too_old`), with nothing to turn on.
 
 The interface is one record in the base encoding to a message, with
-numbered fields. Its numbers are the spec's own tables, kept as the spec
-writes them in `src/Cardinal.Core/LocalInterface.txt`, which Cardinal.Core
-carries and `scripts/wire.py` reads too: `Interface.cs` turns a request,
-named by its fields, into a record, and a reply back into names, with keys,
-ids and hashes held as their hex inside the window (as the service holds
-them) and sent back as bytes. A `ref` goes as bytes only where the window
-names an id the service gave it (`Interface.Id`), whole or as short as it
-was given, since bytes name that id and nothing else; a name goes as text,
-however much it looks like hex. `Base.cs` is the encoding, checked against
-the node's vectors. A list that comes in pages (`conversations`, `groups`,
+numbered fields. The window asks and reads it as typed records generated
+from the node's export of its tables (`interface/interface.bin`; how, in
+`src/Cardinal.Core/Wire/README.md`), which `scripts/wire.py` reads too, by
+its text rendering. Ids stay bytes inside the window (`Id`), as the
+service gives them, and go back as bytes: a `ref` goes as bytes only where
+the window names an id the service gave it, since bytes name that id and
+nothing else; a name goes as text, however much it looks like hex.
+`Base.cs` is the encoding, checked against the node's vectors. A list that comes in pages (`conversations`, `groups`,
 `messages`, `files`, `status`, …) is asked for page after page on one
 connection, and shown whole, as before; `messages` pages back from the
 newest. An item too large for a message on its own (error 4, which says

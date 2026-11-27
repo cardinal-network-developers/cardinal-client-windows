@@ -24,7 +24,7 @@ public class KeptAndHistoryTest
                "undo": "Undo cannot take Choir back: it was handed on to Bo, who holds it now. Only they can hand it back."},
               {"name": "No id"}]}
             """);
-        var kept = Recovery.Kept(v);
+        var kept = RecoveryByName.Kept(v);
         Assert.Equal(2, kept.Count);
         var club = kept[0];
         Assert.StartsWith("Your phone moved Garden club on: Cy was taken out, on ", club.What);
@@ -37,28 +37,28 @@ public class KeptAndHistoryTest
         Assert.False(choir.Undoable);
         Assert.Contains("Only they can hand it back.", choir.Undo);
         // Undone: listed until dismissed, with no Undo again.
-        var undone = Recovery.Kept(JsonNode.Parse($$"""
+        var undone = RecoveryByName.Kept(JsonNode.Parse($$"""
             {"kept_changes": [{"to": "{{New}}", "name": "Garden club", "can_undo": true, "undo": "u", "undone": "cc"}]}
             """)).Single();
         Assert.False(undone.Undoable);
         Assert.Equal("Undone: Garden club moved on again.", undone.UndoneLine);
         // A service with no recovery, or one before D84: nothing.
-        Assert.Empty(Recovery.Kept((JsonNode?)null));
-        Assert.Empty(Recovery.Kept(JsonNode.Parse("""{"under_way": false}""")));
+        Assert.Empty(RecoveryByName.Kept((JsonNode?)null));
+        Assert.Empty(RecoveryByName.Kept(JsonNode.Parse("""{"under_way": false}""")));
     }
 
     [Fact]
     public void Undo_and_dismiss_name_the_changes_by_the_group_each_moved_to()
     {
-        var k = Recovery.Kept(JsonNode.Parse($$"""{"kept_changes": [{"to": "{{New}}", "name": "G", "can_undo": true}]}""")).Single();
-        Assert.Equal($"{{0: 173, 1: h'{New}'}}", Value.Decode(Interface.Encode(Recovery.UndoKept(k))).Render());
-        Assert.Equal($"{{0: 174, 1: [h'{New}']}}", Value.Decode(Interface.Encode(Recovery.KeptSeen([k]))).Render());
+        var k = RecoveryByName.Kept(JsonNode.Parse($$"""{"kept_changes": [{"to": "{{New}}", "name": "G", "can_undo": true}]}""")).Single();
+        Assert.Equal($"{{0: 173, 1: h'{New}'}}", Value.Decode(Interface.Encode(RecoveryByName.UndoKept(k))).Render());
+        Assert.Equal($"{{0: 174, 1: [h'{New}']}}", Value.Decode(Interface.Encode(RecoveryByName.KeptSeen([k]))).Render());
         // `recover` gives them as field 20.
         var recover = Interface.Request("recover")!;
         var reply = Interface.Decode(recover, new Value.Record().With(0, 0).With(20, new Value.List([
             new Value.Record().With(3, Value.Of(true)).With(7, "G").With(10, Convert.FromHexString(New)).With(11, "u"),
         ])).Encode());
-        Assert.Equal(I(New), Recovery.Kept(reply).Single().To);
+        Assert.Equal(I(New), RecoveryByName.Kept(reply).Single().To);
         // Confirming a move names where it went too (`to`, field 3).
         var confirm = Request.Make("group-confirm-move", ("group", Interface.Id(New)), ("moves", new JsonArray(Old)),
             ("to", new JsonArray(New)));
@@ -77,21 +77,21 @@ public class KeptAndHistoryTest
                "full": false, "retention": "on-demand"}],
              "more": false}
             """);
-        var all = HistoryCost.All([page]);
+        var all = HistoryCostByName.All([page]);
         Assert.Equal(2, all.Count);
         Assert.Equal("Files 12.0 MB, history 3.0 MB, log 40.0 kB", all[0].Line);
         Assert.Equal("History kept for 30 days", all[0].Keeps);
         Assert.Equal("", all[0].Holds);
         Assert.Equal("A space", all[1].Name);
         Assert.Equal("Counted for what this device holds of it.", all[1].Holds);
-        Assert.Equal("All history kept", SpaceUsage.From(JsonNode.Parse("""{"retention": "history"}""")).Keeps);
-        Assert.Equal("No history kept", SpaceUsage.From(JsonNode.Parse("""{"retention": "full"}""")).Keeps);
+        Assert.Equal("All history kept", SpaceUsageByName.From(JsonNode.Parse("""{"retention": "history"}""")).Keeps);
+        Assert.Equal("No history kept", SpaceUsageByName.From(JsonNode.Parse("""{"retention": "full"}""")).Keeps);
         // Paged as the tables say, and decoded by name.
         Assert.Equal(Paging.After, Interface.Request("space-usage")!.Paging);
         var reply = Interface.Decode(Interface.Request("space-usage")!, new Value.Record().With(0, 0).With(2, new Value.List([
             new Value.Record().With(4, 5).With(2, 6).With(5, 7).With(6, "Files").With(7, "full").With(8, Convert.FromHexString(Old)),
         ])).Encode());
-        Assert.Equal("Files 5 bytes, history 6 bytes, log 7 bytes", HistoryCost.All([reply]).Single().Line);
+        Assert.Equal("Files 5 bytes, history 6 bytes, log 7 bytes", HistoryCostByName.All([reply]).Single().Line);
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public class KeptAndHistoryTest
             Value.Decode(Interface.Encode(Request.Make("history-empty", ("space", Interface.Id(Old))))).Render());
         Assert.Equal("{0: 141}", Value.Decode(Interface.Encode(Request.Make("history-empty"))).Render());
         Assert.Equal("Dropped 2.0 MB of history from Files on this device.",
-            HistoryCost.Emptied(JsonNode.Parse("""{"objects": 4, "bytes": 2000000, "left": 0}"""), "Files"));
-        Assert.Equal("Nothing to drop on this device.", HistoryCost.Emptied(JsonNode.Parse("""{"objects": 0}"""), null));
+            HistoryCostByName.Emptied(JsonNode.Parse("""{"objects": 4, "bytes": 2000000, "left": 0}"""), "Files"));
+        Assert.Equal("Nothing to drop on this device.", HistoryCostByName.Emptied(JsonNode.Parse("""{"objects": 0}"""), null));
         // It cannot be undone, so it is asked first.
         Assert.Equal("Empty all history on this device now? It cannot be undone.", HistoryCost.Asked(null));
         Assert.Equal("Empty the history of Files on this device now? It cannot be undone.", HistoryCost.Asked("Files"));

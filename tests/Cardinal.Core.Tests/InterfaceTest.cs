@@ -150,9 +150,9 @@ public class InterfaceTest
         var conversations = Interface.Request("conversations")!;
         var large = Assert.Throws<ServiceError>(() => Interface.Decode(conversations, new Value.Record()
             .With(0, Interface.TooLarge).With(1, "item 3 is too large").With(2, 3).With(3, new byte[] { 0xab, 0xcd }).Encode()));
-        Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.Item, large.Message));
+        Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.ItemHex(), large.Message));
         var failed = Assert.Throws<ServiceError>(() => Interface.Decode(hello, new Value.Record().With(0, Interface.Failed).With(1, "no").Encode()));
-        Assert.Equal((null, null), (failed.At, failed.Item));
+        Assert.Equal((null, null), (failed.At, failed.ItemHex()));
         // A host's key comes as bytes, in its new field; the old one is not read.
         var sheet = Interface.Decode(Interface.Request("recovery-sheet")!, new Value.Record().With(0, 0).With(2, new Value.List([
             new Value.Record().With(2, "OLD-TEXT").With(3, "nuc").With(4, new byte[] { 0xee, 0x01 })])).Encode());
@@ -183,10 +183,10 @@ public class PagesTest
         Assert.Equal(new Store("other", "earlier", "An earlier version wrote this.", true, 4, 320, 2), earlier);
         Assert.True(earlier.Earlier);
         // Read typed, it is what it was read by name.
-        Assert.Equal(Store.From(Interface.DecodeProgram("--store", said)), earlier);
+        Assert.Equal(StoreByName.From(Interface.DecodeProgram("--store", said)), earlier);
         var current = new Value.Record().With(0, 0).With(2, Holds()).With(4, "current").Encode();
         Assert.Equal(new Store("current"), Store.Said(current));
-        Assert.Equal(Store.From(Interface.DecodeProgram("--store", current)), Store.Said(current));
+        Assert.Equal(StoreByName.From(Interface.DecodeProgram("--store", current)), Store.Said(current));
         // Read strictly: one without what it is declared always to say is not
         // read, and is taken as nothing to refuse, as one that cannot be read is.
         Assert.Equal(new Store(""), Store.Said(new Value.Record().With(0, 0).With(4, "current").Encode()));

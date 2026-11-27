@@ -416,10 +416,6 @@ public sealed class CallLine : IAsyncDisposable
     public Task SendKeyAsync(Id voice, int size, CancellationToken ct = default) =>
         WriteAsync(new Records.CallMedia.Key(from: voice.Bytes, size: size), ct);
 
-    /// <summary>The window's word on whether this person's camera is on: `{0: 7, 1: on}` (basics/video.md, "Cameras").</summary>
-    public static Value.Record CameraFrame(bool on) =>
-        new Value.Record().With(0, Interface.Camera).With(Interface.CameraOn, on ? 1 : 0);
-
     /// <summary>The same, typed: what is sent.</summary>
     public static Records.CallMedia.Camera Camera(bool on) => new(on);
 

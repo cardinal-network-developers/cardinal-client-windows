@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -148,29 +147,6 @@ public sealed record Person(
     /// </summary>
     public override string Header => Connected ? Words.Online : Words.NotConnectedNow;
 
-    public static Person From(JsonNode c)
-    {
-        var last = c["last"];
-        var preview = last == null
-            ? "No messages yet"
-            : (last["mine"]?.GetValue<bool>() == true ? "You: " : "") + OneLine(last["text"]?.GetValue<string>());
-        return new Person(
-            c["name"]!.GetValue<string>(),
-            Interface.IdIn(c["id"]!.GetValue<string>()),
-            c["trusted"]?.GetValue<bool>() ?? false,
-            c["introductions"]?.GetValue<bool>() ?? true,
-            c["unread"]?.GetValue<int>() ?? 0,
-            preview,
-            c["connected"]?.GetValue<bool>() ?? false,
-            c["relayed"]?.GetValue<bool>() ?? false,
-            last?["time"]?.GetValue<long>(),
-            c["picture"]?.GetValue<string>(),
-            c["own"]?.GetValue<bool>() ?? true,
-            c["suggested"]?.GetValue<string>(),
-            c["nearby"]?.GetValue<bool>() ?? false,
-            c["reach"] is JsonObject r ? Reach.From(r) : null);
-    }
-
     /// <summary>A conversation as `conversations` lists it, typed.</summary>
     public static Person From(Records.Conversation c)
     {
@@ -266,41 +242,6 @@ public sealed record Group(
     /// <summary>A yes that waits for the always-on device, said under the choice, or nothing.</summary>
     public string WaitingLine => Reach.Waiting ? Words.WaitingForDevice(Name) : "";
 
-    public static Group From(JsonNode g)
-    {
-        var last = g["last"];
-        var who = last?["mine"]?.GetValue<bool>() == true ? "You" : last?["from"]?.GetValue<string>();
-        var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last["text"]?.GetValue<string>())}";
-        return new Group(
-            g["name"]!.GetValue<string>(),
-            Interface.IdIn(g["group"]!.GetValue<string>()),
-            g["members"]?.GetValue<int>() ?? 0,
-            g["admin"]?.GetValue<bool>() ?? false,
-            g["introductions"]?.GetValue<bool>() ?? false,
-            g["unread"]?.GetValue<int>() ?? 0,
-            preview,
-            last?["time"]?.GetValue<long>(),
-            g["public"]?.GetValue<bool>() ?? false,
-            Reach.From(g["reach"]))
-        {
-            Was = Guardians.StrOrNull(g["was"]) is { } was ? Interface.IdIn(was) : null,
-            Ended = Guardians.StrOrNull(g["ended"]),
-            HeldBack = Guardians.Long(g["held_back"]),
-            NotPosted = Guardians.Long(g["not_posted"]),
-            Moved = GroupChange.From(g["moved"]),
-            SaysMoved = (g as JsonObject)?.ContainsKey("moved") ?? false,
-            Confirm = Guardians.Strings(g["confirm"]).Select(Interface.IdIn).ToList(),
-            ToConfirm = Guardians.Each(g["to_confirm"]).Select(GroupChange.From).OfType<GroupChange>().ToList(),
-            DidNotStand = Guardians.Strings(g["did_not_stand"]).Select(Interface.IdIn).ToList(),
-            Role = Guardians.Str(g["role"]),
-            ForCall = Guardians.True(g["for_call"]),
-            LastCall = CallEnded.From(g["last_call"]),
-            Said = last != null,
-            DidNotStandChanges = Guardians.Each(g["did_not_stand_changes"]).Select(GroupChange.From)
-                .OfType<GroupChange>().ToList(),
-        };
-    }
-
     /// <summary>A group as `groups` lists it, typed.</summary>
     public static Group From(Records.Group g)
     {
@@ -352,24 +293,6 @@ public sealed record Reach(
     public IReadOnlyList<string> Named => NamedNow ?? [];
 
     public static readonly Reach Nothing = new(false, false, [], [], []);
-
-    public static Reach From(JsonNode? r)
-    {
-        static IReadOnlyList<string> Names(JsonNode? list) =>
-            list?.AsArray().Select(n => n!.GetValue<string>()).ToList() ?? [];
-        return r == null
-            ? Nothing
-            : new Reach(
-                r["shared"]?.GetValue<bool>() ?? false,
-                r["ask"]?.GetValue<bool>() ?? false,
-                Names(r["who"]),
-                Names(r["what"]),
-                Names(r["added"]),
-                r["public"]?.GetValue<bool>() ?? false,
-                r["waiting"]?.GetValue<bool>() ?? false,
-                r["said_no"]?.GetValue<bool>() ?? false,
-                Names(r["named"]));
-    }
 
     /// <summary>What a group's people are told, as `groups` and `call` say it, typed; nothing said is <see cref="Nothing"/>.</summary>
     public static Reach From(Records.GroupReach? r) => r == null
@@ -472,21 +395,6 @@ public sealed record Member(
         ReachesYou = m.ReachesYou,
     };
 
-    public static Member From(JsonNode m) => new(
-        m["name"]!.GetValue<string>(),
-        m["shown"]?.GetValue<string>(),
-        Interface.IdIn(m["id"]?.GetValue<string>() ?? ""),
-        m["you"]?.GetValue<bool>() ?? false,
-        m["contact"]?.GetValue<bool>() ?? false,
-        m["role"]?.GetValue<string>() ?? "member",
-        m["introduce"]?.GetValue<bool>() ?? false,
-        Left: m["left"]?.GetValue<bool>() ?? false,
-        TakenOut: m["taken_out"]?.GetValue<bool>() ?? false)
-    {
-        Reach = m["reach"]?.GetValue<string>() is { Length: > 0 } r ? r : null,
-        Through = m["through"]?.GetValue<string>() is { Length: > 0 } t ? t : null,
-        ReachesYou = m["reaches_you"]?.GetValue<bool>(),
-    };
 }
 
 /// <summary>
@@ -543,23 +451,11 @@ public sealed record Asking(
 
     public string Yes => Answers[0].Words;
 
-    /// <summary>
-    /// A group offered. Where the service says the person must be asked
-    /// first, joining takes their answer: with it or without it.
-    /// </summary>
-    public static Asking Offer(JsonNode o) => Offer(
-        Interface.IdIn(o["group"]!.GetValue<string>()),
-        o["name"]?.GetValue<string>() ?? "",
-        Reach.From(o["reach"]),
-        o["from"]?.GetValue<string>() ?? "",
-        o["public"]?.GetValue<bool>() == true,
-        o["members"] is JsonValue m && m.TryGetValue<long>(out var n) ? n : null);
-
     /// <summary>A group offered, as `groups` lists it, typed.</summary>
     public static Asking Offer(Records.Offer o) =>
         Offer(new Id(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Public, o.Members);
 
-    private static Asking Offer(Id id, string name, Reach reach, string from, bool isPublic, long? members)
+    internal static Asking Offer(Id id, string name, Reach reach, string from, bool isPublic, long? members)
     {
         var no = Answer.Of(Words.NoThanks, Asked.GroupDecline(id));
         Answer[] answers = reach.Ask
@@ -582,20 +478,11 @@ public sealed record Asking(
             Words.GroupInfo(from, name, members, isPublic));
     }
 
-    /// <summary>
-    /// What is asked as part of refusing someone who is in groups where this
-    /// person's always-on device is shared, from the service's answer to the
-    /// refusal: once, then, and not again. Nothing where there is no such
-    /// group.
-    /// </summary>
-    public static Asking? StillSees(string who, Id id, JsonNode reply) => StillSees(who, id,
-        reply["reach"]?.AsArray().Select(g => (Interface.IdIn(g!["group"]!.GetValue<string>()), g["name"]?.GetValue<string>() ?? "")).ToList() ?? []);
-
     /// <summary>The same, of `contact`'s answer to `refuse`, typed.</summary>
     public static Asking? StillSees(string who, Id id, Records.ContactReply reply) =>
         StillSees(who, id, (reply.Reach ?? []).Select(g => (new Id(g.Group), g.Name)).ToList());
 
-    private static Asking? StillSees(string who, Id id, List<(Id Group, string Name)> groups)
+    internal static Asking? StillSees(string who, Id id, List<(Id Group, string Name)> groups)
     {
         if (groups.Count == 0)
         {
@@ -628,13 +515,10 @@ public sealed record Asking(
             Answer.Of(Words.StopSharing, Asked.GroupReach(g.Id, false)),
         ]);
 
-    public static Asking Introduction(JsonNode i) => Introduction(i["from"]?.GetValue<string>() ?? "",
-        i["name"]?.GetValue<string>() ?? "", i["note"]?.GetValue<string>(), Interface.IdIn(i["id"]!.GetValue<string>()), i["kind"]?.GetValue<string>());
-
     /// <summary>An introduction waiting, as `introductions` lists it, typed.</summary>
     public static Asking Introduction(Records.Introduction i) => Introduction(i.From, i.Name, i.Note, new Id(i.Id), i.Kind);
 
-    private static Asking Introduction(string from, string name, string? note, Id id, string? kind)
+    internal static Asking Introduction(string from, string name, string? note, Id id, string? kind)
     {
         var no = Answer.Of(Words.NoThanks, Asked.IntroductionDecline(id));
         return kind == "introduced"
@@ -695,10 +579,6 @@ public sealed record NewDevice(string Name, Id Key, IReadOnlyList<GroupToTick> G
     /// <summary>The always-on devices the service lists: what each is called, and what tells it apart.</summary>
     public static List<(string Name, Id Key)> Listed(Records.RecoverySheetReply sheet) =>
         sheet.Hosts.Select(h => (h.Name, new Id(h.Key))).ToList();
-
-    public static List<(string Name, Id Key)> Listed(JsonNode sheet) =>
-        sheet["hosts"]?.AsArray()
-            .Select(h => (h!["name"]?.GetValue<string>() ?? "", Interface.IdIn(h["key"]?.GetValue<string>() ?? ""))).ToList() ?? [];
 
     /// <summary>
     /// Those that are new to this window: there now, and not seen. None
@@ -765,18 +645,6 @@ public sealed record Store(
     public static Store From(Records.Program.Store s) => new(s.Store_, s.WrittenBy ?? "", s.Refusal ?? "", s.Holds.Identity,
         s.Holds.Spaces, s.Holds.Bytes + s.Holds.UnsavedBytes, s.Holds.Local);
 
-    public static Store From(JsonNode s)
-    {
-        var holds = s["holds"];
-        return new Store(
-            s["store"]?.GetValue<string>() ?? "",
-            s["written_by"]?.GetValue<string>() ?? "",
-            s["refusal"]?.GetValue<string>() ?? "",
-            holds?["identity"]?.GetValue<bool>() ?? false,
-            holds?["spaces"]?.GetValue<long>() ?? 0,
-            (holds?["bytes"]?.GetValue<long>() ?? 0) + (holds?["unsaved_bytes"]?.GetValue<long>() ?? 0),
-            holds?["local"]?.GetValue<long>() ?? 0);
-    }
 }
 
 /// <summary>One message, with the line under it worked out.</summary>
@@ -895,48 +763,6 @@ public sealed record Message(
         return out_;
     }
 
-    /// <summary>
-    /// A message in a group, by the name of who wrote it; in a group the
-    /// service says, and of the person's own nothing is said.
-    /// </summary>
-    public static Message From(JsonNode m, string name, DateTime now, bool group = false)
-    {
-        var id = Interface.IdIn(m["id"]!.GetValue<string>());
-        var mine = m["mine"]?.GetValue<bool>() ?? false;
-        var time = m["time"]?.GetValue<long>();
-        var state = m["state"]?.GetValue<string>();
-        var edited = m["edited"]?.GetValue<bool>() ?? false;
-        var reactions = m["reactions"]?.AsArray().Select(r => new Reactions(
-            r!["text"]!.GetValue<string>(),
-            r["count"]?.GetValue<int>() ?? 1,
-            r["mine"]?.GetValue<bool>() ?? false,
-            id)).ToList() ?? [];
-        var files = m["attachments"]?.AsArray().Select((a, i) => new Attached(
-            a!["name"]!.GetValue<string>(),
-            a["size"]?.GetValue<long>(),
-            i,
-            id,
-            a["type"]?.GetValue<string>() ?? "",
-            InGroup: group)).ToList() ?? [];
-        var writer = mine ? null : m["from"]?.GetValue<string>();
-        return new Message(
-            id,
-            mine,
-            m["text"]?.GetValue<string>() ?? "",
-            time,
-            state,
-            Words.MessageLine(time, state, name, now, edited),
-            m["reply_to"]?.GetValue<string>() is { } replyTo ? Interface.IdIn(replyTo) : null,
-            edited,
-            reactions,
-            null,
-            files,
-            writer)
-        {
-            Sender = mine ? "You" : writer ?? name,
-        };
-    }
-
     /// <summary>A message as `messages` lists it, typed.</summary>
     public static Message From(Records.Message m, string name, DateTime now, bool group = false)
     {
@@ -1019,29 +845,6 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
 
     /// <summary>Something a file can be done with: not a folder of people, nor someone's or a group's.</summary>
     public bool Handled => !Category && Who == null && Group == null;
-
-    public static FileEntry From(JsonNode f, DateTime now)
-    {
-        var folder = f["folder"]?.GetValue<bool>() ?? false;
-        var facts = new List<string>();
-        if (!folder && f["size"] != null)
-        {
-            facts.Add(Words.Size(f["size"]!.GetValue<long>()));
-        }
-        if (!folder && f["time"] != null)
-        {
-            facts.Add(Words.When(f["time"]!.GetValue<long>(), now));
-        }
-        return new FileEntry(
-            f["name"]!.GetValue<string>(),
-            folder,
-            string.Join(" · ", facts),
-            f["category"]?.GetValue<bool>() ?? false,
-            f["who"]?.GetValue<string>() is { } who ? Interface.IdIn(who) : null,
-            f["group"]?.GetValue<string>() is { } group ? Interface.IdIn(group) : null,
-            f["size"]?.GetValue<long>(),
-            f["time"]?.GetValue<long>());
-    }
 
     /// <summary>A name in a folder, as `files` lists it, typed.</summary>
     public static FileEntry From(Records.File f, DateTime now)
@@ -1137,12 +940,6 @@ public sealed record Place(string Kind = "", Id? Who = null, string? Name = null
 
     public bool Category => Kind == "category";
 
-    public static Place From(JsonNode? p) => new(
-        p?["kind"]?.GetValue<string>() ?? "",
-        p?["who"]?.GetValue<string>() is { } who ? Interface.IdIn(who) : null,
-        p?["name"]?.GetValue<string>(),
-        p?["group"]?.GetValue<string>() is { } group ? Interface.IdIn(group) : null);
-
     /// <summary>What a folder is, as `files` says it, typed.</summary>
     public static Place From(Records.Place p) => new(p.Kind, Id.Of(p.Who), p.Name, Id.Of(p.Group));
 
@@ -1175,19 +972,6 @@ public sealed record Device(string Name, string Note, string Seen, Id Key = defa
         return new Device(d.Name, note, online ? "Online" : "Offline", new Id(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says));
     }
 
-    public static Device From(JsonNode d)
-    {
-        var self = d["this"]?.GetValue<bool>() ?? false;
-        var power = d["power"]?.GetValue<string>();
-        var note = self ? "This device"
-            : power is "admin" or "root" ? "Manages your other devices"
-            : "One of your devices";
-        var online = self || (d["online"]?.GetValue<bool>() ?? false);
-        // It speaks a Cardinal this one cannot read: the service's sentence,
-        // plainly, until the two sync (`unreadable` `says`).
-        return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline",
-            Interface.IdIn(d["key"]?.GetValue<string>() ?? ""), self, Words.Unreadable(d["unreadable"]?["says"]));
-    }
 }
 
 /// <summary>
@@ -1202,14 +986,6 @@ public static class Words
     /// </summary>
     public const string UpdateTheService =
         "Cardinal's service on this computer is older than this window. Update the service.";
-
-    /// <summary>
-    /// That a device speaks a Cardinal this one cannot read, as the service
-    /// says it (a device's `unreadable` `says`, a contact's `unreadable`), or
-    /// nothing: it clears by itself once they sync.
-    /// </summary>
-    public static string Unreadable(JsonNode? said) =>
-        said is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
 
     /// <summary>The same, of what a typed record says.</summary>
     public static string UnreadableOf(string? said) => said?.Trim() ?? "";
@@ -1321,10 +1097,7 @@ public static class Words
     /// <summary>What is said of fetching and saving, as `status` says it, typed.</summary>
     public static string Sync(Records.StatusReply status) => SyncOf(status.Progress.FilesPending, status.PendingChanges);
 
-    public static string Sync(JsonNode status) =>
-        SyncOf(status["progress"]?["files_pending"]?.GetValue<long>() ?? 0, status["pending_changes"]?.GetValue<bool>() == true);
-
-    private static string SyncOf(long files, bool pending)
+    internal static string SyncOf(long files, bool pending)
     {
         if (files == 1)
         {
@@ -1337,14 +1110,10 @@ public static class Words
         return pending ? "Saving your changes" : "Up to date";
     }
 
-    /// <summary>What is said of changes in the folder that could not be saved, or nothing where every change was.</summary>
-    public static string NotSaved(JsonNode status) =>
-        NotSavedOf(status["not_saved"]?.GetValue<long>() ?? 0, status["not_saved_undone"]?.GetValue<long>() ?? 0);
-
     /// <summary>The same, as `status` says it, typed.</summary>
     public static string NotSaved(Records.StatusReply status) => NotSavedOf(status.NotSaved, status.NotSavedUndone);
 
-    private static string NotSavedOf(long all, long undoneSaid)
+    internal static string NotSavedOf(long all, long undoneSaid)
     {
         // Of them, deletions and choices between two versions are undone,
         // not kept, and are said apart.
@@ -1365,14 +1134,11 @@ public static class Words
         return string.Join(" ", new[] { kept, gone }.Where(s => s.Length > 0));
     }
 
-    public static string Copies(JsonNode status) =>
-        CopiesOf(status["copies"]?["count"]?.GetValue<long>() ?? 0, Holders(status));
-
     /// <summary>The same, as `status` says it, typed.</summary>
     public static string Copies(Records.StatusReply status) =>
         CopiesOf(status.Copies?.Count ?? 0, HoldersOf(status.Copies?.Holders ?? []));
 
-    private static string CopiesOf(long copies, IEnumerable<string> holders)
+    internal static string CopiesOf(long copies, IEnumerable<string> holders)
     {
         var count = copies switch
         {
@@ -1383,23 +1149,11 @@ public static class Words
         return string.Join("\n", new[] { count }.Concat(holders));
     }
 
-    /// <summary>
-    /// What is said of each device meant to keep a copy of everything that
-    /// does not count as one now: one that has never passed a check is still
-    /// copying, one that passed and now does not is missing pieces, and one
-    /// that did not answer its last checks (`unconfirmed`, `missed` of them)
-    /// is not counted for now. Silence is never said to lose a copy: one that
-    /// passed lately still counts (`passed`) and is not named here.
-    /// </summary>
-    public static IEnumerable<string> Holders(JsonNode status) =>
-        (status["copies"]?["holders"]?.AsArray() ?? []).Select(h => HolderOf(h?["state"]?.GetValue<string>(),
-            h?["missed"]?.GetValue<long>() ?? 0, h?["name"]?.GetValue<string>())).OfType<string>().ToList();
-
     /// <summary>The same, of the holders `status` says, typed.</summary>
     public static IEnumerable<string> HoldersOf(IReadOnlyList<Records.Holder> holders) =>
         holders.Select(h => HolderOf(h.State, h.Missed, h.Name)).OfType<string>().ToList();
 
-    private static string? HolderOf(string? state, long missed, string? name)
+    internal static string? HolderOf(string? state, long missed, string? name)
     {
         var what = state switch
         {
@@ -1475,9 +1229,6 @@ public static class Words
 
     /// <summary>Under Advanced, beside Add a device: where it is, for when this one cannot find it.</summary>
     public const string DeviceAtWhy = "Where it is, if it can't be found. The new device shows this under its code.";
-
-    /// <summary>On a device being added, once the other has its code: the power it will join at.</summary>
-    public static string JoinsAs(JsonNode? power) => JoinsAsOf(Guardians.StrOrNull(power));
 
     /// <summary>The same, of `status`' pairing's `power`, typed.</summary>
     public static string JoinsAsOf(string? power) => power switch
@@ -1826,17 +1577,10 @@ public static class Words
 
     public static string IntroducedWhoSaidYes(string from, string name) => $"{from} introduced you to {name}, who said yes.";
 
-    /// <summary>
-    /// How two people met, as the service remembers it, or nothing where there
-    /// are no words for it.
-    /// </summary>
-    public static string Met(JsonNode? met) =>
-        Met(met?["how"]?.GetValue<string>(), met?["by"]?.GetValue<string>(), met?["group"]?.GetValue<string>());
-
     /// <summary>The same, as `contacts` says it, typed.</summary>
     public static string MetOf(Records.Met? met) => Met(met?.How, met?.By, met?.Group);
 
-    private static string Met(string? how, string? by, string? group)
+    internal static string Met(string? how, string? by, string? group)
     {
         return how switch
         {

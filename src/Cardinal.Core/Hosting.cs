@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -58,27 +57,6 @@ public sealed record Hosting(
         EndedBy = h.EndedBy is { } by ? new Id(by) : Id.None,
         IsEnded = h.Ended,
         WasDeclined = h.Declined,
-    };
-
-    public static Hosting From(JsonNode h) => new(
-        Interface.IdIn(Str(h["who"])),
-        Str(h["name"]),
-        True(h["mine"]),
-        True(h["accepted"]),
-        h["devices"]?.AsArray().Select(d => Str(d)).Where(d => d.Length > 0).ToList() ?? [],
-        Num(h["envelopes"]),
-        Num(h["relay_bytes"]),
-        Num(h["waiting"]),
-        Str(h["sees"]),
-        Hostable.All(h["serving"]))
-    {
-        OfferedAt = Num(h["offered_at"]),
-        AcceptedAt = Num(h["accepted_at"]),
-        EndedAt = Num(h["ended_at"]),
-        After = Str(h["after"]) is { Length: > 0 } a ? Interface.IdIn(a) : null,
-        EndedBy = Interface.IdIn(Str(h["ended_by"])),
-        IsEnded = True(h["ended"]),
-        WasDeclined = True(h["declined"]),
     };
 
     // The same hosting, said the same, is equal: the window draws it again only when it changes.
@@ -176,12 +154,6 @@ public sealed record Hosting(
         long.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
         && n > 0 ? n : null;
 
-    internal static string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
-
-    internal static bool True(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-
-    internal static long? Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : null;
-
     public const string HostingWhy = "Your always-on devices can keep messages for people you trust while their own "
         + "devices are offline.";
     public const string NoneHosted = "You keep nobody's messages, and nobody keeps yours.";
@@ -242,15 +214,6 @@ public sealed record Hostable(string Name, bool Outside, string Sees, IReadOnlyL
     public static Hostable From(Records.Hostable d) => new(d.Name, d.Outside, d.Sees, d.Services.Where(s => s.Length > 0).ToList());
 
     public static List<Hostable> All(IReadOnlyList<Records.Hostable> list) => list.Select(From).ToList();
-
-    public static Hostable From(JsonNode d) => new(
-        Hosting.Str(d["name"]),
-        Hosting.True(d["outside"]),
-        Hosting.Str(d["sees"]),
-        d["services"]?.AsArray().Select(s => Hosting.Str(s)).Where(s => s.Length > 0).ToList() ?? []);
-
-    public static List<Hostable> All(JsonNode? list) =>
-        list?.AsArray().Where(d => d != null).Select(d => From(d!)).ToList() ?? [];
 
     public bool Equals(Hostable? o) => o is not null && Name == o.Name && Outside == o.Outside && Sees == o.Sees
         && Services.SequenceEqual(o.Services);
@@ -314,19 +277,6 @@ public sealed record HostingList(IReadOnlyList<string> Can, IReadOnlyList<Hostin
         };
     }
 
-    public static HostingList From(JsonNode reply)
-    {
-        var every = reply["hosting"]?.AsArray().Where(h => h != null).Select(h => Hosting.From(h!)).ToList() ?? [];
-        return new(
-            reply["can"]?.AsArray().Select(d => Hosting.Str(d)).Where(d => d.Length > 0).ToList() ?? [],
-            every.Where(h => !h.IsEnded).ToList(),
-            Hosting.Str(reply["why_not"]).Trim(),
-            Hostable.All(reply["devices"]))
-        {
-            History = every,
-        };
-    }
-
     /// <summary>Every hosting the service lists, ended and declined ones too, in offer order.</summary>
     public IReadOnlyList<Hosting> History { get; init; } = [];
 
@@ -380,26 +330,17 @@ public static class ReachNow
     /// (`hosts.md#known-paths`).
     /// </summary>
     /// <summary>What of a contact's device these words are made of: online and by which route, and the path known to it.</summary>
-    private sealed record Seen(bool Online, string Route, bool HasPath, long? ConfirmedSAgo, bool Checking, bool Neighbour);
-
-    private static (List<Seen> Devices, bool Looking) Of(JsonNode? status) => (
-        status?["devices"]?.AsArray().Where(d => d != null).Select(d => d!).Select(d => d["path"] is JsonObject p
-            ? new Seen(Hosting.True(d["online"]), Hosting.Str(d["route"]), true, Hosting.Num(p["confirmed_s_ago"]),
-                Hosting.True(p["checking"]), Hosting.True(d["neighbour"]))
-            : new Seen(Hosting.True(d["online"]), Hosting.Str(d["route"]), false, null, false, Hosting.True(d["neighbour"]))).ToList() ?? [],
-        Hosting.True(status?["looking"]));
+    internal sealed record Seen(bool Online, string Route, bool HasPath, long? ConfirmedSAgo, bool Checking, bool Neighbour);
 
     private static (List<Seen> Devices, bool Looking) Of(Records.ContactStatusReply? status) => (
         status?.Devices.Select(d => new Seen(d.Online, d.Route ?? "", d.Path != null, d.Path?.ConfirmedSAgo, d.Path?.Checking == true,
             d.Neighbour)).ToList() ?? [],
         status?.Looking == true);
 
-    public static string Line(JsonNode? status) => Line(Of(status));
-
     /// <summary>The same, of `contact-status`, typed.</summary>
     public static string Line(Records.ContactStatusReply? status) => Line(Of(status));
 
-    private static string Line((List<Seen> Devices, bool Looking) status)
+    internal static string Line((List<Seen> Devices, bool Looking) status)
     {
         var devices = status.Devices;
         var online = devices.Where(d => d.Online).ToList();
@@ -421,17 +362,10 @@ public static class ReachNow
         };
     }
 
-    /// <summary>
-    /// Presence, under their name: Online where this device is connected
-    /// with them; Connecting… while it looks for them; Last seen and when a
-    /// path to them last worked; else Not connected.
-    /// </summary>
-    public static string Presence(JsonNode? status, bool connected, DateTime now) => Presence(Of(status), connected, now);
-
     /// <summary>The same, of `contact-status`, typed.</summary>
     public static string Presence(Records.ContactStatusReply? status, bool connected, DateTime now) => Presence(Of(status), connected, now);
 
-    private static string Presence((List<Seen> Devices, bool Looking) status, bool connected, DateTime now)
+    internal static string Presence((List<Seen> Devices, bool Looking) status, bool connected, DateTime now)
     {
         var devices = status.Devices;
         if (connected || devices.Any(d => d.Online))
@@ -449,13 +383,10 @@ public static class ReachNow
         return looking ? Words.Connecting : Words.NotConnectedNow;
     }
 
-    /// <summary>Where one of their devices is one this device keeps in touch with, so that news travels.</summary>
-    public static string Neighbour(JsonNode? status, string name) => Neighbour(Of(status).Devices, name);
-
     /// <summary>The same, of `contact-status`, typed.</summary>
     public static string Neighbour(Records.ContactStatusReply? status, string name) => Neighbour(Of(status).Devices, name);
 
-    private static string Neighbour(List<Seen> devices, string name) => devices.Any(d => d.Neighbour)
+    internal static string Neighbour(List<Seen> devices, string name) => devices.Any(d => d.Neighbour)
         ? $"This device keeps in touch with {name}'s, so that news reaches you both."
         : "";
 

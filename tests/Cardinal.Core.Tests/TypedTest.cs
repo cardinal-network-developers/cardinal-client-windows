@@ -203,7 +203,7 @@ public class TypedTest(ITestOutputHelper output)
             await line.SendViewportAsync(1280, 720);
         }
         Value.Record[] byName = [ByName.Video([1, 2, 3]), ByName.Picture([4, 5], 2), ByName.Level(Ana, 1), ByName.Key(Bo, 2),
-            CallLine.CameraFrame(true), CallLine.CameraFrame(false), ByName.Viewport(1280, 720)];
+            CallLineByName.CameraFrame(true), CallLineByName.CameraFrame(false), ByName.Viewport(1280, 720)];
         Assert.Equal(byName.Length + 1, wire.Sent.Count);
         Assert.Equal(Interface.Encode(Request.Make("call-media")), wire.Sent[0]);
         for (var i = 0; i < byName.Length; i++)
@@ -399,7 +399,7 @@ public class TypedTest(ITestOutputHelper output)
                 Assert.Equal(oldNo?.Message, typedNo?.Message);
                 Assert.Equal(oldNo?.Status, typedNo?.Status);
                 Assert.Equal(oldNo?.At, typedNo?.At);
-                Assert.Equal(oldNo?.Item, typedNo?.Item);
+                Assert.Equal(oldNo?.ItemHex(), typedNo?.ItemHex());
                 continue;
             }
             Note(typed!, seen);
@@ -594,25 +594,25 @@ public class TypedTest(ITestOutputHelper output)
                 Assert.True(ServiceLink.NewEnough(h.Version), $"a service of {h.Version} is new enough");
                 return 2;
             case Records.ConversationsReply c:
-                Pairs(old["conversations"]!.AsArray().Select(x => Person.From(x!)), c.Conversations.Select(Person.From), ref n);
-                Pairs(old["conversations"]!.AsArray().Select(x => Person.From(x!).Header + Person.From(x!).Connection + Person.From(x!).Initial),
+                Pairs(old["conversations"]!.AsArray().Select(x => PersonByName.From(x!)), c.Conversations.Select(Person.From), ref n);
+                Pairs(old["conversations"]!.AsArray().Select(x => PersonByName.From(x!).Header + PersonByName.From(x!).Connection + PersonByName.From(x!).Initial),
                     c.Conversations.Select(x => Person.From(x).Header + Person.From(x).Connection + Person.From(x).Initial), ref n);
                 return n;
             case Records.GroupsReply g:
-                Pairs(old["groups"]!.AsArray().Select(x => Group.From(x!)), g.Groups.Select(Group.From), ref n);
-                Pairs(old["groups"]!.AsArray().Select(x => Group.From(x!)).Select(x => x.Header + x.InIt + x.PublicLine + x.Reach.Added.Count),
+                Pairs(old["groups"]!.AsArray().Select(x => GroupByName.From(x!)), g.Groups.Select(Group.From), ref n);
+                Pairs(old["groups"]!.AsArray().Select(x => GroupByName.From(x!)).Select(x => x.Header + x.InIt + x.PublicLine + x.Reach.Added.Count),
                     g.Groups.Select(Group.From).Select(x => x.Header + x.InIt + x.PublicLine + x.Reach.Added.Count), ref n);
                 var offers = old["offers"]?.AsArray().Select(o => o!).ToList() ?? [];
-                Pairs(offers.Where(o => !Guardians.True(o["for_call"])).Select(Asking.Offer), g.Offers.Where(o => o.ForCall != true).Select(Asking.Offer), ref n);
-                Pairs(offers.Where(o => Guardians.True(o["for_call"])).Select(o => CallGroups.RowOf(o, "Bo, Cy")),
+                Pairs(offers.Where(o => !Json.True(o["for_call"])).Select(AskingByName.Offer), g.Offers.Where(o => o.ForCall != true).Select(Asking.Offer), ref n);
+                Pairs(offers.Where(o => Json.True(o["for_call"])).Select(o => CallGroupsByName.RowOf(o, "Bo, Cy")),
                     g.Offers.Where(o => o.ForCall == true).Select(o => CallGroups.RowOf(o, "Bo, Cy")), ref n);
-                Pairs(old["rejoin"] is JsonArray back ? back.Select(Rejoin.From) : [], g.Rejoin?.Select(Rejoin.From) ?? [], ref n);
+                Pairs(old["rejoin"] is JsonArray back ? back.Select(RejoinByName.From) : [], g.Rejoin?.Select(Rejoin.From) ?? [], ref n);
                 return n;
             case Records.ContactsReply c:
                 var them = old["contacts"]!.AsArray().Select(x => x!).ToList();
-                Pairs(them.Select(x => Words.Met(x["met"])), c.Contacts.Select(x => Words.MetOf(x.Met)), ref n);
-                Pairs(them.Select(x => Guardians.Recovered("Ana", x)), c.Contacts.Select(x => Guardians.RecoveredOf("Ana", x)), ref n);
-                Pairs(them.Select(x => Words.Unreadable(x["unreadable"])), c.Contacts.Select(x => Words.UnreadableOf(x.Unreadable)), ref n);
+                Pairs(them.Select(x => WordsByName.Met(x["met"])), c.Contacts.Select(x => Words.MetOf(x.Met)), ref n);
+                Pairs(them.Select(x => GuardiansByName.Recovered("Ana", x)), c.Contacts.Select(x => Guardians.RecoveredOf("Ana", x)), ref n);
+                Pairs(them.Select(x => WordsByName.Unreadable(x["unreadable"])), c.Contacts.Select(x => Words.UnreadableOf(x.Unreadable)), ref n);
                 Pairs(them.Select(x => x["identity"]!.GetValue<string>()), c.Contacts.Select(x => Interface.Hex(x.Identity)), ref n);
                 Pairs(ByName.Sharable(old), c.Contacts.Where(x => !x.Refused).Select(x => (x.Name, Interface.Hex(x.Identity), x.Category))
                     .OrderBy(x => x.Category).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase), ref n);
@@ -621,51 +621,51 @@ public class TypedTest(ITestOutputHelper output)
             case Records.MessagesReply m:
                 foreach (var group in new[] { false, true })
                 {
-                    Pairs(old["messages"]!.AsArray().Select(x => Message.From(x!, "Ana", now, group)),
+                    Pairs(old["messages"]!.AsArray().Select(x => MessageByName.From(x!, "Ana", now, group)),
                         m.Messages.Select(x => Message.From(x, "Ana", now, group)), ref n);
                 }
-                Pairs(Message.Laid(old["messages"]!.AsArray().Select(x => Message.From(x!, "Ana", now)).ToList(), now),
+                Pairs(Message.Laid(old["messages"]!.AsArray().Select(x => MessageByName.From(x!, "Ana", now)).ToList(), now),
                     Message.Laid(m.Messages.Select(x => Message.From(x, "Ana", now)).ToList(), now), ref n);
-                Pairs(old["messages"]!.AsArray().Select(x => Said.Of(x!)), m.Messages.Select(Said.Of), ref n);
-                Pairs(old["messages"]!.AsArray().Select(x => Message.From(x!, "Ana", now)).SelectMany(x => x.Files),
+                Pairs(old["messages"]!.AsArray().Select(x => SaidByName.Of(x!)), m.Messages.Select(Said.Of), ref n);
+                Pairs(old["messages"]!.AsArray().Select(x => MessageByName.From(x!, "Ana", now)).SelectMany(x => x.Files),
                     m.Messages.Select(x => Message.From(x, "Ana", now)).SelectMany(x => x.Files), ref n);
-                Pairs(old["messages"]!.AsArray().Select(x => Message.From(x!, "Ana", now)).SelectMany(x => x.Shown),
+                Pairs(old["messages"]!.AsArray().Select(x => MessageByName.From(x!, "Ana", now)).SelectMany(x => x.Shown),
                     m.Messages.Select(x => Message.From(x, "Ana", now)).SelectMany(x => x.Shown), ref n);
                 Assert.Equal(old["name"]?.GetValue<string>(), m.Name);
                 return n + 1;
             case Records.FilesReply f:
-                Pairs(old["files"]!.AsArray().Select(x => FileEntry.From(x!, now)), f.Files.Select(x => FileEntry.From(x, now)), ref n);
-                Pairs([Place.From(old["place"])], [Place.From(f.Place)], ref n);
-                Pairs([Place.From(old["place"]).Heading(old["path"]!.GetValue<string>())], [Place.From(f.Place).Heading(f.Path)], ref n);
+                Pairs(old["files"]!.AsArray().Select(x => FileEntryByName.From(x!, now)), f.Files.Select(x => FileEntry.From(x, now)), ref n);
+                Pairs([PlaceByName.From(old["place"])], [Place.From(f.Place)], ref n);
+                Pairs([PlaceByName.From(old["place"]).Heading(old["path"]!.GetValue<string>())], [Place.From(f.Place).Heading(f.Path)], ref n);
                 return n;
             case Records.CallReply r:
                 var call = old["call"];
                 Assert.Equal(call == null, r.Call == null);
-                Pairs([CallEnded.From(old["ended"])], [CallEnded.From(r.Ended)], ref n);
+                Pairs([CallEndedByName.From(old["ended"])], [CallEnded.From(r.Ended)], ref n);
                 Pairs([old["ended"]?["id"]?.GetValue<string>() ?? "", old["ended"]?["how"]?.GetValue<string>(), old["ended"]?["name"]?.GetValue<string>()],
                     [r.Ended is { } e ? Interface.Hex(e.Id) : "", r.Ended?.How, r.Ended?.Name], ref n);
                 var rang = new Ring("00", "who:00", "Sam");
-                Pairs([Ring.Of(call)], [Ring.Of(r.Call, null)], ref n);
-                Pairs([Notify.MissedOrNot(rang, Ring.Of(call), null, old["ended"])], [Notify.MissedOrNotOf(rang, Ring.Of(r.Call, null), null, r.Ended)], ref n);
+                Pairs([RingByName.Of(call)], [Ring.Of(r.Call, null)], ref n);
+                Pairs([NotifyByName.MissedOrNot(rang, RingByName.Of(call), null, old["ended"])], [Notify.MissedOrNotOf(rang, Ring.Of(r.Call, null), null, r.Ended)], ref n);
                 if (call == null)
                 {
                     return n;
                 }
                 Pairs([ByName.CallNow(call)], [CallNow.Of(r.Call!)], ref n);
-                Pairs(CallVoice.Of(call["voices"]).OrderBy(v => v.Key.Hex), CallVoice.OfVoices(r.Call!.Voices).OrderBy(v => v.Key.Hex), ref n);
-                Pairs([CallGroups.Caller(call)], [CallGroups.Caller(r.Call)], ref n);
-                Pairs([CallGroups.CallerId(call)], [CallGroups.CallerId(r.Call)], ref n);
+                Pairs(CallVoiceByName.Of(call["voices"]).OrderBy(v => v.Key.Hex), CallVoice.OfVoices(r.Call!.Voices).OrderBy(v => v.Key.Hex), ref n);
+                Pairs([CallGroupsByName.Caller(call)], [CallGroups.Caller(r.Call)], ref n);
+                Pairs([CallGroupsByName.CallerId(call)], [CallGroups.CallerId(r.Call)], ref n);
                 // Who is in the group: those on it, by their voices, and one who is not.
                 var members = (r.Call!.Voices ?? []).Select(v => new Member(v.Name, null, new Id(v.Identity), v.You, v.Contact, "member", false))
                     .Append(new Member("Dee", null, I("ffffffffffffffff"), false, true, "admin", false)).ToList();
-                Pairs([CallGroups.RingOf(call, members)], [CallGroups.RingOf(r.Call, members)], ref n);
-                Pairs(CallGroups.People(members, call), CallGroups.People(members, r.Call), ref n);
-                Pairs([CallGroups.RingAsks(call)], [CallGroups.RingAsks(r.Call)], ref n);
-                Pairs([Guardians.StrOrNull(call["who"]), Guardians.StrOrNull(call["group"]), call["state"]!.GetValue<string>()],
+                Pairs([CallGroupsByName.RingOf(call, members)], [CallGroups.RingOf(r.Call, members)], ref n);
+                Pairs(CallGroupsByName.People(members, call), CallGroups.People(members, r.Call), ref n);
+                Pairs([CallGroupsByName.RingAsks(call)], [CallGroups.RingAsks(r.Call)], ref n);
+                Pairs([Json.StrOrNull(call["who"]), Json.StrOrNull(call["group"]), call["state"]!.GetValue<string>()],
                     [Interface.Hex(r.Call.Who), r.Call.Group is { } gr ? Interface.Hex(gr) : null, r.Call.State], ref n);
                 return n;
             case Records.ReadMarkersReply rm:
-                Pairs([ReadMarkers.From(old["on"])], [(bool?)rm.On], ref n);
+                Pairs([ReadMarkersByName.From(old["on"])], [(bool?)rm.On], ref n);
                 return n;
             case Records.UndeleteReply u:
                 Pairs([FileHistory.UndeletedNote("plan.txt", old["path"]?.GetValue<string>() ?? "x")],
@@ -675,14 +675,14 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs([old["group"]?.GetValue<string>()], [Interface.Hex(gc.Group)], ref n);
                 return n;
             case Records.StatusReply st:
-                Pairs([Words.Sync(old), Words.NotSaved(old), Words.Copies(old)], [Words.Sync(st), Words.NotSaved(st), Words.Copies(st)], ref n);
-                Pairs(Words.Holders(old), Words.HoldersOf(st.Copies?.Holders ?? []), ref n);
-                Pairs([Network.From(old["network"])], [Network.From(st.Network)], ref n);
-                Pairs([Network.From(old["network"]).Line + Network.From(old["network"]).RouterLine],
+                Pairs([WordsByName.Sync(old), WordsByName.NotSaved(old), WordsByName.Copies(old)], [Words.Sync(st), Words.NotSaved(st), Words.Copies(st)], ref n);
+                Pairs(WordsByName.Holders(old), Words.HoldersOf(st.Copies?.Holders ?? []), ref n);
+                Pairs([NetworkByName.From(old["network"])], [Network.From(st.Network)], ref n);
+                Pairs([NetworkByName.From(old["network"]).Line + NetworkByName.From(old["network"]).RouterLine],
                     [Network.From(st.Network).Line + Network.From(st.Network).RouterLine], ref n);
-                Pairs(old["devices"]?.AsArray().Select(d => Device.From(d!)) ?? [], st.Devices.Select(Device.From), ref n);
-                Pairs([Routers.From(old["router"])], [Routers.From(st.Router)], ref n);
-                Pairs([Words.JoinsAs(old["pairing"]?["power"])], [Words.JoinsAsOf(st.Pairing?.Power)], ref n);
+                Pairs(old["devices"]?.AsArray().Select(d => DeviceByName.From(d!)) ?? [], st.Devices.Select(Device.From), ref n);
+                Pairs([RoutersByName.From(old["router"])], [Routers.From(st.Router)], ref n);
+                Pairs([WordsByName.JoinsAs(old["pairing"]?["power"])], [Words.JoinsAsOf(st.Pairing?.Power)], ref n);
                 Pairs([ByName.Status(old)], [(st.Identity is { } id ? Interface.Hex(id) : null, st.Retention, st.Conditions.Metered,
                     st.Old.Keep, st.Bluetooth.TooOld == true, st.Name)], ref n);
                 return n;
@@ -690,13 +690,13 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs([old["name"]?.GetValue<string>() ?? ""], [me.Name], ref n);
                 return n;
             case Records.RecoverySheetReply sheet:
-                Pairs(NewDevice.Listed(old), NewDevice.Listed(sheet), ref n);
+                Pairs(NewDeviceByName.Listed(old), NewDevice.Listed(sheet), ref n);
                 return n;
             case Records.ClipReply clip:
                 Pairs([old["text"]?.GetValue<string>()], [clip.Text], ref n);
                 foreach (var told in new (string, string)?[] { null, ("desk", "x"), (clip.From ?? "", clip.Text ?? "") })
                 {
-                    Pairs([Notify.ClipIsNews(old, told)], [Notify.ClipIsNews(clip, told)], ref n);
+                    Pairs([NotifyByName.ClipIsNews(old, told)], [Notify.ClipIsNews(clip, told)], ref n);
                 }
                 return n;
             case Records.ClipCopyReply copied:
@@ -708,7 +708,7 @@ public class TypedTest(ITestOutputHelper output)
                 }], ref n);
                 return n;
             case Records.RouterReply router:
-                Pairs([Routers.From(old)], [Routers.From(router)], ref n);
+                Pairs([RoutersByName.From(old)], [Routers.From(router)], ref n);
                 return n;
             case Records.SetupBeginReply begun:
                 var (askedOld, wordsOld) = ByName.SetupBegun(old);
@@ -722,36 +722,36 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs([ByName.PairTyped(old)], [$"{typedPair.Name} is added."], ref n);
                 return n;
             case Records.GroupMembersReply gm:
-                Pairs(old["members"]!.AsArray().Select(m => Member.From(m!)), gm.Members.Select(Member.From), ref n);
-                Pairs(old["members"]!.AsArray().Select(m => Member.From(m!).ReachLine + Member.From(m!).Called),
+                Pairs(old["members"]!.AsArray().Select(m => MemberByName.From(m!)), gm.Members.Select(Member.From), ref n);
+                Pairs(old["members"]!.AsArray().Select(m => MemberByName.From(m!).ReachLine + MemberByName.From(m!).Called),
                     gm.Members.Select(m => Member.From(m).ReachLine + Member.From(m).Called), ref n);
                 var everyone = gm.Members.Select(Member.From).ToList();
                 var leftNow = everyone.Where(m => m.Left && !m.TakenOut).Select(m => m.Name).ToList();
                 var outNow = everyone.Where(m => m.TakenOut).Select(m => m.Name).ToList();
                 Pairs([ByName.MembersBeneath(old)], [(leftNow.Count > 0 ? Words.LeftTheGroup(leftNow) : "",
                     outNow.Count > 0 ? Succession.TakenOutOf(outNow) : "")], ref n);
-                Pairs(Leaving.NoRoute(old["members"]!.AsArray().Select(m => Member.From(m!)).ToList(), "Choir"),
+                Pairs(Leaving.NoRoute(old["members"]!.AsArray().Select(m => MemberByName.From(m!)).ToList(), "Choir"),
                     Leaving.NoRoute(everyone, "Choir"), ref n);
                 return n;
             case Records.ContactStatusReply cs:
                 foreach (var connected in new[] { false, true })
                 {
-                    Pairs([ReachNow.Presence(old, connected, now)], [ReachNow.Presence(cs, connected, now)], ref n);
+                    Pairs([ReachNowByName.Presence(old, connected, now)], [ReachNow.Presence(cs, connected, now)], ref n);
                 }
-                Pairs([ReachNow.Line(old), ReachNow.Neighbour(old, "Ana")], [ReachNow.Line(cs), ReachNow.Neighbour(cs, "Ana")], ref n);
+                Pairs([ReachNowByName.Line(old), ReachNowByName.Neighbour(old, "Ana")], [ReachNow.Line(cs), ReachNow.Neighbour(cs, "Ana")], ref n);
                 return n;
             case Records.ContactReply cr:
                 foreach (var device in new string?[] { null, "Den" })
                 {
                     Pairs([Words.NamedLine(old["named"]?.GetValue<string>(), "Ana", device)], [Words.NamedLine(cr.Named, "Ana", device)], ref n);
                 }
-                Pairs([Asking.StillSees("Ana", I("0102030405060708"), old)], [Asking.StillSees("Ana", I("0102030405060708"), cr)], ref n);
+                Pairs([AskingByName.StillSees("Ana", I("0102030405060708"), old)], [Asking.StillSees("Ana", I("0102030405060708"), cr)], ref n);
                 return n;
             case Records.IntroductionsReply ir:
-                Pairs(old["introductions"]?.AsArray().Select(i => Asking.Introduction(i!)) ?? [], ir.Introductions.Select(Asking.Introduction), ref n);
+                Pairs(old["introductions"]?.AsArray().Select(i => AskingByName.Introduction(i!)) ?? [], ir.Introductions.Select(Asking.Introduction), ref n);
                 return n;
             case Records.HostingReply hr:
-                var (was, typedList) = (HostingList.From(old), HostingList.From(hr));
+                var (was, typedList) = (HostingListByName.From(old), HostingList.From(hr));
                 Pairs(was.All, typedList.All, ref n);
                 Pairs(was.History.Select(h => (h.OfferedAt, h.AcceptedAt, h.EndedAt, h.After, h.EndedBy, h.IsEnded, h.WasDeclined, h.Line,
                     h.QuotaLine, h.WaitingLine)), typedList.History.Select(h => (h.OfferedAt, h.AcceptedAt, h.EndedAt, h.After, h.EndedBy,
@@ -763,36 +763,36 @@ public class TypedTest(ITestOutputHelper output)
                 Pairs(HostCard.FromService(was), HostCard.FromService(typedList), ref n);
                 return n;
             case Records.HostOfferReply ho:
-                Pairs(old["devices"]?.AsArray().Select(d => Hosting.Str(d)) ?? [], ho.Devices, ref n);
-                Pairs([Hosting.Str(old["sees"])], [ho.Sees], ref n);
+                Pairs(old["devices"]?.AsArray().Select(d => Json.Str(d)) ?? [], ho.Devices, ref n);
+                Pairs([Json.Str(old["sees"])], [ho.Sees], ref n);
                 return n;
             case Records.HistoryReply hi:
-                Pairs((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!)), hi.Versions.Select(FileVersion.From), ref n);
-                Pairs(FileHistory.Shown((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersion.From(v!)))
+                Pairs((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersionByName.From(v!)), hi.Versions.Select(FileVersion.From), ref n);
+                Pairs(FileHistory.Shown((old["versions"]?.AsArray() ?? []).Where(v => v != null).Select(v => FileVersionByName.From(v!)))
                     .Select(v => FileHistory.VersionTitle(v, now) + FileHistory.VersionLine(v)),
                     FileHistory.Shown(hi.Versions.Select(FileVersion.From)).Select(v => FileHistory.VersionTitle(v, now) + FileHistory.VersionLine(v)), ref n);
                 return n;
             case Records.DeletedReply de:
-                Pairs((old["files"]?.AsArray() ?? []).Where(d => d != null).Select(d => DeletedFile.From(d!)), de.Files.Select(DeletedFile.From), ref n);
+                Pairs((old["files"]?.AsArray() ?? []).Where(d => d != null).Select(d => DeletedFileByName.From(d!)), de.Files.Select(DeletedFile.From), ref n);
                 return n;
             case Records.ConflictsReply co:
                 Pairs([Words.TwoVersions(old["conflicts"]?.AsArray().Count ?? 0)], [Words.TwoVersions(co.Conflicts.Count)], ref n);
                 return n;
             case Records.SpaceUsageReply su:
-                Pairs(HistoryCost.All([old]), HistoryCost.All([su]), ref n);
-                Pairs(HistoryCost.All([old]).Select(u => u.Line + u.Keeps + u.Holds), HistoryCost.All([su]).Select(u => u.Line + u.Keeps + u.Holds), ref n);
+                Pairs(HistoryCostByName.All([old]), HistoryCost.All([su]), ref n);
+                Pairs(HistoryCostByName.All([old]).Select(u => u.Line + u.Keeps + u.Holds), HistoryCost.All([su]).Select(u => u.Line + u.Keeps + u.Holds), ref n);
                 return n;
             case Records.KeepOldReply ko:
-                Pairs([Guardians.Str(old["keep"])], [ko.Keep], ref n);
+                Pairs([Json.Str(old["keep"])], [ko.Keep], ref n);
                 return n;
             case Records.HistoryEmptyReply he:
-                Pairs([HistoryCost.Emptied(old, null), HistoryCost.Emptied(old, "Ana")], [HistoryCost.Emptied(he, null), HistoryCost.Emptied(he, "Ana")], ref n);
+                Pairs([HistoryCostByName.Emptied(old, null), HistoryCostByName.Emptied(old, "Ana")], [HistoryCost.Emptied(he, null), HistoryCost.Emptied(he, "Ana")], ref n);
                 return n;
             case Records.GroupLeavingReply gl:
-                Pairs([LeaveAsk.From(old, I("g"), "Choir")], [LeaveAsk.From(gl, I("g"), "Choir")], ref n);
+                Pairs([LeaveAskByName.From(old, I("g"), "Choir")], [LeaveAsk.From(gl, I("g"), "Choir")], ref n);
                 return n;
             case Records.GroupLeaveReply gle:
-                Pairs([Leaving.LookAfterItNow(Guardians.Strings(old["admins"]))], [Leaving.LookAfterItNow(gle.Admins.Where(a => a.Length > 0).ToList())], ref n);
+                Pairs([Leaving.LookAfterItNow(Json.Strings(old["admins"]))], [Leaving.LookAfterItNow(gle.Admins.Where(a => a.Length > 0).ToList())], ref n);
                 return n;
             case Records.GroupRejoinReply rejoined:
                 Pairs([old["name"]?.GetValue<string>() is { Length: > 0 } wasNamed ? wasNamed : "r"],
@@ -809,75 +809,75 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.GuardiansReply mine:
                 var nowMs = new DateTimeOffset(now).ToUnixTimeMilliseconds();
-                Pairs([Guardians.Line(old), Guardians.ChooseButton(old), Guardians.Ready(old), Guardians.IsFrozen(old).ToString(),
-                    Guardians.Chosen(old).ToString()], [Guardians.Line(mine), Guardians.ChooseButton(mine), Guardians.Ready(mine),
+                Pairs([GuardiansByName.Line(old), GuardiansByName.ChooseButton(old), GuardiansByName.Ready(old), GuardiansByName.IsFrozen(old).ToString(),
+                    GuardiansByName.Chosen(old).ToString()], [Guardians.Line(mine), Guardians.ChooseButton(mine), Guardians.Ready(mine),
                     Guardians.IsFrozen(mine).ToString(), Guardians.Chosen(mine).ToString()], ref n);
                 foreach (var at in new[] { 0L, nowMs, long.MaxValue / 2 })
                 {
-                    Pairs(Guardians.Changes(old, at), Guardians.Changes(mine, at), ref n);
+                    Pairs(GuardiansByName.Changes(old, at), Guardians.Changes(mine, at), ref n);
                 }
-                Pairs(Guardians.Mine(old), Guardians.Mine(mine), ref n);
-                Pairs([Guardians.ChoosingAs(old)], [Guardians.ChoosingAs(mine)], ref n);
-                foreach (var someone in Guardians.Strings(old["names"]).Concat(Guardians.Strings(old["asked"]))
-                    .Concat(Guardians.Strings(old["ready"])).Append("Nobody"))
+                Pairs(GuardiansByName.Mine(old), Guardians.Mine(mine), ref n);
+                Pairs([GuardiansByName.ChoosingAs(old)], [Guardians.ChoosingAs(mine)], ref n);
+                foreach (var someone in Json.Strings(old["names"]).Concat(Json.Strings(old["asked"]))
+                    .Concat(Json.Strings(old["ready"])).Append("Nobody"))
                 {
-                    Pairs([Guardians.ChooseNote(someone, old), Guardians.AskState(someone, old)],
+                    Pairs([GuardiansByName.ChooseNote(someone, old), GuardiansByName.AskState(someone, old)],
                         [Guardians.ChooseNote(someone, mine), Guardians.AskState(someone, mine)], ref n);
                 }
                 Pairs((old["names"] as JsonArray)?.Select(x => x?.ToString() ?? "") ?? [], mine.Names, ref n);
                 return n;
             case Records.GuardingReply theirs:
-                Pairs(Guardians.Asked(old), Guardians.Asked(theirs), ref n);
-                Pairs(Guardians.Accepted(old), Guardians.Accepted(theirs), ref n);
-                Pairs(Guardians.Guarding(old), Guardians.Guarding(theirs), ref n);
-                Pairs(Guardians.Guarding(old).SelectMany(g => g.Recoveries.Select(r => (r.Button, r.Caution, r.CanNever, r.Fingerprint))),
+                Pairs(GuardiansByName.Asked(old), Guardians.Asked(theirs), ref n);
+                Pairs(GuardiansByName.Accepted(old), Guardians.Accepted(theirs), ref n);
+                Pairs(GuardiansByName.Guarding(old), Guardians.Guarding(theirs), ref n);
+                Pairs(GuardiansByName.Guarding(old).SelectMany(g => g.Recoveries.Select(r => (r.Button, r.Caution, r.CanNever, r.Fingerprint))),
                     Guardians.Guarding(theirs).SelectMany(g => g.Recoveries.Select(r => (r.Button, r.Caution, r.CanNever, r.Fingerprint))), ref n);
-                Pairs(Guardians.Guarding(old).SelectMany(g => g.Changes.Select(c => (c.Fingerprint, c.CanConfirm, c.Caution))),
+                Pairs(GuardiansByName.Guarding(old).SelectMany(g => g.Changes.Select(c => (c.Fingerprint, c.CanConfirm, c.Caution))),
                     Guardians.Guarding(theirs).SelectMany(g => g.Changes.Select(c => (c.Fingerprint, c.CanConfirm, c.Caution))), ref n);
-                Pairs(Guardians.NoLongerNeeded(old), Guardians.NoLongerNeeded(theirs), ref n);
-                Pairs([Guardians.NextWait(old)], [Guardians.NextWait(theirs)], ref n);
-                Pairs(Guardians.Each(old["guarding"]).Select(g => Guardians.Str(g?["name"])).Where(x => x.Length > 0),
+                Pairs(GuardiansByName.NoLongerNeeded(old), Guardians.NoLongerNeeded(theirs), ref n);
+                Pairs([GuardiansByName.NextWait(old)], [Guardians.NextWait(theirs)], ref n);
+                Pairs(Json.Each(old["guarding"]).Select(g => Json.Str(g?["name"])).Where(x => x.Length > 0),
                     theirs.Guarding.Select(g => g.Name).Where(x => x.Length > 0), ref n);
                 return n;
             case Records.GuardingAcceptReply ga:
-                Pairs([Guardians.StrOrNull(old["name"]) ?? "Sam"], [ga.Name], ref n);
+                Pairs([Json.StrOrNull(old["name"]) ?? "Sam"], [ga.Name], ref n);
                 return n;
             case Records.GuardiansSetReply gs:
-                Pairs([Guardians.SetSaid(old)], [Guardians.SetSaid(gs)], ref n);
+                Pairs([GuardiansByName.SetSaid(old)], [Guardians.SetSaid(gs)], ref n);
                 return n;
             case Records.GuardingInviteReply gi:
-                Pairs([Guardians.StrOrNull(old["code"])], [gi.Code], ref n);
+                Pairs([Json.StrOrNull(old["code"])], [gi.Code], ref n);
                 return n;
             case Records.GuardingCautionReply gcr:
-                Pairs([Guardians.Str(old["caution"])], [gcr.Caution], ref n);
+                Pairs([Json.Str(old["caution"])], [gcr.Caution], ref n);
                 return n;
             case Records.RecoverReply rec:
-                Pairs(Recovery.Steps(old), Recovery.Steps(rec), ref n);
-                Pairs([(Recovery.Finishing(old), Recovery.AsksWhenLost(old), Recovery.Held(old))],
+                Pairs(RecoveryByName.Steps(old), Recovery.Steps(rec), ref n);
+                Pairs([(RecoveryByName.Finishing(old), RecoveryByName.AsksWhenLost(old), RecoveryByName.Held(old))],
                     [(Recovery.Finishing(rec), Recovery.AsksWhenLost(rec), Recovery.Held(rec))], ref n);
-                Pairs(Recovery.NewWords(old), Recovery.NewWords(rec.Words), ref n);
-                Pairs(Recovery.ToPairAgain(old), Recovery.ToPairAgain(rec.PairAgain), ref n);
-                Pairs(Recovery.SetAside(old), Recovery.SetAside(rec.LostDevices), ref n);
-                Pairs(Recovery.Kept(old), Recovery.Kept(rec.KeptChanges), ref n);
-                Pairs(Recovery.Kept(old).Select(k => k.What + k.UndoneLine), Recovery.Kept(rec.KeptChanges).Select(k => k.What + k.UndoneLine), ref n);
+                Pairs(RecoveryByName.NewWords(old), Recovery.NewWords(rec.Words), ref n);
+                Pairs(RecoveryByName.ToPairAgain(old), Recovery.ToPairAgain(rec.PairAgain), ref n);
+                Pairs(RecoveryByName.SetAside(old), Recovery.SetAside(rec.LostDevices), ref n);
+                Pairs(RecoveryByName.Kept(old), Recovery.Kept(rec.KeptChanges), ref n);
+                Pairs(RecoveryByName.Kept(old).Select(k => k.What + k.UndoneLine), Recovery.Kept(rec.KeptChanges).Select(k => k.What + k.UndoneLine), ref n);
                 Pairs([ByName.Recover(old)], [(rec.UnderWay, rec.Finished == true, rec.Fingerprint ?? "")], ref n);
                 return n;
             case Records.RecoverStartReply rs:
-                Pairs([Guardians.Str(old["fingerprint"])], [rs.Fingerprint], ref n);
+                Pairs([Json.Str(old["fingerprint"])], [rs.Fingerprint], ref n);
                 return n;
             case Records.RecoverInviteReply ri:
-                Pairs([Guardians.StrOrNull(old["code"])], [ri.Code], ref n);
+                Pairs([Json.StrOrNull(old["code"])], [ri.Code], ref n);
                 return n;
             case Records.RecoverFinishReply rf:
-                Pairs(Recovery.NewWords(old), Recovery.NewWords(rf.Words), ref n);
-                Pairs(Recovery.ToPairAgain(old), Recovery.ToPairAgain(rf.PairAgain), ref n);
-                Pairs(Recovery.SetAside(old), Recovery.SetAside(rf.LostDevices), ref n);
+                Pairs(RecoveryByName.NewWords(old), Recovery.NewWords(rf.Words), ref n);
+                Pairs(RecoveryByName.ToPairAgain(old), Recovery.ToPairAgain(rf.PairAgain), ref n);
+                Pairs(RecoveryByName.SetAside(old), Recovery.SetAside(rf.LostDevices), ref n);
                 return n;
             case Records.RecoverUndoReply ru:
-                Pairs(Recovery.Kept(old), Recovery.Kept(ru.KeptChanges), ref n);
+                Pairs(RecoveryByName.Kept(old), Recovery.Kept(ru.KeptChanges), ref n);
                 return n;
             case Records.RecoverKeptSeenReply rk:
-                Pairs(Recovery.Kept(old), Recovery.Kept(rk.KeptChanges), ref n);
+                Pairs(RecoveryByName.Kept(old), Recovery.Kept(rk.KeptChanges), ref n);
                 return n;
             default:
                 throw new InvalidOperationException($"{name}: no comparison for {typed.WireName}");
@@ -914,7 +914,7 @@ public class TypedTest(ITestOutputHelper output)
         Assert.Equal(("Type your 24 words.", true, false), (words.Message, words.NeedsWords, words.NeedsFor));
         var large = Assert.Throws<ServiceError>(() => Connection.Read(new Asks.Conversations(), new Value.Record()
             .With(0, Interface.TooLarge).With(1, "item 3 is too large").With(2, 3).With(3, new byte[] { 0xab, 0xcd }).Encode()));
-        Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.Item, large.Message));
+        Assert.Equal((Interface.TooLarge, 3L, "abcd", "item 3 is too large"), (large.Status, large.At, large.ItemHex(), large.Message));
         // A refusal's why is always there and text, and its `at` and `id` of
         // their types, or the reply is not as declared (the export's `why`).
         Assert.Contains("why is always sent", Assert.Throws<ServiceError>(() => Read(new Value.Record().With(0, Interface.Failed))).Message);
@@ -1054,7 +1054,7 @@ public class TypedTest(ITestOutputHelper output)
         var b = ServiceLink.At(typed.Path);
         var old = await a.AskAsync(Request.Make("conversations"));
         var now = await b.AskAsync(new Asks.Conversations());
-        Assert.Equal(old["conversations"]!.AsArray().Select(c => Person.From(c!)), now.Conversations.Select(Person.From));
+        Assert.Equal(old["conversations"]!.AsArray().Select(c => PersonByName.From(c!)), now.Conversations.Select(Person.From));
         Assert.Equal(["Ana", "Bo", "Di", "Ed"], now.Conversations.Select(c => c.Name));
         Assert.Equal(byName.Asked, typed.Asked);
         Assert.Equal(a.LeftOut, b.LeftOut);
@@ -1099,7 +1099,7 @@ public class TypedTest(ITestOutputHelper output)
         var old = await a.AskAsync(Request.Make("messages", ("who", Interface.Id(Ana))));
         var now = await b.AskAsync(new Asks.Messages(who: Interface.IdOf(Ana)));
         var at = DateTime.Now;
-        Assert.Equal(old["messages"]!.AsArray().Select(m => Message.From(m!, "Ana", at)), now.Messages.Select(m => Message.From(m, "Ana", at)));
+        Assert.Equal(old["messages"]!.AsArray().Select(m => MessageByName.From(m!, "Ana", at)), now.Messages.Select(m => Message.From(m, "Ana", at)));
         Assert.Equal(["m1", "m2", "m3", "m5"], now.Messages.Select(m => m.Text));
         Assert.Equal(byName.Asked, typed.Asked);
         Assert.Equal((1, 1), (a.LeftOut, b.LeftOut));
@@ -1144,7 +1144,7 @@ public class TypedTest(ITestOutputHelper output)
                 var had = reply["files"] as JsonArray ?? [];
                 reply["files"] = new JsonArray(had.Concat((JsonArray)page["files"]!).Select(x => x?.DeepClone()).ToArray());
             }
-            return reply!["files"]!.AsArray().Select(f => FileEntry.From(f!, now)).ToList();
+            return reply!["files"]!.AsArray().Select(f => FileEntryByName.From(f!, now)).ToList();
         }
         List<FileEntry> TypedFolder()
         {
@@ -1160,7 +1160,7 @@ public class TypedTest(ITestOutputHelper output)
         // A list of 300 conversations, in one page.
         var talks = ConversationsPage(300);
         var conversations = Interface.Request("conversations")!;
-        List<Person> ByNameTalks() => Interface.Decode(conversations, talks)["conversations"]!.AsArray().Select(c => Person.From(c!)).ToList();
+        List<Person> ByNameTalks() => Interface.Decode(conversations, talks)["conversations"]!.AsArray().Select(c => PersonByName.From(c!)).ToList();
         List<Person> TypedTalks() => W.Reply(new Asks.Conversations(), talks).Conversations.Select(Person.From).ToList();
         Assert.Equal(ByNameTalks(), TypedTalks());
         void Measure(string what, Func<object> f, int times)

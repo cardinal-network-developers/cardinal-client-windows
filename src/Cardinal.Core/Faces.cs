@@ -400,23 +400,4 @@ public sealed record CallVoice(Id Voice, string Name, string Picture, bool You, 
         return all;
     }
 
-    /// <summary>The voices of a `call` reply's call, by voice.</summary>
-    public static Dictionary<Id, CallVoice> Of(System.Text.Json.Nodes.JsonNode? voices)
-    {
-        var all = new Dictionary<Id, CallVoice>();
-        if (voices is not System.Text.Json.Nodes.JsonArray list)
-        {
-            return all;
-        }
-        foreach (var v in list)
-        {
-            var voice = Interface.IdIn(Guardians.Str(v?["voice"]));
-            if (voice.Length > 0)
-            {
-                all[voice] = new CallVoice(voice, Guardians.Str(v?["name"]), Guardians.Str(v?["picture"]),
-                    Guardians.True(v?["you"]), Guardians.True(v?["contact"]), Cameras.Of(v?["camera"]));
-            }
-        }
-        return all;
-    }
 }

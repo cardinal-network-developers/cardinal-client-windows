@@ -11,7 +11,7 @@ namespace Cardinal.Core.Tests;
 /// </summary>
 public class NetworkTest
 {
-    private static Person PersonOf(string json) => Person.From(JsonNode.Parse(json)!);
+    private static Person PersonOf(string json) => PersonByName.From(JsonNode.Parse(json)!);
 
     [Fact]
     public void NearbyIsSaidWhereTheyAreReached()
@@ -89,7 +89,7 @@ public class NetworkTest
     [Fact]
     public void TheNetworkIsSaidAsTheServiceSaysIt()
     {
-        var n = Network.From(JsonNode.Parse("""
+        var n = NetworkByName.From(JsonNode.Parse("""
             {"known": true, "router": "aa:bb:cc:dd:ee:ff", "name": null, "answered": false,
              "mine": false, "ask": true, "routers": true}
             """));
@@ -100,17 +100,17 @@ public class NetworkTest
         Assert.Equal("The network this computer is on is not yours.", (n with { Answered = true }).Line);
         Assert.Equal("The network this computer is on is not yours.", (n with { Answered = true, Name = "  " }).Line);
 
-        var none = Network.From(JsonNode.Parse("""{"known": false, "mine": false, "ask": false, "routers": true}"""));
+        var none = NetworkByName.From(JsonNode.Parse("""{"known": false, "mine": false, "ask": false, "routers": true}"""));
         Assert.False(none.Ask);
         Assert.False(none.Known);
         Assert.StartsWith("This computer cannot tell", none.Line);
         Assert.Equal("", none.RouterLine);
         // A service before D76 says nothing: nothing is asked.
-        Assert.Equal(new Network(), Network.From((JsonNode?)null));
+        Assert.Equal(new Network(), NetworkByName.From((JsonNode?)null));
 
-        var r = Routers.From(JsonNode.Parse("""{"on": false, "this_device": false, "everywhere": true, "named": []}"""));
+        var r = RoutersByName.From(JsonNode.Parse("""{"on": false, "this_device": false, "everywhere": true, "named": []}"""));
         Assert.Equal(new Routers(false, false, true), r);
-        Assert.Equal(new Routers(), Routers.From((JsonNode?)null));
+        Assert.Equal(new Routers(), RoutersByName.From((JsonNode?)null));
 
         foreach (var said in new[] { Words.NetworkWhy, Words.ReadMarkersOff, Words.AskRoutersWhy, Words.MyNetworkWhy })
         {
@@ -124,10 +124,10 @@ public class NetworkTest
     [Fact]
     public void ReadMarkersAreShownOnlyWhereTheServiceCanSay()
     {
-        Assert.True(ReadMarkers.From(JsonNode.Parse("""{"on": true}""")!["on"]));
-        Assert.False(ReadMarkers.From(JsonNode.Parse("""{"on": false}""")!["on"]));
-        Assert.Null(ReadMarkers.From(JsonNode.Parse("""{}""")!["on"]));
-        Assert.Null(ReadMarkers.From(JsonNode.Parse("""{"on": null}""")!["on"]));
+        Assert.True(ReadMarkersByName.From(JsonNode.Parse("""{"on": true}""")!["on"]));
+        Assert.False(ReadMarkersByName.From(JsonNode.Parse("""{"on": false}""")!["on"]));
+        Assert.Null(ReadMarkersByName.From(JsonNode.Parse("""{}""")!["on"]));
+        Assert.Null(ReadMarkersByName.From(JsonNode.Parse("""{"on": null}""")!["on"]));
         Assert.Equal("Let others see when I've read their messages", Words.ReadMarkers);
     }
 

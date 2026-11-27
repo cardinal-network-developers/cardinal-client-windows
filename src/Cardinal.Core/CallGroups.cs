@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
 using Cardinal.Core.Typed;
 
@@ -11,8 +10,6 @@ namespace Cardinal.Core;
 /// </summary>
 public sealed record CallEnded(string How, long? At)
 {
-    public static CallEnded? From(JsonNode? e) =>
-        e is JsonObject o ? new CallEnded(Str(o["how"]), o["at"] is JsonValue v && v.TryGetValue<long>(out var at) ? at : null) : null;
 
     /// <summary>The same, typed.</summary>
     public static CallEnded? From(Records.CallEnded? e) => e == null ? null : new CallEnded(e.How, e.At);
@@ -230,37 +227,15 @@ public static class CallGroups
     public static CallRow RowOf(Group g, DateTime now) =>
         new(g, null, g.Name, RowLine(g.LastCall, now), g.LastCall is { Missed: true }, g.LastCall);
 
-    /// <summary>An offered one, as a row: its answers those of any offered group.</summary>
-    public static CallRow RowOf(JsonNode offer, string shown) =>
-        RowOf(CallEnded.From(offer["last_call"]), Str(offer["from"]), Asking.Offer(offer), shown);
-
     /// <summary>The same, of an offer as `groups` lists it, typed.</summary>
     public static CallRow RowOf(Records.Offer offer, string shown) =>
         RowOf(CallEnded.From(offer.LastCall), offer.From, Asking.Offer(offer), shown);
 
-    private static CallRow RowOf(CallEnded? last, string from, Asking asked, string shown)
+    internal static CallRow RowOf(CallEnded? last, string from, Asking asked, string shown)
     {
         var line = OfferedLine(from, last, shown);
         return new CallRow(null, asked with { Text = line, Group = shown }, shown, line, last is { Missed: true }, last);
     }
-
-    /// <summary>A name in a sentence: "you" for this person.</summary>
-    private static string? Named(JsonNode? m) =>
-        True(m?["you"]) ? "you" : StrOrNull(m?["name"]) is { Length: > 0 } n ? n : null;
-
-    /// <summary>
-    /// Who is calling, as the service says it (`caller`): only where a ring
-    /// came from one of their own devices, and never this person. Null means
-    /// the heading is the group, not a guess.
-    /// </summary>
-    public static string? Caller(JsonNode? call)
-    {
-        var c = call?["caller"];
-        return c is not JsonObject || True(c["you"]) ? null : Named(c);
-    }
-
-    /// <summary>The caller's id, where a caller is given.</summary>
-    public static Id? CallerId(JsonNode? call) => Caller(call) != null && StrOrNull(call?["caller"]?["id"]) is { } id ? Interface.IdIn(id) : null;
 
     /// <summary>A name in a sentence, of a member as a typed `call` names one: "you" for this person.</summary>
     private static string? Named(Records.Member? m) => m?.You == true ? "you" : m?.Name is { Length: > 0 } n ? n : null;
@@ -275,15 +250,11 @@ public static class CallGroups
     public static string And(IReadOnlyList<string> names) =>
         names.Count <= 1 ? string.Join("", names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
-    /// <summary>The lines of a ring in a group, from `call` and who is in the group, as `group-members` says.</summary>
-    public static GroupRing RingOf(JsonNode? call, IEnumerable<Member> members) => RingOf(CallerId(call), members,
-        Each(call?["admins"]).Select(Named).OfType<string>().ToList(), True(call?["joins"]), Reach.From(call?["reach"]));
-
     /// <summary>The same, of a typed `call`.</summary>
     public static GroupRing RingOf(Records.Call? call, IEnumerable<Member> members) => RingOf(CallerId(call), members,
         (call?.Admins ?? []).Select(Named).OfType<string>().ToList(), call?.Joins == true, Reach.From(call?.Reach));
 
-    private static GroupRing RingOf(Id? callerId, IEnumerable<Member> members, List<string> admins, bool joins, Reach reach)
+    internal static GroupRing RingOf(Id? callerId, IEnumerable<Member> members, List<string> admins, bool joins, Reach reach)
     {
         var others = members.Where(m => !m.You && Still(m) && m.Id != callerId).Select(m => m.Name).ToList();
         var with = others.Count == 0 ? GroupCall : $"{GroupCall} with {And(others)}";
@@ -293,9 +264,6 @@ public static class CallGroups
             joins ? JoinsLine : null,
             joins && reach.Ask ? Words.NotConnected(reach.Who, reach.What) : null);
     }
-
-    /// <summary>Whether answering a ring must say whether to share the always-on device: the window asks, and sends neither answer unasked.</summary>
-    public static bool RingAsks(JsonNode? call) => True(call?["joins"]) && True(call?["reach"]?["ask"]);
 
     /// <summary>The same, of a typed `call`.</summary>
     public static bool RingAsks(Records.Call? call) => call?.Joins == true && call.Reach?.Ask == true;
@@ -356,19 +324,11 @@ public static class CallGroups
     public static bool MayMakeAdmin(string mine, string theirs, bool them) =>
         MayAddPeople(mine) && !them && theirs is not ("owner" or "admin" or "taken out");
 
-    /// <summary>
-    /// Who is in the group whose call is under way, each on the call or not,
-    /// by `call`'s voices (`identity`): everyone but this person, and nobody
-    /// who left.
-    /// </summary>
-    public static List<CallPerson> People(IEnumerable<Member> members, JsonNode? call) =>
-        People(members, Each(call?["voices"]).Select(v => StrOrNull(v?["identity"])).OfType<string>().Select(Interface.IdIn).ToHashSet());
-
     /// <summary>The same, of a typed `call`.</summary>
     public static List<CallPerson> People(IEnumerable<Member> members, Records.Call? call) =>
         People(members, (call?.Voices ?? []).Select(v => new Id(v.Identity)).ToHashSet());
 
-    private static List<CallPerson> People(IEnumerable<Member> members, HashSet<Id> on) =>
+    internal static List<CallPerson> People(IEnumerable<Member> members, HashSet<Id> on) =>
         members.Where(m => !m.You && Still(m)).Select(m => new CallPerson(m.Id, m.Name, on.Contains(m.Id), m.Contact, m.Role)).ToList();
 
     /// <summary>What a ring says, as its notification's title and body: in a group, that it is a group call, and who is calling where the service says (a ring passed on names no caller, and none is guessed: the group is said instead).</summary>

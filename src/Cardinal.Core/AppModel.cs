@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -3373,21 +3372,6 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             await RefreshAsync();
         }
         return done;
-    }
-
-    /// <summary>
-    /// A call started or answered offers or takes voice and video where this
-    /// computer can do video, or voice alone when <paramref name="video"/> is
-    /// false; a group's call, and one from a computer that cannot, says
-    /// nothing of formats, and is voice as calls always were.
-    /// </summary>
-    public JsonObject WithFormats(JsonObject request, bool group, bool video = true)
-    {
-        if (VideoHere && !group)
-        {
-            request["format_names"] = video ? new JsonArray(Formats.Voice, Formats.Video) : new JsonArray(Formats.Voice);
-        }
-        return request;
     }
 
     /// <summary>The formats a call is started or answered with, as <see cref="WithFormats"/> says them, typed; none for a group's.</summary>

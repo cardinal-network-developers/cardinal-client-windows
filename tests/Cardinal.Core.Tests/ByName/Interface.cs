@@ -373,7 +373,7 @@ public static class Interface
                 NeedsWords = status == NeedsWords,
                 NeedsFor = status == NeedsFor,
                 At = item["at"] is JsonValue a && a.TryGetValue<long>(out var n) ? n : null,
-                Item = item["id"]?.GetValue<string>(),
+                ItemId = item["id"]?.GetValue<string>() is { } id ? Convert.FromHexString(id) : null,
             };
         }
         return Named(fields, r, 2, what);

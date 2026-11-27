@@ -1,8 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -11,7 +9,7 @@ namespace Cardinal.Core;
 public class ServiceError(string message) : Exception(message)
 {
     /// <summary>The reply's key 0, the error's number (apps.md), where the service gave one.</summary>
-    public long Status { get; init; } = Interface.Failed;
+    public long Status { get; init; } = Statuses.Failed;
 
     /// <summary>The recovery words would let the same request through (error 5, needs words).</summary>
     public bool NeedsWords { get; init; }
@@ -22,12 +20,7 @@ public class ServiceError(string message) : Exception(message)
     /// <summary>Of error 4 to a page: the item too large for a message on its own, by its place as `after` counts.</summary>
     public long? At { get; init; }
 
-    /// <summary>Of error 4 to a page: that item's id, in hex, where its records have one.</summary>
-    public string? Item { get => item ?? (ItemId is { } id ? Convert.ToHexStringLower(id) : null); init => item = value; }
-
-    private readonly string? item;
-
-    /// <summary>Of error 4 to a page, read typed: that item's id, as its bytes.</summary>
+    /// <summary>Of error 4 to a page: that item's id, as its bytes, where its records have one.</summary>
     public byte[]? ItemId { get; init; }
 }
 
@@ -61,20 +54,6 @@ public abstract class Connection : IAsyncDisposable
     public static Connection Of(PipeStream pipe) => new Pipe(pipe);
 
     public static Connection Of(Socket socket) => new Seqpacket(socket);
-
-    /// <summary>Sends a request, by name, and reads its reply. Throws <see cref="ServiceError"/> if it says no.</summary>
-    public async Task<JsonObject> AskAsync(JsonObject request, CancellationToken ct = default)
-    {
-        var spec = Interface.Of(request);
-        var message = Interface.Encode(request);
-        if (message.Length > Wire.MaxMessage)
-        {
-            throw new ServiceError("That is too much to send at once.");
-        }
-        await SendAsync(message, ct);
-        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
-        return Interface.Decode(spec, reply);
-    }
 
     /// <summary>
     /// Sends a request, typed, and reads its reply straight from the bytes.
@@ -307,82 +286,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     }
 
     /// <summary>
-    /// Asks the service something. Throws <see cref="ServiceError"/> if it
-    /// says no. An answer that comes in pages comes whole, every page asked
-    /// for in turn on one connection, unless the request asks for one page
-    /// itself (with a cursor or `limit`). An item too large for a message on
-    /// its own (error 4, which says which) is left out, and the rest asked
-    /// for past it; <see cref="LeftOut"/> counts it.
-    /// </summary>
-    public async Task<JsonObject> AskAsync(JsonObject request, CancellationToken ct = default)
-    {
-        var spec = Interface.Of(request);
-        await using var channel = await open(ct);
-        if (spec.Paging == Paging.Whole || request.ContainsKey("after") || request.ContainsKey("before")
-            || request.ContainsKey("limit"))
-        {
-            return await channel.AskAsync(request, ct);
-        }
-        // `messages` pages its one list back from the newest; the others,
-        // every list in turn.
-        var before = spec.Paging == Paging.Before;
-        var cursor = spec.Arg(before ? "before" : "after")!;
-        var lists = before ? spec.Lists.Take(1).ToList() : spec.Lists.ToList();
-        JsonObject? reply = null;
-        JsonNode? next = null;
-        for (var pages = 0; pages < MostPages; pages++)
-        {
-            var again = (JsonObject)request.DeepClone();
-            again[cursor.Name] = next?.DeepClone();
-            JsonObject page;
-            try
-            {
-                page = await channel.AskAsync(again, ct);
-            }
-            catch (ServiceError e) when (Past(e, before, cursor) is { } past)
-            {
-                LeftOut++;
-                next = past;
-                continue;
-            }
-            var grew = false;
-            if (reply == null)
-            {
-                reply = page;
-                grew = true;
-            }
-            else
-            {
-                foreach (var list in lists)
-                {
-                    if (page[list.Name] is not JsonArray more)
-                    {
-                        continue;
-                    }
-                    grew |= more.Count > 0;
-                    var had = reply[list.Name] as JsonArray ?? [];
-                    var items = before ? more.Concat(had) : had.Concat(more);
-                    reply[list.Name] = new JsonArray(items.Select(x => x?.DeepClone()).ToArray());
-                }
-            }
-            if (!True(page["more"]) || page["next"] is not { } n || !grew)
-            {
-                break;
-            }
-            // A cursor that is an id goes back as that id.
-            next = cursor.Ty.Is == Ty.Of.Ref && n.GetValueKind() == JsonValueKind.String
-                ? Interface.Id(n.GetValue<string>())
-                : n.DeepClone();
-        }
-        reply ??= new JsonObject();
-        reply.Remove("more");
-        reply.Remove("next");
-        return reply;
-    }
-
-    /// <summary>
-    /// Asks the service something, typed, as <see cref="AskAsync(JsonObject, CancellationToken)"/>
-    /// asks by name: an answer that comes in pages comes whole, every page
+    /// Asks the service something, typed: an answer that comes in pages comes whole, every page
     /// asked for in turn on one connection, unless the arguments ask for one
     /// page themselves (a cursor or `limit`); an item too large for a message
     /// on its own (error 4) is left out, counted in <see cref="LeftOut"/>, and
@@ -444,43 +348,14 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
         return await channel.AskAnyAsync(args, ct);
     }
 
-    /// <summary>
-    /// Where to ask from to go on past the item an error 4 names: the place
-    /// after it, or, back from the newest, the item itself, by its id.
-    /// Nothing for any other error, or one that does not say which item.
-    /// </summary>
-    private static JsonNode? Past(ServiceError e, bool before, FieldSpec cursor) =>
-        e.Status != Interface.TooLarge || e.At is not { } at ? null
-        : !before ? JsonValue.Create(at + 1)
-        : e.Item is { Length: > 0 } id && cursor.Ty.Is == Ty.Of.Ref ? JsonValue.Create(Interface.Id(id))
-        : null;
-
     /// <summary>How many items, each too large for a message on its own, answers in pages have left out.</summary>
-    public int LeftOut { get; private set; }
+    public int LeftOut { get; internal set; }
 
-    private static bool True(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    /// <summary>A connection of its own, for the tests' way by name, which asks on one as this does.</summary>
+    internal Task<Connection> Channel(CancellationToken ct) => open(ct);
 
     /// <summary>Why, when last tried, the channel could not be used; null if it could.</summary>
     public string? Taken { get; private set; }
-
-    /// <summary>
-    /// Starts a stream: the request, and its reply, which says whether it
-    /// started. Then the connection carries the stream alone.
-    /// </summary>
-    public async Task<Connection> StreamAsync(JsonObject request, CancellationToken ct = default)
-    {
-        var channel = await open(ct);
-        try
-        {
-            await channel.AskAsync(request, ct);
-        }
-        catch
-        {
-            await channel.DisposeAsync();
-            throw;
-        }
-        return channel;
-    }
 
     /// <summary>A stream, typed: the request, and its reply, which says whether it started.</summary>
     public async Task<Connection> StreamAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
@@ -614,16 +489,3 @@ public sealed class WindowOpen(ServiceLink service)
     }
 }
 
-/// <summary>Builds a request.</summary>
-public static class Request
-{
-    public static JsonObject Make(string cmd, params (string Key, JsonNode? Value)[] fields)
-    {
-        var json = new JsonObject { ["cmd"] = cmd };
-        foreach (var (key, value) in fields)
-        {
-            json[key] = value;
-        }
-        return json;
-    }
-}

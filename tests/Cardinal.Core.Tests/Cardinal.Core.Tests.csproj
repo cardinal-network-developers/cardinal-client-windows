@@ -19,6 +19,14 @@
     <None Include="replies/*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!--
+      The way by name main had (ByName/: the spec's tables as text, the
+      converter, the readers and the pager by name), out of the window: what
+      the same-bytes and both-ways tests hold the typed way to.
+    -->
+    <EmbeddedResource Include="ByName/LocalInterface.txt" LogicalName="LocalInterface.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Cardinal.Core\Cardinal.Core.csproj" />
   </ItemGroup>
 </Project>

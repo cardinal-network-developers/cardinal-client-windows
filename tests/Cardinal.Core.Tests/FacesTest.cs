@@ -232,7 +232,7 @@ public class FacesTest
     [Fact]
     public void Each_voice_is_named_as_the_service_names_it()
     {
-        var voices = CallVoice.Of(JsonNode.Parse("""
+        var voices = CallVoiceByName.Of(JsonNode.Parse("""
             [{"voice": "0101010101010101", "name": "Ana", "contact": true, "picture": "C:\\p\\ana.png", "identity": "aa"},
              {"voice": "0202020202020202", "name": "Me", "you": true},
              {"voice": "", "name": "nobody"}]
@@ -244,7 +244,7 @@ public class FacesTest
         Assert.Equal("You, on another device", CallVoice.NameOf(voices, I("0202020202020202")));
         // One not named: its device was not found in a member's log, or not yet.
         Assert.Equal(CallVoice.Unnamed, CallVoice.NameOf(voices, I("0303030303030303")));
-        Assert.Empty(CallVoice.Of(null));
+        Assert.Empty(CallVoiceByName.Of(null));
     }
 
     /// <summary>

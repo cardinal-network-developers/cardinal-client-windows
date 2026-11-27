@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 
 namespace Cardinal.Core;
 
@@ -10,9 +9,6 @@ namespace Cardinal.Core;
 /// </summary>
 public static class Cameras
 {
-    /// <summary>A `camera` field: on, off, or not said.</summary>
-    public static bool? Of(JsonNode? camera) =>
-        camera is JsonValue v && v.TryGetValue<bool>(out var on) ? on : null;
 
     /// <summary>
     /// Whether the service says whose camera is on: between two, the call's

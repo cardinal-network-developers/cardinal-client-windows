@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -23,17 +22,6 @@ public sealed record Network(
 {
     /// <summary>The network, as `status` and `router` say it, typed.</summary>
     public static Network From(Records.Network n) => new(n.Known, n.Router, n.Name, n.Answered ?? false, n.Mine, n.Ask, n.Routers);
-
-    public static Network From(JsonNode? n) => n is not JsonObject o
-        ? new Network()
-        : new Network(
-            o["known"]?.GetValue<bool>() ?? false,
-            o["router"]?.GetValue<string>(),
-            o["name"]?.GetValue<string>(),
-            o["answered"]?.GetValue<bool>() ?? false,
-            o["mine"]?.GetValue<bool>() ?? false,
-            o["ask"]?.GetValue<bool>() ?? false,
-            o["routers"]?.GetValue<bool>() ?? false);
 
     /// <summary>What settings say of the network this computer is on.</summary>
     public string Line
@@ -68,21 +56,8 @@ public sealed record Routers(bool On = false, bool ThisDevice = false, bool Ever
     /// <summary>As `router` answers, typed.</summary>
     public static Routers From(Records.RouterReply r) => new(r.On, r.ThisDevice, r.Everywhere);
 
-    public static Routers From(JsonNode? r) => r is not JsonObject o
-        ? new Routers()
-        : new Routers(
-            o["on"]?.GetValue<bool>() ?? false,
-            o["this_device"]?.GetValue<bool>() ?? false,
-            o["everywhere"]?.GetValue<bool>() ?? false);
 }
 
 public static class ReadMarkers
 {
-    /// <summary>
-    /// Whether others see what this person has read, from `read-markers`
-    /// (`{on}`), or from `status` (`read_markers`); null where the service
-    /// cannot say, and nothing is shown.
-    /// </summary>
-    public static bool? From(JsonNode? on) =>
-        on is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
 }

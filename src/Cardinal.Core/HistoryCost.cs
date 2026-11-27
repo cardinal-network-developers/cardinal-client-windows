@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
 using Cardinal.Core.Typed;
 
@@ -14,12 +13,6 @@ public sealed record SpaceUsage(Id Space, string Name, long Live, long History, 
     /// <summary>One space's figures, as `space-usage` gives them, typed.</summary>
     public static SpaceUsage From(Records.SpaceUsage u) => new(new Id(u.Space), Friendly(u.Name), u.LiveBytes, u.HistoryBytes,
         u.LogBytes, u.Full, u.Retention, u.HistoryDays);
-
-    public static SpaceUsage From(JsonNode? u) => new(
-        Interface.IdIn(Str(u?["space"])),
-        Friendly(StrOrNull(u?["name"])),
-        Long(u?["live_bytes"]), Long(u?["history_bytes"]), Long(u?["log_bytes"]),
-        True(u?["full"]), Str(u?["retention"]), Maybe(u?["history_days"]));
 
     /// <summary>
     /// The service's name of a space, as a person reads it: a chat's is the
@@ -123,13 +116,10 @@ public static class HistoryCost
         return period == null ? $"All history{of} is kept on this device." : $"History{of} is kept for {period} on this device.";
     }
 
-    /// <summary>"Dropped 3 old versions (12 MB) on this device."</summary>
-    public static string Emptied(JsonNode? r, string? space) => Emptied(Long(r?["objects"]), Long(r?["bytes"]), space);
-
     /// <summary>The same, of `history-empty`'s answer, typed.</summary>
     public static string Emptied(Records.HistoryEmptyReply r, string? space) => Emptied(r.Objects, r.Bytes, space);
 
-    private static string Emptied(long n, long bytes, string? space)
+    internal static string Emptied(long n, long bytes, string? space)
     {
         var where = space == null ? "on this device" : $"from {space} on this device";
         return n == 0
@@ -142,6 +132,4 @@ public static class HistoryCost
     public static List<SpaceUsage> All(IEnumerable<Records.SpaceUsageReply> pages) =>
         pages.SelectMany(p => p.Spaces).Select(SpaceUsage.From).Where(u => u.Space.Length > 0).ToList();
 
-    public static List<SpaceUsage> All(IEnumerable<JsonNode?> pages) =>
-        pages.SelectMany(p => Each(p?["spaces"])).Select(SpaceUsage.From).Where(u => u.Space.Length > 0).ToList();
 }

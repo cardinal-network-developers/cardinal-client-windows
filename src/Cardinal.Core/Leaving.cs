@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using static Cardinal.Core.Guardians;
 using Cardinal.Core.Typed;
 
@@ -25,13 +24,6 @@ public sealed record LeaveAsk(Id Group, string Name, IReadOnlyList<string> Admin
         r.ChooseAdmin,
         r.RelayedFor.Select(p => new RelayedFor(p.A, new Id(p.AId), p.B, new Id(p.BId))).ToList());
 
-    public static LeaveAsk From(JsonNode? r, Id group, string name) => new(
-        StrOrNull(r?["group"]) is { Length: > 0 } g ? Interface.IdIn(g) : group,
-        StrOrNull(r?["name"]) is { Length: > 0 } n ? n : name,
-        Strings(r?["admins"]),
-        True(r?["choose_admin"]),
-        Each(r?["relayed_for"]).Select(p => new RelayedFor(Str(p?["a"]), Interface.IdIn(Str(p?["a_id"])), Str(p?["b"]), Interface.IdIn(Str(p?["b_id"])))).ToList());
-
     /// <summary>Where the service cannot say (one before D89): only the plain question.</summary>
     public static LeaveAsk Plain(Id group, string name) => new(group, name, [], false, []);
 
@@ -50,7 +42,6 @@ public enum LeaveStep { None, Choose, Warn, Confirm }
 /// <summary>A group this person left and may come back to: they own it, or were an admin (`groups`' `rejoin`).</summary>
 public sealed record Rejoin(Id Group, string Name, long Members)
 {
-    public static Rejoin From(JsonNode? r) => new(Interface.IdIn(Str(r?["group"])), Str(r?["name"]), Long(r?["members"]));
 
     /// <summary>The same, typed.</summary>
     public static Rejoin From(Records.Rejoin r) => new(new Id(r.Group), r.Name, r.Members);

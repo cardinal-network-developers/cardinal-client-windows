@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
@@ -30,30 +29,6 @@ public sealed record Said(string Id, bool Mine, string Text, long? Time, string?
         return new Said(new Id(m.Id).Hex, m.Mine, text, m.Time, m.Mine ? null : m.From);
     }
 
-    /// <summary>A message with no words says what came with it instead.</summary>
-    public static Said Of(JsonNode m)
-    {
-        var mine = m["mine"]?.GetValue<bool>() ?? false;
-        var text = m["text"]?.GetValue<string>() ?? "";
-        var files = m["attachments"]?.AsArray() ?? [];
-        if (text.Trim().Length == 0 && files.Count > 0)
-        {
-            var first = files[0]!;
-            text = (first["type"]?.GetValue<string>() ?? "").StartsWith("image/", StringComparison.Ordinal)
-                ? "Sent a picture"
-                : first["name"]?.GetValue<string>() ?? "A file";
-            if (files.Count > 1)
-            {
-                text = $"{text} and {files.Count - 1} more";
-            }
-        }
-        return new Said(
-            m["id"]!.GetValue<string>(),
-            mine,
-            text,
-            m["time"]?.GetValue<long>(),
-            mine ? null : m["from"]?.GetValue<string>());
-    }
 }
 
 /// <summary>
@@ -88,20 +63,6 @@ public sealed record Decision(Notice Notice, IReadOnlySet<string> Told);
 /// <summary>A call, as the service says it, as far as ringing goes.</summary>
 public sealed record Ring(string Id, string Conversation, string Name, bool Group = false, string? Caller = null)
 {
-    /// <summary>From the service's `call`, with its state; nothing where there is no call.</summary>
-    public static (Ring Ring, string State)? Of(JsonNode? call)
-    {
-        var state = call?["state"]?.GetValue<string>();
-        if (call == null || state == null)
-        {
-            return null;
-        }
-        var group = call["group"]?.GetValue<string>();
-        var conversation = group != null ? $"group:{group}" : $"who:{call["who"]?.GetValue<string>()}";
-        // In a group, who rang, where the service says (never this person).
-        return (new Ring(call["id"]?.GetValue<string>() ?? "", conversation,
-            call["name"]?.GetValue<string>() ?? "Someone", group != null, CallGroups.Caller(call)), state);
-    }
 
     /// <summary>
     /// The same, of a typed `call`, by <paramref name="name"/>: the call's own
@@ -208,18 +169,11 @@ public static class Notify
         return ($"Copied on {from}", preview);
     }
 
-    /// <summary>
-    /// Whether a copy is to be told of: one made on another device, as the
-    /// service says (`clip`, from 0.1.18), and not told of already.
-    /// </summary>
-    public static (string From, string Text)? ClipIsNews(JsonNode? clip, (string, string)? told) =>
-        ClipIsNews(clip?["text"]?.GetValue<string>(), clip?["from"]?.GetValue<string>(), clip?["here"]?.GetValue<bool>(), told);
-
     /// <summary>The same, of `clip`'s answer, typed.</summary>
     public static (string From, string Text)? ClipIsNews(Records.ClipReply? clip, (string, string)? told) =>
         ClipIsNews(clip?.Text, clip?.From, clip?.Here, told);
 
-    private static (string From, string Text)? ClipIsNews(string? text, string? from, bool? here, (string, string)? told)
+    internal static (string From, string Text)? ClipIsNews(string? text, string? from, bool? here, (string, string)? told)
     {
         if (text == null || from == null || here != false)
         {
@@ -228,24 +182,12 @@ public static class Notify
         return told == (from, text) ? null : (from, text);
     }
 
-    /// <summary>
-    /// A call that rang here and then ended, or gave way to another, without
-    /// being answered here, was missed, unless it was declined here, or the
-    /// service says how it ended (`ended`) and that was not missed: answered
-    /// or declined on another of the person's devices. (A service before
-    /// 0.1.18 does not say.) Given the call that was ringing and the call now:
-    /// the call ringing now, and the one missed, if any.
-    /// </summary>
-    public static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
-        string? declined, JsonNode? ended) =>
-        MissedOrNot(rang, now, declined, ended?["id"]?.GetValue<string>(), ended?["how"]?.GetValue<string>());
-
     /// <summary>The same, with how the call ended, typed.</summary>
     public static (Ring? Ringing, Ring? Missed) MissedOrNotOf(Ring? rang, (Ring Ring, string State)? now,
         string? declined, Records.CallEnded? ended) =>
         MissedOrNot(rang, now, declined, ended is { } e ? new Id(e.Id).Hex : null, ended?.How);
 
-    private static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
+    internal static (Ring? Ringing, Ring? Missed) MissedOrNot(Ring? rang, (Ring Ring, string State)? now,
         string? declined, string? endedId, string? endedHow)
     {
         if (now is { State: "ringing" } r)
@@ -467,16 +409,6 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
             Directory.CreateDirectory(Path.GetDirectoryName(keptAt)!);
             File.WriteAllText(keptAt, told.Write());
         }
-    }
-
-    /// <summary>
-    /// The call under way, as the service says it (its `call` reply): rings
-    /// while it rings, and tells of one missed. `open` is the conversation in front.
-    /// </summary>
-    public void Call(JsonNode? reply, string? open)
-    {
-        var now = Ring.Of(reply?["call"]);
-        Called(now, Notify.MissedOrNot(rang, now, Declined, reply?["ended"]), open);
     }
 
     /// <summary>

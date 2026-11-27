@@ -13,14 +13,14 @@ namespace Cardinal.Core.Tests;
 /// </summary>
 public class CamerasTest
 {
-    private static Dictionary<Id, CallVoice> Voices(string json) => CallVoice.Of(JsonNode.Parse(json));
+    private static Dictionary<Id, CallVoice> Voices(string json) => CallVoiceByName.Of(JsonNode.Parse(json));
 
     [Fact]
     public void The_call_and_each_voice_say_whose_camera_is_on()
     {
-        Assert.True(Cameras.Of(JsonNode.Parse("""{"camera": true}""")!["camera"]));
-        Assert.False(Cameras.Of(JsonNode.Parse("""{"camera": false}""")!["camera"]));
-        Assert.Null(Cameras.Of(JsonNode.Parse("{}")!["camera"]));
+        Assert.True(CamerasByName.Of(JsonNode.Parse("""{"camera": true}""")!["camera"]));
+        Assert.False(CamerasByName.Of(JsonNode.Parse("""{"camera": false}""")!["camera"]));
+        Assert.Null(CamerasByName.Of(JsonNode.Parse("{}")!["camera"]));
         var v = Voices("""[{"voice": "aa", "name": "Ana", "camera": true}, {"voice": "bb", "name": "Bo"}]""");
         Assert.True(v[I("aa")].Camera);
         Assert.Null(v[I("bb")].Camera);
@@ -79,8 +79,8 @@ public class CamerasTest
     [Fact]
     public void The_camera_word_is_frame_7()
     {
-        Assert.Equal("{0: 7, 1: 1}", Value.Decode(CallLine.CameraFrame(true).Encode()).Render());
-        Assert.Equal("{0: 7, 1: 0}", Value.Decode(CallLine.CameraFrame(false).Encode()).Render());
+        Assert.Equal("{0: 7, 1: 1}", Value.Decode(CallLineByName.CameraFrame(true).Encode()).Render());
+        Assert.Equal("{0: 7, 1: 0}", Value.Decode(CallLineByName.CameraFrame(false).Encode()).Render());
     }
 
     [Fact]

@@ -122,7 +122,7 @@ going past what is too large, as `ask_past`):
 
 1. Ask it typed: `service.AskAsync(new Asks.X(name: value, …))`; an id from the
    window's model goes as `id.Ref` (its bytes), a name a person typed as
-   `Interface.AsRef(text)`.
+   `Named(text, at)`.
 2. Read the reply's fields, and give each converter a typed overload
    beside the one by name (`Person.From(Records.Conversation)`). Where a
    test calls the one by name with `null`, give the typed one its own name
@@ -197,10 +197,11 @@ dialogs that ask and choose), `guardians-ask`, `-set`, `-object`,
 `guarding-accept`, `-invite`, `-caution`, `-endorse`, `-confirm`,
 `-confirm-change`, `-never`, `accept` for someone guarded, `recover`,
 `recover-start`, `-invite`, `-finish`, `-undo`, `-kept-seen`. Nothing is
-held as JSON text any more. An id the window holds that is not the hex
-of bytes is `Ref.NotHex`: refused when the request is sent, in the words
-the way by name refused it then, so that an answer can be made before it
-is given.
+held as JSON text any more. A name marked as an id (a NUL, then hex) that
+is not the hex of bytes is `Ref.NotHex`: refused when the request is sent,
+in the words the way by name refused it then, so that an answer can be
+made before it is given. (Since step 5 an id the window holds is bytes,
+and cannot be other.)
 
 And what the service's program writes (`--store`, `--clear`,
 `Wire.Said`), read as strictly: a `--store` without what it is declared
@@ -208,38 +209,38 @@ always to say is taken as nothing to refuse, as one that cannot be read
 is. With that, every request the window asks is typed, and no reply is
 read by name anywhere in the window.
 
-Left (2026-11-27, after the fourth family and the program's records): no
-request is asked by name and no reply read by name anywhere in the window
-(AppModel, the dialogs, the notifications, the program). What is left of
-the way by name is what nothing in the window calls, kept for the tests
-that hold the typed way to it:
+The way by name is out of the window (2026-11-27, step 6): no request is
+asked by name and no reply read by name anywhere in it, and nothing of the
+way by name is in Cardinal.Core. It is kept, whole, in the tests
+(`tests/Cardinal.Core.Tests/ByName/`), which hold the typed way to it,
+until the typed window has been through one release's full drive; then it
+goes:
 
-- `Interface.cs`: the tables read from `LocalInterface.txt` (35 KB carried
-  in the DLL), `Encode`, `Decode`, `DecodeProgram` and the converter by
-  name; beside them the helpers the typed way uses (`Hex`, `IdOf`,
-  `AsRef`, `BytesOf`, `Same`, the statuses and frames' numbers).
-- `ServiceLink.cs`: `Connection.AskAsync(JsonObject)`,
+- `Interface.cs`: the spec's tables as text (`LocalInterface.txt`, now
+  carried by the test assembly), `Encode`, `Decode`, `DecodeProgram`, the
+  converter by name, and the helpers of the way by name (`Hex`, `IdOf`,
+  `AsRef`, `BytesOf`, `Same`, `IdIn`, the statuses and frames' numbers).
+- `Link.cs`: asking by name as extensions (`Connection.AskAsync(JsonObject)`,
   `ServiceLink.AskAsync(JsonObject)` with its pager, `StreamAsync(JsonObject)`,
-  and `Request.Make`.
-- The readers by name beside the typed ones (`From(JsonNode)` and their
-  kin), in Model.cs, Hosting.cs, Guardians.cs, Recovery.cs, Notify.cs,
-  CallGroups.cs, Network.cs, FileHistory.cs, HistoryCost.cs, Leaving.cs,
-  Succession.cs, Faces.cs, Cameras.cs; and the builders by name main had
-  (`Guardians.Set`, `Guardians.Heeded`, `Recovery.UndoKept`, `KeptSeen`,
-  `Finish`, `AppModel.WithFormats`).
+  `AppModel.WithFormats`), `ServiceError.ItemHex()`, and `Request.Make`.
+- `Readers.cs`: every reader by name main had beside the typed one
+  (`From(JsonNode)` and its kin, and the builders `Guardians.Set`,
+  `Heeded`, `Recovery.UndoKept`, `KeptSeen`, `Finish`, `CallLine.CameraFrame`),
+  each in `<Type>ByName` (`PersonByName.From(json)`), with the JSON helpers
+  in `Json`; and `ByName.cs` beside them, as before.
 
-Still to do, in order:
+The window gives the tests only what they need to ask by name on the
+service's own connection (`ServiceLink.Channel`, `LeftOut`'s setter) and
+the shared helpers the readers by name call (internal: `Asking.Offer`,
+`CallGroups.RowOf`, `Words.SyncOf`, …). A test made with a JSON fixture
+reads it through the moved readers; `scripts/wire.py` (the drives) reads
+the node's export (`interface/interface.txt`, the text rendering of
+`interface.bin`) in place of the tables: the same numbers, and what the
+tables lacked (`not_heard`, `recover-stop-waiting`).
 
-5. Done (2026-11-27): the model's ids as bytes, above. An id the window
-   holds cannot be other than bytes now, so the refusal of one that was not
-   hex (`Ref.NotHex`) is left only for a member's name marked as an id.
-6. Then the tree goes: all of the above moves to the tests (as `ByName.cs`)
-   until the typed window has been through one release's full drive, and
-   then goes; the tests made with JSON fixtures read them through the
-   moved readers; `scripts/wire.py` (the drives) reads
-   `interface/interface.bin` instead of `LocalInterface.txt`.
-   System.Text.Json stays only for the window's own files (`Told`, host
-   cards).
+System.Text.Json is left in Cardinal.Core for the window's own two files
+alone: the notifications told of (`Told`, Notify.cs) and the host cards
+(`HostCard.Read`, `Write`, Hosting.cs). The window project has none.
 
 ## What it costs, and gives
 

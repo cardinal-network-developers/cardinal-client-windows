@@ -6,7 +6,7 @@ namespace Cardinal.Core.Tests;
 
 public class SuccessionTest
 {
-    private static Group G(string json) => Group.From(JsonNode.Parse(json)!);
+    private static Group G(string json) => GroupByName.From(JsonNode.Parse(json)!);
 
     private const string Choir = """
             {"group":"bb","name":"Choir","members":2,"was":"aa","ended":null,"held_back":2,"not_posted":1,
@@ -157,7 +157,7 @@ public class SuccessionTest
     [Fact]
     public void Members_taken_out_are_marked_and_offered_nothing()
     {
-        var m = Member.From(JsonNode.Parse("""{"name":"Bo","shown":"Bo","id":"01","you":false,"contact":true,"role":"taken out","taken_out":true,"left":false}""")!);
+        var m = MemberByName.From(JsonNode.Parse("""{"name":"Bo","shown":"Bo","id":"01","you":false,"contact":true,"role":"taken out","taken_out":true,"left":false}""")!);
         Assert.True(m.TakenOut);
         Assert.False(m.Left);
         Assert.Equal("reader", G("""{"group":"a","name":"A","role":"reader"}""").Role);

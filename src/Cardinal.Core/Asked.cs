@@ -15,6 +15,30 @@ public static class Asked
 
     private static Typed.Ref? Who(Talk talk) => talk is Group ? null : talk.Id.Ref;
 
+    /// <summary>
+    /// Someone as the service finds them by name (a member by the name the
+    /// group shows, a guardian or someone guarded by the name they are known
+    /// by), as text. One marked as an id (a NUL, then its hex: a name the
+    /// service once stored so) goes as that id's bytes, as by name it went,
+    /// and one marked but not hex is refused when sent, in the words by name
+    /// refused it then (<paramref name="at"/>, the request and field).
+    /// </summary>
+    private static Typed.Ref Named(string held, string at)
+    {
+        if (held.Length == 0 || held[0] != '\0')
+        {
+            return new Typed.Ref.Typed(held);
+        }
+        try
+        {
+            return new Typed.Ref.Id(Convert.FromHexString(held.AsSpan(1)));
+        }
+        catch (FormatException)
+        {
+            return new Typed.Ref.NotHex(held, at);
+        }
+    }
+
     private static Typed.Ref? Group(Talk talk) => talk is Group ? talk.Id.Ref : null;
 
     /// <summary>A file that came with a message, saved at <paramref name="to"/>.</summary>
@@ -110,10 +134,10 @@ public static class Asked
 
     /// <summary>A member taken out, named as the service finds them (<see cref="Member.Called"/>).</summary>
     public static Asks.GroupRemove GroupRemove(Id group, string who) =>
-        new(group: group.Ref, who: Interface.AsRef(who, "group-remove.who"));
+        new(group: group.Ref, who: Named(who, "group-remove.who"));
 
     public static Asks.GroupRole GroupRole(Id group, string who, string role) =>
-        new(group: group.Ref, who: Interface.AsRef(who, "group-role.who"), role: role);
+        new(group: group.Ref, who: Named(who, "group-role.who"), role: role);
 
     /// <summary>A group made for a call kept for good, under this name: an ordinary group for everyone (D92).</summary>
     public static Asks.GroupSet KeepForGood(Id group, string name) =>
@@ -136,7 +160,7 @@ public static class Asked
 
     /// <summary>An admin asked to introduce this person to a member, by the name the group shows.</summary>
     public static Asks.GroupConnect GroupConnect(Id group, string shown) =>
-        new(group: group.Ref, who: Interface.AsRef(shown, "group-connect.who"));
+        new(group: group.Ref, who: Named(shown, "group-connect.who"));
 
     // ---- this device ----
 
@@ -230,40 +254,40 @@ public static class Asked
     // ---- guardians, and recovery ----
 
     /// <summary>A contact asked to be a guardian, by the name they are known by here.</summary>
-    public static Asks.GuardiansAsk GuardiansAsk(string who) => new(who: Interface.AsRef(who, "guardians-ask.who"));
+    public static Asks.GuardiansAsk GuardiansAsk(string who) => new(who: Named(who, "guardians-ask.who"));
 
-    public static Asks.GuardingAccept GuardingAccept(string who) => new(who: Interface.AsRef(who, "guarding-accept.who"));
+    public static Asks.GuardingAccept GuardingAccept(string who) => new(who: Named(who, "guarding-accept.who"));
 
     /// <summary>
     /// Guardians chosen. The first take the recovery words; a change asks
     /// none (`words` null) and waits for the guardians in office.
     /// </summary>
     public static Asks.GuardiansSet GuardiansSet(IEnumerable<string> who, int threshold, int days, string? words) => new(
-        who: who.Select((n, i) => Interface.AsRef(n, $"guardians-set.who[{i}]")).ToArray(),
+        who: who.Select((n, i) => Named(n, $"guardians-set.who[{i}]")).ToArray(),
         threshold: threshold, delay: (long)days * 86_400, words: words?.Trim());
 
     /// <summary>A recovery, or a change of guardians, of this person's that is not them.</summary>
     public static Asks.GuardiansObject GuardiansObject(string fingerprint) => new(fingerprint: fingerprint);
 
-    public static Asks.GuardingInvite GuardingInvite(string who) => new(who: Interface.AsRef(who, "guarding-invite.who"));
+    public static Asks.GuardingInvite GuardingInvite(string who) => new(who: Named(who, "guarding-invite.who"));
 
-    public static Asks.GuardingCaution GuardingCaution(string who) => new(who: Interface.AsRef(who, "guarding-caution.who"));
+    public static Asks.GuardingCaution GuardingCaution(string who) => new(who: Named(who, "guarding-caution.who"));
 
     /// <summary>What a guardian sends after the warning: a change confirmed, or a recovery agreed to or confirmed with the five words typed.</summary>
     public static WireRecord Heeded(Heed act, string who, bool understood, string typed, string? change) => act switch
     {
-        Heed.Change => new Asks.GuardingConfirmChange(who: Interface.AsRef(who, "guarding-confirm-change.who"), fingerprint: change,
+        Heed.Change => new Asks.GuardingConfirmChange(who: Named(who, "guarding-confirm-change.who"), fingerprint: change,
             understood: understood),
-        Heed.Endorse => new Asks.GuardingEndorse(who: Interface.AsRef(who, "guarding-endorse.who"), fingerprint: typed.Trim(),
+        Heed.Endorse => new Asks.GuardingEndorse(who: Named(who, "guarding-endorse.who"), fingerprint: typed.Trim(),
             understood: understood),
-        _ => new Asks.GuardingConfirm(who: Interface.AsRef(who, "guarding-confirm.who"), fingerprint: typed.Trim(), understood: understood),
+        _ => new Asks.GuardingConfirm(who: Named(who, "guarding-confirm.who"), fingerprint: typed.Trim(), understood: understood),
     };
 
     public static Asks.GuardingNever GuardingNever(string who, string fingerprint) =>
-        new(who: Interface.AsRef(who, "guarding-never.who"), fingerprint: fingerprint);
+        new(who: Named(who, "guarding-never.who"), fingerprint: fingerprint);
 
     /// <summary>A new device's recovery invitation taken up for someone this person guards.</summary>
-    public static Asks.Accept AcceptFor(string code, string who) => new(code: code, @for: Interface.AsRef(who, "accept.for"));
+    public static Asks.Accept AcceptFor(string code, string who) => new(code: code, @for: Named(who, "accept.for"));
 
     /// <summary>A recovery started by a guardian's invitation, or, with none, one started here for a guardian beside the person.</summary>
     public static Asks.RecoverStart RecoverStart(string? code) => new(code: code);
