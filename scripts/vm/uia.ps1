@@ -9,6 +9,7 @@
 #   uia.ps1 focus <name>         give that element the keyboard
 #   uia.ps1 edit <n> <text>      put text in the window's nth field, from 0
 #   uia.ps1 scroll <name> up5    scroll what holds that element, by lines (up5, down12)
+#   uia.ps1 reveal <name>        scroll a list until its row of that name (or starting with it) is in sight
 #   uia.ps1 toasts               Cardinal's notifications: group|tag|text|text
 #   uia.ps1 close                close the window, as its close button does
 #   uia.ps1 getclip | setclip <text>   this person's clipboard
@@ -245,6 +246,32 @@ try {
       $n = [int]($Text -replace "[^0-9]", "")
       for ($i = 0; $i -lt $n; $i++) { $pat.ScrollVertical($step) }
       Set-Content -Path $out -Value "OK" -Encoding utf8
+    }
+    "reveal" {
+      # A list's row brought into sight: the first whose name is, or else
+      # starts with, that name. Earlier parts leave many conversations, and
+      # a row scrolled out of the list's sight, or not drawn at all (the
+      # list draws only the rows in sight), cannot be clicked.
+      foreach ($l in @($all | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::List })) {
+        $ic = $null
+        if (-not $l.TryGetCurrentPattern([System.Windows.Automation.ItemContainerPattern]::Pattern, [ref]$ic)) { continue }
+        $hit = $null
+        $item = $ic.FindItemByProperty($null, $null, $null)
+        while ($item) {
+          $n = "$($item.Current.Name)"
+          if ($n -eq $Name) { $hit = $item; break }
+          if (-not $hit -and $n.StartsWith($Name)) { $hit = $item }
+          $item = $ic.FindItemByProperty($item, $null, $null)
+        }
+        if (-not $hit) { continue }
+        $v = $null
+        if ($hit.TryGetCurrentPattern([System.Windows.Automation.VirtualizedItemPattern]::Pattern, [ref]$v)) { $v.Realize() }
+        $s = $null
+        if ($hit.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$s)) { $s.ScrollIntoView() }
+        Set-Content -Path $out -Value "OK" -Encoding utf8
+        return
+      }
+      throw "no list has a row named '$Name'"
     }
     "resize" {
       # The window itself (not a dialog of it), through its Transform pattern.

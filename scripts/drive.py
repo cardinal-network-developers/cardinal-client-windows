@@ -92,7 +92,7 @@ def ps(command, timeout=60):
 
 
 def uia(*args, timeout=60):
-    """uia.ps1 in the signed-in session: dump, invoke, set, edit, focus."""
+    """uia.ps1 in the signed-in session: dump, invoke, set, edit, scroll, reveal, focus."""
     quoted = " ".join("'" + a.replace("'", "''") + "'" for a in args)
     out = ps(r"powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\cardinal\insession.ps1 "
              + quoted, timeout)
@@ -213,8 +213,12 @@ def use_invitation(code):
 
 def chat(name):
     """A conversation opened from Chats, as a person does: Chats on the rail
-    first, since Settings and Files take the list's place."""
+    first, since Settings and Files take the list's place; its row scrolled
+    into sight first, since after the earlier parts the list is longer than
+    the window, and a row out of sight cannot be clicked."""
     act("invoke", "Chats")
+    time.sleep(0.4)
+    act("reveal", name)
     time.sleep(0.4)
     click_on("ListItem", name)
 
