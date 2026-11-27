@@ -111,7 +111,8 @@ public class InterfaceTest
         // Lists, bools, and bytes held as hex.
         var call = Interface.Encode(Request.Make("call-start", ("who", "Sam"), ("formats", new JsonArray(Formats.VideoHex))));
         Assert.Equal($"{{0: 101, 1: \"Sam\", 3: [h'{Formats.VideoHex}']}}", Value.Decode(call).Render());
-        Assert.Equal("{0: 3, 1: 1}", Value.Decode(Interface.Encode(WindowOpen.Watch)).Render());
+        Assert.Equal("{0: 3, 1: 1}", Value.Decode(Interface.Encode(Request.Make("watch", ("window", true)))).Render());
+        Assert.Equal("{0: 3, 1: 1}", Value.Decode(Cardinal.Core.Typed.Wire.Encode(WindowOpen.Watch)).Render());
         // What the interface does not have is not sent.
         Assert.Throws<ServiceError>(() => Interface.Encode(Request.Make("say", ("nonsense", 1))));
         Assert.Throws<ServiceError>(() => Interface.Encode(Request.Make("recover-keep-succession")));

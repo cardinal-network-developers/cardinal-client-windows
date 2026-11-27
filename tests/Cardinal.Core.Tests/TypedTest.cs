@@ -325,6 +325,8 @@ public class TypedTest(ITestOutputHelper output)
         "hello", "conversations", "contacts", "groups", "messages", "call", "files",
         // The requests that only write, of which the window reads a word.
         "read-markers", "undelete", "group-create",
+        // Status and this device's own.
+        "status", "me", "recovery-sheet", "clip", "clip-copy", "router", "setup-begin", "pair-show", "pair-type",
     ];
 
     private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
@@ -437,6 +439,25 @@ public class TypedTest(ITestOutputHelper output)
     /// </summary>
     private static readonly Dictionary<string, string> NotCaptured = new()
     {
+        ["bluetooth.error"] = "what stopped a radio; no capture opens a radio",
+        ["bluetooth.psm"] = "the channel a radio listens on; no capture opens a radio",
+        ["device.through"] = "a device reached through a host's relay; the captures' devices meet directly",
+        ["device.redial_s"] = "a device dialled again after it could not be reached, for a while",
+        ["inspection.until"] = "inspection switched on for a time; the window neither turns it on nor reads it",
+        ["pairing.admin"] = "the device joining, as the other shows it while they pair; too quick to catch",
+        ["pairing.error"] = "a pairing that failed part of the way",
+        ["pairing.power"] = "as pairing.admin: the power a joining device is given, shown (Words.JoinsAsOf) before it signs",
+        ["progress.last_error"] = "a fetch that failed",
+        ["redial.sparing"] = "a device that does not help (on battery or metered), sparing its redials",
+        ["router.external"] = "a router that maps a port; the captures' router is on loopback, where none answers",
+        ["router.protocol"] = "the same",
+        ["router.seconds_left"] = "the same",
+        ["router reply.external"] = "as router.external",
+        ["router reply.protocol"] = "as router.external",
+        ["router reply.seconds_left"] = "as router.external",
+        ["status reply.mount_unavailable"] = "a folder that cannot be mounted (no FUSE)",
+        ["status reply.moved_from"] = "a service that moved off a port another program took",
+        ["unreadable.version"] = "the version an unreadable device says, which v0.1.18 does not say",
     };
 
     /// <summary>The records a reply holds, itself among them, by name.</summary>
@@ -641,6 +662,53 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.GroupCreateReply gc:
                 Pairs([old["group"]?.GetValue<string>()], [Interface.Hex(gc.Group)], ref n);
+                return n;
+            case Records.StatusReply st:
+                Pairs([Words.Sync(old), Words.NotSaved(old), Words.Copies(old)], [Words.Sync(st), Words.NotSaved(st), Words.Copies(st)], ref n);
+                Pairs(Words.Holders(old), Words.HoldersOf(st.Copies?.Holders ?? []), ref n);
+                Pairs([Network.From(old["network"])], [Network.From(st.Network)], ref n);
+                Pairs([Network.From(old["network"]).Line + Network.From(old["network"]).RouterLine],
+                    [Network.From(st.Network).Line + Network.From(st.Network).RouterLine], ref n);
+                Pairs(old["devices"]?.AsArray().Select(d => Device.From(d!)) ?? [], st.Devices.Select(Device.From), ref n);
+                Pairs([Routers.From(old["router"])], [Routers.From(st.Router)], ref n);
+                Pairs([Words.JoinsAs(old["pairing"]?["power"])], [Words.JoinsAsOf(st.Pairing?.Power)], ref n);
+                Pairs([ByName.Status(old)], [(st.Identity is { } id ? Interface.Hex(id) : null, st.Retention, st.Conditions.Metered,
+                    st.Old.Keep, st.Bluetooth.TooOld == true, st.Name)], ref n);
+                return n;
+            case Records.MeReply me:
+                Pairs([old["name"]?.GetValue<string>() ?? ""], [me.Name], ref n);
+                return n;
+            case Records.RecoverySheetReply sheet:
+                Pairs(NewDevice.Listed(old), NewDevice.Listed(sheet), ref n);
+                return n;
+            case Records.ClipReply clip:
+                Pairs([old["text"]?.GetValue<string>()], [clip.Text], ref n);
+                foreach (var told in new (string, string)?[] { null, ("desk", "x"), (clip.From ?? "", clip.Text ?? "") })
+                {
+                    Pairs([Notify.ClipIsNews(old, told)], [Notify.ClipIsNews(clip, told)], ref n);
+                }
+                return n;
+            case Records.ClipCopyReply copied:
+                Pairs([ByName.ClipCopied(old)], [copied.Devices switch
+                {
+                    0 => "None of your other devices is online.",
+                    1 => "Copied to your other device.",
+                    var d => $"Copied to your {d} other devices.",
+                }], ref n);
+                return n;
+            case Records.RouterReply router:
+                Pairs([Routers.From(old)], [Routers.From(router)], ref n);
+                return n;
+            case Records.SetupBeginReply begun:
+                var (askedOld, wordsOld) = ByName.SetupBegun(old);
+                Pairs(askedOld, begun.Ask.Select(a => checked((int)a)), ref n);
+                Pairs(wordsOld, begun.Words.Select((w, i) => $"{i + 1}. {w}"), ref n);
+                return n;
+            case Records.PairShowReply shown:
+                Pairs([ByName.PairShown(old)], [(shown.Addrs.FirstOrDefault(), shown.Code)], ref n);
+                return n;
+            case Records.PairTypeReply typedPair:
+                Pairs([ByName.PairTyped(old)], [$"{typedPair.Name} is added."], ref n);
                 return n;
             default:
                 throw new InvalidOperationException($"{name}: no comparison for {typed.WireName}");

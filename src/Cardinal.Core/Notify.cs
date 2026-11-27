@@ -212,11 +212,16 @@ public static class Notify
     /// Whether a copy is to be told of: one made on another device, as the
     /// service says (`clip`, from 0.1.18), and not told of already.
     /// </summary>
-    public static (string From, string Text)? ClipIsNews(JsonNode? clip, (string, string)? told)
+    public static (string From, string Text)? ClipIsNews(JsonNode? clip, (string, string)? told) =>
+        ClipIsNews(clip?["text"]?.GetValue<string>(), clip?["from"]?.GetValue<string>(), clip?["here"]?.GetValue<bool>(), told);
+
+    /// <summary>The same, of `clip`'s answer, typed.</summary>
+    public static (string From, string Text)? ClipIsNews(Records.ClipReply? clip, (string, string)? told) =>
+        ClipIsNews(clip?.Text, clip?.From, clip?.Here, told);
+
+    private static (string From, string Text)? ClipIsNews(string? text, string? from, bool? here, (string, string)? told)
     {
-        var text = clip?["text"]?.GetValue<string>();
-        var from = clip?["from"]?.GetValue<string>();
-        if (text == null || from == null || clip?["here"]?.GetValue<bool>() != false)
+        if (text == null || from == null || here != false)
         {
             return null;
         }
@@ -330,7 +335,7 @@ public sealed class Notices(ServiceLink service, IToasts toasts, string keptAt)
     private (string, string)? clipTold;
 
     /// <summary>A copy made on another of the person's devices: told of once.</summary>
-    public void Clip(JsonNode? clip)
+    public void Clip(Records.ClipReply? clip)
     {
         if (Notify.ClipIsNews(clip, clipTold) is { } news)
         {

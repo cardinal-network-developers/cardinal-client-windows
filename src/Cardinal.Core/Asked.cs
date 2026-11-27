@@ -141,4 +141,22 @@ public static class Asked
     /// <summary>An admin asked to introduce this person to a member, by the name the group shows.</summary>
     public static Asks.GroupConnect GroupConnect(string group, string shown) =>
         new(group: Interface.IdOf(group, "group-connect.group"), who: Interface.AsRef(shown, "group-connect.who"));
+
+    // ---- this device ----
+
+    /// <summary>Whether this machine is plugged in, which the service cannot read for itself here; never metered.</summary>
+    public static Asks.Conditions Conditions(bool pluggedIn) => new(pluggedIn: pluggedIn, metered: false);
+
+    /// <summary>Text copied to the person's other devices, with Windows' line ends as one.</summary>
+    public static Asks.ClipCopy ClipCopy(string text) => new(text: text.Replace("\r\n", "\n"));
+
+    /// <summary>Asking routers: on every device of the person's, or with <paramref name="thisDevice"/>, on this one too.</summary>
+    public static Asks.Router Router(bool on, bool thisDevice) => new(on: on, thisDevice: thisDevice ? true : null);
+
+    /// <summary>This device's pairing code shown, with what to call the device joining where it is given.</summary>
+    public static Asks.PairShow PairShow(string device) => new(device: device.Length > 0 ? device : null);
+
+    /// <summary>A device joining by the code it shows, and where it is where that is given; to manage the others where asked.</summary>
+    public static Asks.PairType PairType(string code, string at, bool admin) =>
+        new(code: code, at: at.Length > 0 ? at : null, admin: admin ? true : null);
 }

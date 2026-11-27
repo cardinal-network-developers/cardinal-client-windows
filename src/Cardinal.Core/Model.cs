@@ -672,6 +672,9 @@ public sealed record NewDevice(string Name, string Key, IReadOnlyList<GroupToTic
     public string Asks => Words.ShareWithYourGroups(Name);
 
     /// <summary>The always-on devices the service lists: what each is called, and what tells it apart.</summary>
+    public static List<(string Name, string Key)> Listed(Records.RecoverySheetReply sheet) =>
+        sheet.Hosts.Select(h => (h.Name, Interface.Hex(h.Key))).ToList();
+
     public static List<(string Name, string Key)> Listed(JsonNode sheet) =>
         sheet["hosts"]?.AsArray()
             .Select(h => (h!["name"]?.GetValue<string>() ?? "", h["key"]?.GetValue<string>() ?? "")).ToList() ?? [];
@@ -1138,6 +1141,16 @@ public sealed record Place(string Kind = "", string? Who = null, string? Name = 
 public sealed record Device(string Name, string Note, string Seen, string Key = "", bool This = false,
     string Unreadable = "")
 {
+    /// <summary>One of the person's devices, as `status` lists it, typed.</summary>
+    public static Device From(Records.Device d)
+    {
+        var note = d.This ? "This device"
+            : d.Power is "admin" or "root" ? "Manages your other devices"
+            : "One of your devices";
+        var online = d.This || d.Online;
+        return new Device(d.Name, note, online ? "Online" : "Offline", Interface.Hex(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says));
+    }
+
     public static Device From(JsonNode d)
     {
         var self = d["this"]?.GetValue<bool>() ?? false;
@@ -1281,9 +1294,14 @@ public static class Words
         return string.Create(CultureInfo.InvariantCulture, $"{v:0.0} {units[unit]}");
     }
 
-    public static string Sync(JsonNode status)
+    /// <summary>What is said of fetching and saving, as `status` says it, typed.</summary>
+    public static string Sync(Records.StatusReply status) => SyncOf(status.Progress.FilesPending, status.PendingChanges);
+
+    public static string Sync(JsonNode status) =>
+        SyncOf(status["progress"]?["files_pending"]?.GetValue<long>() ?? 0, status["pending_changes"]?.GetValue<bool>() == true);
+
+    private static string SyncOf(long files, bool pending)
     {
-        var files = status["progress"]?["files_pending"]?.GetValue<long>() ?? 0;
         if (files == 1)
         {
             return "Fetching 1 file";
@@ -1292,16 +1310,21 @@ public static class Words
         {
             return $"Fetching {files} files";
         }
-        return status["pending_changes"]?.GetValue<bool>() == true ? "Saving your changes" : "Up to date";
+        return pending ? "Saving your changes" : "Up to date";
     }
 
     /// <summary>What is said of changes in the folder that could not be saved, or nothing where every change was.</summary>
-    public static string NotSaved(JsonNode status)
+    public static string NotSaved(JsonNode status) =>
+        NotSavedOf(status["not_saved"]?.GetValue<long>() ?? 0, status["not_saved_undone"]?.GetValue<long>() ?? 0);
+
+    /// <summary>The same, as `status` says it, typed.</summary>
+    public static string NotSaved(Records.StatusReply status) => NotSavedOf(status.NotSaved, status.NotSavedUndone);
+
+    private static string NotSavedOf(long all, long undoneSaid)
     {
         // Of them, deletions and choices between two versions are undone,
         // not kept, and are said apart.
-        var all = status["not_saved"]?.GetValue<long>() ?? 0;
-        var undone = Math.Min(status["not_saved_undone"]?.GetValue<long>() ?? 0, all);
+        var undone = Math.Min(undoneSaid, all);
         var kept = (all - undone) switch
         {
             0 => "",
@@ -1318,15 +1341,22 @@ public static class Words
         return string.Join(" ", new[] { kept, gone }.Where(s => s.Length > 0));
     }
 
-    public static string Copies(JsonNode status)
+    public static string Copies(JsonNode status) =>
+        CopiesOf(status["copies"]?["count"]?.GetValue<long>() ?? 0, Holders(status));
+
+    /// <summary>The same, as `status` says it, typed.</summary>
+    public static string Copies(Records.StatusReply status) =>
+        CopiesOf(status.Copies?.Count ?? 0, HoldersOf(status.Copies?.Holders ?? []));
+
+    private static string CopiesOf(long copies, IEnumerable<string> holders)
     {
-        var count = (status["copies"]?["count"]?.GetValue<long>() ?? 0) switch
+        var count = copies switch
         {
             0 => "No copies of your files have been checked yet",
             1 => "Your files older than an hour are on one device",
             var n => $"Your files older than an hour are on {n} devices",
         };
-        return string.Join("\n", new[] { count }.Concat(Holders(status)));
+        return string.Join("\n", new[] { count }.Concat(holders));
     }
 
     /// <summary>
@@ -1337,29 +1367,29 @@ public static class Words
     /// is not counted for now. Silence is never said to lose a copy: one that
     /// passed lately still counts (`passed`) and is not named here.
     /// </summary>
-    public static IEnumerable<string> Holders(JsonNode status)
+    public static IEnumerable<string> Holders(JsonNode status) =>
+        (status["copies"]?["holders"]?.AsArray() ?? []).Select(h => HolderOf(h?["state"]?.GetValue<string>(),
+            h?["missed"]?.GetValue<long>() ?? 0, h?["name"]?.GetValue<string>())).OfType<string>().ToList();
+
+    /// <summary>The same, of the holders `status` says, typed.</summary>
+    public static IEnumerable<string> HoldersOf(IReadOnlyList<Records.Holder> holders) =>
+        holders.Select(h => HolderOf(h.State, h.Missed, h.Name)).OfType<string>().ToList();
+
+    private static string? HolderOf(string? state, long missed, string? name)
     {
-        var holders = status["copies"]?["holders"]?.AsArray() ?? [];
-        foreach (var h in holders)
+        var what = state switch
         {
-            var what = h?["state"]?.GetValue<string>() switch
+            "copying" => "still copying",
+            "missing" => "missing pieces",
+            "unconfirmed" => missed switch
             {
-                "copying" => "still copying",
-                "missing" => "missing pieces",
-                "unconfirmed" => (h["missed"]?.GetValue<long>() ?? 0) switch
-                {
-                    0 => "has not answered lately, so it is not counted for now",
-                    1 => "did not answer its last check, so it is not counted for now",
-                    var n => $"did not answer its last {n} checks, so it is not counted for now",
-                },
-                _ => null,
-            };
-            if (what != null)
-            {
-                var name = h!["name"]?.GetValue<string>() is { Length: > 0 } n ? n : "A device";
-                yield return $"{name}: {what}";
-            }
-        }
+                0 => "has not answered lately, so it is not counted for now",
+                1 => "did not answer its last check, so it is not counted for now",
+                var n => $"did not answer its last {n} checks, so it is not counted for now",
+            },
+            _ => null,
+        };
+        return what == null ? null : $"{(name is { Length: > 0 } called ? called : "A device")}: {what}";
     }
 
     /// <summary>
@@ -1423,7 +1453,10 @@ public static class Words
     public const string DeviceAtWhy = "Where it is, if it can't be found. The new device shows this under its code.";
 
     /// <summary>On a device being added, once the other has its code: the power it will join at.</summary>
-    public static string JoinsAs(JsonNode? power) => Guardians.StrOrNull(power) switch
+    public static string JoinsAs(JsonNode? power) => JoinsAsOf(Guardians.StrOrNull(power));
+
+    /// <summary>The same, of `status`' pairing's `power`, typed.</summary>
+    public static string JoinsAsOf(string? power) => power switch
     {
         "admin" => "This device will be able to manage your other devices: add and remove them.",
         "device" => "This device will join as one of your devices. It will not manage your others.",

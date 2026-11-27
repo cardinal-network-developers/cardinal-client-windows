@@ -158,6 +158,14 @@ setting), `introduce`, `me` (the person's name), `device-rename`,
 `group-post-again`, `group-moved-seen`, `group-confirm-move`,
 `group-connect`.
 
+The second: `status` (sync, what was not saved, copies and their
+holders, the network, devices, routers, history kept, Bluetooth, the
+joining device's power, this device's name), `me`, `recovery-sheet` (the
+always-on devices new to the window), `conditions`, `clip` and
+`clip-copy`, `router`, `watch` (the news, and the window's own), and
+setting up and pairing (`setup-begin`, `pair-show`, `pair-type`). The
+window does not ask `devices`: `status` lists them.
+
 Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
 107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
 Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept

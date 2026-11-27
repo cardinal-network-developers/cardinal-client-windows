@@ -458,7 +458,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             Connection? channel = null;
             try
             {
-                channel = await StreamAsync(Request.Make("watch"), ct);
+                channel = await StreamAsync(new Asks.Watch(), ct);
                 Taken = null;
             }
             catch (ChannelTaken e)
@@ -510,7 +510,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
 /// </summary>
 public sealed class WindowOpen(ServiceLink service)
 {
-    public static JsonObject Watch => Request.Make("watch", ("window", true));
+    public static Asks.Watch Watch => new(window: true);
 
     private CancellationTokenSource? open;
 

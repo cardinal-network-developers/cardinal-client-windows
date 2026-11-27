@@ -106,11 +106,11 @@ public class NetworkTest
         Assert.StartsWith("This computer cannot tell", none.Line);
         Assert.Equal("", none.RouterLine);
         // A service before D76 says nothing: nothing is asked.
-        Assert.Equal(new Network(), Network.From(null));
+        Assert.Equal(new Network(), Network.From((JsonNode?)null));
 
         var r = Routers.From(JsonNode.Parse("""{"on": false, "this_device": false, "everywhere": true, "named": []}"""));
         Assert.Equal(new Routers(false, false, true), r);
-        Assert.Equal(new Routers(), Routers.From(null));
+        Assert.Equal(new Routers(), Routers.From((JsonNode?)null));
 
         foreach (var said in new[] { Words.NetworkWhy, Words.ReadMarkersOff, Words.AskRoutersWhy, Words.MyNetworkWhy })
         {
@@ -153,6 +153,7 @@ public class NetworkTest
     public void AWindowSaysItIsOpenOnItsWatch()
     {
         // {0: 3, 1: 1}: watch, with `window`.
-        Assert.Equal("1500180108", Convert.ToHexStringLower(Interface.Encode(WindowOpen.Watch)));
+        Assert.Equal("1500180108", Convert.ToHexStringLower(Cardinal.Core.Typed.Wire.Encode(WindowOpen.Watch)));
+        Assert.Equal("1500180108", Convert.ToHexStringLower(Interface.Encode(Request.Make("watch", ("window", true)))));
     }
 }

@@ -229,4 +229,64 @@ internal static class ByName
 
     public static JsonObject GroupConnect(string group, string shown) =>
         Request.Make("group-connect", ("group", Interface.Id(group)), ("who", shown));
+
+    // ---- status and this device's own, as main made them ----
+
+    public static JsonObject Conditions(bool plugged) => Request.Make("conditions", ("plugged_in", plugged), ("metered", false));
+
+    public static JsonObject ClipCopy(string text) => Request.Make("clip-copy", ("text", text.Replace("\r\n", "\n")));
+
+    public static JsonObject Router(bool on, bool thisDevice) => thisDevice
+        ? Request.Make("router", ("on", on), ("this_device", true))
+        : Request.Make("router", ("on", on));
+
+    public static JsonObject PairShow(string deviceName)
+    {
+        var request = Request.Make("pair-show");
+        if (deviceName.Trim().Length > 0)
+        {
+            request["device"] = deviceName.Trim();
+        }
+        return request;
+    }
+
+    public static JsonObject PairType(string code, string at, bool admin)
+    {
+        var request = Request.Make("pair-type", ("code", code.Trim()));
+        if (at.Trim().Length > 0)
+        {
+            request["at"] = at.Trim();
+        }
+        if (admin)
+        {
+            request["admin"] = true;
+        }
+        return request;
+    }
+
+    /// <summary>What AppModel.RefreshAsync made of `status` by name, beside the readers it called.</summary>
+    public static (string? Identity, string Retention, bool Metered, string Keeps, bool TooOld, string Name) Status(JsonNode status) => (
+        status["identity"]?.ToString(),
+        status["retention"]?.GetValue<string>() ?? "",
+        Guardians.True(status["conditions"]?["metered"]),
+        Guardians.Str(status["old"]?["keep"]),
+        Guardians.True(status["bluetooth"]?["too_old"]),
+        status["name"]?.GetValue<string>() ?? "");
+
+    /// <summary>BeginSetupAsync, ShowPairingAsync and PairAsync's readings by name.</summary>
+    public static (int[] Asked, List<string> Words) SetupBegun(JsonNode begun) => (
+        begun["ask"]!.AsArray().Select(a => a!.GetValue<int>()).ToArray(),
+        begun["words"]!.AsArray().Select((w, i) => $"{i + 1}. {w}").ToList());
+
+    public static (string? At, string Code) PairShown(JsonNode shown) => (
+        shown["addrs"]?.AsArray().Select(a => a!.GetValue<string>()).FirstOrDefault(), shown["code"]!.GetValue<string>());
+
+    public static string PairTyped(JsonNode reply) => $"{reply["name"]?.GetValue<string>()} is added.";
+
+    public static string ClipCopied(JsonNode reply) => (reply["devices"]?.GetValue<int>() ?? 0) switch
+    {
+        0 => "None of your other devices is online.",
+        1 => "Copied to your other device.",
+        var n => $"Copied to your {n} other devices.",
+    };
 }

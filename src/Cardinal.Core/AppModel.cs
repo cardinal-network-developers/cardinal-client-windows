@@ -484,14 +484,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private string? endedSeen;
 
     /// <summary>The service's last `clip` reply: the last copy on any of the person's devices.</summary>
-    public JsonNode? LastClip { get; private set; }
+    public Records.ClipReply? LastClip { get; private set; }
 
     /// <summary>The last copy on any of the person's devices, if it can still be pasted.</summary>
     public async Task<string?> ClipAsync()
     {
         try
         {
-            return (await service.AskAsync(Request.Make("clip")))["text"]?.GetValue<string>();
+            return (await service.AskAsync(new Asks.Clip())).Text;
         }
         catch (ServiceError e)
         {
@@ -505,8 +505,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var reply = await service.AskAsync(Request.Make("clip-copy", ("text", text.Replace("\r\n", "\n"))));
-            Note = (reply["devices"]?.GetValue<int>() ?? 0) switch
+            var reply = await service.AskAsync(Asked.ClipCopy(text));
+            Note = reply.Devices switch
             {
                 0 => "None of your other devices is online.",
                 1 => "Copied to your other device.",
@@ -611,7 +611,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         try
         {
-            await service.AskAsync(Request.Make("conditions", ("plugged_in", plugged), ("metered", false)));
+            await service.AskAsync(Asked.Conditions(plugged));
         }
         catch (ServiceError)
         {
@@ -851,12 +851,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 Page = Page.Away;
                 return;
             }
-            var status = await service.AskAsync(Request.Make("status"));
-            if (status["identity"] == null)
+            var status = await service.AskAsync(new Asks.Status());
+            if (status.Identity is not { } identity)
             {
                 Page = Page.Setup;
                 // Joining: the power the other device gives this one, said before it signs.
-                PairingPower = Step == SetupStep.Pairing ? Words.JoinsAs(status["pairing"]?["power"]) : "";
+                PairingPower = Step == SetupStep.Pairing ? Words.JoinsAsOf(status.Pairing?.Power) : "";
                 // A recovery under way on this device goes on where it was.
                 if (Step == SetupStep.Start && await RecoverAsync() is { } now
                     && (Guardians.True(now["under_way"]) || Guardians.True(now["finished"])) && Step == SetupStep.Start)
@@ -874,11 +874,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             }
             Sync = Words.Sync(status);
             NotSaved = Words.NotSaved(status);
-            retention = status["retention"]?.GetValue<string>() ?? "";
-            Network = Network.From(status["network"]);
+            retention = status.Retention;
+            Network = Network.From(status.Network);
             Api = api;
-            Metered = Guardians.True(status["conditions"]?["metered"]);
-            await LookForNewDevicesAsync(status);
+            Metered = status.Conditions.Metered;
+            await LookForNewDevicesAsync(identity);
             if (Page is Page.Away or Page.Setup or Page.Refused)
             {
                 Page = shownPage;
@@ -895,9 +895,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     await LoadFilesAsync();
                     break;
                 case Page.Devices or Page.Settings:
-                    var now = status["devices"]?.AsArray().Select(d => Device.From(d!)).ToList() ?? [];
+                    var now = status.Devices.Select(Device.From).ToList();
                     Replace(Devices, now);
-                    var me = (await service.AskAsync(Request.Make("me")))["name"]?.GetValue<string>() ?? "";
+                    var me = (await service.AskAsync(new Asks.Me())).Name;
                     if (MyName == myNameWas)
                     {
                         MyName = me;
@@ -909,10 +909,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     {
                         break;
                     }
-                    Routers = Routers.From(status["router"]);
-                    KeepsHistory = Guardians.Str(status["old"]?["keep"]);
+                    Routers = Routers.From(status.Router);
+                    KeepsHistory = status.Old.Keep;
                     await LoadUsageAsync();
-                    BluetoothTooOld = Guardians.True(status["bluetooth"]?["too_old"]);
+                    BluetoothTooOld = status.Bluetooth.TooOld == true;
                     // A service that cannot turn them off shows nothing to turn off.
                     try
                     {
@@ -924,7 +924,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     }
                     break;
             }
-            Identity = status["identity"]!.ToString();
+            Identity = Interface.Hex(identity);
             Refreshed?.Invoke();
         }
         catch (IOException)
@@ -1132,7 +1132,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // The clipboard shared by the person's devices (a service before 0.1.18 has none).
         try
         {
-            LastClip = await service.AskAsync(Request.Make("clip"));
+            LastClip = await service.AskAsync(new Asks.Clip());
         }
         catch (ServiceError)
         {
@@ -1325,13 +1325,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// that has never looked notes what is there and asks about none of it.
     /// With no group there is nothing to ask.
     /// </summary>
-    private async Task LookForNewDevicesAsync(JsonNode status)
+    private async Task LookForNewDevicesAsync(byte[] identity)
     {
-        whose = status["identity"]?.ToJsonString() ?? "";
+        whose = Interface.Hex(identity);
         List<(string Name, string Key)> now;
         try
         {
-            now = NewDevice.Listed(await service.AskAsync(Request.Make("recovery-sheet")));
+            now = NewDevice.Listed(await service.AskAsync(new Asks.RecoverySheet()));
         }
         catch (ServiceError)
         {
@@ -2384,9 +2384,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Asking routers, on every device of the person's or on this one alone (`router`).</summary>
     public async Task SetRoutersAsync(bool on, bool thisDevice)
     {
-        var request = thisDevice
-            ? Request.Make("router", ("on", on), ("this_device", true))
-            : Request.Make("router", ("on", on));
+        var request = Asked.Router(on, thisDevice);
         await Do(async () => Routers = Routers.From(await service.AskAsync(request)));
         await RefreshAsync();
         Redraw(nameof(Routers));
@@ -2821,17 +2819,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         await Do(async () =>
         {
-            var request = Request.Make("pair-type", ("code", code.Trim()));
-            if (at.Trim().Length > 0)
-            {
-                request["at"] = at.Trim();
-            }
-            if (admin)
-            {
-                request["admin"] = true;
-            }
-            var reply = await service.AskAsync(request);
-            Note = $"{reply["name"]?.GetValue<string>()} is added.";
+            var reply = await service.AskAsync(Asked.PairType(code.Trim(), at.Trim(), admin));
+            Note = $"{reply.Name} is added.";
         });
         await RefreshAsync();
     }
@@ -2840,9 +2829,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         await Do(async () =>
         {
-            var begun = await service.AskAsync(Request.Make("setup-begin"));
-            asked = begun["ask"]!.AsArray().Select(a => a!.GetValue<int>()).ToArray();
-            var words = begun["words"]!.AsArray().Select((w, i) => $"{i + 1}. {w}").ToList();
+            var begun = await service.AskAsync(new Asks.SetupBegin());
+            asked = begun.Ask.Select(a => checked((int)a)).ToArray();
+            var words = begun.Words.Select((w, i) => $"{i + 1}. {w}").ToList();
             Replace(RecoveryWords, words);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FirstAsked)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SecondAsked)));
@@ -2872,7 +2861,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             if (DeviceName.Length == 0)
             {
-                DeviceName = (await service.AskAsync(Request.Make("status")))["name"]?.GetValue<string>() ?? "";
+                DeviceName = (await service.AskAsync(new Asks.Status())).Name;
             }
             Step = SetupStep.Device;
         });
@@ -3322,15 +3311,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         await Do(async () =>
         {
-            var request = Request.Make("pair-show");
-            if (DeviceName.Trim().Length > 0)
-            {
-                request["device"] = DeviceName.Trim();
-            }
-            var shown = await service.AskAsync(request);
-            var at = shown["addrs"]?.AsArray().Select(a => a!.GetValue<string>()).FirstOrDefault();
+            var shown = await service.AskAsync(Asked.PairShow(DeviceName.Trim()));
+            var at = shown.Addrs.FirstOrDefault();
             PairingAt = at == null ? "" : $"If it cannot find this device, give it this place too: {at}";
-            PairingCode = shown["code"]!.GetValue<string>();
+            PairingCode = shown.Code;
             Step = SetupStep.Pairing;
         });
     }

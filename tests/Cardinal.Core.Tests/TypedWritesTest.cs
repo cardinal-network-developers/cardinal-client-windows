@@ -192,6 +192,34 @@ public class TypedWritesTest(ITestOutputHelper output)
                 }
             }
         }
+        // Status and this device's own.
+        foreach (var b in new[] { true, false })
+        {
+            Same(() => ByName.Conditions(b), () => Asked.Conditions(b));
+            Same(() => ByName.Router(b, true), () => Asked.Router(b, true));
+            Same(() => ByName.Router(b, false), () => Asked.Router(b, false));
+            foreach (var code in new[] { "", "ABCD-EFGH", " 1234 " })
+            {
+                foreach (var at in new[] { "", " ", "10.0.2.2:17171", " 127.0.0.1:47600 " })
+                {
+                    Same(() => ByName.PairType(code, at, b), () => Asked.PairType(code.Trim(), at.Trim(), b));
+                }
+            }
+        }
+        foreach (var text in Texts.Append("two\r\nlines\r\n").Append("\r\r\n\n"))
+        {
+            Same(() => ByName.ClipCopy(text), () => Asked.ClipCopy(text));
+            Same(() => ByName.PairShow(text), () => Asked.PairShow(text.Trim()));
+        }
+        foreach (var (cmd, typed) in new (string, WireRecord)[]
+        {
+            ("status", new Asks.Status()), ("me", new Asks.Me()), ("recovery-sheet", new Asks.RecoverySheet()), ("clip", new Asks.Clip()),
+            ("setup-begin", new Asks.SetupBegin()), ("watch", new Asks.Watch()), ("read-markers", new Asks.ReadMarkers()),
+        })
+        {
+            Same(() => Request.Make(cmd), () => typed);
+        }
+        Same(() => Request.Make("watch", ("window", true)), () => WindowOpen.Watch);
         output.WriteLine($"{asked.Count} requests the same bytes both ways, of {asked.Select(a => a.Split(',')[0]).Distinct().Count()} kinds; " +
             $"{refusedAlike} refused before they went, in the same words");
         Assert.True(asked.Count > 500);

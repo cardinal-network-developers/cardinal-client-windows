@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cardinal.Core.Typed;
 
 namespace Cardinal.Core;
 
@@ -20,6 +21,9 @@ public sealed record Network(
     bool Ask = false,
     bool Routers = false)
 {
+    /// <summary>The network, as `status` and `router` say it, typed.</summary>
+    public static Network From(Records.Network n) => new(n.Known, n.Router, n.Name, n.Answered ?? false, n.Mine, n.Ask, n.Routers);
+
     public static Network From(JsonNode? n) => n is not JsonObject o
         ? new Network()
         : new Network(
@@ -58,6 +62,12 @@ public sealed record Network(
 /// <param name="On">This computer asks: both switches on.</param>
 public sealed record Routers(bool On = false, bool ThisDevice = false, bool Everywhere = false)
 {
+    /// <summary>As `status` says it, typed.</summary>
+    public static Routers From(Records.Router r) => new(r.On, r.ThisDevice, r.Everywhere);
+
+    /// <summary>As `router` answers, typed.</summary>
+    public static Routers From(Records.RouterReply r) => new(r.On, r.ThisDevice, r.Everywhere);
+
     public static Routers From(JsonNode? r) => r is not JsonObject o
         ? new Routers()
         : new Routers(
