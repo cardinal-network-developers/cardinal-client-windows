@@ -414,7 +414,7 @@ public class TypedTest(ITestOutputHelper output)
         var r = Read.Value;
         output.WriteLine($"replies: {string.Join(", ", r.Counts.Select(c => $"{c.Key} {c.Value}"))}; " +
             $"{r.Counts.Values.Sum()} distinct, {r.Refused} refusals; {r.Compared} things the window shows compared; " +
-            $"{r.Typed} of requests not yet read typed by the window, read typed only");
+            $"{r.Typed} of requests whose replies the window reads nothing of (writes, and the node's own it does not ask), read typed only");
         output.WriteLine("optional fields seen (present/absent): " + string.Join(", ",
             r.Seen.OrderBy(s => s.Key).Select(s => $"{s.Key} {s.Value.Present}/{s.Value.Absent}")));
         foreach (var name in ReadTyped)
@@ -445,7 +445,6 @@ public class TypedTest(ITestOutputHelper output)
         ["bluetooth.error"] = "what stopped a radio; no capture opens a radio",
         ["bluetooth.psm"] = "the channel a radio listens on; no capture opens a radio",
         ["device.through"] = "a device reached through a host's relay; the captures' devices meet directly",
-        ["device.redial_s"] = "a device dialled again after it could not be reached, for a while",
         ["inspection.until"] = "inspection switched on for a time; the window neither turns it on nor reads it",
         ["pairing.admin"] = "the device joining, as the other shows it while they pair; too quick to catch",
         ["pairing.error"] = "a pairing that failed part of the way",
@@ -464,7 +463,6 @@ public class TypedTest(ITestOutputHelper output)
         ["conflicts reply.next"] = "files with two versions, more than a page of them; no capture writes one file on two devices at once",
         ["contact's device.through"] = "a contact's device reached through a host's relay; the captures' meet directly",
         ["endpoint.why_not"] = "an address in a contact's reach node this device did not try; the captures' name none",
-        ["reach seen.device"] = "a host in a contact's reach node that is one of their own devices; the captures' have none",
         ["kept change.handed_to"] = "a group the old devices handed on to someone; the captures' move takes someone out",
         ["kept change.undone"] = "a kept change undone (Undone: …); on node 4320b4e the capture's undo is refused (the one "
             + "taken out had not heard of the recovery; fixed on interface-followups f03582c), and the refusals are compared",
