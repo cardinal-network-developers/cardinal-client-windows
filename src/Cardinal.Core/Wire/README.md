@@ -198,48 +198,42 @@ always to say is taken as nothing to refuse, as one that cannot be read
 is. With that, every request the window asks is typed, and no reply is
 read by name anywhere in the window.
 
-Left by name (2026-11-26, branch `typed-records`): 71 requests, asked at
-107 places: AppModel.cs 90, AppModel.CallGroups.cs 7, Guardians.cs 3,
-Recovery.cs 3, Model.cs 2, ServiceLink.cs 2 (`watch`); and 10 answers kept
-as requests by name in `Answer` (Model.cs). Reads by name (`["field"]`),
-526 in all: Model.cs 142, Guardians.cs 79, AppModel.cs 72, Hosting.cs 40,
-Recovery.cs 23, Notify.cs 20, CallGroups.cs 18, FileHistory.cs 14,
-Leaving.cs 12, HistoryCost.cs 11, Network.cs 10, Succession.cs 10,
-Faces.cs 6, and 9 more; about 110 of them are the by-name converters kept
-beside the typed ones (Model.cs mostly) for the tests. In order:
+Left (2026-11-27, after the fourth family and the program's records): no
+request is asked by name and no reply read by name anywhere in the window
+(AppModel, the dialogs, the notifications, the program). What is left of
+the way by name is what nothing in the window calls, kept for the tests
+that hold the typed way to it:
 
-1. The requests that only write, whose answer is done or ignored
-   (edit-message, react, delete-message, save-attachment, the group
-   writes, put, move, copy, remove, mkdir, share, device-rename,
-   read-markers, …): little to read, bytes to compare.
-2. `status` (the largest reply: sync, copies, holders, network, routers,
-   Bluetooth, pairing; most of Model.cs's and Network.cs's reads), with
-   `me`, `devices`, `recovery-sheet`, `conditions`, `clip`, `watch`.
-3. `group-members` (Member.From), `contact-status`, `contact`,
-   `invitations`, `introductions`, `hosting` and its kin (Hosting.cs),
-   `history`, `conflicts`, `space-usage`, `deleted` (FileHistory.cs,
-   HistoryCost.cs).
-4. `Answer` (Model.cs: group-join, -decline, -reach, introduction-accept,
-   -decline, kept as JSON text and parsed back) holding typed arguments
-   (`IReadOnlyList<WireRecord>`) and asked through a non-generic
-   `AskAsync`; then guardians and recovery (Guardians.cs, Recovery.cs,
-   GuardianWindows.cs). The riskiest: answers compared by what they say
-   (Asking.Equals), `answer.Cmd` read by the window, the words added to a
-   request (`guardians-set`), error 5 and 6 (needs words, needs for), and
-   flows the drives reach only in `guardians` and `recovering`.
-5. The model's ids as bytes (or a small value type), hex only where shown;
-   voices too (CallVideo, Faces, Viewports, Sound.cs).
-6. Then the tree goes: `Interface.cs`'s converter, `LocalInterface.txt`
-   (35 KB carried in the DLL), `Request.Make`, the `From(JsonNode)`
-   converters and the paging by name move to the tests (as `ByName.cs`)
+- `Interface.cs`: the tables read from `LocalInterface.txt` (35 KB carried
+  in the DLL), `Encode`, `Decode`, `DecodeProgram` and the converter by
+  name; beside them the helpers the typed way uses (`Hex`, `IdOf`,
+  `AsRef`, `BytesOf`, `Same`, the statuses and frames' numbers).
+- `ServiceLink.cs`: `Connection.AskAsync(JsonObject)`,
+  `ServiceLink.AskAsync(JsonObject)` with its pager, `StreamAsync(JsonObject)`,
+  and `Request.Make`.
+- The readers by name beside the typed ones (`From(JsonNode)` and their
+  kin), in Model.cs, Hosting.cs, Guardians.cs, Recovery.cs, Notify.cs,
+  CallGroups.cs, Network.cs, FileHistory.cs, HistoryCost.cs, Leaving.cs,
+  Succession.cs, Faces.cs, Cameras.cs; and the builders by name main had
+  (`Guardians.Set`, `Guardians.Heeded`, `Recovery.UndoKept`, `KeptSeen`,
+  `Finish`, `AppModel.WithFormats`).
+
+Still to do, in order:
+
+5. The model's ids as bytes (or a small value type whose text is the
+   hex, so that file names, the window's own files and what is shown stay
+   as they are), hex only where shown or kept; voices too (CallVideo,
+   Faces, Viewports, Sound.cs). The records' ids are turned to hex now in
+   one place each (`Interface.Hex`) and back to bytes as they are asked
+   (`Interface.IdOf`): about 230 places in the window, and the tests'
+   models made with hex. `group-rejoin` keeps sending its id as text.
+6. Then the tree goes: all of the above moves to the tests (as `ByName.cs`)
    until the typed window has been through one release's full drive, and
-   then go; `scripts/wire.py` (the drives) reads `interface/interface.bin`
-   instead of `LocalInterface.txt`. System.Text.Json stays only for the
-   window's own files (`Told`, host cards).
-
-Until then the old tree lives beside the new path: every request not yet
-converted still goes through `Interface.Encode`/`Decode`, so both are in
-the DLL.
+   then goes; the tests made with JSON fixtures read them through the
+   moved readers; `scripts/wire.py` (the drives) reads
+   `interface/interface.bin` instead of `LocalInterface.txt`.
+   System.Text.Json stays only for the window's own files (`Told`, host
+   cards).
 
 ## What it costs, and gives
 
@@ -250,11 +244,19 @@ allocated by name, 3.2 ms and 3.3 MB typed (the reading alone 5.5 ms,
 12.3 MB against 0.42 ms, 0.88 MB); 300 conversations made into Person,
 1.19 ms and 3.2 MB by name, 0.14 ms and 0.31 MB typed.
 
-Size: Cardinal.Core.dll 693,248 bytes on main, 992,256 with the records
-(+43%: metadata +191 KB, IL +107 KB, for about 370 generated classes and
-2,000 fields; the records alone, before any request was converted, were
-+280 KB). The published window: 234,513,297 bytes, 234,875,953 (+0.15%);
-its zip +108 KB. To come back: `LocalInterface.txt` (35 KB) and the
-converter by name when the tree goes; the layouts as UTF-8 rather than
-.NET's UTF-16 strings (about 24 KB); the arguments' maker, which only the
-tests' services and paging use (about 9 KB of IL).
+Size, 2026-11-27, Release, against main b5c5280: Cardinal.Core.dll
+693,248 bytes on main, 963,072 now (+269,824, +39%; 981,504 before the
+layouts went into one UTF-8 string). What it is: metadata +164 KB (types
+493 -> 871, methods 3,733 -> 4,859, fields 2,635 -> 4,312, for the
+generated records, replies, requests and frames; #US 57 -> 66 KB, #Strings
+57 -> 71 KB, #Blob 67 -> 89 KB) and IL +92 KB (the generated code 79 KB:
+constructors and `WireValues` 26 KB, the descriptions' set-up 14 KB, the
+makers 17 KB, the requests 8 KB, Wire.cs 7 KB; and the typed readers and
+`Asked` beside the ones by name, +14 KB). The published window
+234,493,995 -> 234,827,955 bytes (+333,960, +0.14%): Cardinal.Core.dll and
+its pdb (+64 KB); its zip 91,377,515 -> 91,483,695 (+106 KB). Reading,
+measured again (`TypedTest.Bench`, Saint Joseph, Release): a folder of
+5,000 21.2 -> 3.2 ms and 23.0 -> 3.3 MB allocated; 300 conversations 1.17
+-> 0.12 ms. To come back when the tree goes
+(step 6): `LocalInterface.txt` (35 KB), the converter by name, and the
+readers by name kept beside the typed ones.
