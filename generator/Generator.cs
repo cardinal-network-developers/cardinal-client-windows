@@ -11,9 +11,10 @@
 // crates/interface/interface.bin and interface.txt into interface/, say its
 // commit in interface/FROM, write, build.
 //
-// Each record comes out as a sealed class of its fields (readonly; a
-// request's arguments, settable), one constructor, and Put, which lays its
-// values out in the order of its fields; its list of fields is one string,
+// Each record comes out as a sealed class of its readonly fields, one
+// constructor (a request's with every argument named and optional), and
+// WireValues, which lays its values out in the order of its fields; its
+// list of fields is one string (all of them in one UTF-8 literal),
 // its layout, read once when first used (Desc in Wire.cs), and how it is
 // made from values read is one case of a maker's switch. Everything else
 // (measuring, writing, reading, checking, comparing, showing, paging) is
@@ -25,7 +26,8 @@
 // list IReadOnlyList (an array underneath); a record its class. A field a
 // message may leave out is nullable (long?, bool?, string?, ...); one always
 // sent is not, and a message without it is NotAsDeclared. A request's
-// arguments are all optional: each a field, null until set. A number no
+// arguments are all optional: each named where the request is made, null
+// where left out (new Asks.Files(path: p)). A number no
 // longer used has no field: never sent, passed over when read, as a number
 // not declared is; the class says it in a comment. A field named as its
 // class ends in `_` (C# allows no member so named).
