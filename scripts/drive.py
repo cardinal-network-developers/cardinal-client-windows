@@ -1028,9 +1028,13 @@ def win_ask(req):
 
 class Capture:
     """With DRIVE_CAPTURE=<file>, the VM's service's replies to what the
-    typed records' first piece reads (`hello`, `conversations`, `groups`,
-    `contacts`, `messages` of each conversation, `call`, `files` of the top
-    and of each folder in it), asked every few seconds while the window's
+    window reads (`hello`, `conversations`, `groups`, `contacts`, `messages`
+    and `contact-status` of each conversation, `group-members` and
+    `group-leaving` of each group, `call`, `files` of the top and of each
+    folder in it, `status`, `me`, `recovery-sheet`, `conditions`, `clip`,
+    `introductions`, `invitations`, `hosting`, `guardians`, `guarding`,
+    `space-usage`, `conflicts`, `deleted`, `router`, `bluetooth`,
+    `pair-status`), asked every few seconds while the window's
     parts run, kept as they came, each different one once: a line of the
     request's name, its message and the reply, in hex
     (tests/Cardinal.Core.Tests/replies). Asking changes nothing on the VM.
@@ -1086,8 +1090,16 @@ class Capture:
                 continue
             _, them, groups, _, top, _ = self.batch([{"cmd": "hello"}, {"cmd": "conversations"}, {"cmd": "groups"},
                                                      {"cmd": "contacts"}, {"cmd": "files", "path": ""}, {"cmd": "call"}])
+            # And everything else the window reads, that changes nothing asked.
+            self.batch([{"cmd": c} for c in ("status", "me", "recovery-sheet", "conditions", "clip", "introductions",
+                                             "invitations", "hosting", "guardians", "guarding", "space-usage",
+                                             "conflicts", "router", "bluetooth", "pair-status")]
+                       + [{"cmd": "deleted", "path": ""}])
             more = [{"cmd": "messages", "who": c["id"]} for c in (them or {}).get("conversations") or []]
+            more += [{"cmd": "contact-status", "who": c["id"]} for c in (them or {}).get("conversations") or []]
             more += [{"cmd": "messages", "group": g["group"]} for g in (groups or {}).get("groups") or []]
+            more += [{"cmd": c, "group": g["group"]} for g in (groups or {}).get("groups") or []
+                     for c in ("group-members", "group-leaving")]
             more += [{"cmd": "files", "path": f["name"]} for f in ((top or {}).get("files") or [])[:12] if f.get("folder")]
             if more:
                 inside = self.batch(more)
