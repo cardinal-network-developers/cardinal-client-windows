@@ -43,6 +43,11 @@ public class HostingTest
         Assert.Null(list.HostedBy(I("aa")));
         // The list of people names them by the start of their id.
         var whole = g with { Who = I("aa" + new string('0', 62)) };
+        // A conversation names them by the first 8 bytes of the 32 `hosting` gives.
+        Assert.True(whole.Is(I("aa" + new string('0', 14))));
+        Assert.False(whole.Is(I("ab" + new string('0', 14))));
+        Assert.False(whole.Is(Id.None));
+        Assert.Same(whole, (list with { All = [whole] }).Hosts(I("aa" + new string('0', 14))));
         Assert.True(whole.Is("aa00"));
         Assert.False(whole.Is("ab"));
         Assert.False(whole.Is(""));

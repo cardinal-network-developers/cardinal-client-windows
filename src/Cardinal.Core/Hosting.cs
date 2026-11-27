@@ -66,8 +66,12 @@ public sealed record Hosting(
 
     public override int GetHashCode() => HashCode.Combine(Who, Mine, Accepted, Envelopes, RelayBytes, Waiting);
 
-    /// <summary>Whether it is with <paramref name="who"/>, as the list of people gives them.</summary>
-    public bool Is(Id who) => !who.IsNone && who == Who;
+    /// <summary>
+    /// Whether it is with <paramref name="who"/>, as the list of people
+    /// gives them: their whole id, or its start (a conversation names them
+    /// by the first 8 bytes, `hosting` by all 32).
+    /// </summary>
+    public bool Is(Id who) => !who.IsNone && !Who.IsNone && (Who.Span.StartsWith(who.Span) || who.Span.StartsWith(Who.Span));
 
     /// <summary>Whether it is with the one a card names, in hex: their whole id, or its start.</summary>
     public bool Is(string who) => HostCard.SameWho(Who.Hex, who);
