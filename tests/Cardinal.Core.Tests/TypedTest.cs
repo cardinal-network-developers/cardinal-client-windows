@@ -430,7 +430,6 @@ public class TypedTest(ITestOutputHelper output)
     /// </summary>
     private static readonly Dictionary<string, string> NeverSent = new()
     {
-        ["group reach.named"] = "declared, but the service never sets it (node 4320b4e and f03582c, groups.rs `telling_of`)",
         ["contact reply.category"] = "said only of a contact's category set (`contact`'s `category`), which the window never sets",
         ["group-reach reply.taken_out"] = "said only of one host taken out of a group by name (`group-reach`'s `host`), which the window never asks",
     };

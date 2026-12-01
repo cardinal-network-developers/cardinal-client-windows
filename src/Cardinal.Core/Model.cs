@@ -297,7 +297,7 @@ public sealed record Reach(
     /// <summary>What a group's people are told, as `groups` and `call` say it, typed; nothing said is <see cref="Nothing"/>.</summary>
     public static Reach From(Records.GroupReach? r) => r == null
         ? Nothing
-        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo, r.Named ?? []);
+        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo);
 
     /// <summary>What a contact is told, as `conversations` says it, typed: no question is asked of it.</summary>
     public static Reach From(Records.ContactReach r) => new(r.Shared, false, [], [], [], false, r.Waiting, r.SaidNo, r.Named);
