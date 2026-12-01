@@ -805,18 +805,16 @@ public partial class MainWindow : Window
         {
             return;
         }
-        // Not taken: back where it was typed, unless something else is there by now.
+        // Not taken: back in its own conversation, before whatever was written there since.
         if (draftOf == of)
         {
-            if (Draft.Text.Length == 0)
-            {
-                Draft.Text = text;
-                Draft.CaretIndex = text.Length;
-            }
+            Draft.Text = Draft.Text.Length == 0 ? text : $"{text}{Environment.NewLine}{Draft.Text}";
+            Draft.CaretIndex = Draft.Text.Length;
         }
-        else if (of != null && drafts.GetValueOrDefault(of, "").Length == 0)
+        else if (of != null)
         {
-            drafts[of] = text;
+            var since = drafts.GetValueOrDefault(of, "");
+            drafts[of] = since.Length == 0 ? text : $"{text}{Environment.NewLine}{since}";
         }
     }
 
