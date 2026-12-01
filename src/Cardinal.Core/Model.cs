@@ -746,7 +746,7 @@ public sealed record Message(
         for (var i = 0; i < said.Count; i++)
         {
             var m = said[i];
-            var day = m.Time is { } t ? DateTimeOffset.FromUnixTimeMilliseconds(t).LocalDateTime.Date : (DateTime?)null;
+            var day = m.Time is { } t ? Words.Moment(t).Date : (DateTime?)null;
             var sep = day != null && day != lastDay ? Words.Day(m.Time!.Value, now) : "";
             if (day != null)
             {
@@ -754,8 +754,8 @@ public sealed record Message(
             }
             bool Joins(Message a, Message b) => !a.IsCard && !b.IsCard && WhoOf(a) == WhoOf(b)
                 && a.Time is { } ta && b.Time is { } tb && Math.Abs(tb - ta) <= 5 * 60_000
-                && DateTimeOffset.FromUnixTimeMilliseconds(ta).LocalDateTime.Date
-                    == DateTimeOffset.FromUnixTimeMilliseconds(tb).LocalDateTime.Date;
+                && Words.Moment(ta).Date
+                    == Words.Moment(tb).Date;
             var starts = i == 0 || sep.Length > 0 || !Joins(said[i - 1], m);
             var ends = i == said.Count - 1 || !Joins(m, said[i + 1]) || said[i + 1].State != m.State && m.Mine;
             out_.Add(m with { DayBefore = sep, StartsRun = starts, EndsRun = ends });
@@ -1062,9 +1062,21 @@ public static class Words
         return string.Join(" · ", parts);
     }
 
+    /// <summary>
+    /// A moment as the service says one, in milliseconds, here. It is whose
+    /// clock wrote it that says when (another person's, of a message), and
+    /// nothing bounds it: one past what a calendar holds is its last day,
+    /// never an error.
+    /// </summary>
+    public static DateTime Moment(long ms) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(Math.Clamp(ms, 0, LastMoment)).LocalDateTime;
+
+    /// <summary>The start of 31 December 9999, UTC: every zone's clock can say it.</summary>
+    private const long LastMoment = 253_402_214_400_000;
+
     public static string When(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var clock = then.ToString("t", culture);
         var days = (now.Date - then.Date).Days;
@@ -1381,7 +1393,7 @@ public static class Words
     /// <summary>A time as the list of chats says it: 10:42, Yesterday, Tue, 12 Nov.</summary>
     public static string Short(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var days = (now.Date - then.Date).Days;
         return days switch
@@ -1396,12 +1408,12 @@ public static class Words
 
     /// <summary>The clock time alone, inside a bubble: 10:42.</summary>
     public static string Clock(long ms) =>
-        DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
+        Moment(ms).ToString("t", CultureInfo.CurrentCulture);
 
     /// <summary>A day separator: Today, Yesterday, Tuesday, 12 November, 12 November 2025.</summary>
     public static string Day(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var days = (now.Date - then.Date).Days;
         return days switch

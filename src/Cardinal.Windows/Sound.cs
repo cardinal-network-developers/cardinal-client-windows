@@ -208,6 +208,11 @@ public sealed class Sound : IAsyncDisposable
         catch (Exception e) when (e is OperationCanceledException or IOException)
         {
         }
+        catch (Exception e)
+        {
+            // What another device sent must not stop the window when the call ends.
+            Log.Write($"listening to the call stopped: {e}");
+        }
     }
 
     public async ValueTask DisposeAsync()

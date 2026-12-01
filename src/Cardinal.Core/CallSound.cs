@@ -9,10 +9,15 @@ namespace Cardinal.Core;
 /// <param name="spurts">
 /// A voice in a group call sends nothing while its person is silent: a gap
 /// longer than a loss is a silence, and it goes on from the frame after it
-/// rather than playing what it skipped as lost. And it may come back numbered
-/// from anywhere, if their window started its sound again: a frame far from
-/// the one awaited begins afresh there.
+/// rather than playing what it skipped as lost.
 /// </param>
+/// <remarks>
+/// Any voice may come numbered from anywhere, if their window started its
+/// sound again: a frame far ahead of the one awaited begins afresh there,
+/// and in a group one far behind. Between two people one far behind is
+/// late, unless more follow it one after another. So what one frame says
+/// its number is costs no more than <see cref="Far"/> frames of loss.
+/// </remarks>
 public sealed class Jitter(bool spurts = false)
 {
     private const int WaitForLost = 3;
@@ -20,16 +25,29 @@ public sealed class Jitter(bool spurts = false)
     private const uint Far = 50;
     private readonly SortedDictionary<uint, byte[]> held = new();
     private uint? next;
+    /// <summary>The last frame from long ago, and how many came one after another up to it.</summary>
+    private (uint Last, int Run) behind;
 
     /// <summary>Takes a frame, and gives what can now be played: null for a lost one.</summary>
     public List<byte[]?> Push(uint seq, byte[] frame)
     {
         var play = new List<byte[]?>();
-        if (spurts && next is { } awaited && Math.Min(seq - awaited, awaited - seq) > Far)
+        if (next is { } awaited && Math.Max(seq, awaited) - Math.Min(seq, awaited) > Far)
         {
+            // Between two people one frame from long ago is only late; a run
+            // of them, one after another, is their sound started again.
+            if (!spurts && seq < awaited)
+            {
+                behind = behind.Run > 0 && seq == behind.Last + 1 ? (seq, behind.Run + 1) : (seq, 1);
+                if (behind.Run <= WaitForLost)
+                {
+                    return play;
+                }
+            }
             held.Clear();
             next = null;
         }
+        behind = default;
         var at = next ?? seq;
         if (seq < at)
         {
@@ -73,14 +91,30 @@ public sealed class Voice(bool spurts)
     public int Frames { get; private set; }
     public int Lost { get; private set; }
 
-    /// <summary>Takes a frame as it came, and gives the sound now due, 20 ms at a time.</summary>
+    /// <summary>
+    /// Takes a frame as it came, and gives the sound now due, 20 ms at a time.
+    /// What another device sends as sound may be none: a packet that cannot
+    /// be decoded is let go, and the call goes on.
+    /// </summary>
     public List<short[]> Take(uint seq, byte[] packet)
     {
         var due = new List<short[]>();
         foreach (var f in jitter.Push(seq, packet))
         {
             var pcm = new short[CallLine.FrameSamples];
-            var got = decoder.Decode(f ?? ReadOnlySpan<byte>.Empty, pcm, CallLine.FrameSamples);
+            int got;
+            try
+            {
+                got = decoder.Decode(f ?? ReadOnlySpan<byte>.Empty, pcm, CallLine.FrameSamples);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                continue;
+            }
+            if (got <= 0)
+            {
+                continue;
+            }
             if (f == null)
             {
                 Lost += 1;

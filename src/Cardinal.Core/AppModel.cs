@@ -497,6 +497,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             Note = e.Message;
             return null;
         }
+        catch (IOException)
+        {
+            Note = "Cardinal is not running";
+            return null;
+        }
     }
 
     /// <summary>Copies text to the person's other devices; what to say of it.</summary>
@@ -515,6 +520,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         catch (ServiceError e)
         {
             Note = e.Message;
+        }
+        catch (IOException)
+        {
+            Note = "Cardinal is not running";
         }
     }
 
@@ -1375,6 +1384,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
         var reply = await service.AskAsync(new Asks.Messages(who: group ? null : id.Ref, group: group ? id.Ref : null));
+        // Another was opened meanwhile: this one's are not drawn under it, nor read.
+        if (!Shows(talk))
+        {
+            return;
+        }
         var now = DateTime.Now;
         var said = reply.Messages.Select(m => Message.From(m, name, now, group)).ToList();
         said = said.Select(m => m.ReplyTo == null
@@ -1398,7 +1412,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             await LoadMetAsync(id);
             await LoadReachNowAsync(id, name);
         }
-        if (talk.Unread > 0 && Looking)
+        if (talk.Unread > 0 && Looking && Shows(talk))
         {
             await service.AskAsync(MarkRead(talk));
         }
@@ -1407,6 +1421,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private async Task LoadMembersAsync(Group g)
     {
         var reply = await service.AskAsync(Asked.GroupMembers(g.Id));
+        if (!Shows(g))
+        {
+            return;
+        }
         // The service goes on listing someone who has left, and says so of
         // them. They are not among its members, and are named beneath them.
         var everyone = reply.Members.Select(Member.From).ToList();
@@ -1453,6 +1471,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private async Task LoadMetAsync(Id id)
     {
         var reply = await service.AskAsync(new Asks.Contacts());
+        if (Current is not Person p || p.Id != id)
+        {
+            return;
+        }
         var them = reply.Contacts.FirstOrDefault(c => id.Is(c.Identity));
         Met = Words.MetOf(them?.Met);
         // Their guardians gave them back who they are: said quietly, in the
@@ -1469,6 +1491,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         try
         {
             var status = await service.AskAsync(Asked.ContactStatus(id));
+            if (Current is not Person p || p.Id != id)
+            {
+                return;
+            }
             ReachNowLine = ReachNow.Line(status);
             NeighbourLine = ReachNow.Neighbour(status, name);
             Presence = ReachNow.Presence(status, Current is Person { Connected: true }, DateTime.Now);
@@ -2151,29 +2177,53 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     }
 
 
-    public async Task SendAsync(string text)
+    /// <summary>
+    /// Sends what was typed in the conversation shown, or changes the message
+    /// being edited. False where it was not taken, with why in
+    /// <see cref="Note"/>: what it answered or changed, and the files with
+    /// it, are then as they were, if that conversation is still open with
+    /// nothing begun in it since; the text is the caller's to keep.
+    /// </summary>
+    public async Task<bool> SendAsync(string text)
     {
         // A Windows box ends its lines with \r\n; every other device's with \n.
         text = text.Replace("\r\n", "\n").Replace('\r', '\n');
         if (Current == null || (string.IsNullOrWhiteSpace(text) && attaching.Count == 0))
         {
-            return;
+            return true;
         }
         var talk = Current;
-        var (to, changing) = (replying?.Id, editing?.Id);
+        var (to, changing) = (replying, editing);
         var files = attaching.ToArray();
         StopDoing();
         SendNoFiles();
-        if (changing is { } change)
+        var sent = changing is { } change
+            ? await Do(() => service.AskAsync(Asked.EditMessage(talk, change.Id, text.Trim())))
+            : await Do(() => service.AskAsync(Say(talk, text.Trim(), to?.Id, files)));
+        if (sent)
         {
-            await Do(() => service.AskAsync(Asked.EditMessage(talk, change, text.Trim())));
+            await RefreshAsync();
         }
-        else
+        else if (Shows(talk) && replying == null && editing == null && attaching.Count == 0)
         {
-            await Do(() => service.AskAsync(Say(talk, text.Trim(), to, files)));
+            if (changing != null)
+            {
+                StartEdit(changing);
+            }
+            else if (to != null)
+            {
+                StartReply(to);
+            }
+            foreach (var f in files)
+            {
+                AddFile(f);
+            }
         }
-        await RefreshAsync();
+        return sent;
     }
+
+    /// <summary>Whether a conversation is still the one shown: what was asked of it may be drawn.</summary>
+    private bool Shows(Talk talk) => Current is { } c && c.Key == talk.Key && c.Id == talk.Id;
 
     /// <summary>A file to go with the next message.</summary>
     public void AddFile(string path)

@@ -233,6 +233,13 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             {
                 await pipe.ConnectAsync(2000, ct);
             }
+            catch (TimeoutException)
+            {
+                // Nothing listens, or not in time: the service is away, as
+                // any other way of not reaching it says it.
+                pipe.Dispose();
+                throw new IOException("Cardinal is not running");
+            }
             catch (UnauthorizedAccessException)
             {
                 // A service started as administrator, or another account's
@@ -253,6 +260,11 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             // Linux refuses to send a message larger than the socket's buffer.
             socket.SendBufferSize = Wire.MaxMessage + 4096;
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
+        }
+        catch (SocketException)
+        {
+            socket.Dispose();
+            throw new IOException("Cardinal is not running");
         }
         catch
         {

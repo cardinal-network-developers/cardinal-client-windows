@@ -457,7 +457,7 @@ public static class Guardians
             ? $"{name} was recovered by guardians{delay}. These guardians were new to this device when the recovery " +
               $"came. Check with {name} another way."
             : $"{name} was recovered by guardians they had chosen by " +
-              $"{DateTimeOffset.FromUnixTimeMilliseconds(seen!.Value).ToLocalTime():d MMMM yyyy}{delay}. " +
+              $"{Words.Moment(seen!.Value):d MMMM yyyy}{delay}. " +
               "If in doubt, check with them in person.";
     }
 }

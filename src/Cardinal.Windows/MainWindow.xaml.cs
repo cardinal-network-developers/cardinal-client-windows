@@ -207,6 +207,9 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Says something to the person, for a few seconds.</summary>
+    public void Say(string words) => model.Say(words);
+
     /// <summary>Puts the copy from another of the person's devices on this computer's clipboard.</summary>
     public async Task CopyHereAsync()
     {
@@ -792,12 +795,29 @@ public partial class MainWindow : Window
             return;
         }
         Draft.Clear();
-        if (draftOf != null)
+        var of = draftOf;
+        if (of != null)
         {
-            drafts.Remove(draftOf);
+            drafts.Remove(of);
         }
         pinned = true;
-        await model.SendAsync(text);
+        if (await model.SendAsync(text))
+        {
+            return;
+        }
+        // Not taken: back where it was typed, unless something else is there by now.
+        if (draftOf == of)
+        {
+            if (Draft.Text.Length == 0)
+            {
+                Draft.Text = text;
+                Draft.CaretIndex = text.Length;
+            }
+        }
+        else if (of != null && drafts.GetValueOrDefault(of, "").Length == 0)
+        {
+            drafts[of] = text;
+        }
     }
 
     private void OnSend(object sender, RoutedEventArgs e) => Send();
