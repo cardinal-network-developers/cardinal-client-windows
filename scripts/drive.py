@@ -64,6 +64,11 @@ OUT = Path(os.environ.get("DRIVE_SHOTS", HERE / "shots"))
 # reached finds it again at 127.0.0.1 and the port it says it listens on.
 # Not 7171, which this machine's own service may hold.
 WIN_PORT = 17171
+# Where the VM's person says an always-on device of theirs is. The services
+# here are told it and dial it: the VM's own address (10.0.2.15) is, from this
+# machine, an address of its network; this is on loopback, where nothing
+# listens.
+NOWHERE = f"127.0.0.9:{WIN_PORT}"
 VM = ["ssh", "-p", "2222", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "cardinal@127.0.0.1"]
 DOMAIN = "cardinal-win"
 results = []
@@ -1248,7 +1253,7 @@ def settings(sam, them):
               bool(says(header)) if header else not says("Connected nearby"))
 
         # This computer made an always-on device: About Sam says whether he is told where it is.
-        made = win_ask({"cmd": "host", "addresses": [f"10.0.2.15:{WIN_PORT}"]})
+        made = win_ask({"cmd": "host", "addresses": [NOWHERE]})
         check(f"this computer is made an always-on device ({made.get('error', 'ok')})", made.get("ok"))
         reach = lambda: win_ask({"cmd": "conversations"})["conversations"][0].get("reach") or {}
         details(open_connection=True)
@@ -1858,10 +1863,7 @@ def clipboard(root):
     # Started at login just before, it has no window: started again, it shows it.
     ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{APP}"')
     until(lambda: running() == (1, 1), "the window", 20)
-    # Its pairing code is advertised on loopback only: `cardinal pair` says it
-    # by multicast DNS even with discovery off, and this machine's network is
-    # a real one.
-    laptop = Person(root, "Laptop", env={"CARDINAL_TEST_MDNS_INTERFACE": "127.0.0.1"})
+    laptop = Person(root, "Laptop")
     try:
         shower = subprocess.Popen([BIN, "pair"], env=laptop.env, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True)
@@ -1961,7 +1963,15 @@ class Person:
         self.home.mkdir()
         self.port = free_port()
         env = {**os.environ, "CARDINAL_HOME": str(self.home),
-               "CARDINAL_SOCKET": str(self.home / "control.sock"), **(env or {})}
+               "CARDINAL_SOCKET": str(self.home / "control.sock"),
+               # Nothing is asked of a real router, nor said on this machine's
+               # networks (a service up to 0.1.28 advertises a pairing code by
+               # multicast DNS even with --no-discovery), nor are releases
+               # looked for on the internet: what is asked goes to loopback,
+               # where nothing answers.
+               "CARDINAL_TEST_ROUTER_MAC": "none", "CARDINAL_TEST_GATEWAY": "127.0.0.1:9",
+               "CARDINAL_TEST_MDNS_INTERFACE": "127.0.0.1", "ALL_PROXY": "http://127.0.0.1:9",
+               **(env or {})}
         self.env = env
         self.begin("wb")
 
@@ -2017,9 +2027,12 @@ def fresh(build):
        "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\cardinal\",\"$env:LOCALAPPDATA\\Cardinal window\","
        "\"$env:APPDATA\\cardinal\",\"$env:USERPROFILE\\.config\\cardinal\" -ErrorAction SilentlyContinue")
     # Where the service listens: the port the VM's network forwards (WIN_PORT).
+    # No local discovery: QEMU's network may send the VM's multicast out on
+    # this machine's own. No looking for releases either.
     ps(r"New-Item -Force -ItemType Directory (Join-Path $env:APPDATA cardinal) | Out-Null; "
        r"[IO.File]::WriteAllLines((Join-Path $env:APPDATA 'cardinal\config.toml'), "
-       f"[string[]]('[daemon]', 'listen = ''0.0.0.0:{WIN_PORT}'''))")
+       f"[string[]]('[daemon]', 'listen = ''0.0.0.0:{WIN_PORT}''', 'discovery = false', "
+       r"'[update]', 'auto_check = false'))")
     uia("toasts-clear")
     # The drive asks the VM's service, and looks at the window, through these, whatever copies were there.
     for script in ("ask.ps1", "uia.ps1", "drag_source.ps1", "capture.ps1"):

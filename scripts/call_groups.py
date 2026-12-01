@@ -252,7 +252,7 @@ def call_groups(c):
         ana.ask({"cmd": "call-end"})
 
         # The window an always-on device: the question, on the ringing screen.
-        win_ask({"cmd": "host", "addresses": [f"10.0.2.15:{drive.WIN_PORT}"]})
+        win_ask({"cmd": "host", "addresses": [drive.NOWHERE]})
         until(lambda: (offer(win_ask, g1).get("reach") or {}).get("ask"), "the offer asks", 30)
         time.sleep(2)
         ana.ask({"cmd": "call-start", "group": g1})
