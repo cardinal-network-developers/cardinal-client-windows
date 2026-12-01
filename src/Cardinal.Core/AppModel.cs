@@ -656,6 +656,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Whether a service answers already, started by an earlier window.</summary>
     public async Task<bool> AnswersAsync()
     {
+        HearLate();
         try
         {
             await service.AskAsync(new Asks.Hello());
@@ -665,11 +666,6 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             // Not this person's to start beside: the watch says why, and
             // tries again.
-            return true;
-        }
-        catch (NotAnswered)
-        {
-            // There, and silent: the watch says so.
             return true;
         }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or TimeoutException or ServiceError)
@@ -717,7 +713,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public DateTime AwaySince { get; private set; } = DateTime.MaxValue;
 
     /// <summary>Whether the window can start the service itself (Start Cardinal).</summary>
-    public bool CanStart => program is { Exists: true } && service.Taken == null;
+    public bool CanStart => program is { Exists: true } && service.Taken == null && service.Late == 0;
 
     /// <summary>Start Cardinal, now, rather than at the next look.</summary>
     public async Task StartNowAsync()
@@ -803,6 +799,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             CallAside = true;
         }
+        LeaveLook();
         shownPage = next;
         notFetched.Clear();
         Current = talk;
@@ -828,6 +825,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task<bool> Do(Func<Task> work)
     {
+        HearLate();
         try
         {
             await work();
@@ -850,27 +848,70 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private bool isLooking;
     /// <summary>Another is asked for meanwhile: those who wait for it.</summary>
     private TaskCompletionSource? lookAgain;
+    /// <summary>The look under way, which its requests end with, and since when.</summary>
+    private CancellationTokenSource look = new();
+    private System.Diagnostics.Stopwatch lookFor = new();
+
+    private bool LookIsLate => isLooking && lookFor.Elapsed >= service.Waits;
 
     /// <summary>
     /// Looks at the service, and draws what it says. One look at a time, so
     /// that what an older one read is never drawn over a newer one's: asked
     /// for during a look, one more follows it, however often it was asked
-    /// for. Done when a look begun after this was asked is. Nothing a look
-    /// itself waits for may wait for this.
+    /// for. Done when a look begun after this was asked is; or, where the
+    /// service is late with one, then, so that whoever waits goes on: the
+    /// look itself goes on waiting. Nothing a look itself waits for may
+    /// wait for this.
     /// </summary>
     public Task RefreshAsync()
     {
+        HearLate();
         lock (looks)
         {
             if (isLooking)
             {
                 lookAgain ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                return lookAgain.Task;
+                return LookIsLate ? Task.CompletedTask : UnlessLateAsync(lookAgain.Task);
             }
             isLooking = true;
+            look = new CancellationTokenSource();
+            lookFor = System.Diagnostics.Stopwatch.StartNew();
         }
-        return LookInTurnAsync();
+        return UnlessLateAsync(LookInTurnAsync());
     }
+
+    /// <summary>Done when a look is, or when it is late.</summary>
+    private async Task UnlessLateAsync(Task looked)
+    {
+        using var done = new CancellationTokenSource();
+        if (await Task.WhenAny(looked, Task.Delay(service.Waits, done.Token)) == looked)
+        {
+            await done.CancelAsync();
+            await looked;
+            return;
+        }
+        // What it stops on, if it does, is for the next look to say.
+        _ = looked.ContinueWith(t => t.Exception, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// The person left what a look asks about: one that is late with it is
+    /// let go of, with its connection, so that the next asks about what is
+    /// shown now.
+    /// </summary>
+    private void LeaveLook()
+    {
+        lock (looks)
+        {
+            if (LookIsLate)
+            {
+                look.Cancel();
+            }
+        }
+    }
+
+    /// <summary>A request of the look under way: let go of with it.</summary>
+    private Task<R> LookAskAsync<R>(Args<R> args) where R : WireRecord => service.AskAsync(args, look.Token);
 
     /// <summary>One look, and then the one asked for during it, if any, which nobody here waits for.</summary>
     private async Task LookInTurnAsync()
@@ -878,6 +919,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         try
         {
             await LookAsync();
+        }
+        catch (OperationCanceledException) when (look.IsCancellationRequested)
+        {
+            // Left: the next look, asked for as the person left, follows.
         }
         finally
         {
@@ -887,6 +932,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 next = lookAgain;
                 lookAgain = null;
                 isLooking = next != null;
+                look = new CancellationTokenSource();
+                lookFor = System.Diagnostics.Stopwatch.StartNew();
             }
             if (next != null)
             {
@@ -909,11 +956,44 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
     }
 
+    /// <summary>
+    /// Said while the service is late with an answer, however many; gone
+    /// when it came, or its connection ended, or it was left.
+    /// </summary>
+    public string StillWaiting { get => stillWaiting; private set => Set(ref stillWaiting, value); }
+    private string stillWaiting = "";
+
+    private bool hearsLate;
+
+    private void HearLate()
+    {
+        if (!hearsLate)
+        {
+            hearsLate = true;
+            service.LateChanged += DrawLate;
+        }
+    }
+
+    private void DrawLate()
+    {
+        StillWaiting = service.Late > 0 ? Words.NoAnswerYet : "";
+        if (Page == Page.Away && service.Taken == null && StillWaiting.Length > 0)
+        {
+            // It is there: silent, not to be started.
+            Away = StillWaiting;
+            AwaySince = DateTime.MaxValue;
+        }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanStart)));
+    }
+
+    /// <summary>What the person is at: an answer that comes late to what they left opens nothing.</summary>
+    public string Where => $"{shownPage}|{Current?.Key}:{Current?.Id}|{Path}";
+
     private async Task LookAsync()
     {
         try
         {
-            var hello = await service.AskAsync(new Asks.Hello());
+            var hello = await LookAskAsync(new Asks.Hello());
             // The interface this window was written for, or the one with
             // groups made for a call (D92 to D94), offered only from 3 on.
             var api = hello.Api is >= 0 and <= int.MaxValue ? (int)hello.Api : 0;
@@ -934,7 +1014,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 AwaySince = DateTime.MaxValue;
                 return;
             }
-            var status = await service.AskAsync(new Asks.Status());
+            var status = await LookAskAsync(new Asks.Status());
             if (status.Identity is not { } identity)
             {
                 Page = Page.Setup;
@@ -980,7 +1060,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                 case Page.Devices or Page.Settings:
                     var now = status.Devices.Select(Device.From).ToList();
                     Replace(Devices, now);
-                    var me = (await service.AskAsync(new Asks.Me())).Name;
+                    var me = (await LookAskAsync(new Asks.Me())).Name;
                     if (MyName == myNameWas)
                     {
                         MyName = me;
@@ -999,7 +1079,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     // A service that cannot turn them off shows nothing to turn off.
                     try
                     {
-                        ReadMarkersOn = (await service.AskAsync(new Asks.ReadMarkers())).On;
+                        ReadMarkersOn = (await LookAskAsync(new Asks.ReadMarkers())).On;
                     }
                     catch (ServiceError)
                     {
@@ -1045,7 +1125,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         Records.RecoverReply? now;
         try
         {
-            now = await service.AskAsync(new Asks.Recover());
+            now = await LookAskAsync(new Asks.Recover());
         }
         catch (ServiceError)
         {
@@ -1097,7 +1177,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         try
         {
             // Every page, put together as they come.
-            usage = await service.AskAsync(new Asks.SpaceUsage());
+            usage = await LookAskAsync(new Asks.SpaceUsage());
         }
         catch (ServiceError)
         {
@@ -1191,13 +1271,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // The clipboard shared by the person's devices (a service before 0.1.18 has none).
         try
         {
-            LastClip = await service.AskAsync(new Asks.Clip());
+            LastClip = await LookAskAsync(new Asks.Clip());
         }
         catch (ServiceError)
         {
             LastClip = null;
         }
-        LastCall = await service.AskAsync(new Asks.Call());
+        LastCall = await LookAskAsync(new Asks.Call());
         var call = LastCall.Call;
         LastCallName = call?.Name;
         // A call this person made that met someone busy says so; any other
@@ -1266,9 +1346,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// </summary>
     private async Task LoadTalksAsync()
     {
-        var reply = await service.AskAsync(new Asks.Conversations());
+        var reply = await LookAskAsync(new Asks.Conversations());
         var people = reply.Conversations.Select(Person.From).ToList();
-        var listed = await service.AskAsync(new Asks.Groups());
+        var listed = await LookAskAsync(new Asks.Groups());
         var groups = listed.Groups.Select(Group.From).ToList();
         // Groups made for a call are shown by their people, and listed under Calls.
         var offered = listed.Offers;
@@ -1278,12 +1358,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // Someone added to a group who can see where the always-on device
         // is: the person is told, and nothing waits for their answer.
         var added = groups.Where(g => g.Reach.Added.Count > 0).Select(Asking.Added);
-        var introductions = (await service.AskAsync(new Asks.Introductions())).Introductions.Select(Asking.Introduction);
+        var introductions = (await LookAskAsync(new Asks.Introductions())).Introductions.Select(Asking.Introduction);
         // A service that cannot host anyone says nothing of it.
         HostingList? hostingNow = null;
         try
         {
-            hostingNow = HostingList.From(await service.AskAsync(new Asks.Hosting()));
+            hostingNow = HostingList.From(await LookAskAsync(new Asks.Hosting()));
         }
         catch (ServiceError)
         {
@@ -1389,7 +1469,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         List<(string Name, Id Key)> now;
         try
         {
-            now = NewDevice.Listed(await service.AskAsync(new Asks.RecoverySheet()));
+            now = NewDevice.Listed(await LookAskAsync(new Asks.RecoverySheet()));
         }
         catch (ServiceError)
         {
@@ -1458,7 +1538,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var (key, id, name) = (talk.Key, talk.Id, talk.Name);
         var group = talk is Group;
-        var reply = await service.AskAsync(new Asks.Messages(who: group ? null : id.Ref, group: group ? id.Ref : null));
+        var reply = await LookAskAsync(new Asks.Messages(who: group ? null : id.Ref, group: group ? id.Ref : null));
         // Another was opened meanwhile: this one's are not drawn under it, nor read.
         if (!Shows(talk))
         {
@@ -1489,13 +1569,13 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         if (talk.Unread > 0 && Looking && Shows(talk))
         {
-            await service.AskAsync(MarkRead(talk));
+            await LookAskAsync(MarkRead(talk));
         }
     }
 
     private async Task LoadMembersAsync(Group g)
     {
-        var reply = await service.AskAsync(Asked.GroupMembers(g.Id));
+        var reply = await LookAskAsync(Asked.GroupMembers(g.Id));
         if (!Shows(g))
         {
             return;
@@ -1545,7 +1625,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>How this person met the one shown, as the service remembers it.</summary>
     private async Task LoadMetAsync(Id id)
     {
-        var reply = await service.AskAsync(new Asks.Contacts());
+        var reply = await LookAskAsync(new Asks.Contacts());
         if (Current is not Person p || p.Id != id)
         {
             return;
@@ -1565,7 +1645,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         try
         {
-            var status = await service.AskAsync(Asked.ContactStatus(id));
+            var status = await LookAskAsync(Asked.ContactStatus(id));
             if (Current is not Person p || p.Id != id)
             {
                 return;
@@ -1801,7 +1881,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private async Task LoadFilesAsync()
     {
         var folder = Path;
-        var reply = await service.AskAsync(new Asks.Files(path: folder));
+        var reply = await LookAskAsync(new Asks.Files(path: folder));
         // Another folder was opened meanwhile, and is asked for: this one's
         // files are not drawn in it, where what is done to one would be done
         // to its namesake there.
@@ -1815,7 +1895,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         // Two devices changed a file apart: both versions are kept, and said.
         try
         {
-            var conflicts = await service.AskAsync(new Asks.Conflicts());
+            var conflicts = await LookAskAsync(new Asks.Conflicts());
             TwoVersions = Words.TwoVersions(conflicts.Conflicts.Count);
         }
         catch (ServiceError)
@@ -1973,13 +2053,15 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         if (entry.Folder)
         {
             Path = Words.Joined(Path, entry.Name);
+            LeaveLook();
             await RefreshAsync();
             return;
         }
         var dir = System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString());
         Directory.CreateDirectory(dir);
         var here = System.IO.Path.Combine(dir, LocalFile.Name(entry.Name));
-        if (await Do(() => service.AskAsync(Asked.Save(Words.Joined(Path, entry.Name), here))))
+        var at = Where;
+        if (await Do(() => service.AskAsync(Asked.Save(Words.Joined(Path, entry.Name), here))) && Where == at)
         {
             Opening?.Invoke(here);
         }
@@ -2076,7 +2158,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var here = FileHistory.VersionFile(System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString()), path, version, name);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(here)!);
-        if (await Do(() => service.AskAsync(Asked.Save(path, here, version))))
+        var at = Where;
+        if (await Do(() => service.AskAsync(Asked.Save(path, here, version))) && Where == at)
         {
             Opening?.Invoke(here);
         }
@@ -2260,6 +2343,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     {
         var at = Path.LastIndexOf('/');
         Path = at < 0 ? "" : Path[..at];
+        LeaveLook();
         _ = RefreshAsync();
     }
 
@@ -3018,8 +3102,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         Records.GuardingReply theirs;
         try
         {
-            mine = await service.AskAsync(new Asks.Guardians());
-            theirs = await service.AskAsync(new Asks.Guarding());
+            mine = await LookAskAsync(new Asks.Guardians());
+            theirs = await LookAskAsync(new Asks.Guarding());
         }
         catch (ServiceError)
         {

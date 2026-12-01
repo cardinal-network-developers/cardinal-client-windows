@@ -1472,6 +1472,14 @@
                     </StackPanel>
                 </Border>
 
+                <!-- The service is late with an answer, which is still waited for: shown until it came. -->
+                <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,132"
+                        Padding="16,8" CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" IsHitTestVisible="False"
+                        Visibility="{Binding StillWaiting, Converter={StaticResource ShownIfAny}}">
+                    <TextBlock Text="{Binding StillWaiting}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </Border>
+
                 <!-- A note: shown a few seconds each time it changes, and read out. -->
                 <Border x:Name="NoteShown" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,84"
                         Padding="16,8" CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"

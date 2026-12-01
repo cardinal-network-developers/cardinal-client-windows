@@ -145,90 +145,307 @@ public class RobustTest
             for (var n = 0; ; n++)
             {
                 var s = await listener.AcceptAsync();
-                var asked = new byte[4096];
-                while (await s.ReceiveAsync(asked) > 0)
+                var which = n;
+                _ = Task.Run(async () =>
                 {
-                    await answer(s, n);
-                }
+                    var asked = new byte[4096];
+                    while (await s.ReceiveAsync(asked) > 0)
+                    {
+                        await answer(s, which);
+                    }
+                });
             }
         });
         await Task.Yield();
         return (at, listener);
     }
 
-    private static ServiceLink Soon(string at, int ms) => new(async ct =>
+    private static ServiceLink Soon(string at, int ms) =>
+        new(ct => ServiceLink.OpenAsync(at, ct)) { Waits = TimeSpan.FromMilliseconds(ms) };
+
+    private static async Task Until(Func<bool> f, string what)
     {
-        var c = await ServiceLink.OpenAsync(at, ct);
-        c.Waits = TimeSpan.FromMilliseconds(ms);
-        return c;
-    });
+        for (var i = 0; i < 250 && !f(); i++)
+        {
+            await Task.Delay(20);
+        }
+        Assert.True(f(), what);
+    }
 
     /// <summary>
-    /// A reply is given up only when nothing arrived for as long as one is
-    /// waited for, and each message that arrives starts that again: pages,
-    /// each in time, may take longer together. A late answer is nobody's,
-    /// and the next request's is its own.
+    /// A reply is waited for as long as it takes, and said to be late until
+    /// it came; other requests go on meanwhile; only the connection closing
+    /// ends it.
     /// </summary>
     [SkippableFact]
-    public async Task AReplyIsGivenUpOnlyWhenNothingArrives()
+    public async Task AReplyIsWaitedForAsLongAsItTakes()
     {
         Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
-        static byte[] Page(string name, long? next) => W.EncodeReply(new Records.MeReply(name: name, set: next != null));
-        var pages = 0;
+        var gate = new TaskCompletionSource();
         var (at, listener) = await Serving(async (s, n) =>
         {
-            // The first connection's answer comes after it was given up.
-            await Task.Delay(n == 0 ? 600 : 0);
-            try
+            if (n == 0)
             {
-                await s.SendAsync(Page(n == 0 ? "late" : "in time", null));
+                await gate.Task;
             }
-            catch (System.Net.Sockets.SocketException)
+            else if (n == 2)
             {
+                await Task.Delay(400);
+                s.Close();
+                return;
             }
+            await s.SendAsync(W.EncodeReply(new Records.MeReply(name: n == 0 ? "late" : "in time", set: true)));
         });
         using (listener)
         {
-            var link = Soon(at, 200);
-            var e = await Assert.ThrowsAsync<NotAnswered>(() => link.AskAsync(new Asks.Me()));
-            Assert.Equal(Words.NoAnswerYet, e.Message);
-            await Task.Delay(700);
+            var link = Soon(at, 100);
+            var lates = new List<int>();
+            link.LateChanged += () => lates.Add(link.Late);
+            var first = link.AskAsync(new Asks.Me());
+            await Until(() => link.Late == 1, "said to be late");
+            Assert.False(first.IsCompleted);
             Assert.Equal("in time", (await link.AskAsync(new Asks.Me())).Name);
-        }
-        // Four pages, each within the wait and together well past it.
-        var (slow, other) = await Serving(async (s, _) =>
-        {
-            await Task.Delay(150);
-            var talk = TypedTest.Talk($"p{pages++}");
-            var r = new Value.Record().With(0, 0).With(2, new Value.List([talk])).With(3, Value.Of(pages < 4));
-            await s.SendAsync((pages < 4 ? r.With(4, pages) : r).Encode());
-        });
-        using (other)
-        {
-            Assert.Equal(4, (await Soon(slow, 400).AskAsync(new Asks.Conversations())).Conversations.Count);
+            gate.SetResult();
+            Assert.Equal("late", (await first).Name);
+            Assert.Equal([1, 0], lates);
+            // The connection closing is the end of it.
+            await Assert.ThrowsAnyAsync<Exception>(() => link.AskAsync(new Asks.Me()));
+            Assert.Equal(0, link.Late);
         }
     }
 
     /// <summary>
+    /// A message whose answer is late stays sent, and is sent once: not put
+    /// back while it may still be taken. One that the connection ends is.
+    /// </summary>
+    [Fact]
+    public async Task ASlowSendIsSentOnceAndNotPutBack()
+    {
+        var gate = new TaskCompletionSource();
+        var replies = Captured();
+        replies["say"] = W.EncodeReply(new Records.SayReply(reachable: true));
+        var ana = W.Reply(new Asks.Conversations(), replies["conversations"]).Conversations.Select(Person.From).First();
+        replies["messages"] = W.EncodeReply(new Records.MessagesReply(group: null, messages: [], name: null, more: false, next: null));
+        var sent = 0;
+        var chat = new AppModel(new ServiceLink(_ => Task.FromResult<Connection>(new Held(replies, async (name, _) =>
+        {
+            if (name == "say")
+            {
+                sent += 1;
+                await gate.Task;
+            }
+        }))) { Waits = TimeSpan.FromMilliseconds(100) });
+        chat.Show(Page.Chat, ana);
+        await chat.RefreshAsync();
+        chat.AddFile("/tmp/film.mkv");
+        var sending = chat.SendAsync("the film");
+        await Until(() => chat.StillWaiting == Words.NoAnswerYet, "said to be late");
+        Assert.False(sending.IsCompleted);
+        Assert.Equal("", chat.AttachedLine);
+        // What else is asked goes on.
+        await chat.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotEmpty(chat.People);
+        await Task.Delay(300);
+        gate.SetResult();
+        Assert.True(await sending);
+        Assert.Equal((1, ""), (sent, chat.StillWaiting));
+    }
+
+    /// <summary>The same at the real 30 s, over a real connection: a say answered after 33 s is sent once (CARDINAL_SLOW=1).</summary>
+    [SkippableFact]
+    public async Task ASendAnsweredAfterMoreThanThirtySecondsIsSentOnce()
+    {
+        Skip.If(Environment.GetEnvironmentVariable("CARDINAL_SLOW") != "1", "takes 33 s: CARDINAL_SLOW=1");
+        var says = 0;
+        await using var service = new Silent(async (name, _) =>
+        {
+            if (name != "say")
+            {
+                return new Value.Record().With(0, 1).With(1, "not here").Encode();
+            }
+            says += 1;
+            await Task.Delay(33_000);
+            return W.EncodeReply(new Records.SayReply(reachable: true));
+        });
+        var model = new AppModel(service.Link());
+        model.Show(Page.Chat, Someone("0102030405060708", "Ana"));
+        var sending = model.SendAsync("the film");
+        await Task.Delay(29_000);
+        Assert.Equal("", model.StillWaiting);
+        await Task.Delay(2_500);
+        Assert.Equal(Words.NoAnswerYet, model.StillWaiting);
+        Assert.False(sending.IsCompleted);
+        Assert.True(await sending);
+        Assert.Equal((1, ""), (says, model.StillWaiting));
+    }
+
+    /// <summary>A service on the channel the window uses where it runs: the named pipe in message mode on Windows, a socket elsewhere.</summary>
+    private sealed class Silent : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource stop = new();
+        private readonly string at = OperatingSystem.IsWindows() ? $@"\\.\pipe\cw-{Guid.NewGuid():N}"
+            : Path.Combine(Path.GetTempPath(), $"cw-{Guid.NewGuid():N}");
+
+        /// <summary>Connections accepted, to close one from this side.</summary>
+        public readonly List<IDisposable> Held = [];
+
+        public Silent(Func<string, CancellationToken, Task<byte[]>> answer)
+        {
+            var ready = OperatingSystem.IsWindows() ? null : Listening();
+            _ = Task.Run(async () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    Connection c;
+                    if (OperatingSystem.IsWindows())
+                    {
+                        var pipe = new System.IO.Pipes.NamedPipeServerStream(at[9..], System.IO.Pipes.PipeDirection.InOut, 8,
+                            System.IO.Pipes.PipeTransmissionMode.Message, System.IO.Pipes.PipeOptions.Asynchronous);
+                        await pipe.WaitForConnectionAsync(stop.Token);
+                        c = Connection.Of(pipe);
+                        Held.Add(pipe);
+                    }
+                    else
+                    {
+                        var s = await ready!.AcceptAsync(stop.Token);
+                        c = Connection.Of(s);
+                        Held.Add(s);
+                    }
+                    _ = Task.Run(async () =>
+                    {
+                        while (await c.ReceiveAsync(stop.Token) is { } asked)
+                        {
+                            await c.SendAsync(await answer(W.RequestOf(asked)!.Name, stop.Token), stop.Token);
+                        }
+                    });
+                }
+            });
+        }
+
+        private System.Net.Sockets.Socket Listening()
+        {
+            var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix,
+                System.Net.Sockets.SocketType.Seqpacket, System.Net.Sockets.ProtocolType.Unspecified);
+            listener.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(at));
+            listener.Listen(8);
+            return listener;
+        }
+
+        public ServiceLink Link(int? ms = null) => ms is { } n
+            ? new(ct => ServiceLink.OpenAsync(at, ct)) { Waits = TimeSpan.FromMilliseconds(n) }
+            : ServiceLink.At(at);
+
+        public async ValueTask DisposeAsync()
+        {
+            await stop.CancelAsync();
+            Held.ForEach(h => h.Dispose());
+        }
+    }
+
+    /// <summary>
+    /// Over the window's own channel: a silent service is waited for and
+    /// said to be late, other requests go on, its answer is taken when it
+    /// comes, who leaves ends only their own, and the channel closing ends
+    /// the rest.
+    /// </summary>
+    [Fact]
+    public async Task ASilentServiceOnTheWindowsChannel()
+    {
+        var gate = new TaskCompletionSource();
+        await using var service = new Silent(async (name, ct) =>
+        {
+            if (name == "me")
+            {
+                await gate.Task.WaitAsync(ct);
+                return W.EncodeReply(new Records.MeReply(name: "late", set: true));
+            }
+            if (name == "clip")
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            return W.EncodeReply(new Records.ReadMarkersReply(on: true));
+        });
+        var link = service.Link(200);
+        var first = link.AskAsync(new Asks.Me());
+        await Until(() => link.Late == 1, "said to be late");
+        Assert.True((await link.AskAsync(new Asks.ReadMarkers()).WaitAsync(TimeSpan.FromSeconds(5))).On);
+        Assert.False(first.IsCompleted);
+        using var leave = new CancellationTokenSource();
+        var left = link.AskAsync(new Asks.Clip(), leave.Token);
+        await Until(() => link.Late == 2, "the other late too");
+        await leave.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, link.Late);
+        gate.SetResult();
+        Assert.Equal("late", (await first.WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        Assert.Equal(0, link.Late);
+        var cut = link.AskAsync(new Asks.Clip());
+        await Until(() => link.Late == 1, "late");
+        service.Held.ForEach(h => h.Dispose());
+        await Assert.ThrowsAnyAsync<Exception>(() => cut.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, link.Late);
+    }
+
+    /// <summary>
     /// A service there and silent is said so, with nothing started beside
-    /// it; and what a person did says so too, and is kept.
+    /// it; looks do not pile up behind it; and the connection's end is the
+    /// end of the waiting.
     /// </summary>
     [SkippableFact]
     public async Task ASilentServiceIsSaidSo()
     {
         Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
-        var (at, listener) = await Serving((_, _) => Task.CompletedTask);
+        var held = new List<System.Net.Sockets.Socket>();
+        var (at, listener) = await Serving((s, _) =>
+        {
+            held.Add(s);
+            return Task.Delay(Timeout.Infinite);
+        });
         using (listener)
         {
             var model = new AppModel(Soon(at, 100));
-            Assert.True(await model.AnswersAsync());
-            using var stop = new CancellationTokenSource(500);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RunAsync(stop.Token));
+            var answers = model.AnswersAsync();
+            await Until(() => model.StillWaiting == Words.NoAnswerYet, "said to be late");
+            Assert.False(answers.IsCompleted, "there, whatever it says: nothing is started");
             Assert.Equal((Page.Away, Words.NoAnswerYet, false), (model.Page, model.Away, model.CanStart));
-            model.Show(Page.Chat, Someone("0102030405060708", "Ana"));
-            Assert.False(await model.SendAsync("hi"));
-            Assert.Equal(Words.NoAnswerYet, model.Note);
+            held[0].Close();
+            await answers.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("", model.StillWaiting);
         }
+    }
+
+    /// <summary>
+    /// A look that is late is waited for, and others do not overlap it; left
+    /// for another conversation, it is let go of and the new one is drawn.
+    /// </summary>
+    [Fact]
+    public async Task ALateLookIsLetGoOfWhenItIsLeft()
+    {
+        var replies = Captured();
+        var people = W.Reply(new Asks.Conversations(), replies["conversations"]).Conversations.Take(2).Select(Person.From).ToList();
+        var (ana, bo) = (people[0], people[1]);
+        replies["messages"] = W.EncodeReply(new Records.MessagesReply(group: null, messages: [], name: null, more: false, next: null));
+        var (forAna, forBo) = (0, 0);
+        var model = new AppModel(new ServiceLink(_ => Task.FromResult<Connection>(new Held(replies, (name, asked) =>
+        {
+            if (name == "messages" && asked.AsSpan().IndexOf(ana.Id.Bytes) >= 0)
+            {
+                forAna += 1;
+                return Task.Delay(Timeout.Infinite);
+            }
+            forBo += name == "messages" ? 1 : 0;
+            return Task.CompletedTask;
+        }))) { Waits = TimeSpan.FromMilliseconds(100) });
+        model.Show(Page.Chat, ana);
+        await Until(() => model.StillWaiting.Length > 0, "said to be late");
+        // Asked again meanwhile, whoever asks is not held up, and nothing more is asked of it.
+        await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, forAna);
+        model.Show(Page.Chat, bo);
+        await Until(() => forBo > 0, "the conversation opened since is asked for");
+        Assert.Equal((bo.Id, ""), (model.Current!.Id, model.StillWaiting));
+        await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, forAna);
     }
 
     /// <summary>A message not taken is not lost: what it answers and its files are as they were, in that conversation alone.</summary>
@@ -265,7 +482,7 @@ public class RobustTest
         public override async Task<byte[]?> ReceiveAsync(CancellationToken ct = default)
         {
             var name = W.RequestOf(asked!)!.Name;
-            await before(name, asked!);
+            await before(name, asked!).WaitAsync(ct);
             return replies.TryGetValue(name, out var r) ? r : new Value.Record().With(0, 1).With(1, "not here").Encode();
         }
 
