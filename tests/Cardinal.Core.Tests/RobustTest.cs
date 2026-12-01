@@ -189,6 +189,78 @@ public class RobustTest
         return replies;
     }
 
+    /// <summary>
+    /// Looks at the service come one at a time: asked for during one, one
+    /// more follows it, however often, and whoever asked waits for that one.
+    /// </summary>
+    [Fact]
+    public async Task LooksAtTheServiceDoNotOverlap()
+    {
+        var replies = Captured();
+        var gates = new List<TaskCompletionSource>();
+        var (under, most, hellos) = (0, 0, 0);
+        var model = new AppModel(new ServiceLink(_ => Task.FromResult<Connection>(new Held(replies, async (name, _) =>
+        {
+            if (name == "hello")
+            {
+                hellos += 1;
+                most = Math.Max(most, Interlocked.Increment(ref under));
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                gates.Add(gate);
+                await gate.Task;
+                Interlocked.Decrement(ref under);
+            }
+        }))));
+        var first = model.RefreshAsync();
+        var rest = Enumerable.Range(0, 5).Select(_ => model.RefreshAsync()).ToList();
+        Assert.Single(gates);
+        gates[0].SetResult();
+        await first.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.All(rest, t => Assert.False(t.IsCompleted, "waits for a look begun after it was asked for"));
+        // One asked for now is of a look not begun yet either way: the second is under way, or about to be.
+        for (var i = 0; i < 100 && gates.Count < 2; i++)
+        {
+            await Task.Delay(20);
+        }
+        var late = model.RefreshAsync();
+        gates[1].SetResult();
+        await Task.WhenAll(rest).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(late.IsCompleted);
+        for (var i = 0; i < 100 && gates.Count < 3; i++)
+        {
+            await Task.Delay(20);
+        }
+        gates[2].SetResult();
+        await late.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal((1, 3), (most, hellos));
+        Assert.NotEmpty(model.People);
+    }
+
+    /// <summary>A look that stops on something unforeseen says so to whoever waits, and the next one looks.</summary>
+    [Fact]
+    public async Task ALookThatStopsDoesNotStopTheNext()
+    {
+        var replies = Captured();
+        var fails = true;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var model = new AppModel(new ServiceLink(_ => Task.FromResult<Connection>(new Held(replies, async (name, _) =>
+        {
+            if (name == "hello" && fails)
+            {
+                await gate.Task;
+                throw new InvalidOperationException("unforeseen");
+            }
+        }))));
+        var first = model.RefreshAsync();
+        var second = model.RefreshAsync();
+        gate.SetResult();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => second);
+        fails = false;
+        await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.NotEmpty(model.People);
+    }
+
     /// <summary>A file from another system has a name here that Windows can hold.</summary>
     [Theory]
     [InlineData("photo.jpg", "photo.jpg")]
@@ -259,14 +331,12 @@ public class RobustTest
         var model = new AppModel(link);
         model.Show(Page.Files);
         await asksTop.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var drawn = new List<string>();
+        model.Files.CollectionChanged += (_, e) => drawn.AddRange((e.NewItems ?? Array.Empty<object>()).Cast<FileEntry>().Select(f => f.Name));
         model.OpenFolder(new FileEntry("Trip", true, ""));
-        for (var i = 0; i < 100 && model.Files.Count == 0; i++)
-        {
-            await Task.Delay(50);
-        }
-        Assert.Equal(["in Trip"], model.Files.Select(f => f.Name));
         gate.SetResult();
-        await Task.Delay(300);
+        await model.RefreshAsync();
+        Assert.Equal(["in Trip"], drawn);
         Assert.Equal("Trip", model.Path);
         Assert.Equal(["in Trip"], model.Files.Select(f => f.Name));
     }
@@ -313,14 +383,12 @@ public class RobustTest
         var model = new AppModel(link);
         model.Show(Page.Chat, ana);
         await asksAna.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var drawn = new List<string>();
+        model.Messages.CollectionChanged += (_, e) => drawn.AddRange((e.NewItems ?? Array.Empty<object>()).Cast<Message>().Select(m => m.Text));
         model.Show(Page.Chat, bo);
-        for (var i = 0; i < 100 && model.Messages.Count == 0; i++)
-        {
-            await Task.Delay(50);
-        }
-        Assert.Equal(["from bo"], model.Messages.Select(m => m.Text));
         gate.SetResult();
-        await Task.Delay(300);
+        await model.RefreshAsync();
+        Assert.Equal(["from bo"], drawn);
         Assert.Equal(["from bo"], model.Messages.Select(m => m.Text));
         Assert.Equal(bo.Id, model.Current!.Id);
         Assert.DoesNotContain(read, r => r.Contains(ana.Id.Hex, StringComparison.OrdinalIgnoreCase));

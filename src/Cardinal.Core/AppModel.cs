@@ -840,7 +840,71 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         return false;
     }
 
-    public async Task RefreshAsync()
+    private readonly object looks = new();
+    /// <summary>A look at the service is under way.</summary>
+    private bool isLooking;
+    /// <summary>Another is asked for meanwhile: those who wait for it.</summary>
+    private TaskCompletionSource? lookAgain;
+
+    /// <summary>
+    /// Looks at the service, and draws what it says. One look at a time, so
+    /// that what an older one read is never drawn over a newer one's: asked
+    /// for during a look, one more follows it, however often it was asked
+    /// for. Done when a look begun after this was asked is. Nothing a look
+    /// itself waits for may wait for this.
+    /// </summary>
+    public Task RefreshAsync()
+    {
+        lock (looks)
+        {
+            if (isLooking)
+            {
+                lookAgain ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return lookAgain.Task;
+            }
+            isLooking = true;
+        }
+        return LookInTurnAsync();
+    }
+
+    /// <summary>One look, and then the one asked for during it, if any, which nobody here waits for.</summary>
+    private async Task LookInTurnAsync()
+    {
+        try
+        {
+            await LookAsync();
+        }
+        finally
+        {
+            TaskCompletionSource? next;
+            lock (looks)
+            {
+                next = lookAgain;
+                lookAgain = null;
+                isLooking = next != null;
+            }
+            if (next != null)
+            {
+                _ = LookForAsync(next);
+            }
+        }
+    }
+
+    /// <summary>The look <paramref name="waiting"/> waits for.</summary>
+    private async Task LookForAsync(TaskCompletionSource waiting)
+    {
+        try
+        {
+            await LookInTurnAsync();
+            waiting.SetResult();
+        }
+        catch (Exception e)
+        {
+            waiting.SetException(e);
+        }
+    }
+
+    private async Task LookAsync()
     {
         try
         {
