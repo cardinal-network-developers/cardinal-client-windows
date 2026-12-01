@@ -42,6 +42,12 @@ public sealed class Daemon : IDisposable
         {
             ["CARDINAL_TEST_ROUTER_MAC"] = "none",
             ["CARDINAL_TEST_GATEWAY"] = "127.0.0.1:9",
+            // Nothing is said on this machine's networks: a service up to
+            // 0.1.28 advertises a pairing code by multicast DNS even with
+            // --no-discovery. Nor are releases looked for on the internet:
+            // asked through loopback, where nothing answers.
+            ["CARDINAL_TEST_MDNS_INTERFACE"] = "127.0.0.1",
+            ["ALL_PROXY"] = "http://127.0.0.1:9",
         };
         foreach (var (k, v) in environment ?? new Dictionary<string, string>())
         {
@@ -1206,7 +1212,7 @@ public class LiveTest(ITestOutputHelper output)
         var program = new ServiceProgram(
             Daemon.Alone,
             ["--no-discovery", "--listen", $"127.0.0.1:{new TcpSocket().Port}"],
-            new Dictionary<string, string> { ["CARDINAL_HOME"] = home, ["CARDINAL_SOCKET"] = socket, ["HOME"] = home });
+            new Dictionary<string, string> { ["CARDINAL_HOME"] = home, ["CARDINAL_SOCKET"] = socket, ["HOME"] = home, ["ALL_PROXY"] = "http://127.0.0.1:9" });
         try
         {
             // On nothing, it starts the service, which opens on setup.

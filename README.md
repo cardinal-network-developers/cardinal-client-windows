@@ -455,8 +455,9 @@ network forwards from this machine's 127.0.0.1, so a device here that the VM
 reached can reach it back where it came from. That is how `clipboard` runs:
 a laptop on this machine shows a pairing code, the window adds it by the
 code and where it is (Add a device, Advanced), and once joined the laptop
-reconnects to the VM by itself; its pairing code is said by multicast DNS on
-loopback only (`CARDINAL_TEST_MDNS_INTERFACE`). Otherwise
+reconnects to the VM by itself. Services here say nothing by multicast DNS but
+on loopback (`CARDINAL_TEST_MDNS_INTERFACE`), and the VM's has local discovery
+off. Otherwise
 every connection starts from the VM: Sam's new device makes the invitation, which the window takes
 up under Add someone, saying whom it is for, and Ana's guardians give theirs, added in the window;
 the window's own invitation for a guardian there is checked as shown. Given `Cardinal.msi`, it installs that and drives the installed one.
