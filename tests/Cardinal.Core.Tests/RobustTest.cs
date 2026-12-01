@@ -156,6 +156,66 @@ public class RobustTest
         public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
+    /// <summary>The last captured reply of each request a look at the service asks; two people at least to talk to.</summary>
+    private static Dictionary<string, byte[]> Captured()
+    {
+        var replies = new Dictionary<string, byte[]>();
+        foreach (var line in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "replies", "drive-2026-11-27.txt")))
+        {
+            var f = line.Split('\t');
+            var reply = Convert.FromHexString(f[2]);
+            if (f[0] == "conversations" ? W.Reply(new Asks.Conversations(), reply) is { Conversations.Count: >= 2 }
+                : f[0] is "hello" or "status" or "groups" or "introductions" or "hosting" or "recovery-sheet" or "call")
+            {
+                replies[f[0]] = reply;
+            }
+        }
+        return replies;
+    }
+
+    /// <summary>Another folder opened while one's files were on their way: the first's are not drawn under the second.</summary>
+    [Fact]
+    public async Task FilesOfAFolderLeftAreNotDrawnInAnother()
+    {
+        var replies = Captured();
+        static byte[] Holding(string name) => W.EncodeReply(new Records.FilesReply(files:
+            [new Records.File(addedBy: null, category: null, folder: false, group: null, mine: null, name: name, size: 1, time: 1, versions: null, who: null)],
+            path: "", place: new Records.Place(kind: "mine", name: null, who: null, group: null), more: false, next: null));
+        var gate = new TaskCompletionSource();
+        var asksTop = new TaskCompletionSource();
+        var link = new ServiceLink(_ =>
+        {
+            var mine = new Dictionary<string, byte[]>(replies);
+            return Task.FromResult<Connection>(new Held(mine, async (name, asked) =>
+            {
+                if (name != "files")
+                {
+                    return;
+                }
+                var trip = asked.AsSpan().IndexOf("Trip"u8) >= 0;
+                mine["files"] = Holding(trip ? "in Trip" : "at the top");
+                if (!trip)
+                {
+                    asksTop.TrySetResult();
+                    await gate.Task;
+                }
+            }));
+        });
+        var model = new AppModel(link);
+        model.Show(Page.Files);
+        await asksTop.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        model.OpenFolder(new FileEntry("Trip", true, ""));
+        for (var i = 0; i < 100 && model.Files.Count == 0; i++)
+        {
+            await Task.Delay(50);
+        }
+        Assert.Equal(["in Trip"], model.Files.Select(f => f.Name));
+        gate.SetResult();
+        await Task.Delay(300);
+        Assert.Equal("Trip", model.Path);
+        Assert.Equal(["in Trip"], model.Files.Select(f => f.Name));
+    }
+
     /// <summary>
     /// Another conversation opened while one's messages were on their way:
     /// the first's are not drawn under the second, nor marked read.
@@ -163,23 +223,9 @@ public class RobustTest
     [Fact]
     public async Task MessagesOfAConversationLeftAreNotDrawnInAnother()
     {
-        var replies = new Dictionary<string, byte[]>();
-        byte[]? two = null;
-        foreach (var line in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "replies", "drive-2026-11-27.txt")))
-        {
-            var f = line.Split('\t');
-            var reply = Convert.FromHexString(f[2]);
-            if (f[0] == "conversations" && W.Reply(new Asks.Conversations(), reply) is { Conversations.Count: >= 2 })
-            {
-                two = reply;
-            }
-            if (f[0] is "hello" or "status" or "groups" or "introductions" or "hosting" or "recovery-sheet" or "call")
-            {
-                replies[f[0]] = reply;
-            }
-        }
-        replies["conversations"] = two!;
-        var people = W.Reply(new Asks.Conversations(), two!).Conversations.Take(2).Select(Person.From).ToList();
+        var replies = Captured();
+        var two = replies["conversations"];
+        var people = W.Reply(new Asks.Conversations(), two).Conversations.Take(2).Select(Person.From).ToList();
         var (ana, bo) = (people[0], people[1]);
         static byte[] Saying(string text) => W.EncodeReply(new Records.MessagesReply(group: null, messages:
             [new Records.Message(attachments: [], edited: false, id: new byte[16], mine: false, reactions: [], text: text,

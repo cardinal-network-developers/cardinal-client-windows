@@ -1725,9 +1725,16 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     private async Task LoadFilesAsync()
     {
-        var reply = await service.AskAsync(new Asks.Files(path: Path));
-        var now = DateTime.Now;
         var folder = Path;
+        var reply = await service.AskAsync(new Asks.Files(path: folder));
+        // Another folder was opened meanwhile, and is asked for: this one's
+        // files are not drawn in it, where what is done to one would be done
+        // to its namesake there.
+        if (folder != Path)
+        {
+            return;
+        }
+        var now = DateTime.Now;
         Replace(Files, reply.Files.Select(f => WithThumb(folder, FileEntry.From(f, now))).ToList());
         Place = Place.From(reply.Place);
         // Two devices changed a file apart: both versions are kept, and said.
