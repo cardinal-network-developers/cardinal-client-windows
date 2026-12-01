@@ -115,6 +115,22 @@ public class RobustTest
         Assert.Equal("Cardinal is not running", model.Note);
     }
 
+    /// <summary>A service that answers, and is too old, is not offered to be started: its words stay.</summary>
+    [Fact]
+    public async Task AServiceTooOldIsNotSaidNotToRun()
+    {
+        var there = false;
+        var old = W.EncodeReply(new Records.HelloReply(api: 2, version: "0.1.26"));
+        var model = new AppModel(new ServiceLink(_ => there
+            ? Task.FromResult<Connection>(new Held(new() { ["hello"] = old }, (_, _) => Task.CompletedTask))
+            : throw new IOException("no service")));
+        await model.StartNowAsync();
+        Assert.True(model.AwaySince < DateTime.MaxValue);
+        there = true;
+        await model.RefreshAsync();
+        Assert.Equal((Page.Away, Words.UpdateTheService, DateTime.MaxValue), (model.Page, model.Away, model.AwaySince));
+    }
+
     /// <summary>A message not taken is not lost: what it answers and its files are as they were, in that conversation alone.</summary>
     [SkippableFact]
     public async Task AMessageNotTakenIsKept()

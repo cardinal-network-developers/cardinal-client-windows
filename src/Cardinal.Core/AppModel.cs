@@ -849,6 +849,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             {
                 Away = "Cardinal on this computer is a different version.";
                 Page = Page.Away;
+                AwaySince = DateTime.MaxValue;
                 return;
             }
             // The typed records read what a service of 0.1.27 or newer says,
@@ -857,6 +858,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             {
                 Away = Words.UpdateTheService;
                 Page = Page.Away;
+                // It answers: there is nothing to start in its place.
+                AwaySince = DateTime.MaxValue;
                 return;
             }
             var status = await service.AskAsync(new Asks.Status());
