@@ -125,7 +125,7 @@ public static class FileHistory
         {
             h = (h ^ b) * 0x100000001b3UL;
         }
-        var own = System.IO.Path.GetFileName(name.Replace('\\', '/').Split('/').Last());
+        var own = LocalFile.Name(name);
         return System.IO.Path.Combine(kept, $"version-{h:x16}-{version}", own.Length > 0 ? own : "file");
     }
 }

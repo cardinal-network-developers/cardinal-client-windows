@@ -864,6 +864,24 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
 }
 
 /// <summary>
+/// The name a file of this person's or another's has here: theirs may hold
+/// what a Windows name cannot (`what?.jpg`, `a:b`, `CON`), and one given
+/// with folders is its last part alone.
+/// </summary>
+public static class LocalFile
+{
+    private static readonly string[] Taken = ["con", "prn", "aux", "nul",
+        .. Enumerable.Range(1, 9).SelectMany(n => new[] { $"com{n}", $"lpt{n}" })];
+
+    public static string Name(string name)
+    {
+        var last = name.Replace('\\', '/').Split('/').Last();
+        var safe = new string(last.Select(c => c < ' ' || "<>:\"|?*".Contains(c) ? '_' : c).ToArray()).TrimEnd(' ', '.');
+        return safe.Length == 0 ? "file" : Taken.Contains(safe.Split('.')[0].ToLowerInvariant()) ? $"_{safe}" : safe;
+    }
+}
+
+/// <summary>
 /// Small pictures of files in Files, as the Android window makes them: of a
 /// picture, or of a PDF's first page, made off the window's thread from a copy
 /// saved out of Cardinal, and kept in a cache by the file's path, size and

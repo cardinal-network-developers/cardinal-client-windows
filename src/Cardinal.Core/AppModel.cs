@@ -362,6 +362,8 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Cardinal", what);
 
     private readonly HashSet<string> fetching = [];
+    /// <summary>Pictures that could not be fetched: asked for again when a conversation is next opened, not over and over.</summary>
+    private readonly HashSet<string> notFetched = [];
     public string Invitation { get => invitation; private set => Set(ref invitation, value); }
     public Qr? InvitationQr { get => invitationQr; private set => Set(ref invitationQr, value); }
     /// <summary>Whether the invitation is shown as a QR code too. It waits to be asked for.</summary>
@@ -797,6 +799,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             CallAside = true;
         }
         shownPage = next;
+        notFetched.Clear();
         Current = talk;
         FillNaming();
         Messages.Clear();
@@ -1807,7 +1810,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
             while (thumbsToMake.TryDequeue(out var job))
             {
-                var from = System.IO.Path.Combine(Kept("thumbs-from"), System.IO.Path.GetFileName(job.Name));
+                var from = System.IO.Path.Combine(Kept("thumbs-from"), LocalFile.Name(job.Name));
                 var made = false;
                 try
                 {
@@ -1863,12 +1866,12 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     private string? PictureOf(Talk talk, Attached a)
     {
         var dir = Kept("pictures");
-        var here = System.IO.Path.Combine(dir, $"{talk.Id}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
+        var here = System.IO.Path.Combine(dir, $"{talk.Id}-{a.MessageId}-{a.Index}-{LocalFile.Name(a.Name)}");
         if (File.Exists(here))
         {
             return here;
         }
-        if (fetching.Add(here))
+        if (!notFetched.Contains(here) && fetching.Add(here))
         {
             Directory.CreateDirectory(dir);
             _ = FetchPictureAsync(Asked.SaveAttachment(talk, a.MessageId, a.Index, here), here);
@@ -1887,6 +1890,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         {
         }
         fetching.Remove(here);
+        if (!File.Exists(here))
+        {
+            notFetched.Add(here);
+            return;
+        }
         await RefreshAsync();
     }
 
@@ -1901,7 +1909,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         var dir = System.IO.Path.Combine(Kept("open"), DateTime.Now.Ticks.ToString());
         Directory.CreateDirectory(dir);
-        var here = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(entry.Name));
+        var here = System.IO.Path.Combine(dir, LocalFile.Name(entry.Name));
         if (await Do(() => service.AskAsync(Asked.Save(Words.Joined(Path, entry.Name), here))))
         {
             Opening?.Invoke(here);
@@ -2350,7 +2358,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             return;
         }
         var dir = Kept("pictures");
-        var here = System.IO.Path.Combine(dir, $"{p.Id}-{a.MessageId}-{a.Index}-{System.IO.Path.GetFileName(a.Name)}");
+        var here = System.IO.Path.Combine(dir, $"{p.Id}-{a.MessageId}-{a.Index}-{LocalFile.Name(a.Name)}");
         if (!File.Exists(here))
         {
             Directory.CreateDirectory(dir);

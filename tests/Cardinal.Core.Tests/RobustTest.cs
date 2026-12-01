@@ -189,6 +189,45 @@ public class RobustTest
         return replies;
     }
 
+    /// <summary>A file from another system has a name here that Windows can hold.</summary>
+    [Theory]
+    [InlineData("photo.jpg", "photo.jpg")]
+    [InlineData("what?.jpg", "what_.jpg")]
+    [InlineData("10:42 \"x\" <a|b>*.png", "10_42 _x_ _a_b__.png")]
+    [InlineData("../../evil.txt", "evil.txt")]
+    [InlineData("a\\b.txt", "b.txt")]
+    [InlineData("CON", "_CON")]
+    [InlineData("nul.txt", "_nul.txt")]
+    [InlineData("dots. . ", "dots")]
+    [InlineData("..", "file")]
+    public void AFilesNameHereIsOneWindowsCanHold(string name, string here) => Assert.Equal(here, LocalFile.Name(name));
+
+    /// <summary>A picture that cannot be fetched is asked for once, not over and over, and again when the conversation is next opened.</summary>
+    [Fact]
+    public async Task APictureThatCannotBeFetchedIsNotAskedForOverAndOver()
+    {
+        var replies = Captured();
+        var ana = W.Reply(new Asks.Conversations(), replies["conversations"]).Conversations.Select(Person.From).First();
+        replies["messages"] = W.EncodeReply(new Records.MessagesReply(group: null, messages:
+            [new Records.Message(attachments: [new Records.Attachment(name: "what?.png", size: 1, type: "image/png")], edited: false,
+                id: new byte[16], mine: false, reactions: [], text: "", from: null, picture: null, readBy: null, replyTo: null,
+                state: null, time: 1)], more: false, name: null, next: null));
+        var fetches = 0;
+        var model = new AppModel(new ServiceLink(_ => Task.FromResult<Connection>(new Held(replies, (name, _) =>
+        {
+            fetches += name == "save-attachment" ? 1 : 0;
+            return Task.CompletedTask;
+        }))));
+        model.Show(Page.Chat, ana);
+        await Task.Delay(700);
+        Assert.Equal(1, fetches);
+        await model.RefreshAsync();
+        Assert.Equal(1, fetches);
+        model.Show(Page.Chat, ana);
+        await Task.Delay(300);
+        Assert.Equal(2, fetches);
+    }
+
     /// <summary>Another folder opened while one's files were on their way: the first's are not drawn under the second.</summary>
     [Fact]
     public async Task FilesOfAFolderLeftAreNotDrawnInAnother()
