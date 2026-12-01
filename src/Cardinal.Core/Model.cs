@@ -1256,7 +1256,8 @@ public static class Words
     /// <summary>In a group, ending a call is leaving it: the others go on.</summary>
     public static string EndButton(bool group) => group ? "Leave call" : "End call";
 
-    public const string NoThanks = "Decline";
+    /// <summary>No to a group offered or an introduction (clients.md); a ringing call has Decline.</summary>
+    public const string NoThanks = "No thanks";
 
     /// <summary>What a group anyone can read says of itself.</summary>
     public static string PublicGroup(string group) =>

@@ -489,7 +489,7 @@ first, never a petname. Such groups are not among the chats: they are under
 Calls, below them, the most recent call on this device first, each shown by
 its people as the person names them, with how its last call ended, Call and
 More (Remove from calls…, which leaves as Leave group… does, saying that its
-messages and files go with it); one offered has Join and Decline, or "Missed
+messages and files go with it); one offered has Join and No thanks, or "Missed
 group call from Ana". A group's ring is headed by who is calling, where the
 service says, and says "Group call with Bo and Cy", "Looked after by Ana",
 "Answering adds you to this group." where it does, and the hosts question,

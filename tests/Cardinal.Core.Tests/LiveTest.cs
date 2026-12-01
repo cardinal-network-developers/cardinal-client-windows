@@ -992,7 +992,7 @@ public class LiveTest(ITestOutputHelper output)
         var plain = ana.Waiting.Single();
         Assert.Equal("", plain.Question);
         Assert.Equal("", plain.Public);
-        Assert.Equal(["Join", "Decline"], plain.Answers.Select(x => x.Words));
+        Assert.Equal(["Join", "No thanks"], plain.Answers.Select(x => x.Words));
         await ana.RespondAsync(plain, true);
         Assert.IsType<Group>(ana.Current);
         Assert.False(ana.Groups.Single().Reach.Shared);
@@ -1003,7 +1003,7 @@ public class LiveTest(ITestOutputHelper output)
         Assert.Equal(
             $"You have not connected with Ana. If you share your always-on device with this group, they and anyone added later can see its address, {at}.",
             asks.Question);
-        Assert.Equal(["Join and share it", "Join without sharing it", "Decline"], asks.Answers.Select(x => x.Words));
+        Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(x => x.Words));
         // What a window that did not ask would send joins nothing, and writes nothing.
         await Assert.ThrowsAsync<ServiceError>(() => b.Link.AskAsync(Request.Make("group-join", ("group", asks.Id.Hex))));
         await ben.RefreshAsync();

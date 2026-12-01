@@ -1285,6 +1285,15 @@ def settings(sam, them):
         check("ticked again, he is told again", True)
     finally:
         test_router(False)
+        no_always_on()
+
+
+def no_always_on():
+    """The VM's device no always-on device any more, whatever a part made it:
+    one left is asked about in every group joined after."""
+    if win_ask({"cmd": "recovery-sheet"}).get("hosts"):
+        win_ask({"cmd": "host-off"})
+        until(lambda: not win_ask({"cmd": "recovery-sheet"}).get("hosts"), "the VM no always-on device", 30)
 
 
 def hosting(sam, them):
@@ -1294,16 +1303,16 @@ def hosting(sam, them):
     and Accept there makes it stand. About Sam says he hosts them, and End,
     asked first, ends it for both. Each device hosting them is shown with
     what it gives: Sam's, reachable from outside, a mailbox, introductions
-    and relay. Then, where the VM's own device can host (Settings made it an
-    always-on device; reachable from outside or only through its own
-    sessions, as its service says),
-    Host Sam… shows it with how it is reached, what it gives and sees, and
-    offers him its device with a quota typed in, which his service hears, and
-    the window says what Sam is told it sees; where it cannot, the page says
-    why in the service's words. How Sam is reached now (D86) is said plainly
-    on his page."""
+    and relay. Then, the VM's own device made an always-on device for it
+    (reachable from outside or only through its own sessions, as its service
+    says), Host Sam… shows it with how it is reached, what it gives and sees,
+    and offers him its device with a quota typed in, which his service hears,
+    and the window says what Sam is told it sees. How Sam is reached now
+    (D86) is said plainly on his page."""
     sam.ask({"cmd": "conditions", "plugged_in": True, "metered": False})
-    sam.cli("host", "--address", f"10.0.2.2:{sam.port}")
+    # Told to the VM and to nobody else, and dialled by it alone if it is at
+    # all: a loopback address there too. They are connected already.
+    sam.cli("host", "--address", f"127.0.0.9:{sam.port}")
     until(lambda: sam.ask({"cmd": "hosting"}).get("devices"), "Sam's device can host", 30)
     sams = sam.ask({"cmd": "hosting"})["devices"]
     check("Sam's device can be reached from outside, with a mailbox, introductions and relay",
@@ -1375,47 +1384,45 @@ def hosting(sam, them):
     check("and the card's line says who ended it, with its time",
           any(re.match(r"You ended Sam's keeping your messages, \S", n) for k, n, v in screen() if k == "DataItem"))
 
+    # The window's own device made one that can host, for the rest of this part.
+    win_ask({"cmd": "host", "addresses": [NOWHERE]})
+    until(lambda: win_ask({"cmd": "hosting"}).get("devices"), "the VM's device can host", 30)
     mine = win_ask({"cmd": "hosting"})
-    if mine.get("devices"):
-        here = mine["devices"][0]
-        press("Offer to keep Sam's messages")
-        until(lambda: says("Which of your always-on devices keep Sam's messages:"), "the offer dialog", 15)
-        check("Offer to keep Sam's messages… names this device as one that can",
-              bool(says(here["name"])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
-        about = ("Reachable from outside. Gives a mailbox, introductions and relay." if here.get("outside")
-                 else "Only through its own sessions. Gives introductions and relay.")
-        check(f"with how it is reached and what it gives ({about})", bool(says(about)))
-        check("and what it sees, in the service's words", bool(says(here["sees"])))
-        act("set", "Waiting messages, at most", "120")
-        shot("windows-hosting-4-host")
-        act("invoke", "Offer")
-        # The note says it for a few seconds: read at once, judged once the offer stands.
-        end = time.time() + 10
-        note = []
-        while not note and time.time() < end:
-            note = [n for _, n, _ in says("Sam is told: ")]
-            time.sleep(0.3)
-        until(lambda: [(h.get("mine"), h.get("envelopes")) for h in standing(sam.ask({"cmd": "hosting"}))]
-              == [(False, 120)], "the offer at Sam's", 60)
-        check("Offer offers Sam this device, with the quota typed", True)
-        told = [h for h in standing(win_ask({"cmd": "hosting"})) if h.get("mine")]
-        check("and the window says what Sam is told the device sees",
-              bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
-        shown("You offered to keep Sam's messages", 30)
-        check("and Details says it is offered", True)
-        # Every device that can host is offered at first, not this one alone
-        # (an always-on device the settings part left can give a mailbox).
-        mail = any("mailbox" in (d.get("services") or []) for d in mine["devices"])
-        offered_line = "You offered to keep Sam's messages" if mail else "You offered to pass Sam's messages on"
-        shown(offered_line, 30)
-        check(f"and a card in the conversation says so ({offered_line})", True)
-        sam.ask({"cmd": "host-end", "who": them})
-        until(lambda: not standing(win_ask({"cmd": "hosting"})), "declined at the VM", 60)
-        shown("Sam declined", 30)
-        check("Sam's no: the card reads Sam declined", True)
-    else:
-        shown(mine.get("why_not") or "None of your devices", 30)
-        check("none of this computer's devices can host: the page says why, in the service's words", True)
+    here = mine["devices"][0]
+    press("Offer to keep Sam's messages")
+    until(lambda: says("Which of your always-on devices keep Sam's messages:"), "the offer dialog", 15)
+    check("Offer to keep Sam's messages… names this device as one that can",
+          bool(says(here["name"])) and bool(says("Sam's trusted contacts will learn where these devices are.")))
+    about = ("Reachable from outside. Gives a mailbox, introductions and relay." if here.get("outside")
+             else "Only through its own sessions. Gives introductions and relay.")
+    check(f"with how it is reached and what it gives ({about})", bool(says(about)))
+    check("and what it sees, in the service's words", bool(says(here["sees"])))
+    act("set", "Waiting messages, at most", "120")
+    shot("windows-hosting-4-host")
+    act("invoke", "Offer")
+    # The note says it for a few seconds: read at once, judged once the offer stands.
+    end = time.time() + 10
+    note = []
+    while not note and time.time() < end:
+        note = [n for _, n, _ in says("Sam is told: ")]
+        time.sleep(0.3)
+    until(lambda: [(h.get("mine"), h.get("envelopes")) for h in standing(sam.ask({"cmd": "hosting"}))]
+          == [(False, 120)], "the offer at Sam's", 60)
+    check("Offer offers Sam this device, with the quota typed", True)
+    told = [h for h in standing(win_ask({"cmd": "hosting"})) if h.get("mine")]
+    check("and the window says what Sam is told the device sees",
+          bool(told) and any(f"Sam is told: {plain(told[0]['sees'])}" in n for n in note))
+    shown("You offered to keep Sam's messages", 30)
+    check("and Details says it is offered", True)
+    # Every device that can host is offered at first, not this one alone.
+    mail = any("mailbox" in (d.get("services") or []) for d in mine["devices"])
+    offered_line = "You offered to keep Sam's messages" if mail else "You offered to pass Sam's messages on"
+    shown(offered_line, 30)
+    check(f"and a card in the conversation says so ({offered_line})", True)
+    sam.ask({"cmd": "host-end", "who": them})
+    until(lambda: not standing(win_ask({"cmd": "hosting"})), "declined at the VM", 60)
+    shown("Sam declined", 30)
+    check("Sam's no: the card reads Sam declined", True)
     # Offered again, and declined on the card.
     sam.ask({"cmd": "host-offer", "who": them})
     until(lambda: [h for h in standing(win_ask({"cmd": "hosting"})) if not h.get("mine")], "the second offer", 60)
@@ -1432,6 +1439,13 @@ def hosting(sam, them):
           not says(accept) and any(n.startswith("You declined Sam's offer, ") for k, n, v in screen() if k == "DataItem"))
     time.sleep(4)
     shot("windows-hosting-5-declined")
+
+
+def hosted(c):
+    try:
+        hosting(c["sam"], c["them"])
+    finally:
+        no_always_on()
 
 
 def running():
@@ -2407,7 +2421,7 @@ PARTS = [
     Part("tray_at_login", ("basics",), shown_first(lambda c: tray_at_login())),
     Part("clipboard", ("basics",), lambda c: clipboard(c["root"])),
     Part("settings", ("settings", "reach"), in_chat(lambda c: settings(c["sam"], c["them"]))),
-    Part("hosting", ("reach",), in_chat(lambda c: hosting(c["sam"], c["them"]))),
+    Part("hosting", ("reach",), in_chat(hosted)),
     Part("history", ("settings",), shown_first(lambda c: history())),
     Part("d89", ("groups",), shown_first(lambda c: d89(c["sam"], c["root"]))),
     Part("succession", ("groups",), shown_first(lambda c: succession(c["sam"], c["root"]))),

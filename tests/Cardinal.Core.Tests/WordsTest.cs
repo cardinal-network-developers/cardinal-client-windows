@@ -214,7 +214,7 @@ public class WordsTest
         var offer = AskingByName.Offer(JsonNode.Parse("""{"group": "ab", "name": "Garden", "from": "Carol", "members": 3}""")!);
         Assert.Equal("Carol added you to Garden.", offer.Text);
         Assert.Equal("Join", offer.Yes);
-        Assert.Equal("Decline", Words.NoThanks);
+        Assert.Equal("No thanks", Words.NoThanks);
         // More info on it: who, how many, what joining shows; an introduction has none.
         Assert.Equal("The invitation to Garden", offer.MoreTitle);
         Assert.Equal(["Carol added you to Garden.", "3 people are in it.",
@@ -243,7 +243,7 @@ public class WordsTest
             "You have not connected with Bo, Dee. If you share your always-on device with this group, "
             + "they and anyone added later can see its address, 203.0.113.9:7171.",
             asks.Question);
-        Assert.Equal(["Join and share it", "Join without sharing it", "Decline"], asks.Answers.Select(a => a.Words));
+        Assert.Equal(["Join and share it", "Join without sharing it", "No thanks"], asks.Answers.Select(a => a.Words));
         Assert.Equal(["group-join", "group-join", "group-decline"], asks.Answers.Select(a => a.Cmd));
         Assert.True(((Cardinal.Core.Typed.Asks.GroupJoin)asks.Answers[0].Requests[0]).Reach);
         Assert.False(((Cardinal.Core.Typed.Asks.GroupJoin)asks.Answers[1].Requests[0]).Reach);
@@ -256,7 +256,7 @@ public class WordsTest
             """)!);
         Assert.Equal("", plain.Question);
         Assert.Equal("", plain.Public);
-        Assert.Equal(["Join", "Decline"], plain.Answers.Select(a => a.Words));
+        Assert.Equal(["Join", "No thanks"], plain.Answers.Select(a => a.Words));
         Assert.Null(((Cardinal.Core.Typed.Asks.GroupJoin)plain.Answers[0].Requests[0]).Reach);
         // An older service says nothing of any of it.
         var old = AskingByName.Offer(JsonNode.Parse("""{"group": "ab12", "name": "Club", "from": "Ana"}""")!);
