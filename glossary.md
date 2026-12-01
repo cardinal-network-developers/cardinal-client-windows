@@ -23,6 +23,7 @@ marked in the source between `glossary:technical-begin` and
 | An always-on device | always-on device (in Details › Connection and Settings only) |
 | A device | its name |
 | Calls | Answer · Decline · End call |
+| No to a group offered, or to an introduction | No thanks |
 | Delete a message | Delete for everyone |
 | Times | 10:42 · Yesterday · Tue · 12 Nov |
 | The app's options | Settings |

@@ -37,7 +37,7 @@ public sealed record KeptChange(string Name, Id To, string Undo, bool CanUndo, I
             var who = c?.By is null or "You" ? device : $"{c.By}, on {device},";
             who = char.ToUpperInvariant(who[0]) + who[1..];
             var what = c is { What.Length: > 0 } ? $"moved {Name} on: {c.What}" : $"moved {Name} on";
-            var when = c?.At is { } at ? $", on {DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime():d MMMM}" : "";
+            var when = c?.At is { } at ? $", on {Words.Moment(at):d MMMM}" : "";
             return $"{who} {what}{when}.";
         }
     }

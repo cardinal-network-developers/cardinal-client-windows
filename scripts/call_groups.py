@@ -21,7 +21,7 @@ With Wren's VM an always-on device, Ana rings again: the hosts question is
 on the ringing screen with Answer and share it and Answer without sharing
 it, no plain Answer, and the second joins without sharing. Under Calls, the
 most recent first: a call Ana rang and gave up (offered and missed, "Missed
-group call from Ana", with Join and Decline), Ana's and Dee's, Bobby and
+group call from Ana", with Join and No thanks), Ana's and Dee's, Bobby and
 Cy's, and one never called ("No calls on this device"). Keep this group on
 that last one asks for a name, says it cannot be undone, and lists it with
 the chats. Make admin… beside Cy says what an admin can do, makes her one,
@@ -152,12 +152,9 @@ def call_groups(c):
     bo, cy, dee, ana = everyone = people(root, "cg", ("Bo", "Cy", "Dee", "Ana"))
     try:
         check("the service on the VM says api 3", win_ask({"cmd": "hello"}).get("api", 0) >= 3)
-        # The VM no always-on device, whatever a part before made it
-        # (settings does, for hosting): it is made one below, where the
-        # hosts question is to be asked, and not before.
-        if win_ask({"cmd": "recovery-sheet"}).get("hosts"):
-            win_ask({"cmd": "host-off"})
-            until(lambda: not win_ask({"cmd": "recovery-sheet"}).get("hosts"), "the VM no always-on device", 30)
+        # The VM no always-on device: it is made one below, where the hosts
+        # question is to be asked, and not before.
+        drive.no_always_on()
         for p in (bo, cy, ana):
             window_meets(p)
         meet(ana, dee)
@@ -244,7 +241,7 @@ def call_groups(c):
         check(f"its toast says a group call and who is calling ({rings[0][2]})",
               "Ana is calling" in rings[0][2] and any(l.startswith("Group call") for l in rings[0][2]))
         keep_shot("windows-cg-ringing-toast")
-        # Decline on the toast: the list's offered rows have a Decline of their own.
+        # Decline on the toast, as its own button.
         drive.press_on_banner("Decline")
         until(lambda: not win_call(), "declined", 30)
         time.sleep(2)
@@ -289,8 +286,9 @@ def call_groups(c):
         check("a call given up before Wren answered is missed", True)
         act("invoke", "Chats")
         missed_row = until(lambda: says("Missed group call from Ana"), "the missed row under Calls", 30)
-        check("Calls lists it, missed from Ana, with Join and Decline",
-              bool(missed_row) and bool(says("Join")) and bool(says(drive.plain("Decline"))))
+        check("Calls lists it, missed from Ana, with Join and No thanks",
+              bool(missed_row) and bool(says("Join")) and bool(says("No thanks"))
+              and not [1 for k, n, v in screen() if k == "Button" and n == "Decline"])
         names = [shown_as(g1), shown, shown_as(never)]
         time.sleep(1)
         missed_at = [b[1] for k, n, _, b in screen(boxes=True) if k == "Button" and "Missed group call from Ana" in n

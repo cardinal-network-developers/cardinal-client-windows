@@ -297,7 +297,7 @@ public sealed record Reach(
     /// <summary>What a group's people are told, as `groups` and `call` say it, typed; nothing said is <see cref="Nothing"/>.</summary>
     public static Reach From(Records.GroupReach? r) => r == null
         ? Nothing
-        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo, r.Named ?? []);
+        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo);
 
     /// <summary>What a contact is told, as `conversations` says it, typed: no question is asked of it.</summary>
     public static Reach From(Records.ContactReach r) => new(r.Shared, false, [], [], [], false, r.Waiting, r.SaidNo, r.Named);
@@ -746,7 +746,7 @@ public sealed record Message(
         for (var i = 0; i < said.Count; i++)
         {
             var m = said[i];
-            var day = m.Time is { } t ? DateTimeOffset.FromUnixTimeMilliseconds(t).LocalDateTime.Date : (DateTime?)null;
+            var day = m.Time is { } t ? Words.Moment(t).Date : (DateTime?)null;
             var sep = day != null && day != lastDay ? Words.Day(m.Time!.Value, now) : "";
             if (day != null)
             {
@@ -754,8 +754,8 @@ public sealed record Message(
             }
             bool Joins(Message a, Message b) => !a.IsCard && !b.IsCard && WhoOf(a) == WhoOf(b)
                 && a.Time is { } ta && b.Time is { } tb && Math.Abs(tb - ta) <= 5 * 60_000
-                && DateTimeOffset.FromUnixTimeMilliseconds(ta).LocalDateTime.Date
-                    == DateTimeOffset.FromUnixTimeMilliseconds(tb).LocalDateTime.Date;
+                && Words.Moment(ta).Date
+                    == Words.Moment(tb).Date;
             var starts = i == 0 || sep.Length > 0 || !Joins(said[i - 1], m);
             var ends = i == said.Count - 1 || !Joins(m, said[i + 1]) || said[i + 1].State != m.State && m.Mine;
             out_.Add(m with { DayBefore = sep, StartsRun = starts, EndsRun = ends });
@@ -860,6 +860,24 @@ public sealed record FileEntry(string Name, bool Folder, string Facts, bool Cate
         }
         return new FileEntry(f.Name, f.Folder, string.Join(" · ", facts), f.Category ?? false,
             Id.Of(f.Who), Id.Of(f.Group), f.Size, f.Time);
+    }
+}
+
+/// <summary>
+/// The name a file of this person's or another's has here: theirs may hold
+/// what a Windows name cannot (`what?.jpg`, `a:b`, `CON`), and one given
+/// with folders is its last part alone.
+/// </summary>
+public static class LocalFile
+{
+    private static readonly string[] Taken = ["con", "prn", "aux", "nul",
+        .. Enumerable.Range(1, 9).SelectMany(n => new[] { $"com{n}", $"lpt{n}" })];
+
+    public static string Name(string name)
+    {
+        var last = name.Replace('\\', '/').Split('/').Last();
+        var safe = new string(last.Select(c => c < ' ' || "<>:\"|?*".Contains(c) ? '_' : c).ToArray()).TrimEnd(' ', '.');
+        return safe.Length == 0 ? "file" : Taken.Contains(safe.Split('.')[0].ToLowerInvariant()) ? $"_{safe}" : safe;
     }
 }
 
@@ -984,6 +1002,8 @@ public static class Words
     /// Said in place of everything where the service is older than any this
     /// window can read (before 0.1.27): plainly, what to do.
     /// </summary>
+    public const string NoAnswerYet = "Cardinal has not answered yet. It may still be doing this.";
+
     public const string UpdateTheService =
         "Cardinal's service on this computer is older than this window. Update the service.";
 
@@ -1062,9 +1082,21 @@ public static class Words
         return string.Join(" · ", parts);
     }
 
+    /// <summary>
+    /// A moment as the service says one, in milliseconds, here. It is whose
+    /// clock wrote it that says when (another person's, of a message), and
+    /// nothing bounds it: one past what a calendar holds is its last day,
+    /// never an error.
+    /// </summary>
+    public static DateTime Moment(long ms) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(Math.Clamp(ms, 0, LastMoment)).LocalDateTime;
+
+    /// <summary>The start of 31 December 9999, UTC: every zone's clock can say it.</summary>
+    private const long LastMoment = 253_402_214_400_000;
+
     public static string When(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var clock = then.ToString("t", culture);
         var days = (now.Date - then.Date).Days;
@@ -1256,7 +1288,8 @@ public static class Words
     /// <summary>In a group, ending a call is leaving it: the others go on.</summary>
     public static string EndButton(bool group) => group ? "Leave call" : "End call";
 
-    public const string NoThanks = "Decline";
+    /// <summary>No to a group offered or an introduction (clients.md); a ringing call has Decline.</summary>
+    public const string NoThanks = "No thanks";
 
     /// <summary>What a group anyone can read says of itself.</summary>
     public static string PublicGroup(string group) =>
@@ -1380,7 +1413,7 @@ public static class Words
     /// <summary>A time as the list of chats says it: 10:42, Yesterday, Tue, 12 Nov.</summary>
     public static string Short(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var days = (now.Date - then.Date).Days;
         return days switch
@@ -1395,12 +1428,12 @@ public static class Words
 
     /// <summary>The clock time alone, inside a bubble: 10:42.</summary>
     public static string Clock(long ms) =>
-        DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime.ToString("t", CultureInfo.CurrentCulture);
+        Moment(ms).ToString("t", CultureInfo.CurrentCulture);
 
     /// <summary>A day separator: Today, Yesterday, Tuesday, 12 November, 12 November 2025.</summary>
     public static string Day(long ms, DateTime now)
     {
-        var then = DateTimeOffset.FromUnixTimeMilliseconds(ms).LocalDateTime;
+        var then = Moment(ms);
         var culture = CultureInfo.CurrentCulture;
         var days = (now.Date - then.Date).Days;
         return days switch

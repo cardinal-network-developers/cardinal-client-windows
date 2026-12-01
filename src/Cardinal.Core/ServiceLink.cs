@@ -49,6 +49,46 @@ public abstract class Connection : IAsyncDisposable
     /// <summary>The next message, whole; null once the service closed the connection.</summary>
     public abstract Task<byte[]?> ReceiveAsync(CancellationToken ct = default);
 
+    /// <summary>How long a reply is waited for before the person is told that it is (the GTK window's too).</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    /// <summary>The same, of this connection: shorter in tests.</summary>
+    internal TimeSpan Waits { get; set; } = Patience;
+
+    /// <summary>Told when a reply is later than <see cref="Waits"/> (true), and when that wait is over (false).</summary>
+    internal Action<bool>? OnLate { get; set; }
+
+    /// <summary>
+    /// One message out and its reply back, waited for as long as it takes:
+    /// only the connection closing, or who asked leaving (<paramref name="ct"/>),
+    /// ends it. One that is late is said to be (<see cref="OnLate"/>).
+    /// </summary>
+    private async Task<byte[]> ExchangeAsync(byte[] message, CancellationToken ct)
+    {
+        var exchange = AnswerAsync(message, ct);
+        using var answered = new CancellationTokenSource();
+        if (await Task.WhenAny(exchange, Task.Delay(Waits, answered.Token)) == exchange)
+        {
+            await answered.CancelAsync();
+            return await exchange;
+        }
+        OnLate?.Invoke(true);
+        try
+        {
+            return await exchange;
+        }
+        finally
+        {
+            OnLate?.Invoke(false);
+        }
+    }
+
+    private async Task<byte[]> AnswerAsync(byte[] message, CancellationToken ct)
+    {
+        await SendAsync(message, ct);
+        return await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
+    }
+
     public abstract ValueTask DisposeAsync();
 
     public static Connection Of(PipeStream pipe) => new Pipe(pipe);
@@ -76,9 +116,7 @@ public abstract class Connection : IAsyncDisposable
         {
             throw new ServiceError("That is too much to send at once.");
         }
-        await SendAsync(message, ct);
-        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
-        return Read(args, reply);
+        return Read(args, await ExchangeAsync(message, ct));
     }
 
     /// <summary>
@@ -100,9 +138,7 @@ public abstract class Connection : IAsyncDisposable
         {
             throw new ServiceError("That is too much to send at once.");
         }
-        await SendAsync(message, ct);
-        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
-        return ReadAny(args, reply);
+        return ReadAny(args, await ExchangeAsync(message, ct));
     }
 
     /// <summary>A reply to a request held as any, typed. Throws <see cref="ServiceError"/> where it says no or cannot be read.</summary>
@@ -233,6 +269,13 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             {
                 await pipe.ConnectAsync(2000, ct);
             }
+            catch (TimeoutException)
+            {
+                // Nothing listens, or not in time: the service is away, as
+                // any other way of not reaching it says it.
+                pipe.Dispose();
+                throw new IOException("Cardinal is not running");
+            }
             catch (UnauthorizedAccessException)
             {
                 // A service started as administrator, or another account's
@@ -253,6 +296,11 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             // Linux refuses to send a message larger than the socket's buffer.
             socket.SendBufferSize = Wire.MaxMessage + 4096;
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct);
+        }
+        catch (SocketException)
+        {
+            socket.Dispose();
+            throw new IOException("Cardinal is not running");
         }
         catch
         {
@@ -295,7 +343,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     /// </summary>
     public async Task<R> AskAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
     {
-        await using var channel = await open(ct);
+        await using var channel = await OpenedAsync(ct);
         if (!Wire.Paged(args))
         {
             return await channel.AskAsync(args, ct);
@@ -344,12 +392,36 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     /// <summary>A request held as any (an answer's), whose answer comes whole, on a connection of its own.</summary>
     public async Task<WireRecord> AskAnyAsync(WireRecord args, CancellationToken ct = default)
     {
-        await using var channel = await open(ct);
+        await using var channel = await OpenedAsync(ct);
         return await channel.AskAnyAsync(args, ct);
     }
 
     /// <summary>How many items, each too large for a message on its own, answers in pages have left out.</summary>
     public int LeftOut { get; internal set; }
+
+    private int late;
+
+    /// <summary>How many replies are late: asked for, and not here after <see cref="Connection.Patience"/>.</summary>
+    public int Late => Volatile.Read(ref late);
+
+    /// <summary>Told each time <see cref="Late"/> changes.</summary>
+    public event Action? LateChanged;
+
+    /// <summary>How long before a reply is late: shorter in tests.</summary>
+    internal TimeSpan Waits { get; set; } = Connection.Patience;
+
+    /// <summary>A connection whose late replies are counted here.</summary>
+    private async Task<Connection> OpenedAsync(CancellationToken ct)
+    {
+        var channel = await open(ct);
+        channel.Waits = Waits;
+        channel.OnLate = isLate =>
+        {
+            Interlocked.Add(ref late, isLate ? 1 : -1);
+            LateChanged?.Invoke();
+        };
+        return channel;
+    }
 
     /// <summary>A connection of its own, for the tests' way by name, which asks on one as this does.</summary>
     internal Task<Connection> Channel(CancellationToken ct) => open(ct);
@@ -360,7 +432,7 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
     /// <summary>A stream, typed: the request, and its reply, which says whether it started.</summary>
     public async Task<Connection> StreamAsync<R>(Args<R> args, CancellationToken ct = default) where R : WireRecord
     {
-        var channel = await open(ct);
+        var channel = await OpenedAsync(ct);
         try
         {
             await channel.AskAsync(args, ct);

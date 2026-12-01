@@ -143,10 +143,49 @@ public sealed class Vp8Decoder : IDisposable
         }
     }
 
-    /// <summary>The picture a frame makes; null if it makes none or will not decode.</summary>
+    /// <summary>The longer and the shorter side of the largest picture a call has (basics/video.md, Codec).</summary>
+    public const int MostLong = 1280, MostShort = 720;
+
+    /// <summary>A key picture too large came: what follows builds on it, until one that fits.</summary>
+    private bool refusing;
+
+    /// <summary>
+    /// Whether a frame, as it came, may be decoded: one that is no key
+    /// picture; or a key picture no larger than a call's are, either way up,
+    /// or a part of one. What it says it is (RFC 6386, 9.1: 16,383 a side at
+    /// most) is what room is made for.
+    /// </summary>
+    public static bool Fits(ReadOnlySpan<byte> frame)
+    {
+        if (frame.Length > 0 && (frame[0] & 1) != 0)
+        {
+            return true;
+        }
+        if (frame.Length < 10)
+        {
+            return false;
+        }
+        var w = (frame[6] | (frame[7] << 8)) & 0x3fff;
+        var h = (frame[8] | (frame[9] << 8)) & 0x3fff;
+        return Math.Max(w, h) <= MostLong && w * h <= MostLong * MostShort;
+    }
+
+    /// <summary>The picture a frame makes; null if it makes none, will not decode, or is larger than a call's.</summary>
     public unsafe Picture? Decode(byte[] frame)
     {
         ObjectDisposedException.ThrowIf(handle == IntPtr.Zero, this);
+        if (!Fits(frame))
+        {
+            refusing = true;
+        }
+        else if ((frame[0] & 1) == 0)
+        {
+            refusing = false;
+        }
+        if (refusing)
+        {
+            return null;
+        }
         int got, w, h;
         fixed (byte* f = frame)
         {

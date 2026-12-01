@@ -153,7 +153,7 @@ public static class Succession
         if (g.Moved is { } m)
         {
             var who = m.By is null or "You" ? "you" : m.By;
-            var when = m.At is { } at ? $"On {DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime():d MMMM}, " : "";
+            var when = m.At is { } at ? $"On {Words.Moment(at):d MMMM}, " : "";
             var said = $"{when}{who} moved {g.Name} on";
             said = char.ToUpperInvariant(said[0]) + said[1..];
             var what = m.What;

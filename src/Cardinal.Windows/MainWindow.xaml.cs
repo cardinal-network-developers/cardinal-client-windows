@@ -207,6 +207,9 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Says something to the person, for a few seconds.</summary>
+    public void Say(string words) => model.Say(words);
+
     /// <summary>Puts the copy from another of the person's devices on this computer's clipboard.</summary>
     public async Task CopyHereAsync()
     {
@@ -304,7 +307,14 @@ public partial class MainWindow : Window
             {
                 // Nothing of theirs is shown until the person says yes, and their own camera is off.
                 ResetVideoShown();
-                sound = await Sound.StartAsync(service, model.CallInGroup, model.CallHasVideo);
+                var begun = await Sound.StartAsync(service, model.CallInGroup, model.CallHasVideo);
+                if (model.CallState != "live" || sound != null)
+                {
+                    // The service answered late, and the call is over, or another's sound is on.
+                    await begun.DisposeAsync();
+                    return;
+                }
+                sound = begun;
                 listening.Start();
                 CameraIfAsked();
                 if (sound.Video != null)
@@ -485,7 +495,12 @@ public partial class MainWindow : Window
 
     private async void OnNewGroup(object sender, RoutedEventArgs e)
     {
+        var at = model.Where;
         var people = await model.SharableAsync();
+        if (model.Where != at)
+        {
+            return;
+        }
         var choose = new ChooseWindow("New group", "Make group", true, people) { Owner = this };
         if (choose.ShowDialog() == true)
         {
@@ -558,7 +573,12 @@ public partial class MainWindow : Window
         {
             return;
         }
+        var at = model.Where;
         var people = await model.IntroducibleAsync();
+        if (model.Where != at)
+        {
+            return;
+        }
         var pick = new ShareWindow("Introduce to…", "Introduce", people) { Owner = this };
         if (pick.ShowDialog() == true && pick.Chosen is { } to)
         {
@@ -770,7 +790,12 @@ public partial class MainWindow : Window
 
     private async void OnAddPeople(object sender, RoutedEventArgs e)
     {
+        var at = model.Where;
         var people = await model.AddableAsync();
+        if (model.Where != at)
+        {
+            return;
+        }
         var choose = new ChooseWindow("Add people", "Add people", false, people) { Owner = this };
         if (choose.ShowDialog() == true)
         {
@@ -792,12 +817,27 @@ public partial class MainWindow : Window
             return;
         }
         Draft.Clear();
-        if (draftOf != null)
+        var of = draftOf;
+        if (of != null)
         {
-            drafts.Remove(draftOf);
+            drafts.Remove(of);
         }
         pinned = true;
-        await model.SendAsync(text);
+        if (await model.SendAsync(text))
+        {
+            return;
+        }
+        // Not taken: back in its own conversation, before whatever was written there since.
+        if (draftOf == of)
+        {
+            Draft.Text = Draft.Text.Length == 0 ? text : $"{text}{Environment.NewLine}{Draft.Text}";
+            Draft.CaretIndex = Draft.Text.Length;
+        }
+        else if (of != null)
+        {
+            var since = drafts.GetValueOrDefault(of, "");
+            drafts[of] = since.Length == 0 ? text : $"{text}{Environment.NewLine}{since}";
+        }
     }
 
     private void OnSend(object sender, RoutedEventArgs e) => Send();
@@ -1493,7 +1533,12 @@ public partial class MainWindow : Window
         }
         Add("Share with…", async () =>
         {
+            var at = model.Where;
             var people = await model.SharableAsync();
+            if (model.Where != at)
+            {
+                return;
+            }
             var share = new ShareWindow($"Share {f.Name}", "Share", people) { Owner = this };
             if (share.ShowDialog() == true && share.Chosen is { } who)
             {
@@ -1575,16 +1620,26 @@ public partial class MainWindow : Window
 
     private async void OnAskGuardians(object sender, RoutedEventArgs e)
     {
+        var at = model.Where;
         var trusted = await model.TrustedAsync();
         var mine = await model.MyGuardiansAsync();
+        if (model.Where != at)
+        {
+            return;
+        }
         new AskGuardiansWindow(trusted, mine, model.AskGuardianAsync) { Owner = this }.ShowDialog();
         await model.RefreshAsync();
     }
 
     private async void OnChooseGuardians(object sender, RoutedEventArgs e)
     {
+        var at = model.Where;
         var trusted = await model.TrustedAsync();
         var mine = await model.MyGuardiansAsync();
+        if (model.Where != at)
+        {
+            return;
+        }
         new ChooseGuardiansWindow(trusted, mine, model.ChooseGuardiansAsync) { Owner = this }.ShowDialog();
     }
 

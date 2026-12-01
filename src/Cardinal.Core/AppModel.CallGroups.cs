@@ -68,7 +68,7 @@ public sealed partial class AppModel
     {
         try
         {
-            var reply = await service.AskAsync(Asked.GroupMembers(group));
+            var reply = await LookAskAsync(Asked.GroupMembers(group));
             return reply.Members.Select(Member.From).ToList();
         }
         catch (ServiceError)

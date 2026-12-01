@@ -448,6 +448,9 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     /// <summary>The message the offer comes just after, as the service says.</summary>
     public string? After { get; init; }
 
+    /// <summary>Whether it was ever accepted, where the service says; a card kept from before may not say.</summary>
+    public bool? WasAccepted { get; init; }
+
     /// <summary>When its state came about (accepted, ended), where the service says; else when it was placed.</summary>
     public long? StateAt { get; init; }
 
@@ -460,7 +463,6 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
     {
         var state = !h.IsEnded ? (h.Accepted ? CardState.Accepted : CardState.Offered)
             : h.WasDeclined ? CardState.Declined
-            : h.AcceptedAt == null && h.Mine ? CardState.Declined
             : CardState.Ended;
         // Who ended it: the other person, or this one (on any of their devices).
         var endedHere = h.IsEnded && h.EndedBy.Length > 0 && !h.Is(h.EndedBy);
@@ -468,6 +470,7 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
         {
             Placed = true,
             After = h.After?.Hex,
+            WasAccepted = h.AcceptedAt != null || (h.Accepted && !h.IsEnded),
             StateAt = state switch
             {
                 CardState.Accepted => h.AcceptedAt,
@@ -502,6 +505,9 @@ public sealed record HostCard(string Who, string Name, bool Mine, long At, CardS
         (false, CardState.Accepted, true) => $"{Name} keeps your messages",
         (false, CardState.Accepted, false) => $"{Name} passes your messages on",
         (false, CardState.Declined, _) => $"You declined {Name}'s offer",
+        // Taken back before it was answered: nothing was kept, and nobody declined.
+        (false, CardState.Ended, _) when WasAccepted == false => $"{Name}'s offer ended",
+        (true, CardState.Ended, _) when WasAccepted == false => $"Your offer to {Name} ended",
         (false, CardState.Ended, _) when EndedHere => $"You ended {Name}'s keeping your messages",
         (false, CardState.Ended, _) => $"{Name} stopped keeping your messages",
         (true, CardState.Offered, true) => $"You offered to keep {Name}'s messages",

@@ -127,7 +127,7 @@ public sealed class Vp8Reassembler
         {
             var delta = (short)(ushort)(seq - (ushort)top);
             at = top + delta;
-            if (Math.Abs(delta) > Far)
+            if (Math.Abs((int)delta) > Far)
             {
                 Reset();
                 ssrc = ssrcHere;

@@ -284,6 +284,46 @@ public class Vp8Test
         Assert.InRange(diff / (640.0 * 360 * 3), 0, 12);
     }
 
+    private static byte[] KeyOf(int w, int h) =>
+        [0x10, 0, 0, 0x9d, 1, 0x2a, (byte)w, (byte)(w >> 8), (byte)h, (byte)(h >> 8), 0, 0];
+
+    /// <summary>A key picture says its size before anything is decoded: one larger than a call's is refused, either way up, or cut short.</summary>
+    [Fact]
+    public void A_picture_larger_than_a_call_s_is_refused_by_what_it_says()
+    {
+        foreach (var (w, h) in new[] { (640, 360), (1280, 720), (720, 1280), (208, 360), (960, 960), (2, 2) })
+        {
+            Assert.True(Vp8Decoder.Fits(KeyOf(w, h)), $"{w} by {h}");
+            // The two high bits of each are its scale, not its size.
+            Assert.True(Vp8Decoder.Fits(KeyOf(w | 0x4000, h | 0xc000)));
+        }
+        foreach (var (w, h) in new[] { (16383, 16383), (1281, 16), (16, 1281), (1280, 722), (1280, 1280), (16383, 1) })
+        {
+            Assert.False(Vp8Decoder.Fits(KeyOf(w, h)), $"{w} by {h}");
+        }
+        Assert.False(Vp8Decoder.Fits(KeyOf(640, 360)[..9]));
+        Assert.False(Vp8Decoder.Fits([]));
+        // No key picture: no larger than the one it builds on.
+        Assert.True(Vp8Decoder.Fits([0x11]));
+    }
+
+    /// <summary>Real pictures: one too large makes none, nor what builds on it, and the next that fits is shown.</summary>
+    [SkippableFact]
+    public void A_picture_too_large_is_not_decoded_and_the_next_that_fits_is()
+    {
+        Skip.IfNot(Vpx.Available, "no cardinal_vpx here (CARDINAL_VPX)");
+        using var decoder = new Vp8Decoder();
+        Picture? Through(Vp8Encoder e, bool key) =>
+            decoder.Decode(e.Encode(new byte[e.Width * e.Height * 3 / 2], key)!.Value.Frame);
+        using var fits = new Vp8Encoder(1280, 720, 15, 500, 30);
+        using var large = new Vp8Encoder(1920, 1080, 15, 500, 30);
+        Assert.Equal((1280, 720), Through(fits, true) is { } p ? (p.Width, p.Height) : default);
+        Assert.Null(Through(large, true));
+        Assert.Null(Through(large, false));
+        Assert.NotNull(Through(fits, true));
+        Assert.NotNull(Through(fits, false));
+    }
+
     [SkippableFact]
     public async Task A_call_s_video_sends_the_camera_and_shows_what_comes()
     {

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Cardinal.Core;
+using Cardinal.Core.Typed;
 using Xunit;
 
 namespace Cardinal.Core.Tests;
@@ -286,6 +287,25 @@ public class HostingTest
         Assert.NotEqual(HostCard.AsMessage(cards[0], now), HostCard.AsMessage(cards[0] with { State = CardState.Accepted }, now));
         Assert.Equal(cards, HostCard.Read(HostCard.Write(cards)));
         Assert.Empty(HostCard.Read("not json"));
+    }
+
+    /// <summary>
+    /// An offer whoever made it took back before it was answered ended:
+    /// nobody declined it. Only the service's `declined` says so.
+    /// </summary>
+    [Fact]
+    public void AnOfferTakenBackBeforeItsAnswerIsNotSaidDeclined()
+    {
+        Records.Hosting H(bool mine, bool accepted, bool declined, string by, long? acceptedAt) => new(accepted: accepted, devices: [],
+            ended: true, envelopes: null, mine: mine, name: "Daniel", relayBytes: null, sees: "", waiting: null, who: I(Who).Bytes,
+            serving: [], offeredAt: 10, after: null, acceptedAt: acceptedAt, endedAt: 20, endedBy: I(by).Bytes, declined: declined);
+        var lines = new[]
+        {
+            H(true, false, false, "bb", null), H(true, false, true, Who, null), H(false, false, false, Who, null),
+            H(false, false, true, "bb", null), H(true, true, false, "bb", 15), H(false, true, false, Who, 15),
+        }.Select(h => HostCard.FromService(HostingList.From(new Records.HostingReply(can: [], hosting: [h], whyNot: null, devices: [])))[0].Line);
+        Assert.Equal(["Your offer to Daniel ended", "Daniel declined", "Daniel's offer ended", "You declined Daniel's offer",
+            "You stopped keeping Daniel's messages", "Daniel stopped keeping your messages"], lines);
     }
 
     [Fact]
