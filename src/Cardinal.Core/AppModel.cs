@@ -667,6 +667,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             // tries again.
             return true;
         }
+        catch (NotAnswered)
+        {
+            // There, and silent: the watch says so.
+            return true;
+        }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or TimeoutException or ServiceError)
         {
             return false;

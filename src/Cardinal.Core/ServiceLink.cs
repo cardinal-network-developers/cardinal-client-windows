@@ -36,6 +36,13 @@ public sealed class ChannelTaken(string says) : ServiceError(says)
 }
 
 /// <summary>
+/// Nothing at all came on the connection for as long as a reply is waited
+/// for. What was asked may be done all the same; its answer, if it comes
+/// later, is let go with the connection.
+/// </summary>
+public sealed class NotAnswered() : ServiceError(Words.NoAnswerYet);
+
+/// <summary>
 /// A connection to the service: messages, each one record in the base
 /// encoding, whose ends the channel marks (apps.md#the-local-interface). On
 /// Windows a named pipe in message mode, elsewhere a Unix socket of type
@@ -48,6 +55,34 @@ public abstract class Connection : IAsyncDisposable
 
     /// <summary>The next message, whole; null once the service closed the connection.</summary>
     public abstract Task<byte[]?> ReceiveAsync(CancellationToken ct = default);
+
+    /// <summary>The same, saying each time some of it arrived, where it comes in parts.</summary>
+    protected virtual Task<byte[]?> ReceiveAsync(Action arrived, CancellationToken ct) => ReceiveAsync(ct);
+
+    /// <summary>A reply is given up only when nothing at all arrived for this long (the GTK window's rule too).</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    /// <summary>The same, of this connection: shorter in tests.</summary>
+    internal TimeSpan Waits { get; set; } = Patience;
+
+    /// <summary>One message out and its reply back. Throws <see cref="NotAnswered"/> once nothing arrived for <see cref="Waits"/>.</summary>
+    private async Task<byte[]> ExchangeAsync(byte[] message, CancellationToken ct)
+    {
+        using var late = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        late.CancelAfter(Waits);
+        try
+        {
+            await SendAsync(message, late.Token);
+            late.CancelAfter(Waits);
+            return await ReceiveAsync(() => late.CancelAfter(Waits), late.Token) ?? throw new ServiceError("no answer");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Closed, so that a late answer is nobody's, and never the next one's.
+            await DisposeAsync();
+            throw new NotAnswered();
+        }
+    }
 
     public abstract ValueTask DisposeAsync();
 
@@ -76,9 +111,7 @@ public abstract class Connection : IAsyncDisposable
         {
             throw new ServiceError("That is too much to send at once.");
         }
-        await SendAsync(message, ct);
-        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
-        return Read(args, reply);
+        return Read(args, await ExchangeAsync(message, ct));
     }
 
     /// <summary>
@@ -100,9 +133,7 @@ public abstract class Connection : IAsyncDisposable
         {
             throw new ServiceError("That is too much to send at once.");
         }
-        await SendAsync(message, ct);
-        var reply = await ReceiveAsync(ct) ?? throw new ServiceError("no answer");
-        return ReadAny(args, reply);
+        return ReadAny(args, await ExchangeAsync(message, ct));
     }
 
     /// <summary>A reply to a request held as any, typed. Throws <see cref="ServiceError"/> where it says no or cannot be read.</summary>
@@ -153,7 +184,9 @@ public abstract class Connection : IAsyncDisposable
             await pipe.FlushAsync(ct);
         }
 
-        public override async Task<byte[]?> ReceiveAsync(CancellationToken ct = default)
+        public override Task<byte[]?> ReceiveAsync(CancellationToken ct = default) => ReceiveAsync(() => { }, ct);
+
+        protected override async Task<byte[]?> ReceiveAsync(Action arrived, CancellationToken ct)
         {
             using var all = new MemoryStream();
             do
@@ -163,6 +196,7 @@ public abstract class Connection : IAsyncDisposable
                 {
                     return null;
                 }
+                arrived();
                 all.Write(buffer, 0, n);
                 if (all.Length > Wire.MaxMessage)
                 {
@@ -398,6 +432,12 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
             }
             catch (ChannelTaken e)
             {
+                Taken = e.Message;
+                channel = null;
+            }
+            catch (NotAnswered e)
+            {
+                // There, and silent: not to be started again beside itself.
                 Taken = e.Message;
                 channel = null;
             }

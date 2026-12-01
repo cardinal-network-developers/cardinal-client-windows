@@ -1002,6 +1002,8 @@ public static class Words
     /// Said in place of everything where the service is older than any this
     /// window can read (before 0.1.27): plainly, what to do.
     /// </summary>
+    public const string NoAnswerYet = "Cardinal has not answered yet. It may still be doing this.";
+
     public const string UpdateTheService =
         "Cardinal's service on this computer is older than this window. Update the service.";
 

@@ -131,6 +131,106 @@ public class RobustTest
         Assert.Equal((Page.Away, Words.UpdateTheService, DateTime.MaxValue), (model.Page, model.Away, model.AwaySince));
     }
 
+    /// <summary>A service over a socket that answers by `answer`, given what was asked and how to send.</summary>
+    private static async Task<(string At, System.Net.Sockets.Socket Listener)> Serving(
+        Func<System.Net.Sockets.Socket, int, Task> answer)
+    {
+        var at = Path.Combine(Path.GetTempPath(), $"cw-late-{Guid.NewGuid():N}");
+        var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix,
+            System.Net.Sockets.SocketType.Seqpacket, System.Net.Sockets.ProtocolType.Unspecified);
+        listener.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(at));
+        listener.Listen(4);
+        _ = Task.Run(async () =>
+        {
+            for (var n = 0; ; n++)
+            {
+                var s = await listener.AcceptAsync();
+                var asked = new byte[4096];
+                while (await s.ReceiveAsync(asked) > 0)
+                {
+                    await answer(s, n);
+                }
+            }
+        });
+        await Task.Yield();
+        return (at, listener);
+    }
+
+    private static ServiceLink Soon(string at, int ms) => new(async ct =>
+    {
+        var c = await ServiceLink.OpenAsync(at, ct);
+        c.Waits = TimeSpan.FromMilliseconds(ms);
+        return c;
+    });
+
+    /// <summary>
+    /// A reply is given up only when nothing arrived for as long as one is
+    /// waited for, and each message that arrives starts that again: pages,
+    /// each in time, may take longer together. A late answer is nobody's,
+    /// and the next request's is its own.
+    /// </summary>
+    [SkippableFact]
+    public async Task AReplyIsGivenUpOnlyWhenNothingArrives()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
+        static byte[] Page(string name, long? next) => W.EncodeReply(new Records.MeReply(name: name, set: next != null));
+        var pages = 0;
+        var (at, listener) = await Serving(async (s, n) =>
+        {
+            // The first connection's answer comes after it was given up.
+            await Task.Delay(n == 0 ? 600 : 0);
+            try
+            {
+                await s.SendAsync(Page(n == 0 ? "late" : "in time", null));
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+            }
+        });
+        using (listener)
+        {
+            var link = Soon(at, 200);
+            var e = await Assert.ThrowsAsync<NotAnswered>(() => link.AskAsync(new Asks.Me()));
+            Assert.Equal(Words.NoAnswerYet, e.Message);
+            await Task.Delay(700);
+            Assert.Equal("in time", (await link.AskAsync(new Asks.Me())).Name);
+        }
+        // Four pages, each within the wait and together well past it.
+        var (slow, other) = await Serving(async (s, _) =>
+        {
+            await Task.Delay(150);
+            var talk = TypedTest.Talk($"p{pages++}");
+            var r = new Value.Record().With(0, 0).With(2, new Value.List([talk])).With(3, Value.Of(pages < 4));
+            await s.SendAsync((pages < 4 ? r.With(4, pages) : r).Encode());
+        });
+        using (other)
+        {
+            Assert.Equal(4, (await Soon(slow, 400).AskAsync(new Asks.Conversations())).Conversations.Count);
+        }
+    }
+
+    /// <summary>
+    /// A service there and silent is said so, with nothing started beside
+    /// it; and what a person did says so too, and is kept.
+    /// </summary>
+    [SkippableFact]
+    public async Task ASilentServiceIsSaidSo()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "the service listens on a pipe there");
+        var (at, listener) = await Serving((_, _) => Task.CompletedTask);
+        using (listener)
+        {
+            var model = new AppModel(Soon(at, 100));
+            Assert.True(await model.AnswersAsync());
+            using var stop = new CancellationTokenSource(500);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RunAsync(stop.Token));
+            Assert.Equal((Page.Away, Words.NoAnswerYet, false), (model.Page, model.Away, model.CanStart));
+            model.Show(Page.Chat, Someone("0102030405060708", "Ana"));
+            Assert.False(await model.SendAsync("hi"));
+            Assert.Equal(Words.NoAnswerYet, model.Note);
+        }
+    }
+
     /// <summary>A message not taken is not lost: what it answers and its files are as they were, in that conversation alone.</summary>
     [SkippableFact]
     public async Task AMessageNotTakenIsKept()
