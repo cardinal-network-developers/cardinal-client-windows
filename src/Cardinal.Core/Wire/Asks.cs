@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node b53c857 (main), crates/interface/interface.bin; sha-256 0b40e963e41220c10ee617970e0e9355803a1d3c0a0ebaac5f4b2ff34e7f3d3b)
+// Generated from interface/interface.bin (node e7d7b43 (r29), crates/interface/interface.bin; sha-256 63f8839a52c01fd91e55b8ffe5d3cf2190a951c9a58c355665b38182c2433710)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
