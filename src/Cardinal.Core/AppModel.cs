@@ -334,6 +334,16 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     /// <summary>Says something at the bottom of the window, as the model's own notes do.</summary>
     public void Say(string words) => Note = words;
+
+    /// <summary>
+    /// Says it even where the note said the same last, and has gone since:
+    /// news told twice, such as reaching the same person again, is shown twice.
+    /// </summary>
+    private void SayAgain(string words)
+    {
+        Note = "";
+        Note = words;
+    }
     public string Copies { get => copies; private set => Set(ref copies, value); }
     public string Path { get => path; private set => Set(ref path, value); }
 
@@ -641,7 +651,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             // What an invitation did, said once as it happens (D109, D110).
             if (news.Said is { } said)
             {
-                Note = said;
+                SayAgain(said);
             }
             if (alive && !wasAlive)
             {
@@ -3029,7 +3039,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         }
         // Two who were each other's contacts already are back in touch, and
         // nothing new was made (D109).
-        Note = reply.Again == true ? Simplified.ReachedAgain(reply.Name) : "Connected.";
+        SayAgain(reply.Again == true ? Simplified.ReachedAgain(reply.Name) : "Connected.");
         Show(Page.Nobody);
     }
 
