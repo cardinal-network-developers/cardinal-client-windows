@@ -41,6 +41,12 @@ and gives PowerShell, and turns off sleep and the lock screen.
   service's place (the `standin` part). Its pipe is opened for overlapped
   I/O: on a synchronous pipe, a thread waiting to read holds up another's
   write, and a reply waits for the next request.
+- `calendar.ps1 -Pipe <the service's pipe>-apps new <name>`, run in the
+  signed-in session (a scheduled task): `cardinal-calendar.exe` beside it,
+  as a program of the person's on the pipe for programs, writing what it
+  said and its exit code to `calendar-out.txt` (the `programs` part). Not
+  elevated: the service, which is not, cannot read an elevated program's
+  image, and refuses a program it cannot name ("it cannot be told").
 - `vmtype.py 'text' [--enter]` or `--keys KEY_...`: the VM's keyboard, for
   what UI Automation cannot reach (UAC, the lock screen).
 - `virsh -c qemu:///session screenshot cardinal-win --file x.ppm`.

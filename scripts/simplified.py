@@ -5,7 +5,11 @@ the services hold, with screenshots:
 
 meant_for (D110): Invite someone, for "Bob", taken up by Thunder on this
 machine: the window says "You meant this for Bob. They call themselves
-Thunder.", and its service records him as Bob.
+Thunder.", with Open, and its service records him as Bob. Then, with the
+window closed and its service running, Thunder takes up another of its
+invitations: the service keeps what `watch` would have told (node
+921d61b), and the window, started again, says "Reached Bob again." once,
+its Open opening the conversation with him.
 
 reached_again (D109): Sam, the start's contact, and the window's person
 use an invitation of the other's, each way: "Reached Sam again.", from
@@ -25,7 +29,14 @@ CARDINAL_BIN) starts Garden and Choir dates: Settings > Programs lists the
 two approvals by what each covers, on the laptop, and Revoke revokes one,
 on every device. With CARDINAL_OLD_BIN (a 0.1.29 `cardinal`), the laptop
 is then started again on its data with that program: Settings > Devices
-says it runs an older version, which cannot sync with this one.
+says it runs an older version, which cannot sync with this one; and a
+phone on 0.1.29 that the VM adds is said so from the pairing on, and still
+once the VM's window and service are started again (node e3ed1c3). A
+program on the VM itself (cardinal-calendar.exe, WIN_CALENDAR) reaches the
+installed service on its pipe for programs (`<the person's pipe>-apps`,
+node 54d4cc2), and its question comes over the window in the service's
+words, saying any program on this device could read the person's data;
+Allow lets it start its calendar. Both pipes admit this account alone.
 
 standin: what no real service on the VM can be brought to say, through
 scripts/standin.py and scripts/vm/relay.ps1, with a real service on this
@@ -36,8 +47,9 @@ with an old approval covering nothing, and Revoke; Ben's identity that
 this version cannot check ("Update to check Ben's identity"), under his
 name and in Details; Family moved on to what this version cannot follow
 ("Update to follow Family"); a device on older software; and `watch`'s
-`reached` and `new contact`. The window is then started again on the VM's
-own service.
+`reached` and `new contact`, naming Ben and Bob by the start of their
+identity, as the lists do, with Open, which opens Ben's conversation. The
+window is then started again on the VM's own service.
 """
 import os
 import re
@@ -53,7 +65,39 @@ import wire
 
 OLD_BIN = os.environ.get("CARDINAL_OLD_BIN")
 CALENDAR = Path(drive.BIN).with_name("cardinal-calendar")
+# The calendar built for Windows, run on the VM as a program of the person's.
+WIN_CALENDAR = os.environ.get("WIN_CALENDAR")
 WIN_AT = f"127.0.0.1:{drive.WIN_PORT}"
+
+
+def conversation_with(name):
+    """Whether the conversation shown is with `name`: its header, in line
+    with Details and right of the list of chats, says their name."""
+    s = screen(boxes=True)
+    det = next((b for k, n, v, b in s if k == "Button" and n == "Details"), None)
+    if not det:
+        return False
+    chats = next((b for k, n, v, b in s if k == "List" and n == "Chats"), None)
+    left = chats[0] + chats[2] if chats else 0
+    return any(k == "Text" and n == name and b[0] >= left and abs((b[1] + b[3] / 2) - (det[1] + det[3] / 2)) < 30
+               for k, n, v, b in s)
+
+
+def note_said(words, what, secs):
+    """Waits for the note that says `words`, and gives the screen of that
+    one look, so that Open beside it is looked for before the note goes."""
+    w = plain(words)
+    return until(lambda: (lambda s: s if any(w in n for k, n, v in s) else None)(screen()), what, secs)
+
+
+def has_open(seen):
+    return any(k == "Button" and n == "Open" for k, n, v in seen)
+
+
+def press_open(name):
+    """Open beside the note, and whether it opened the conversation with `name`."""
+    act("invoke", "Open")
+    return bool(until(lambda: conversation_with(name), f"the conversation with {name}", 20))
 
 
 def app():
@@ -104,16 +148,49 @@ def meant_for(c):
         shot("windows-simplify-1-invitation-for-bob")
         thunder.cli("accept", code, "--name", "Wren")
         line = "You meant this for Bob. They call themselves Thunder."
-        hit = until(lambda: says(line), "the window says whom it was meant for", 40)
+        hit = note_said(line, "the window says whom it was meant for", 40)
         check("the window says whom it was meant for, beside whom it reached (watch's new contact)", bool(hit))
+        check("with Open beside it", has_open(hit))
         shot("windows-simplify-2-meant-for-bob")
         bob = until(lambda: next((x for x in win_contacts() if x.get("suggested") == "Thunder"), None),
                     "the window's service records him", 30)
         check(f"its service records him as Bob, who calls himself Thunder ({bob.get('name')}, {bob.get('suggested')})",
               bob.get("name") == "Bob" and len(win_contacts()) == before + 1)
         check("and he is listed as Bob", bool(until(lambda: says("Bob"), "Bob in the list", 20)))
+        kept_for_next(thunder)
     finally:
         thunder.stop()
+
+
+def kept_for_next(thunder):
+    """With the window closed and its service running, Thunder takes up
+    another invitation of the window's person: the service keeps what
+    `watch` would have told, and the window, started again, says it once,
+    with Open, which opens the conversation with him (node 921d61b)."""
+    code = win_ask({"cmd": "invite", "address": WIN_AT})["code"]
+    ps("Get-Process Cardinal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1")
+    check("the window is closed, its service still running",
+          "cardinald" in ps("Get-Process cardinald -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name")
+          and "Cardinal" not in ps("Get-Process Cardinal -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name"))
+    r = subprocess.run([drive.BIN, "accept", code], env=thunder.env, capture_output=True, text=True, timeout=90)
+    said = (r.stdout + r.stderr).strip()
+    print("  thunder accepts, no window open:", said[:200], flush=True)
+    if "replaced by a newer session" in said:
+        print("KNOWN: Thunder's service says it could not reach the window's (replaced by a newer session)", flush=True)
+    check("with no window open, Thunder is back in touch with the window's person", "again" in said.lower())
+    ps(rf'powershell -ExecutionPolicy Bypass -File C:\Users\cardinal\gui.ps1 "{app()}"')
+    until(lambda: says("Search chats"), "the window again", 60)
+    hit = note_said("Reached Bob again.", "the next window says what was kept", 30)
+    check("the next window says what no window heard (watch's reached, kept by the service)", bool(hit))
+    check("with Open beside it", has_open(hit))
+    check("and its Open opens the conversation with him", press_open("Bob"))
+    shot("windows-simplify-2c-open-bob")
+    # Said once: neither the window's watch again nor the other says it a second time.
+    again, end = False, time.time() + 15
+    while time.time() < end and not again:
+        again = bool(says("Reached Bob again."))
+        time.sleep(1)
+    check("and said once: nothing says it again", not again)
 
 
 def reached_again(c):
@@ -285,9 +362,114 @@ def programs(c):
         check("Settings > Devices says it cannot sync, and to update it",
               bool(until(lambda: says(line), "the line", 30)))
         shot("windows-simplify-9-old-software")
+        laptop.stop()
+        older_pairs(c["root"], line)
     finally:
         laptop.stop()
         act("invoke", "Chats")
+    windows_program()
+
+
+def older_pairs(root, line):
+    """A phone on 0.1.29, added from the VM by its code: it never joins, but
+    the VM's service says it runs older software from the pairing on, and
+    still does once the VM's window and service are started again, the
+    phone not seen since (node e3ed1c3)."""
+    olds = lambda: [d for d in win_ask({"cmd": "status"}).get("devices") or [] if d.get("old_software")]  # noqa: E731
+    before = len(olds())
+    phone = Person(root, "Phone", bin=OLD_BIN)
+    shower = subprocess.Popen([OLD_BIN, "pair"], env=phone.env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True)
+    try:
+        code = port = None
+        while code is None or port is None:
+            got = shower.stdout.readline()
+            if not got:
+                raise RuntimeError("the phone's pair ended early")
+            got = got.strip()
+            if got.startswith("cardinal pair "):
+                code = got.removeprefix("cardinal pair ").split()[0]
+            m = re.search(r"--at \S*:(\d+)", got)
+            if m:
+                port = m.group(1)
+        typed = win_ask({"cmd": "pair-type", "code": code, "at": f"10.0.2.2:{port}"})
+        print("  the VM adds the phone on 0.1.29:", typed, flush=True)
+        said = until(lambda: len(olds()) > before, "the VM's service sees the phone is older", 120)
+        check(f"a phone on 0.1.29 that the VM adds is said to run older software, from the pairing on "
+              f"({[d.get('name') for d in olds()]})", bool(said))
+        settings_part("Devices")
+        check("Settings > Devices says to update both",
+              bool(until(lambda: len([1 for k, n, v in screen() if n == line]) == before + 1, "the lines", 30)))
+        shot("windows-simplify-9b-older-phone-paired")
+    finally:
+        shower.kill()
+        shower.wait(10)
+        phone.stop()
+    # The VM's window and service stopped and started as the window starts it.
+    drive.restart_window()
+    check("after the VM's service starts again, it still says the phone runs older software",
+          bool(until(lambda: len(olds()) == before + 1, "still older", 60)))
+    settings_part("Devices")
+    check("and Settings > Devices still says to update it",
+          bool(until(lambda: len([1 for k, n, v in screen() if n == line]) == before + 1, "the lines", 30)))
+    shot("windows-simplify-9c-older-phone-after-restart")
+
+
+def windows_program():
+    """The calendar built for Windows, run on the VM as a program of the
+    person's: it reaches the installed service on the pipe for programs,
+    beside the person's, both admitting this account alone; its question
+    comes over the window, saying any program on this device could read the
+    person's data (a program on Windows is not isolated); Allow lets it
+    start its calendar (node 54d4cc2, 8446c29)."""
+    if not WIN_CALENDAR:
+        check("WIN_CALENDAR (cardinal-calendar.exe for Windows) is set", False)
+        return
+    pipes = ps(r"[IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -match '\\cardinal-' }").split()
+    mine = [p for p in pipes if not p.endswith("-apps")]
+    apps = [p for p in pipes if p.endswith("-apps")]
+    check(f"the installed service makes its pipe and the programs' beside it ({pipes})",
+          len(mine) == 1 and apps == [mine[0] + "-apps"])
+    if not apps:
+        return
+    sid = ps("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value").strip()
+    for p in (mine[0], apps[0]):
+        sddl = ps(f"[IO.File]::GetAccessControl('{p}').Sddl").strip()
+        print(f"  {p}: {sddl}", flush=True)
+        check(f"{p.rsplit(chr(92), 1)[-1]} is this account's, and admits it alone",
+              sddl.startswith(f"O:{sid}") and f"D:P(A;;FA;;;{sid})" in sddl and sddl.count("(A;") == 1)
+    for f in (WIN_CALENDAR, drive.HERE / "scripts" / "vm" / "calendar.ps1"):
+        subprocess.run(["scp", "-q", "-P", "2222", str(f), f"cardinal@127.0.0.1:C:/Users/cardinal/{Path(f).name}"],
+                       check=True, timeout=120)
+    # Started in the signed-in session, as the person starts a program: not
+    # elevated (an elevated program's image the service, which is not, may
+    # not read, and it refuses a program it cannot name).
+    out = r"C:\Users\cardinal\calendar-out.txt"
+    ps(f"Remove-Item {out} -ErrorAction SilentlyContinue; "
+       "$a = New-ScheduledTaskAction -Execute powershell.exe -Argument "
+       f"'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\\Users\\cardinal\\calendar.ps1 -Pipe {apps[0]} new Holidays'; "
+       "$p = New-ScheduledTaskPrincipal -UserId cardinal -LogonType Interactive; "
+       "Register-ScheduledTask -TaskName calendar -Action $a -Principal $p -Force | Out-Null; "
+       "Start-ScheduledTask -TaskName calendar")
+    ended = lambda: ps(f"Get-Content {out} -ErrorAction SilentlyContinue").strip()  # noqa: E731
+    try:
+        until(lambda: says("asks to start something new"), "the question over the window", 60)
+        check("the program's question comes over the window, in the service's words",
+              bool(says("wants to start a calendar: Holidays")))
+        check("saying any program on this device could read the person's data, as a program on Windows is not isolated",
+              bool(says("Any program on this device could read all of your Cardinal data.")) and not says("this computer"))
+        check("with which program asks, by the image it runs", bool(says("cardinal-calendar.exe")))
+        shot("windows-simplify-9d-windows-program-asks")
+        act("invoke", "Allow")
+        said = until(ended, "the calendar ends", 90)
+        print("  the calendar on the VM:", said[-300:], flush=True)
+        check("Allow lets it start its calendar", said.endswith("exit 0"))
+        mine_now = win_ask({"cmd": "approvals"}).get("approvals") or []
+        check(f"and the VM's service lists it, on this device ({[(a.get('covers'), a.get('this_device')) for a in mine_now]})",
+              any(a.get("covers") == "Holidays" and a.get("this_device") for a in mine_now))
+    finally:
+        ps("Get-Process cardinal-calendar -ErrorAction SilentlyContinue | Stop-Process -Force; "
+           "Unregister-ScheduledTask -TaskName calendar -Confirm:$false -ErrorAction SilentlyContinue")
 
 
 # ---- the stand-in ----
@@ -333,10 +515,10 @@ def standin(c):
                           "power": "device", "this": False, "old_software": True})
         garden, choir = wire.Id("0a" * 32), wire.Id("0b" * 32)
         s.approvals += [
-            {"change": True, "covers": "Garden", "device": "Pat's laptop", "family": wire.Id("00" * 32),
+            {"change": True, "covers": "Garden", "device": "Pat's laptop",
              "id": wire.Id("11" * 16), "name": "Calendar", "program": "/usr/bin/cardinal-calendar", "revoked": False,
              "this_device": False, "space": garden},
-            {"change": False, "covers": "Calendar", "device": "Pat's laptop", "family": wire.Id("00" * 32),
+            {"change": False, "covers": "Calendar", "device": "Pat's laptop",
              "id": wire.Id("22" * 16), "name": "Old planner", "program": "/usr/bin/planner", "revoked": False,
              "this_device": False},
         ]
@@ -433,16 +615,27 @@ def standin(c):
         check(f"Share sends whom with and as what ({a})",
               a.get("yes") is True and a.get("people") == [ben_id] and a.get("role") == "writer")
 
-        # What watch tells of invitations (D109, D110).
-        # A person's identity, as an event gives it (32 bytes), not a contact's short id.
-        s.tell("reached", {"identity": wire.Id("bb" * 32), "name": "Ben"})
-        check("watch's reached: \"Reached Ben again.\"", bool(until(lambda: says("Reached Ben again."), "said", 20)))
-        shot("windows-simplify-18-reached")
+        # What watch tells of invitations (D109, D110), naming the contact by
+        # the start of their identity, as `contacts` does (Ben's, from Pat's
+        # list): said with Open, which opens the conversation with him.
+        chat("Family")
+        until(lambda: conversation_with("Family"), "Family shown", 20)
+        s.tell("reached", {"identity": wire.Id(ben_id), "name": "Ben"})
+        hit = note_said("Reached Ben again.", "said", 20)
+        check("watch's reached: \"Reached Ben again.\"", bool(hit))
+        check("with Open beside it", has_open(hit))
+        check("and its Open opens the conversation with Ben", press_open("Ben"))
+        shot("windows-simplify-18b-open-ben")
         time.sleep(10)
-        s.tell("new contact", {"identity": wire.Id("cc" * 32), "name": "Bob", "suggested": "Thunder", "meant_for": "Bob"})
+        s.tell("new contact", {"identity": wire.Id("cc" * 8), "name": "Bob", "suggested": "Thunder", "meant_for": "Bob"})
         check("watch's new contact: \"You meant this for Bob. They call themselves Thunder.\"",
               bool(until(lambda: says("You meant this for Bob. They call themselves Thunder."), "said", 20)))
         shot("windows-simplify-19-meant-for")
+        # The whole identity, where the tables give the start of it, is not as declared: nothing is said.
+        time.sleep(10)
+        s.tell("reached", {"identity": wire.Id("dd" * 32), "name": "Dee"})
+        time.sleep(5)
+        check("an event naming someone by their whole identity says nothing", not says("Reached Dee again."))
         check("nothing public is said anywhere", not says("Anyone can read"))
     finally:
         ps("Get-Process Cardinal -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1")

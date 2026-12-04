@@ -33,8 +33,9 @@ group_video need gst-launch-1.0); otherwise it is said as a skip.
 
 The simplified specification's parts (interface 4) are in simplified.py:
 meant_for, reached_again, not_carried, programs (needs cardinal-calendar
-beside CARDINAL_BIN, and CARDINAL_OLD_BIN, a 0.1.29 `cardinal`, for a
-device on older software) and standin, which puts the window in front of
+beside CARDINAL_BIN, CARDINAL_OLD_BIN, a 0.1.29 `cardinal`, for a device
+on older software, and WIN_CALENDAR, cardinal-calendar.exe built for
+Windows, for a program on the VM itself) and standin, which puts the window in front of
 a service on this machine through scripts/standin.py and the VM's
 relay.ps1, for what the VM's own service cannot be brought to say.
 
@@ -1977,9 +1978,11 @@ LIVE = []
 class Person:
     """A service on this machine, which the VM reaches at 10.0.2.2."""
 
-    def __init__(self, root, name, env=None):
+    def __init__(self, root, name, env=None, bin=None):
         LIVE.append(self)
         self.name = name
+        # The service's program: this build's, or another's (CARDINAL_OLD_BIN).
+        self.bin = bin or BIN
         self.home = Path(root) / name.lower()
         self.home.mkdir()
         self.port = free_port()
@@ -1998,7 +2001,7 @@ class Person:
 
     def begin(self, mode):
         self.proc = subprocess.Popen(
-            [BIN, "daemon", "--no-mount", "--no-discovery", "--name", self.name.lower(),
+            [self.bin, "daemon", "--no-mount", "--no-discovery", "--name", self.name.lower(),
              "--listen", f"127.0.0.1:{self.port}"],
             env=self.env, stdout=open(self.home / "log", mode), stderr=subprocess.STDOUT)
         until(lambda: self.cli("status", check=False).returncode == 0, f"{self.name}'s service", 20)
@@ -2012,7 +2015,7 @@ class Person:
         self.begin("ab")
 
     def cli(self, *args, check=True):
-        r = subprocess.run([BIN, *args], env=self.env, capture_output=True, text=True, timeout=60)
+        r = subprocess.run([self.bin, *args], env=self.env, capture_output=True, text=True, timeout=60)
         if check and r.returncode != 0:
             raise RuntimeError(f"{args}: {r.stderr}")
         return r
