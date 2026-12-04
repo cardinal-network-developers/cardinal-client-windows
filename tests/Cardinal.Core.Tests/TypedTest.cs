@@ -63,7 +63,7 @@ public class TypedTest(ITestOutputHelper output)
     [Fact]
     public void TheRecordsAreTheExportsAndTheSliceIsAsTheTablesSayIt()
     {
-        Assert.Equal(3, W.InterfaceVersion);
+        Assert.Equal(4, W.InterfaceVersion);
         // Every request answered, by number, as the spec's tables number them;
         // those the tables this window carries lack are the node's own or newer.
         var lacking = new List<string>();
@@ -334,6 +334,8 @@ public class TypedTest(ITestOutputHelper output)
         // Guardians and recovery.
         "guardians", "guarding", "guarding-accept", "guardians-set", "guarding-invite", "guarding-caution", "recover",
         "recover-start", "recover-invite", "recover-finish", "recover-undo", "recover-kept-seen",
+        // Programs (D105), at interface 4.
+        "app-questions", "approvals",
     ];
 
     private sealed record Reading(SortedDictionary<string, int> Counts, Dictionary<string, (int Present, int Absent)> Seen,
@@ -599,8 +601,8 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.GroupsReply g:
                 Pairs(old["groups"]!.AsArray().Select(x => GroupByName.From(x!)), g.Groups.Select(Group.From), ref n);
-                Pairs(old["groups"]!.AsArray().Select(x => GroupByName.From(x!)).Select(x => x.Header + x.InIt + x.PublicLine + x.Reach.Added.Count),
-                    g.Groups.Select(Group.From).Select(x => x.Header + x.InIt + x.PublicLine + x.Reach.Added.Count), ref n);
+                Pairs(old["groups"]!.AsArray().Select(x => GroupByName.From(x!)).Select(x => x.Header + x.InIt + x.Reach.Added.Count),
+                    g.Groups.Select(Group.From).Select(x => x.Header + x.InIt + x.Reach.Added.Count), ref n);
                 var offers = old["offers"]?.AsArray().Select(o => o!).ToList() ?? [];
                 Pairs(offers.Where(o => !Json.True(o["for_call"])).Select(AskingByName.Offer), g.Offers.Where(o => o.ForCall != true).Select(Asking.Offer), ref n);
                 Pairs(offers.Where(o => Json.True(o["for_call"])).Select(o => CallGroupsByName.RowOf(o, "Bo, Cy")),
@@ -805,7 +807,20 @@ public class TypedTest(ITestOutputHelper output)
                 return n;
             case Records.AcceptReply ac:
                 Pairs([old["recovery_of"] is JsonValue], [ac.RecoveryOf != null], ref n);
+                // Back in touch with a contact (D109), said as such.
+                Pairs([old["again"]?.GetValue<bool>() == true], [ac.Again == true], ref n);
                 return n;
+            case Records.AppQuestionsReply aq:
+                Pairs(ProgramsByName.Questions(old), aq.Questions.Select(q => string.Join("|", q.Id, q.Asks, q.What.Trim(), q.Role ?? "",
+                    string.Join(",", (q.Spaces ?? []).Select(sp => sp.Name + "=" + Convert.ToHexStringLower(sp.Space))))), ref n);
+                Pairs(ProgramsByName.Questions(old).Select(q => q.Split('|')[1] == "space"),
+                    aq.Questions.Select(AppQuestion.From).Select(q => q.AsksSpace), ref n);
+                return n;
+            case Records.ApprovalsReply ap:
+                Pairs(ProgramsByName.Approvals(old), ap.Approvals.Select(a => string.Join("|", Convert.ToHexStringLower(a.Id), a.Name,
+                    a.Covers, a.Space is { } sp ? Convert.ToHexStringLower(sp) : "", a.Change, a.Revoked, a.ThisDevice, a.Device ?? "")), ref n);
+                return n;
+
             case Records.GuardiansReply mine:
                 var nowMs = new DateTimeOffset(now).ToUnixTimeMilliseconds();
                 Pairs([GuardiansByName.Line(old), GuardiansByName.ChooseButton(old), GuardiansByName.Ready(old), GuardiansByName.IsFrozen(old).ToString(),

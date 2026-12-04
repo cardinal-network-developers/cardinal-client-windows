@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node e7d7b43 (r29), crates/interface/interface.bin; sha-256 63f8839a52c01fd91e55b8ffe5d3cf2190a951c9a58c355665b38182c2433710)
+// Generated from interface/interface.bin (node ab7295d (simplify), crates/interface/interface.bin; sha-256 563d02a8d21fe62d07671f04cda4f4dafeb7802c424fc2c807e0f8190865a433)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
@@ -654,13 +654,16 @@ public static class Asks
         public readonly bool? HostsOnly;
         /// <summary>4 `no_introductions` bool, optional</summary>
         public readonly bool? NoIntroductions;
+        /// <summary>5 `meant_for` text, optional</summary>
+        public readonly string? MeantFor;
 
-        public Invite(string? address = null, string? name = null, bool? hostsOnly = null, bool? noIntroductions = null) : base(Descs.Q_INVITE)
+        public Invite(string? address = null, string? name = null, bool? hostsOnly = null, bool? noIntroductions = null, string? meantFor = null) : base(Descs.Q_INVITE)
         {
             Address = address;
             Name = name;
             HostsOnly = hostsOnly;
             NoIntroductions = noIntroductions;
+            MeantFor = meantFor;
         }
 
         internal override void WireValues(Slot[] v)
@@ -669,6 +672,7 @@ public static class Asks
             v[1] = Slot.Of(Name);
             v[2] = Slot.Of(HostsOnly);
             v[3] = Slot.Of(NoIntroductions);
+            v[4] = Slot.Of(MeantFor);
         }
     }
 
@@ -851,21 +855,19 @@ public static class Asks
     /// <summary>`group-create` (71)</summary>
     public sealed class GroupCreate : Args<Records.GroupCreateReply>
     {
+        // 4 `history` bool: no longer used, never sent, passed over when read
         /// <summary>1 `name` text, optional</summary>
         public readonly string? Name;
         /// <summary>2 `people` [ref], optional</summary>
         public readonly IReadOnlyList<Ref>? People;
         /// <summary>3 `for_call` bool, optional</summary>
         public readonly bool? ForCall;
-        /// <summary>4 `history` bool, optional</summary>
-        public readonly bool? History;
 
-        public GroupCreate(string? name = null, IReadOnlyList<Ref>? people = null, bool? forCall = null, bool? history = null) : base(Descs.Q_GROUP_CREATE)
+        public GroupCreate(string? name = null, IReadOnlyList<Ref>? people = null, bool? forCall = null) : base(Descs.Q_GROUP_CREATE)
         {
             Name = name;
             People = people;
             ForCall = forCall;
-            History = history;
         }
 
         internal override void WireValues(Slot[] v)
@@ -873,7 +875,6 @@ public static class Asks
             v[0] = Slot.Of(Name);
             v[1] = Slot.Of(People);
             v[2] = Slot.Of(ForCall);
-            v[3] = Slot.Of(History);
         }
     }
 
@@ -2547,13 +2548,16 @@ public static class Asks
         public readonly IReadOnlyList<Ref>? People;
         /// <summary>4 `role` text, optional</summary>
         public readonly string? Role;
+        /// <summary>5 `space` ref, optional</summary>
+        public readonly Ref? Space;
 
-        public AppAnswer(long? id = null, bool? yes = null, IReadOnlyList<Ref>? people = null, string? role = null) : base(Descs.Q_APP_ANSWER)
+        public AppAnswer(long? id = null, bool? yes = null, IReadOnlyList<Ref>? people = null, string? role = null, Ref? space = null) : base(Descs.Q_APP_ANSWER)
         {
             Id = id;
             Yes = yes;
             People = people;
             Role = role;
+            Space = space;
         }
 
         internal override void WireValues(Slot[] v)
@@ -2562,6 +2566,7 @@ public static class Asks
             v[1] = Slot.Of(Yes);
             v[2] = Slot.Of(People);
             v[3] = Slot.Of(Role);
+            v[4] = Slot.Of(Space);
         }
     }
 

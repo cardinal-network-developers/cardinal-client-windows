@@ -2,7 +2,7 @@
 
 A WPF window on the Cardinal service, with Windows 11's own look (the Fluent
 theme in .NET 9) and its dark mode. It speaks the local interface every
-client speaks (`apps.md#the-local-interface`, `hello` api 2, or 3 with calls with several people), over a named
+client speaks (`interface.md`, `hello` api 2, 3 with calls with several people, or 4, the simplified specification), over a named
 pipe in message mode, and starts `cardinald.exe` if it is not running. There
 is no `cardinal` command on such a machine, so before starting it the window
 asks the program what data it would start on (`cardinald --store`). Where
@@ -353,6 +353,32 @@ they are sent in it, which also puts them in the shared folder; without,
 they are copied into that person's folder and the conversation shows
 nothing. A pipe by the service's name that another account made is refused
 before anything is sent over it, and the window says so.
+
+Interface 4 (the simplified specification, D102 to D113, from node
+`simplify`): nothing is said of a public group (D102). What a program asks
+(`app-questions`) comes over the window in a dialog, oldest first, in the
+service's words: for one of the person's spaces, the ones it lists to pick
+one, sent back as `space` (D105); to start something new, Allow or Don't
+allow; to share, whom with and whether they can see it or change it. Esc
+or closing it is Don't allow. Settings › Programs lists the approvals in
+the account by the space each covers, on which device, with Revoke; those
+made before an approval was for one space are listed apart, covering
+nothing. On Windows the service serves no application interface, so only
+programs on the person's other devices are listed there. Invite someone
+asks "Who is it for? (optional)" (`meant_for`, sent only to a service of
+4), and each time it is opened makes a new invitation; `watch`'s `new
+contact` says "You meant this for Bob. They call themselves Thunder."
+where the two names differ, and `accept`'s `again` or `watch`'s `reached`
+"Reached Ana again." (D109, D110). What a group's successor did not carry
+says "2 things you wrote were not carried into Choir." with Send again
+(`group-post-again`, D106), or that the person's role no longer lets them.
+A group that moved on to one this version cannot follow says the service's
+"Update to follow Garden club" rather than that it ended, and the list
+says "Update Cardinal to follow it"; a contact's `unreadable` is said
+under their name and in Details (D112). A device seen on software too old
+to sync with this one says "Runs an older version, which cannot sync with
+this one: update it." (`old_software`, D113). `group-create` sends no
+`history` (D111).
 
 - `src/Cardinal.Core`: everything that is not drawing. It runs on any machine.
 - `src/Cardinal.Windows`: the window, the microphone and the speakers.

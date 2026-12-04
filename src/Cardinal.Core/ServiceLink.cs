@@ -445,8 +445,12 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
         return channel;
     }
 
-    /// <summary>Yields true each time something changed, and false when the service goes.</summary>
-    public async IAsyncEnumerable<bool> NewsAsync([EnumeratorCancellation] CancellationToken ct = default)
+    /// <summary>
+    /// Yields <see cref="News.Changed"/> each time something changed, what an
+    /// invitation did as it happens (D109, D110), and <see cref="News.Gone"/>
+    /// when the service goes.
+    /// </summary>
+    public async IAsyncEnumerable<News> NewsAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -485,13 +489,14 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
                     {
                         break;
                     }
-                    // `changed` is the one event; another a later service
-                    // sends says no more than that something did.
-                    yield return true;
+                    // `changed`, or what an invitation did, which is also a
+                    // change; an event a later service sends that this window
+                    // does not know says no more than that something did.
+                    yield return News.Of(news) is { } told and not News.Changed ? told : new News.Changed();
                 }
                 await channel.DisposeAsync();
             }
-            yield return false;
+            yield return new News.Gone();
             await Task.Delay(1000, ct);
         }
     }

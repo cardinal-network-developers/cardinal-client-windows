@@ -991,7 +991,6 @@ public class LiveTest(ITestOutputHelper output)
         await Until(async () => { await ana.RefreshAsync(); return ana.Waiting.Any(w => w.IsOffer); }, "ana is offered it");
         var plain = ana.Waiting.Single();
         Assert.Equal("", plain.Question);
-        Assert.Equal("", plain.Public);
         Assert.Equal(["Join", "No thanks"], plain.Answers.Select(x => x.Words));
         await ana.RespondAsync(plain, true);
         Assert.IsType<Group>(ana.Current);

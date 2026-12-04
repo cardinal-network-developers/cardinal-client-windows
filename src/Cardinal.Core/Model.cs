@@ -54,9 +54,6 @@ public abstract record Talk(string Name, Id Id, int Unread, string Preview, long
     /// <summary>How many are in it, beside its name in the list: nothing for a person.</summary>
     public virtual string InIt => "";
 
-    /// <summary>What a group anyone can read says of itself: nothing for any other.</summary>
-    public virtual string PublicLine => "";
-
     /// <summary>
     /// People and groups as one list, most recent first, each list keeping the
     /// service's order. A time ahead of now counts as now, as the service
@@ -167,7 +164,6 @@ public sealed record Group(
     int Unread,
     string Preview,
     long? Time = null,
-    bool Public = false,
     Reach? Told = null) : Talk(Name, Id, Unread, Preview, Time)
 {
     // Groups that move on (`groups`): the id it took the place of; why it
@@ -207,7 +203,7 @@ public sealed record Group(
 
     public bool Equals(Group? o) => o is not null && Name == o.Name && Id == o.Id && Members == o.Members
         && Admin == o.Admin && Introductions == o.Introductions && Unread == o.Unread && Preview == o.Preview
-        && Time == o.Time && Public == o.Public && Equals(Told, o.Told) && Was == o.Was && Ended == o.Ended
+        && Time == o.Time && Equals(Told, o.Told) && Was == o.Was && Ended == o.Ended
         && HeldBack == o.HeldBack && NotPosted == o.NotPosted && Equals(Moved, o.Moved) && SaysMoved == o.SaysMoved
         && Confirm.SequenceEqual(o.Confirm) && ToConfirm.SequenceEqual(o.ToConfirm)
         && DidNotStand.SequenceEqual(o.DidNotStand) && DidNotStandChanges.SequenceEqual(o.DidNotStandChanges)
@@ -216,9 +212,9 @@ public sealed record Group(
     public override int GetHashCode() => HashCode.Combine(Id, Name, Members, Unread, Preview, Ended, HeldBack);
 
     public override string Key => "group";
-    public override string Header => Ended != null ? "Ended" : Words.People(Members);
+    public override string Header => Succession.NeedsUpdate(Ended) ? Succession.NeedsUpdateHeader
+        : Ended != null ? "Ended" : Words.People(Members);
     public override string InIt => Words.People(Members);
-    public override string PublicLine => Public ? Words.PublicGroup(Name) : "";
 
     /// <summary>What the group's people are told of this person's always-on device.</summary>
     public Reach Reach => Told ?? Reach.Nothing;
@@ -249,7 +245,7 @@ public sealed record Group(
         var who = last?.Mine == true ? "You" : last?.From;
         var preview = last == null ? "No messages yet" : $"{who}: {OneLine(last.Text)}";
         return new Group(g.Name, new Id(g.Group_), (int)g.Members, g.Admin, g.Introductions, (int)g.Unread, preview,
-            last?.Time, g.Public, Reach.From(g.Reach))
+            last?.Time, Reach.From(g.Reach))
         {
             Was = Id.Of(g.Was),
             Ended = g.Ended,
@@ -281,7 +277,6 @@ public sealed record Reach(
     IReadOnlyList<string> Who,
     IReadOnlyList<string> What,
     IReadOnlyList<string> Added,
-    bool Public = false,
     bool Waiting = false,
     bool SaidNo = false,
     IReadOnlyList<string>? NamedNow = null)
@@ -297,15 +292,15 @@ public sealed record Reach(
     /// <summary>What a group's people are told, as `groups` and `call` say it, typed; nothing said is <see cref="Nothing"/>.</summary>
     public static Reach From(Records.GroupReach? r) => r == null
         ? Nothing
-        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Public, r.Waiting, r.SaidNo);
+        : new Reach(r.Shared, r.Ask, r.Who, r.What, r.Added, r.Waiting, r.SaidNo);
 
     /// <summary>What a contact is told, as `conversations` says it, typed: no question is asked of it.</summary>
-    public static Reach From(Records.ContactReach r) => new(r.Shared, false, [], [], [], false, r.Waiting, r.SaidNo, r.Named);
+    public static Reach From(Records.ContactReach r) => new(r.Shared, false, [], [], [], r.Waiting, r.SaidNo, r.Named);
 
     /// <summary>The same if it says the same: the lists by what is in them.</summary>
     public bool Equals(Reach? other) =>
         other is not null && Shared == other.Shared && Ask == other.Ask && Who.SequenceEqual(other.Who)
-        && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added) && Public == other.Public
+        && What.SequenceEqual(other.What) && Added.SequenceEqual(other.Added)
         && Waiting == other.Waiting && SaidNo == other.SaidNo && Named.SequenceEqual(other.Named);
 
     public override int GetHashCode() => HashCode.Combine(Shared, Ask, Who.Count, What.Count, Added.Count);
@@ -433,7 +428,6 @@ public sealed record Asking(
     string Text,
     string? Note,
     IReadOnlyList<Answer> Answers,
-    string Public = "",
     string Question = "",
     string Group = "",
     IReadOnlyList<string>? Info = null)
@@ -453,9 +447,9 @@ public sealed record Asking(
 
     /// <summary>A group offered, as `groups` lists it, typed.</summary>
     public static Asking Offer(Records.Offer o) =>
-        Offer(new Id(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Public, o.Members);
+        Offer(new Id(o.Group), o.Name, Reach.From(o.Reach), o.From, o.Members);
 
-    internal static Asking Offer(Id id, string name, Reach reach, string from, bool isPublic, long? members)
+    internal static Asking Offer(Id id, string name, Reach reach, string from, long? members)
     {
         var no = Answer.Of(Words.NoThanks, Asked.GroupDecline(id));
         Answer[] answers = reach.Ask
@@ -472,10 +466,9 @@ public sealed record Asking(
             Words.Offered(from, name),
             null,
             answers,
-            isPublic ? Words.PublicGroup(name) : "",
             reach.Ask ? Words.NotConnected(reach.Who, reach.What) : "",
             name,
-            Words.GroupInfo(from, name, members, isPublic));
+            Words.GroupInfo(from, name, members));
     }
 
     /// <summary>The same, of `contact`'s answer to `refuse`, typed.</summary>
@@ -531,7 +524,7 @@ public sealed record Asking(
     /// <summary>The same if it asks the same: the answers by what they say.</summary>
     public bool Equals(Asking? other) =>
         other is not null && Kind == other.Kind && Id == other.Id && Text == other.Text && Note == other.Note
-        && Public == other.Public && Question == other.Question && Answers.SequenceEqual(other.Answers);
+        && Question == other.Question && Answers.SequenceEqual(other.Answers);
 
     public override int GetHashCode() => HashCode.Combine(Kind, Id, Text, Question);
 }
@@ -978,8 +971,11 @@ public sealed record Place(string Kind = "", Id? Who = null, string? Name = null
 }
 
 public sealed record Device(string Name, string Note, string Seen, Id Key = default, bool This = false,
-    string Unreadable = "")
+    string Unreadable = "", string OldSoftware = "")
 {
+    // OldSoftware: it was seen running software from before this one's way
+    // of syncing (D113), and the two sync nothing until it is updated.
+
     /// <summary>One of the person's devices, as `status` lists it, typed.</summary>
     public static Device From(Records.Device d)
     {
@@ -987,7 +983,8 @@ public sealed record Device(string Name, string Note, string Seen, Id Key = defa
             : d.Power is "admin" or "root" ? "Manages your other devices"
             : "One of your devices";
         var online = d.This || d.Online;
-        return new Device(d.Name, note, online ? "Online" : "Offline", new Id(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says));
+        return new Device(d.Name, note, online ? "Online" : "Offline", new Id(d.Key), d.This, Words.UnreadableOf(d.Unreadable?.Says),
+            d.OldSoftware == true ? Simplified.OldSoftware : "");
     }
 
 }
@@ -1291,17 +1288,14 @@ public static class Words
     /// <summary>No to a group offered or an introduction (clients.md); a ringing call has Decline.</summary>
     public const string NoThanks = "No thanks";
 
-    /// <summary>What a group anyone can read says of itself.</summary>
-    public static string PublicGroup(string group) =>
-        $"Anyone can read what is written in {group}, not only the people in it.";
 
     /// <summary>
     /// What a person with an always-on device is asked before joining a group
     /// with people in it they have not connected with.
     /// </summary>
     public static string NotConnected(IEnumerable<string> names, IEnumerable<string> addresses) =>
-        // A group anyone can read asks even where the person has connected
-        // with everyone in it: then there is nobody to name.
+        // Where the person has connected with everyone in it there is
+        // nobody to name.
         names.Any()
             ? $"You have not connected with {string.Join(", ", names)}. If you share your always-on device with "
                 + $"this group, they and anyone added later can see its address, {string.Join(", ", addresses)}."
@@ -1590,7 +1584,7 @@ public static class Words
     /// More info on a group invitation: who asked, how many are in it, and
     /// what the others see once this person joins.
     /// </summary>
-    public static IReadOnlyList<string> GroupInfo(string from, string group, long? members, bool isPublic)
+    public static IReadOnlyList<string> GroupInfo(string from, string group, long? members)
     {
         var lines = new List<string> { Offered(from, group) };
         if (members is { } n and > 0)
@@ -1599,10 +1593,6 @@ public static class Words
         }
         lines.Add("If you join, the people in it can see your name and what you send to the group. "
             + "You can leave whenever you like.");
-        if (isPublic)
-        {
-            lines.Add(PublicGroup(group));
-        }
         return lines;
     }
 

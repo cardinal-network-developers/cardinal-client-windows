@@ -238,7 +238,8 @@ public class WordsTest
              "reach": {"shared": false, "ask": true, "who": ["Bo", "Dee"], "what": ["203.0.113.9:7171"], "added": []}}
             """)!);
         Assert.Equal("Ana added you to Club.", asks.Text);
-        Assert.Equal("Anyone can read what is written in Club, not only the people in it.", asks.Public);
+        // Nothing is public (D102): a service that still says so is not heard.
+        Assert.DoesNotContain(asks.MoreInfo, l => l.Contains("Anyone can read"));
         Assert.Equal(
             "You have not connected with Bo, Dee. If you share your always-on device with this group, "
             + "they and anyone added later can see its address, 203.0.113.9:7171.",
@@ -255,7 +256,6 @@ public class WordsTest
              "reach": {"shared": false, "ask": false, "who": ["Bo"], "what": [], "added": []}}
             """)!);
         Assert.Equal("", plain.Question);
-        Assert.Equal("", plain.Public);
         Assert.Equal(["Join", "No thanks"], plain.Answers.Select(a => a.Words));
         Assert.Null(((Cardinal.Core.Typed.Asks.GroupJoin)plain.Answers[0].Requests[0]).Reach);
         // An older service says nothing of any of it.
@@ -267,7 +267,6 @@ public class WordsTest
              "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
             """)!);
         Assert.True(choir.Reach.Shared);
-        Assert.Equal("Anyone can read what is written in Choir, not only the people in it.", choir.PublicLine);
         var told = Asking.Added(choir);
         Assert.Equal("added", told.Kind);
         Assert.Equal(
@@ -294,9 +293,8 @@ public class WordsTest
             {"group": "cd34", "name": "Choir", "members": 3, "public": true,
              "reach": {"shared": true, "ask": false, "who": ["Cy"], "what": ["203.0.113.9:7171"], "added": ["Cy"]}}
             """)!));
-        Assert.Equal("", new Person("Ben", I("1"), true, true, 0, "").PublicLine);
 
-        // A group anyone can read asks where everyone in it is known, too: nobody is named.
+        // Where the service asks with nobody to name, it is only the address.
         Assert.Equal(
             "If you share your always-on device with this group, the people in it and anyone added later can "
             + "see its address, 203.0.113.9:7171.",
@@ -391,7 +389,7 @@ public class WordsTest
 
         var said = new[]
         {
-            asks.Question, asks.Public, told.Text, Words.JoinSharing, Words.JoinNotSharing, Words.KeepSharing,
+            asks.Question, told.Text, Words.JoinSharing, Words.JoinNotSharing, Words.KeepSharing,
             Words.StopSharing, Words.ShareHere, Words.OldData, Words.LaterData, Words.OtherData, Words.StartAgain,
             Words.StartAgainYes, Words.LeftTheGroup(["Ben"]), waits.WaitingLine, still.Text, Words.StopSharingThere,
             Words.ShareWithYourGroups("nuc"), Words.NewDeviceSeen, Words.Share, Words.NotNow, Words.UnreadableData,

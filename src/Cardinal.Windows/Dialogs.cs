@@ -530,3 +530,122 @@ public sealed class PeopleOnCallWindow : Window
         Loaded += (_, _) => Keyboard.Focus(close);
     }
 }
+
+/// <summary>
+/// What a program asks of the person (`app-questions`, D105), over the
+/// window until they answer: the service's words as they are; for a space,
+/// the ones it lists, to pick one; for a share, whom with and as what; and
+/// which program asks. Allow (or Share) only once what it needs is picked;
+/// Don't allow, or Esc, says no. Closed by the window when the program
+/// stops asking.
+/// </summary>
+public sealed class AppQuestionWindow : Window
+{
+    private readonly AppQuestion q;
+    private readonly List<(RadioButton Box, Id Space)> spaces = [];
+    private readonly List<(CheckBox Box, Id Who)> people = [];
+    private readonly List<(RadioButton Box, string Role)> roles = [];
+    private readonly Button yes;
+    private bool closingByWindow;
+
+    /// <summary>The answer given: yes or no; null while none is.</summary>
+    public bool? Said { get; private set; }
+
+    public AppQuestion Question => q;
+    public Id? Space => spaces.FirstOrDefault(s => s.Box.IsChecked == true) is { Box: not null } s ? s.Space : q.Picked(null);
+    public List<Id> People => people.Where(p => p.Box.IsChecked == true).Select(p => p.Who).ToList();
+    public string? Role => roles.FirstOrDefault(r => r.Box.IsChecked == true).Role;
+
+    public AppQuestionWindow(AppQuestion q, List<(string Name, Id Id, string Category)> contacts)
+    {
+        this.q = q;
+        Title = q.Title;
+        Width = 460;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        var col = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+        var heading = new TextBlock { Text = q.Title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level1);
+        col.Children.Add(heading);
+        col.Children.Add(new TextBlock { Text = q.What, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        yes = new Button { Content = q.Yes, IsDefault = true, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0) };
+        if (q.AsksSpace)
+        {
+            col.Children.Add(new TextBlock { Text = Simplified.Which, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+            var only = q.Picked(null);
+            foreach (var s in q.Spaces)
+            {
+                var box = new RadioButton { Content = s.Name, GroupName = "space", IsChecked = only == s.Space, Margin = new Thickness(0, 3, 0, 3) };
+                box.Checked += (_, _) => Ready();
+                spaces.Add((box, s.Space));
+                col.Children.Add(box);
+            }
+        }
+        else if (q.AsksShare)
+        {
+            col.Children.Add(new TextBlock { Text = Simplified.ShareWith, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+            var list = new StackPanel();
+            foreach (var c in contacts)
+            {
+                var box = new CheckBox { Content = c.Name, Margin = new Thickness(0, 3, 0, 3) };
+                box.Checked += (_, _) => Ready();
+                box.Unchecked += (_, _) => Ready();
+                people.Add((box, c.Id));
+                list.Children.Add(box);
+            }
+            col.Children.Add(new ScrollViewer { Content = list, MaxHeight = 200, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            col.Children.Add(new TextBlock { Text = "They can:", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) });
+            for (var i = 0; i < Simplified.Roles.Length; i++)
+            {
+                var (role, words) = Simplified.Roles[i];
+                var box = new RadioButton { Content = words, GroupName = "role", IsChecked = i == q.RoleAt, Margin = new Thickness(0, 3, 0, 3) };
+                roles.Add((box, role));
+                col.Children.Add(box);
+            }
+        }
+        col.Children.Add(new TextBlock
+        {
+            Text = q.AskedBy,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+            FontSize = 12,
+            Opacity = 0.75,
+        });
+        var no = new Button { Content = Simplified.DontAllow, IsCancel = true, MinWidth = 100 };
+        no.Click += (_, _) => Answer(false);
+        yes.Click += (_, _) => Answer(true);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        buttons.Children.Add(no);
+        buttons.Children.Add(yes);
+        col.Children.Add(buttons);
+        Content = col;
+        Ready();
+        // Closed without an answer, it is a no, as Don't allow is; the
+        // window closing it because the program stopped asking says nothing.
+        Closing += (_, _) =>
+        {
+            if (Said == null && !closingByWindow)
+            {
+                Said = false;
+            }
+        };
+        Loaded += (_, _) => Keyboard.Focus(spaces.Count > 1 ? spaces[0].Box : people.Count > 0 ? people[0].Box : yes);
+    }
+
+    private void Ready() => yes.IsEnabled = q.CanSayYes(Space, People.Count);
+
+    private void Answer(bool said)
+    {
+        Said = said;
+        Close();
+    }
+
+    /// <summary>The program stopped asking: gone without an answer.</summary>
+    public void Withdraw()
+    {
+        closingByWindow = true;
+        Close();
+    }
+}

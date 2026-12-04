@@ -102,6 +102,7 @@ public sealed record RailEntry(string Key, string Label, string Glyph)
         new("Storage", "Storage", ""),
         new("Helping", "Helping others", ""),
         new("Network", "Network", ""),
+        new("Programs", "Programs", ""),
         new("General", "General", ""),
         new("AboutCardinal", "About Cardinal", ""),
     ];

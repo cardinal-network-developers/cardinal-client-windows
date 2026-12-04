@@ -53,12 +53,24 @@ public sealed record GroupChange(IReadOnlyList<string> TakenOut, IReadOnlyList<(
 /// Groups that move on (`spaces.md#members-and-roles`), as the window says
 /// them, after the GTK window: taking someone out and changing a role, each
 /// asked first; and, quietly under a group's name, that it moved on and who
-/// did it, that it ended here, what is held back with Post again, what was
-/// not posted, and the person's changes that did not stand.
+/// did it, that it ended here (or waits for an update, D112), what a
+/// successor did not carry with Send again (D106), what cannot be sent
+/// again, and the person's changes that did not stand.
 /// </summary>
 public static class Succession
 {
-    public const string PostAgain = "Post again";
+    /// <summary>Sends again what a successor did not carry (`group-post-again`), as new, written now.</summary>
+    public const string PostAgain = "Send again";
+
+    /// <summary>A group that moved on to one this version cannot follow, in the list (D112).</summary>
+    public const string NeedsUpdateHeader = "Update Cardinal to follow it";
+
+    /// <summary>
+    /// Whether the group moved on to one this software cannot check (D112):
+    /// the service says "Update to follow Garden club", and it is closed here
+    /// until Cardinal is updated, not ended.
+    /// </summary>
+    public static bool NeedsUpdate(string? ended) => ended?.Trim().StartsWith("Update to ", StringComparison.Ordinal) == true;
 
     public const string TakeOut = "Take out";
 
@@ -202,20 +214,38 @@ public static class Succession
     /// <summary>Whether the line that it moved on is shown: `moved` while it lasts, or `was` from a service that has no `moved`.</summary>
     public static bool ShowsMoved(Group g) => g.Open && (g.Moved != null || (g.Was != null && !g.SaysMoved));
 
-    public static string EndedLine(Group g) =>
-        $"{g.Name} has ended: {g.Ended!.Trim().TrimEnd('.')}. What was written here until then stays, to read. " +
-        "Nothing new can be written here.";
-
-    public static string HeldBackLine(Group g)
+    /// <summary>
+    /// Why a group ended here, and that it stays to read; or, for one this
+    /// version cannot follow (D112), the service's sentence as it is, since
+    /// updating is what brings it back.
+    /// </summary>
+    public static string EndedLine(Group g)
     {
-        var (waits, it) = g.HeldBack == 1 ? ("is", "it") : ("are", "them");
-        return $"{Things(g.HeldBack)} you wrote before {g.Name} moved on {waits} waiting: someone is in it now who was " +
-               $"not when you wrote {it}. Post again, and they will see {it} too.";
+        var why = g.Ended!.Trim().TrimEnd('.');
+        return NeedsUpdate(why)
+            ? $"{why}. Until then, what was written here stays, to read, and nothing new can be written here."
+            : $"{g.Name} has ended: {why}. What was written here until then stays, to read. Nothing new can be written here.";
     }
 
-    public static string NotPostedLine(Group g) =>
-        $"{Things(g.NotPosted)} you wrote before {g.Name} moved on {(g.NotPosted == 1 ? "was" : "were")} not posted " +
-        "again: your role in it no longer allows it.";
+    /// <summary>
+    /// What this person wrote on this device that the group's owner did not
+    /// carry when it moved on (D106): nothing is sent again on its own, so
+    /// the person may send it again, as new, or leave it.
+    /// </summary>
+    public static string HeldBackLine(Group g)
+    {
+        var (was, it) = g.HeldBack == 1 ? ("was", "it") : ("were", "them");
+        return $"{Things(g.HeldBack)} you wrote {was} not carried into {g.Name}. Send {it} again, and everyone in it " +
+               $"will see {it}.";
+    }
+
+    /// <summary>What was not carried, which this person's role there no longer lets them send again.</summary>
+    public static string NotPostedLine(Group g)
+    {
+        var (was, it) = g.NotPosted == 1 ? ("was", "it") : ("were", "them");
+        return $"{Things(g.NotPosted)} you wrote {was} not carried into {g.Name}, and your role there no longer lets " +
+               $"you send {it} again.";
+    }
 
     /// <summary>The person's changes that did not take, each with what it would have done where the service says.</summary>
     public static List<string> DidNotStandLines(Group g)

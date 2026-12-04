@@ -232,8 +232,6 @@
                                         <Border Style="{StaticResource Card}" Margin="0,0,0,8">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Text}" Style="{StaticResource Body}" />
-                                                <TextBlock Text="{Binding Public}" Style="{StaticResource Caption}" Margin="0,4,0,0"
-                                                           Visibility="{Binding Public, Converter={StaticResource ShownIfAny}}" />
                                                 <TextBlock Text="{Binding Question}" Style="{StaticResource Caption}" Margin="0,4,0,0"
                                                            Visibility="{Binding Question, Converter={StaticResource ShownIfAny}}" />
                                                 <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" Margin="0,3,0,0"
@@ -487,13 +485,11 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <!-- Quiet lines under the header: a group public, recovered, unreadable, moved on. -->
+                    <!-- Quiet lines under the header: recovered, unreadable, moved on. Nothing is public (D102). -->
                     <StackPanel DockPanel.Dock="Top" Margin="16,6,16,0">
-                        <TextBlock Text="{Binding Current.PublicLine}" Style="{StaticResource Caption}"
-                                   Visibility="{Binding Current.PublicLine, Converter={StaticResource ShownIfAny}, FallbackValue=Collapsed}" />
                         <TextBlock Text="{Binding RecoveredLine}" Style="{StaticResource Caption}"
                                    Visibility="{Binding RecoveredLine, Converter={StaticResource ShownIfAny}}" />
-                        <TextBlock Text="{Binding UnreadableLine}" Style="{StaticResource Error}"
+                        <TextBlock Text="{Binding UnreadableLine}" Style="{StaticResource Error}" TextWrapping="Wrap"
                                    Visibility="{Binding UnreadableLine, Converter={StaticResource ShownIfAny}}" />
                         <local:PlainItems ItemsSource="{Binding GroupNotes}" Focusable="False">
                             <local:PlainItems.ItemTemplate>
@@ -842,6 +838,8 @@
                                                     <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" />
                                                     <TextBlock Text="{Binding Unreadable}" Style="{StaticResource Error}"
                                                                Visibility="{Binding Unreadable, Converter={StaticResource ShownIfAny}}" />
+                                                    <TextBlock Text="{Binding OldSoftware}" Style="{StaticResource Error}" TextWrapping="Wrap"
+                                                               Visibility="{Binding OldSoftware, Converter={StaticResource ShownIfAny}}" />
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>
@@ -1177,6 +1175,41 @@
                         </StackPanel>
                         <!-- glossary:technical-end -->
 
+                        <!-- Programs: what each program may see, by the one thing it covers (D105), on every device, with Revoke. -->
+                        <StackPanel x:Name="PartPrograms">
+                            <TextBlock Text="{Binding ApprovalsLine}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                            <local:PlainItems ItemsSource="{Binding Approvals}" Focusable="False">
+                                <local:PlainItems.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding Heading}" Style="{StaticResource Heading}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                                       AutomationProperties.HeadingLevel="Level3" />
+                                            <local:PlainItems ItemsSource="{Binding Approvals}" Focusable="False">
+                                                <local:PlainItems.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource Card}">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="{x:Static core:Simplified.Revoke}" Click="OnRevoke"
+                                                                        Tag="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                                        AutomationProperties.Name="{Binding RevokeName}"
+                                                                        Visibility="{Binding CanRevoke, Converter={StaticResource ShownIfAny}}" />
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                                                    <TextBlock Text="{Binding Program}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </local:PlainItems.ItemTemplate>
+                                            </local:PlainItems>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </local:PlainItems.ItemTemplate>
+                            </local:PlainItems>
+                        </StackPanel>
+
                         <!-- General -->
                         <StackPanel x:Name="PartGeneral">
                             <Border Style="{StaticResource Card}">
@@ -1240,11 +1273,19 @@
                                    Style="{StaticResource Dim}" Margin="0,0,0,16" />
                         <!-- Invite someone -->
                         <StackPanel x:Name="InvitePart">
-                            <Button x:Name="InviteButton" Content="Invite someone" Style="{DynamicResource AccentButtonStyle}" Click="OnInvite"
-                                    HorizontalAlignment="Left" MinWidth="160" AutomationProperties.Name="Invite someone"
-                                    Visibility="{Binding Invitation, Converter={StaticResource ShownIfNone}}" />
+                            <!-- Whom it is for (D110), before it is made: only a service of interface 4 keeps it. -->
+                            <StackPanel Visibility="{Binding Invitation, Converter={StaticResource ShownIfNone}}">
+                                <StackPanel Margin="0,0,0,12" Visibility="{Binding SimplifiedHere, Converter={StaticResource ShownIfAny}}">
+                                    <TextBlock Text="{x:Static core:Simplified.MeantFor}" Style="{StaticResource Dim}" Margin="0,0,0,4" />
+                                    <TextBox x:Name="MeantFor" MaxWidth="320" HorizontalAlignment="Left" MinWidth="240"
+                                             AutomationProperties.Name="{x:Static core:Simplified.MeantFor}" />
+                                    <TextBlock Text="{x:Static core:Simplified.MeantForWhy}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button x:Name="InviteButton" Content="Invite someone" Style="{DynamicResource AccentButtonStyle}" Click="OnInvite"
+                                        HorizontalAlignment="Left" MinWidth="160" AutomationProperties.Name="Invite someone" />
+                            </StackPanel>
                             <StackPanel Margin="0,4,0,0" Visibility="{Binding Invitation, Converter={StaticResource ShownIfAny}}">
-                                <TextBlock Text="Send it the way you would send a house key: whoever uses it becomes your contact."
+                                <TextBlock Text="{Binding InvitationReadyLine}" TextWrapping="Wrap"
                                            Style="{StaticResource Body}" Margin="0,0,0,6" />
                                 <TextBlock Text="{x:Static core:Words.InvitationLasts}" Style="{StaticResource Caption}" Margin="0,0,0,10" />
                                 <WrapPanel>
@@ -1531,6 +1572,10 @@
                             </UniformGrid>
                             <TextBlock Text="{Binding Met}" Style="{StaticResource Caption}" Margin="0,0,0,12" HorizontalAlignment="Center"
                                        Visibility="{Binding Met, Converter={StaticResource ShownIfAny}}" />
+                            <!-- Their device speaks a Cardinal this one cannot check (D112): the service's sentence, here too. -->
+                            <TextBlock Text="{Binding UnreadableLine}" Style="{StaticResource Error}" Margin="0,0,0,12" TextWrapping="Wrap"
+                                       TextAlignment="Center" HorizontalAlignment="Center"
+                                       Visibility="{Binding UnreadableLine, Converter={StaticResource ShownIfAny}}" />
 
                             <!-- 2. Notifications for this chat, on this device. -->
                             <DockPanel Margin="0,0,0,16">

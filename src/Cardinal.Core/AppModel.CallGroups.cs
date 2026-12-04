@@ -11,7 +11,7 @@ namespace Cardinal.Core;
 public sealed partial class AppModel
 {
     /// <summary>What `hello` said of the interface: groups made for a call, and ringing some of a group, from 3 on.</summary>
-    public int Api { get => api; private set { if (api != value) { api = value; Redraw(nameof(Api)); Redraw(nameof(CallGroupsHere)); } } }
+    public int Api { get => api; private set { if (api != value) { api = value; Redraw(nameof(Api)); Redraw(nameof(CallGroupsHere)); Redraw(nameof(SimplifiedHere)); } } }
     private int api;
 
     /// <summary>Whether the service has groups made for a call: New group call, Add people and the rest are offered only then.</summary>

@@ -77,12 +77,11 @@ public class SuccessionTest
             "Ana moved Choir on: Bo was taken out and Cy is now a reader. It carries on here with what it had.",
             "A change you made to who is in Choir did not take (Dee was taken out): another change was made at the same " +
             "time, and that one stands. Look at who is in it now, and make it again if you still want to.",
-            "1 thing you wrote before Choir moved on was not posted again: your role in it no longer allows it.",
-            "2 things you wrote before Choir moved on are waiting: someone is in it now who was not when you wrote them. " +
-            "Post again, and they will see them too.",
+            "1 thing you wrote was not carried into Choir, and your role there no longer lets you send it again.",
+            "2 things you wrote were not carried into Choir. Send them again, and everyone in it will see them.",
         ], notes.Select(n => n.Words));
         Assert.Equal([NoteAct.Seen, NoteAct.None, NoteAct.None, NoteAct.PostAgain], notes.Select(n => n.Act));
-        Assert.Equal("Post again", notes[3].Button);
+        Assert.Equal("Send again", notes[3].Button);
         Assert.Equal("OK, seen that it moved on", notes[0].ButtonName);
         // The same look twice is the same group.
         Assert.Equal(choir, G(Choir));
@@ -95,6 +94,18 @@ public class SuccessionTest
         Assert.Equal("Ended", club.Header);
         Assert.Equal(["Club has ended: you were left out of what took its place. What was written here until then " +
                       "stays, to read. Nothing new can be written here."], Succession.Notes(club, "").Select(n => n.Words));
+
+        // A successor this version cannot follow (D112): the service's
+        // sentence, said once, and not as an ending; closed until updated.
+        var newer = G("""{"group":"dd","name":"Family","members":3,"ended":"Update to follow Family","held_back":1}""");
+        Assert.False(newer.Open);
+        Assert.Equal("Update Cardinal to follow it", newer.Header);
+        Assert.Equal(["Update to follow Family. Until then, what was written here stays, to read, and nothing new can " +
+                      "be written here."], Succession.Notes(newer, "").Select(n => n.Words));
+        var one = G("""{"group":"ee","name":"Band","members":3,"held_back":1,"not_posted":2}""");
+        Assert.Equal(["2 things you wrote were not carried into Band, and your role there no longer lets you send them again.",
+                      "1 thing you wrote was not carried into Band. Send it again, and everyone in it will see it."],
+            Succession.Notes(one, "").Select(n => n.Words));
 
         // A service that says none of it says nothing; one with `was` and no
         // `moved` at all says only that it moved on, to anyone but its owner.

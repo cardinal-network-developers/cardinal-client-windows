@@ -635,8 +635,14 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     public async Task RunAsync(CancellationToken ct)
     {
         var wasAlive = false;
-        await foreach (var alive in service.NewsAsync(ct))
+        await foreach (var news in service.NewsAsync(ct))
         {
+            var alive = news is not News.Gone;
+            // What an invitation did, said once as it happens (D109, D110).
+            if (news.Said is { } said)
+            {
+                Note = said;
+            }
             if (alive && !wasAlive)
             {
                 await TellConditionsAsync();
@@ -994,10 +1000,11 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         try
         {
             var hello = await LookAskAsync(new Asks.Hello());
-            // The interface this window was written for, or the one with
-            // groups made for a call (D92 to D94), offered only from 3 on.
+            // The interface this window was written for, the one with
+            // groups made for a call (D92 to D94), offered only from 3 on,
+            // or the simplified one (D102 to D113), from 4 on.
             var api = hello.Api is >= 0 and <= int.MaxValue ? (int)hello.Api : 0;
-            if (api < ServiceLink.Api || api > CallGroups.Api)
+            if (api < ServiceLink.Api || api > Simplified.Api)
             {
                 Away = "Cardinal on this computer is a different version.";
                 Page = Page.Away;
@@ -1049,6 +1056,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             await LoadTalksAsync();
             await LoadCallAsync();
             await LoadKeptAsync();
+            await LoadAppQuestionsAsync();
             switch (shownPage)
             {
                 case Page.Chat when Current != null:
@@ -1075,6 +1083,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
                     Routers = Routers.From(status.Router);
                     KeepsHistory = status.Old.Keep;
                     await LoadUsageAsync();
+                    await LoadApprovalsAsync();
                     BluetoothTooOld = status.Bluetooth.TooOld == true;
                     // A service that cannot turn them off shows nothing to turn off.
                     try
@@ -2747,7 +2756,7 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         await RefreshAsync();
     }
 
-    /// <summary>A quiet line's button: Post again what was held back, or OK to the note that it moved on.</summary>
+    /// <summary>A quiet line's button: Send again what was not carried, or OK to the note that it moved on.</summary>
     public async Task GroupNoteAsync(GroupNote note)
     {
         if (Current is not Group g)
@@ -2956,14 +2965,21 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
     /// <summary>Gives the first answer to something that waits, or the last, which says no.</summary>
     public Task RespondAsync(Asking asked, bool yes) => AnswerAsync(asked, yes ? asked.Answers[0] : asked.Answers[^1]);
 
-    public async Task MakeInvitationAsync(bool hostsOnly, string address)
+    /// <summary>
+    /// Makes an invitation; <paramref name="meantFor"/>, whom it is for (D110),
+    /// goes only to a service of interface 4, as one before it would drop it
+    /// without a word.
+    /// </summary>
+    public async Task MakeInvitationAsync(bool hostsOnly, string address, string meantFor = "")
     {
-        var request = Asked.Invite(hostsOnly, address);
+        var meant = SimplifiedHere && meantFor.Trim().Length > 0 ? meantFor.Trim() : null;
+        var request = Asked.Invite(hostsOnly, address, meant);
         await Do(async () =>
         {
             var reply = await service.AskAsync(request);
             Invitation = reply.Code;
             InvitationQr = Qr.Of(Invitation);
+            InvitationReadyLine = Simplified.InvitationReady(meant);
         });
     }
 
@@ -3011,7 +3027,9 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
             await RefreshAsync();
             return;
         }
-        Note = "Connected.";
+        // Two who were each other's contacts already are back in touch, and
+        // nothing new was made (D109).
+        Note = reply.Again == true ? Simplified.ReachedAgain(reply.Name) : "Connected.";
         Show(Page.Nobody);
     }
 

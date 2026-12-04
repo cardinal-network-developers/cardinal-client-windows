@@ -71,6 +71,8 @@ public partial class MainWindow : Window
         DataContext = model;
         SetUpShell();
         model.ChatUsages.CollectionChanged += (_, _) => ShowKeepFor();
+        // What programs ask comes over the window as it comes (D105).
+        model.AppQuestions.CollectionChanged += (_, _) => AskPrograms();
         ShowKeepFor();
         // Their picture's room grows with the window, so the shape it says changes with it.
         ((FrameworkElement)CallPage.Parent).SizeChanged += (_, e) => SizeVideoRoom(e.NewSize);
@@ -102,6 +104,8 @@ public partial class MainWindow : Window
             {
                 noteGoes.Stop();
                 NoteShown.Visibility = string.IsNullOrEmpty(model.Note) ? Visibility.Collapsed : Visibility.Visible;
+                // A longer sentence, such as whom an invitation was meant for, stays long enough to read.
+                noteGoes.Interval = TimeSpan.FromSeconds(model.Note.Length > 40 ? 9 : 4);
                 noteGoes.Start();
             }
         };
@@ -1766,7 +1770,7 @@ public partial class MainWindow : Window
     private async void OnPairedAgain(object sender, RoutedEventArgs e) => await model.PairedAgainAsync();
 
     private async void OnInvite(object sender, RoutedEventArgs e) =>
-        await Busy(InviteButton, [], () => model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text));
+        await Busy(InviteButton, [MeantFor], () => model.MakeInvitationAsync(HostsOnly.IsChecked == true, Address.Text, MeantFor.Text));
 
     private void OnCopy(object sender, RoutedEventArgs e) => Clipboard.SetText(model.Invitation);
 

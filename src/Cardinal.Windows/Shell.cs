@@ -414,7 +414,8 @@ public partial class MainWindow
         var parts = new (string Key, FrameworkElement Panel)[]
         {
             ("Profile", PartProfile), ("Devices", PartDevices), ("Conversations", PartConversations), ("Recovery", PartRecovery),
-            ("Storage", PartStorage), ("Helping", PartHelping), ("Network", PartNetwork), ("General", PartGeneral), ("AboutCardinal", PartAbout),
+            ("Storage", PartStorage), ("Helping", PartHelping), ("Network", PartNetwork), ("Programs", PartPrograms),
+            ("General", PartGeneral), ("AboutCardinal", PartAbout),
         };
         foreach (var (key, panel) in parts)
         {
@@ -484,11 +485,19 @@ public partial class MainWindow
         PeopleList.UnselectAll();
         model.Show(CorePage.Add);
         AddTitle = invite ? "Invite someone" : "Use an invitation";
+        // Each Invite someone is a new invitation, for whom it is for (D110):
+        // the one made before is not shown again here.
+        if (invite)
+        {
+            model.ForgetInvitation();
+            MeantFor.Clear();
+        }
         InvitePart.Visibility = invite ? Visibility.Visible : Visibility.Collapsed;
         UsePart.Visibility = invite ? Visibility.Collapsed : Visibility.Visible;
         AcceptError.Visibility = Visibility.Collapsed;
         ShowContent(true);
-        Dispatcher.BeginInvoke(() => (invite ? (UIElement)InviteButton : AcceptCode).Focus(), DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(() => (invite ? model.SimplifiedHere ? MeantFor : (UIElement)InviteButton : AcceptCode).Focus(),
+            DispatcherPriority.Loaded);
     }
 
     private void OnAcceptKey(object sender, KeyEventArgs e)

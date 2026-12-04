@@ -726,7 +726,6 @@ internal static class GroupByName
             g["unread"]?.GetValue<int>() ?? 0,
             preview,
             last?["time"]?.GetValue<long>(),
-            g["public"]?.GetValue<bool>() ?? false,
             ReachByName.From(g["reach"]))
         {
             Was = StrOrNull(g["was"]) is { } was ? Interface.IdIn(was) : null,
@@ -763,7 +762,6 @@ internal static class ReachByName
                 Names(r["who"]),
                 Names(r["what"]),
                 Names(r["added"]),
-                r["public"]?.GetValue<bool>() ?? false,
                 r["waiting"]?.GetValue<bool>() ?? false,
                 r["said_no"]?.GetValue<bool>() ?? false,
                 Names(r["named"]));
@@ -802,7 +800,6 @@ internal static class AskingByName
         o["name"]?.GetValue<string>() ?? "",
         ReachByName.From(o["reach"]),
         o["from"]?.GetValue<string>() ?? "",
-        o["public"]?.GetValue<bool>() == true,
         o["members"] is JsonValue m && m.TryGetValue<long>(out var n) ? n : null);
 
     /// <summary>
@@ -940,8 +937,23 @@ internal static class DeviceByName
         // It speaks a Cardinal this one cannot read: the service's sentence,
         // plainly, until the two sync (`unreadable` `says`).
         return new Device(d["name"]?.GetValue<string>() ?? "?", note, online ? "Online" : "Offline",
-            Interface.IdIn(d["key"]?.GetValue<string>() ?? ""), self, WordsByName.Unreadable(d["unreadable"]?["says"]));
+            Interface.IdIn(d["key"]?.GetValue<string>() ?? ""), self, WordsByName.Unreadable(d["unreadable"]?["says"]),
+            d["old_software"]?.GetValue<bool>() == true ? Simplified.OldSoftware : "");
     }
+}
+
+/// <summary>What programs ask (D105), and the approvals given, by name.</summary>
+internal static class ProgramsByName
+{
+    public static IEnumerable<string> Questions(JsonNode reply) =>
+        (reply["questions"]?.AsArray() ?? []).Select(q => string.Join("|", q!["id"]!.GetValue<long>(), q["asks"]!.GetValue<string>(),
+            q["what"]!.GetValue<string>().Trim(), q["role"]?.GetValue<string>() ?? "",
+            string.Join(",", (q["spaces"]?.AsArray() ?? []).Select(s => s!["name"]!.GetValue<string>() + "=" + s["space"]!.GetValue<string>()))));
+
+    public static IEnumerable<string> Approvals(JsonNode reply) =>
+        (reply["approvals"]?.AsArray() ?? []).Select(a => string.Join("|", a!["id"]!.GetValue<string>(), a["name"]!.GetValue<string>(),
+            a["covers"]!.GetValue<string>(), a["space"]?.GetValue<string>() ?? "", a["change"]!.GetValue<bool>(),
+            a["revoked"]!.GetValue<bool>(), a["this_device"]!.GetValue<bool>(), a["device"]?.GetValue<string>() ?? ""));
 }
 
 /// <summary>Of Words, by name.</summary>

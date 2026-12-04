@@ -143,7 +143,7 @@ public static class Asked
     public static Asks.GroupSet KeepForGood(Id group, string name) =>
         new(group: group.Ref, name: name, forCall: false);
 
-    /// <summary>Post again what was held back.</summary>
+    /// <summary>Send again what a successor did not carry (D106).</summary>
     public static Asks.GroupPostAgain PostAgain(Id group) => new(group: group.Ref);
 
     /// <summary>OK to the note that the group moved on.</summary>
@@ -226,9 +226,10 @@ public static class Asked
     public static Asks.GroupCreate GroupForCall(string name, IReadOnlyList<Id> people) =>
         new(name: name, people: People(people), forCall: true);
 
-    /// <summary>An invitation, for always-on devices only where asked, saying where this device is where given.</summary>
-    public static Asks.Invite Invite(bool hostsOnly, string address) =>
-        new(address: string.IsNullOrWhiteSpace(address) ? null : address.Trim(), hostsOnly: hostsOnly);
+    /// <summary>An invitation, for always-on devices only where asked, saying where this device is where given, and whom it is meant for (D110).</summary>
+    public static Asks.Invite Invite(bool hostsOnly, string address, string? meantFor = null) =>
+        new(address: string.IsNullOrWhiteSpace(address) ? null : address.Trim(), hostsOnly: hostsOnly,
+            meantFor: string.IsNullOrWhiteSpace(meantFor) ? null : meantFor.Trim());
 
     /// <summary>An invitation used, and how it came.</summary>
     public static Asks.Accept Accept(string code, string via) => new(code: code, via: via);

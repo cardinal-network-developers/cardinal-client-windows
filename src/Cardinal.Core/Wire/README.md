@@ -6,7 +6,7 @@ tree by name and no hex between the pipe and the record: bytes stay bytes.
 
 - `interface/interface.bin` (repo root) is the node's export of its
   tables; `interface/FROM` names the node commit it is from (now
-  e7d7b43, r29).
+  ab7295d, branch simplify: interface 4).
   `interface.txt` beside it is its text rendering, for reading and diffs.
 - `dotnet run --project generator -- write .` writes `Records.cs` (every
   record, every reply as `<Request>Reply`, the `call-media` frames, the
