@@ -34,6 +34,13 @@ and gives PowerShell, and turns off sleep and the lock screen.
   in message mode, as the window does: the request's message in base64 in,
   the reply's out, which `scripts/wire.py` makes and reads. The drive judges
   by its answers, and puts the repository's copy on the VM each run.
+- `relay.ps1 -To 10.0.2.2:<port>`, run in the signed-in session: a pipe by
+  the service's name whose connections are carried to a TCP port on this
+  machine and back, message for message, where the drive's stand-in
+  (`scripts/standin.py`) puts a real service of this machine in the VM
+  service's place (the `standin` part). Its pipe is opened for overlapped
+  I/O: on a synchronous pipe, a thread waiting to read holds up another's
+  write, and a reply waits for the next request.
 - `vmtype.py 'text' [--enter]` or `--keys KEY_...`: the VM's keyboard, for
   what UI Automation cannot reach (UAC, the lock screen).
 - `virsh -c qemu:///session screenshot cardinal-win --file x.ppm`.
