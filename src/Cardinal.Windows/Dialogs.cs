@@ -590,6 +590,7 @@ public sealed class AppQuestionWindow : Window
             foreach (var c in contacts)
             {
                 var box = new CheckBox { Content = c.Name, Margin = new Thickness(0, 3, 0, 3) };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Share with {c.Name}");
                 box.Checked += (_, _) => Ready();
                 box.Unchecked += (_, _) => Ready();
                 people.Add((box, c.Id));

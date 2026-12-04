@@ -50,9 +50,16 @@ public class InterfaceTest
     [Fact]
     public void FramesAndEventsAreNumberedAsTheTablesSay()
     {
-        var watch = Interface.Stream("watch").Single();
+        var events = Interface.Stream("watch").ToDictionary(e => e.Name);
+        var watch = events["changed"];
         Assert.Equal((Interface.Changed, "changed"), (watch.N, watch.Name));
         Assert.Equal(1UL, watch.Fields.Single(f => f.Name == "seq").N);
+        // What an invitation did, told as it happens (D109, D110), as the typed records number them.
+        Assert.Equal(["changed", "reached", "new contact"], events.Keys);
+        Assert.Equal(2L, events["reached"].N);
+        Assert.Equal(["identity", "name"], events["reached"].Fields.Select(f => f.Name));
+        Assert.Equal(3L, events["new contact"].N);
+        Assert.Equal(["identity", "name", "suggested", "meant_for"], events["new contact"].Fields.Select(f => f.Name));
         var media = Interface.Stream("call-media").ToDictionary(f => f.Name);
         Assert.Equal(Interface.Audio, media["audio"].N);
         Assert.Equal(Interface.Frame, media["frame"].N);
