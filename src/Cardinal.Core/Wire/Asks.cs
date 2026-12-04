@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node ab7295d (simplify), crates/interface/interface.bin; sha-256 563d02a8d21fe62d07671f04cda4f4dafeb7802c424fc2c807e0f8190865a433)
+// Generated from interface/interface.bin (node 0d54260 (simplify), crates/interface/interface.bin; sha-256 5ad77620a6c762f87f68f89b4790e41bec0ac8d11b2e8b4ac4ab02316ea19c0c)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
@@ -1145,7 +1145,7 @@ public static class Asks
         }
     }
 
-    /// <summary>`group-post-again` (83); the node's own</summary>
+    /// <summary>`group-post-again` (83)</summary>
     public sealed class GroupPostAgain : Args<Records.GroupPostAgainReply>
     {
         /// <summary>1 `group` ref, optional</summary>

@@ -330,7 +330,60 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
 
     /// <summary>Groups this person left and may come back to (`groups`' `rejoin`), under Groups you left.</summary>
     public ObservableCollection<Rejoin> Rejoins { get; } = [];
-    public string Note { get => note; private set => Set(ref note, value); }
+    public string Note
+    {
+        get => note;
+        private set
+        {
+            // Whatever is said next opens nothing, unless it is news of someone.
+            NoteOpens = Id.None;
+            Set(ref note, value);
+        }
+    }
+
+    private Id noteOpens;
+
+    /// <summary>
+    /// Whom the note names, where it tells what an invitation did (D109,
+    /// D110): the start of their identity, as the list of people gives it,
+    /// so that Open beside the note opens the conversation with them.
+    /// </summary>
+    public Id NoteOpens
+    {
+        get => noteOpens;
+        private set
+        {
+            Set(ref noteOpens, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoteCanOpen)));
+        }
+    }
+
+    /// <summary>Whether Open is beside the note.</summary>
+    public bool NoteCanOpen => !NoteOpens.IsNone;
+
+    /// <summary>The person listed by this id (the start of their identity), if any.</summary>
+    public Person? PersonOf(Id who) => who.IsNone ? null : Talks.OfType<Person>().FirstOrDefault(p => p.Id == who);
+
+    /// <summary>
+    /// What an invitation did, as a window watching with `window` hears it,
+    /// live or kept for it while no window was open (interface.md,
+    /// Watching): said once, with Open, which opens the conversation with
+    /// the person it names.
+    /// </summary>
+    public void Tell(News news)
+    {
+        if (news.Said is not { } said)
+        {
+            return;
+        }
+        SayAgain(said);
+        NoteOpens = news switch
+        {
+            News.Reached r => r.Who,
+            News.NewContact c => c.Who,
+            _ => Id.None,
+        };
+    }
 
     /// <summary>Says something at the bottom of the window, as the model's own notes do.</summary>
     public void Say(string words) => Note = words;
@@ -648,11 +701,6 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         await foreach (var news in service.NewsAsync(ct))
         {
             var alive = news is not News.Gone;
-            // What an invitation did, said once as it happens (D109, D110).
-            if (news.Said is { } said)
-            {
-                SayAgain(said);
-            }
             if (alive && !wasAlive)
             {
                 await TellConditionsAsync();

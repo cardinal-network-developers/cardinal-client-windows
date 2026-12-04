@@ -14,6 +14,8 @@ public class SimplifiedTest
     private static readonly byte[] Garden = Enumerable.Repeat((byte)0x0a, 32).ToArray();
     private static readonly byte[] Choir = Enumerable.Repeat((byte)0x0b, 32).ToArray();
     private static readonly byte[] Ana = Enumerable.Repeat((byte)0xa1, 32).ToArray();
+    // A contact as `contacts`, `conversations` and `watch`'s events name them: the start of their identity.
+    private static readonly byte[] AnaShort = Enumerable.Repeat((byte)0xa1, 8).ToArray();
 
     [Fact]
     public void The_window_speaks_interface_4()
@@ -31,16 +33,20 @@ public class SimplifiedTest
         Assert.IsType<News.Changed>(changed);
         Assert.Null(changed!.Said);
 
-        var reached = Assert.IsType<News.Reached>(News.Of(new Value.Record().With(0, 2).With(1, Ana).With(2, "Ana").Encode()));
-        Assert.Equal(new Id(Ana), reached.Who);
+        var reached = Assert.IsType<News.Reached>(News.Of(new Value.Record().With(0, 2).With(1, AnaShort).With(2, "Ana").Encode()));
+        Assert.Equal(new Id(AnaShort), reached.Who);
         Assert.Equal("Reached Ana again.", reached.Said);
 
-        var made = Assert.IsType<News.NewContact>(News.Of(new Value.Record().With(0, 3).With(1, Ana).With(2, "Bob")
+        var made = Assert.IsType<News.NewContact>(News.Of(new Value.Record().With(0, 3).With(1, AnaShort).With(2, "Bob")
             .With(3, "Thunder").With(4, "Bob").Encode()));
+        Assert.Equal(new Id(AnaShort), made.Who);
         Assert.Equal("You meant this for Bob. They call themselves Thunder.", made.Said);
         // The same name, or none said, is nothing to say: the contact is in the list.
-        Assert.Null(News.Of(new Value.Record().With(0, 3).With(1, Ana).With(2, "Bob").With(3, "bob").With(4, "Bob").Encode())!.Said);
-        Assert.Null(News.Of(new Value.Record().With(0, 3).With(1, Ana).With(2, "Bob").With(3, "Bob").Encode())!.Said);
+        Assert.Null(News.Of(new Value.Record().With(0, 3).With(1, AnaShort).With(2, "Bob").With(3, "bob").With(4, "Bob").Encode())!.Said);
+        Assert.Null(News.Of(new Value.Record().With(0, 3).With(1, AnaShort).With(2, "Bob").With(3, "Bob").Encode())!.Said);
+        // The whole identity, where the tables declare the start of it, is not as declared: refused, saying nothing.
+        Assert.Null(News.Of(new Value.Record().With(0, 2).With(1, Ana).With(2, "Ana").Encode()));
+        Assert.Null(News.Of(new Value.Record().With(0, 3).With(1, Ana).With(2, "Bob").With(3, "Thunder").With(4, "Bob").Encode()));
         Assert.Null(Simplified.NewContactLine(null, "Thunder"));
         Assert.Null(Simplified.NewContactLine("  ", "Thunder"));
         // An event this window does not know says nothing; a broken one neither.
@@ -143,7 +149,7 @@ public class SimplifiedTest
 
     private static Records.Approval A(string name, string covers, byte[]? space, bool change = false, bool revoked = false,
         bool here = false, string? device = "laptop") =>
-        new(change, covers, device, new byte[32], Enumerable.Repeat((byte)name.Length, 16).ToArray(), name,
+        new(change, covers, device, Enumerable.Repeat((byte)name.Length, 16).ToArray(), name,
             "/usr/bin/" + name.ToLowerInvariant(), revoked, here, space);
 
     [Fact]
@@ -173,12 +179,34 @@ public class SimplifiedTest
     [Fact]
     public void Nothing_is_public()
     {
-        // A service that still says a group is public is not heard (D102).
-        var g = Group.From(new Records.Group(false, [], [], null, Garden, 0, false, null, 3, null, "Club", 0, true,
-            new Records.GroupReach([], false, true, false, false, false, false, [], []), null, 0, null, null, null,
-            null, null));
-        Assert.Equal("3 people", g.Header);
+        // What is no longer used is no longer sent, and the window has no field for it (D102, D105, D111).
+        Assert.Null(typeof(Records.Group).GetField("Public"));
+        Assert.Null(typeof(Records.GroupReach).GetField("Public"));
+        Assert.Null(typeof(Records.Offer).GetField("Public"));
+        Assert.Null(typeof(Records.Approval).GetField("Family"));
         Assert.DoesNotContain(typeof(Talk).GetProperties(), p => p.Name.Contains("Public"));
         Assert.DoesNotContain(typeof(Asking).GetProperties(), p => p.Name.Contains("Public"));
+    }
+
+    [Fact]
+    public void News_said_names_whom_Open_opens_and_another_note_opens_nothing()
+    {
+        var app = new AppModel(ServiceLink.At(Path.Combine(Path.GetTempPath(), "cardinal-no-service-" + Guid.NewGuid())));
+        app.Tell(News.Of(new Value.Record().With(0, 2).With(1, AnaShort).With(2, "Ana").Encode())!);
+        Assert.Equal("Reached Ana again.", app.Note);
+        Assert.Equal(new Id(AnaShort), app.NoteOpens);
+        Assert.True(app.NoteCanOpen);
+        // Nothing listed by that id yet: Open finds nobody until the list has them.
+        Assert.Null(app.PersonOf(app.NoteOpens));
+        app.Say("Saved to your files");
+        Assert.False(app.NoteCanOpen);
+        // A change, or a new contact named as they call themselves, says nothing and opens nothing.
+        app.Tell(new News.Changed());
+        app.Tell(News.Of(new Value.Record().With(0, 3).With(1, AnaShort).With(2, "Bob").With(3, "Bob").Encode())!);
+        Assert.Equal("Saved to your files", app.Note);
+        Assert.False(app.NoteCanOpen);
+        app.Tell(News.Of(new Value.Record().With(0, 3).With(1, AnaShort).With(2, "Bob").With(3, "Thunder").With(4, "Bob").Encode())!);
+        Assert.Equal("You meant this for Bob. They call themselves Thunder.", app.Note);
+        Assert.True(app.NoteCanOpen);
     }
 }

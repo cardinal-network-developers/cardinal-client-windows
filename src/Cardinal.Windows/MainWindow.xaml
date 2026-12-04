@@ -1521,14 +1521,21 @@
                     <TextBlock Text="{Binding StillWaiting}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 </Border>
 
-                <!-- A note: shown a few seconds each time it changes, and read out. -->
+                <!-- A note: shown a few seconds each time it changes, and read out; where
+                     it tells what an invitation did, with Open, to the conversation with them. -->
                 <Border x:Name="NoteShown" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,84"
                         Padding="16,8" CornerRadius="8" Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="16" ShadowDepth="2" Direction="270" Opacity="0.25" />
                     </Border.Effect>
-                    <TextBlock x:Name="NoteText" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Open" Click="OnNoteOpen" MinWidth="72" Margin="12,0,0,0"
+                                VerticalAlignment="Center" AutomationProperties.Name="Open"
+                                Visibility="{Binding NoteCanOpen, Converter={StaticResource ShownIfAny}}" />
+                        <TextBlock x:Name="NoteText" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
                 </Border>
             </Grid>
 

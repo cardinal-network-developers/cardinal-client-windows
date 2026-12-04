@@ -261,8 +261,12 @@ public class LiveTest(ITestOutputHelper output)
             return ben.Messages.Count == 2 && ben.Messages[^1].State == "read";
         }, "read travels back once on", 30);
 
-        // A watch that says a window is open is a watch: news comes on it.
+        // A watch that says a window is open is a watch: news comes on it,
+        // after what was kept while no window watched: Ben, made a contact
+        // by Ana's invitation (`new contact`, 3).
         await using var watch = await a.Link.StreamAsync(WindowOpen.Watch);
+        var kept = (Value.Record)Value.Decode((await watch.ReceiveAsync())!);
+        Assert.Equal(3L, kept.Uint(0));
         var first = (Value.Record)Value.Decode((await watch.ReceiveAsync())!);
         Assert.Equal(Interface.Changed, first.Uint(0));
         Assert.NotNull(first.Uint(1));
@@ -2096,6 +2100,94 @@ public class LiveTest(ITestOutputHelper output)
             return ana.SpaceUsages.FirstOrDefault(u => u.Space == one.Space)?.Days == 3;
         }, "that space's 3 days");
         Assert.Equal("10 days", ana.KeepsHistory);
+    }
+
+    /// <summary>
+    /// What an invitation did is said from the watch with `window`
+    /// (interface.md, Watching): with no window open the service keeps it,
+    /// and the next window hears it after the reply, once, naming the
+    /// contact by the 8 bytes the list does, so that Open finds them; a
+    /// window open then hears it as it happens, and nothing is kept for the
+    /// next; the watch without `window` tells only that something changed.
+    /// </summary>
+    [SkippableFact]
+    public async Task WhatNoWindowHeardIsSaidByTheNextOnceAndOpensTheContact()
+    {
+        Skip.IfNot(Daemon.Available, "CARDINAL_BIN is not set");
+        var root = Directory.CreateTempSubdirectory("cw").FullName;
+        using var a = new Daemon(root, "Ana");
+        using var b = new Daemon(root, "Ben");
+        var ana = new AppModel(a.Link);
+        var ben = new AppModel(b.Link);
+        await SetUp(ana, a, "Ana");
+        await SetUp(ben, b, "Ben");
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        var heard = new List<News>();
+        var following = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var n in a.Link.NewsAsync(stop.Token))
+                {
+                    lock (heard)
+                    {
+                        heard.Add(n);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
+
+        // No window open: Ben takes up an invitation Ana made for "Bob".
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}", "Bob");
+        await ben.UseInvitationAsync(ana.Invitation);
+        await Until(async () => { await ana.RefreshAsync(); return ana.People.Count == 1; }, "ana lists ben");
+        var told = new List<News>();
+        var window = new WindowOpen(a.Link);
+        window.Told += n =>
+        {
+            lock (told)
+            {
+                told.Add(n);
+            }
+        };
+        window.Opened();
+        await Until(() => Task.FromResult(told.Count >= 1), "the next window hears what was kept");
+        var made = Assert.IsType<News.NewContact>(told.Single());
+        Assert.Equal(ana.People[0].Id, made.Who);
+        Assert.Equal(8, made.Who.Length);
+        ana.Tell(made);
+        Assert.Equal("You meant this for Bob. They call themselves Ben.", ana.Note);
+        Assert.Equal(ana.People[0], ana.PersonOf(ana.NoteOpens));
+
+        // A window open: told as it happens, once.
+        await ana.MakeInvitationAsync(false, $"127.0.0.1:{a.Port}");
+        await ben.UseInvitationAsync(ana.Invitation);
+        await Until(() => Task.FromResult(told.Count >= 2), "the open window hears Ben reached again", 40);
+        var reached = Assert.IsType<News.Reached>(told[1]);
+        Assert.Equal(ana.People[0].Id, reached.Who);
+        // By the name Ana's list gives him: the one her invitation was for.
+        Assert.Equal("Reached Bob again.", reached.Said);
+        window.Closed();
+
+        // Heard then, so nothing kept for the next window.
+        var next = new WindowOpen(a.Link);
+        var toldNext = 0;
+        next.Told += _ => Interlocked.Increment(ref toldNext);
+        next.Opened();
+        await Task.Delay(3000);
+        next.Closed();
+        Assert.Equal(0, toldNext);
+        Assert.Equal(2, told.Count);
+        stop.Cancel();
+        await following;
+        lock (heard)
+        {
+            Assert.NotEmpty(heard);
+            Assert.All(heard, n => Assert.True(n is News.Changed or News.Gone, n.GetType().Name));
+        }
     }
 
     private static double Strength(List<short> pcm, double hz)

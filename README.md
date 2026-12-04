@@ -343,7 +343,12 @@ recovery under way is taken up again when the window opens.
 While the window is on the desktop it holds a second watch that says
 `window`, so that Bluetooth set to "while Cardinal is open" is on
 while it is; hidden in the notification area, it lets go of it. A service
-that does not know the field takes it as an ordinary watch.
+that does not know the field takes it as an ordinary watch. What an
+invitation did (`reached`, `new contact`) is said from that watch alone:
+the service tells it there as it happens, and keeps what happened while no
+window watched (the window hidden, closed, or not yet started) for the next
+watch with `window`, after the reply. So it is said once, when the window
+is there to say it; the other watch takes it only as a change.
 
 Closed, the window goes on in the notification area, whose menu has Open at
 login and Share from Send to (both off until chosen). The latter puts a
@@ -363,13 +368,20 @@ allow; to share, whom with and whether they can see it or change it. Esc
 or closing it is Don't allow. Settings › Programs lists the approvals in
 the account by the space each covers, on which device, with Revoke; those
 made before an approval was for one space are listed apart, covering
-nothing. On Windows the service serves no application interface, so only
-programs on the person's other devices are listed there. Invite someone
+nothing. On Windows the service serves programs on a pipe of their own
+beside the person's (`\\.\pipe\<the person's pipe>-apps`; both only the
+person's account can open), and names a program by the image its process
+runs: such a program is not isolated, so its questions end "Any program on
+this device could read all of your Cardinal data." Invite someone
 asks "Who is it for? (optional)" (`meant_for`, sent only to a service of
 4), and each time it is opened makes a new invitation; `watch`'s `new
 contact` says "You meant this for Bob. They call themselves Thunder."
 where the two names differ, and `accept`'s `again` or `watch`'s `reached`
-"Reached Ana again." (D109, D110). What a group's successor did not carry
+"Reached Ana again." (D109, D110). Each event names the contact by the
+start of their identity, as `contacts` and `conversations` do, and its
+note has Open, which opens the conversation with them; an event that gives
+the whole identity is not as the tables declare it, and says nothing.
+What a group's successor did not carry
 says "2 things you wrote were not carried into Choir." with Send again
 (`group-post-again`, D106), or that the person's role no longer lets them.
 A group that moved on to one this version cannot follow says the service's

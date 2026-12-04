@@ -1,4 +1,4 @@
-// Generated from interface/interface.bin (node ab7295d (simplify), crates/interface/interface.bin; sha-256 563d02a8d21fe62d07671f04cda4f4dafeb7802c424fc2c807e0f8190865a433)
+// Generated from interface/interface.bin (node 0d54260 (simplify), crates/interface/interface.bin; sha-256 5ad77620a6c762f87f68f89b4790e41bec0ac8d11b2e8b4ac4ab02316ea19c0c)
 // by generator/ (dotnet run --project generator -- write .). Do not change it by hand:
 // every build of Cardinal.Core checks it is what interface.bin gives (CheckGenerated).
 // Its strings are the interface's own names, never shown to a person:
@@ -109,14 +109,13 @@ public static class Records
     /// <summary>*approval*</summary>
     public sealed class Approval : WireRecord
     {
+        // 4 `family` bytes (32): no longer used, never sent, passed over when read
         /// <summary>1 `change` bool</summary>
         public readonly bool Change;
         /// <summary>2 `covers` text</summary>
         public readonly string Covers;
         /// <summary>3 `device` text, optional</summary>
         public readonly string? Device;
-        /// <summary>4 `family` bytes (32)</summary>
-        public readonly byte[] Family;
         /// <summary>5 `id` bytes (16)</summary>
         public readonly byte[] Id;
         /// <summary>6 `name` text</summary>
@@ -130,12 +129,11 @@ public static class Records
         /// <summary>10 `space` bytes (32), optional</summary>
         public readonly byte[]? Space;
 
-        public Approval(bool change, string covers, string? device, byte[] family, byte[] id, string name, string program, bool revoked, bool thisDevice, byte[]? space) : base(Descs.R_APPROVAL)
+        public Approval(bool change, string covers, string? device, byte[] id, string name, string program, bool revoked, bool thisDevice, byte[]? space) : base(Descs.R_APPROVAL)
         {
             Change = change;
             Covers = covers;
             Device = device;
-            Family = family;
             Id = id;
             Name = name;
             Program = program;
@@ -149,13 +147,12 @@ public static class Records
             v[0] = Slot.Of(Change);
             v[1] = Slot.Of(Covers);
             v[2] = Slot.Of(Device);
-            v[3] = Slot.Of(Family);
-            v[4] = Slot.Of(Id);
-            v[5] = Slot.Of(Name);
-            v[6] = Slot.Of(Program);
-            v[7] = Slot.Of(Revoked);
-            v[8] = Slot.Of(ThisDevice);
-            v[9] = Slot.Of(Space);
+            v[3] = Slot.Of(Id);
+            v[4] = Slot.Of(Name);
+            v[5] = Slot.Of(Program);
+            v[6] = Slot.Of(Revoked);
+            v[7] = Slot.Of(ThisDevice);
+            v[8] = Slot.Of(Space);
         }
     }
 
@@ -1032,6 +1029,7 @@ public static class Records
     /// <summary>*group*</summary>
     public sealed class Group : WireRecord
     {
+        // 13 `public` bool: no longer used, never sent, passed over when read
         /// <summary>1 `admin` bool</summary>
         public readonly bool Admin;
         /// <summary>2 `did_not_stand` [bytes (32)]</summary>
@@ -1056,8 +1054,6 @@ public static class Records
         public readonly string Name;
         /// <summary>12 `not_posted` uint</summary>
         public readonly long NotPosted;
-        /// <summary>13 `public` bool</summary>
-        public readonly bool Public;
         /// <summary>14 `reach` *group reach*</summary>
         public readonly Records.GroupReach Reach;
         /// <summary>15 `role` text, optional</summary>
@@ -1075,7 +1071,7 @@ public static class Records
         /// <summary>21 `last_call` *call ended*, optional</summary>
         public readonly Records.CallEnded? LastCall;
 
-        public Group(bool admin, IReadOnlyList<byte[]> didNotStand, IReadOnlyList<Records.GroupChange> didNotStandChanges, string? ended, byte[] group, long heldBack, bool introductions, Records.LastMessage? last, long members, Records.GroupChange? moved, string name, long notPosted, bool @public, Records.GroupReach reach, string? role, long unread, byte[]? was, IReadOnlyList<byte[]>? confirm, IReadOnlyList<Records.GroupChange>? toConfirm, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_GROUP)
+        public Group(bool admin, IReadOnlyList<byte[]> didNotStand, IReadOnlyList<Records.GroupChange> didNotStandChanges, string? ended, byte[] group, long heldBack, bool introductions, Records.LastMessage? last, long members, Records.GroupChange? moved, string name, long notPosted, Records.GroupReach reach, string? role, long unread, byte[]? was, IReadOnlyList<byte[]>? confirm, IReadOnlyList<Records.GroupChange>? toConfirm, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_GROUP)
         {
             Admin = admin;
             DidNotStand = didNotStand;
@@ -1089,7 +1085,6 @@ public static class Records
             Moved = moved;
             Name = name;
             NotPosted = notPosted;
-            Public = @public;
             Reach = reach;
             Role = role;
             Unread = unread;
@@ -1114,15 +1109,14 @@ public static class Records
             v[9] = Slot.Of(Moved);
             v[10] = Slot.Of(Name);
             v[11] = Slot.Of(NotPosted);
-            v[12] = Slot.Of(Public);
-            v[13] = Slot.Of(Reach);
-            v[14] = Slot.Of(Role);
-            v[15] = Slot.Of(Unread);
-            v[16] = Slot.Of(Was);
-            v[17] = Slot.Of(Confirm);
-            v[18] = Slot.Of(ToConfirm);
-            v[19] = Slot.Of(ForCall);
-            v[20] = Slot.Of(LastCall);
+            v[12] = Slot.Of(Reach);
+            v[13] = Slot.Of(Role);
+            v[14] = Slot.Of(Unread);
+            v[15] = Slot.Of(Was);
+            v[16] = Slot.Of(Confirm);
+            v[17] = Slot.Of(ToConfirm);
+            v[18] = Slot.Of(ForCall);
+            v[19] = Slot.Of(LastCall);
         }
     }
 
@@ -1174,13 +1168,12 @@ public static class Records
     /// <summary>*group reach*</summary>
     public sealed class GroupReach : WireRecord
     {
+        // 3 `public` bool: no longer used, never sent, passed over when read
         // 10 `named` [text]: no longer used, never sent, passed over when read
         /// <summary>1 `added` [text]</summary>
         public readonly IReadOnlyList<string> Added;
         /// <summary>2 `ask` bool</summary>
         public readonly bool Ask;
-        /// <summary>3 `public` bool</summary>
-        public readonly bool Public;
         /// <summary>4 `said_no` bool</summary>
         public readonly bool SaidNo;
         /// <summary>5 `set` bool</summary>
@@ -1194,11 +1187,10 @@ public static class Records
         /// <summary>9 `who` [text]</summary>
         public readonly IReadOnlyList<string> Who;
 
-        public GroupReach(IReadOnlyList<string> added, bool ask, bool @public, bool saidNo, bool set, bool shared, bool waiting, IReadOnlyList<string> what, IReadOnlyList<string> who) : base(Descs.R_GROUP_REACH)
+        public GroupReach(IReadOnlyList<string> added, bool ask, bool saidNo, bool set, bool shared, bool waiting, IReadOnlyList<string> what, IReadOnlyList<string> who) : base(Descs.R_GROUP_REACH)
         {
             Added = added;
             Ask = ask;
-            Public = @public;
             SaidNo = saidNo;
             Set = set;
             Shared = shared;
@@ -1211,13 +1203,12 @@ public static class Records
         {
             v[0] = Slot.Of(Added);
             v[1] = Slot.Of(Ask);
-            v[2] = Slot.Of(Public);
-            v[3] = Slot.Of(SaidNo);
-            v[4] = Slot.Of(Set);
-            v[5] = Slot.Of(Shared);
-            v[6] = Slot.Of(Waiting);
-            v[7] = Slot.Of(What);
-            v[8] = Slot.Of(Who);
+            v[2] = Slot.Of(SaidNo);
+            v[3] = Slot.Of(Set);
+            v[4] = Slot.Of(Shared);
+            v[5] = Slot.Of(Waiting);
+            v[6] = Slot.Of(What);
+            v[7] = Slot.Of(Who);
         }
     }
 
@@ -2125,6 +2116,7 @@ public static class Records
     /// <summary>*offer*</summary>
     public sealed class Offer : WireRecord
     {
+        // 5 `public` bool: no longer used, never sent, passed over when read
         /// <summary>1 `from` text</summary>
         public readonly string From;
         /// <summary>2 `group` bytes (32)</summary>
@@ -2133,8 +2125,6 @@ public static class Records
         public readonly long Members;
         /// <summary>4 `name` text</summary>
         public readonly string Name;
-        /// <summary>5 `public` bool</summary>
-        public readonly bool Public;
         /// <summary>6 `reach` *group reach*</summary>
         public readonly Records.GroupReach Reach;
         /// <summary>7 `for_call` bool, optional</summary>
@@ -2142,13 +2132,12 @@ public static class Records
         /// <summary>8 `last_call` *call ended*, optional</summary>
         public readonly Records.CallEnded? LastCall;
 
-        public Offer(string from, byte[] group, long members, string name, bool @public, Records.GroupReach reach, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_OFFER)
+        public Offer(string from, byte[] group, long members, string name, Records.GroupReach reach, bool? forCall, Records.CallEnded? lastCall) : base(Descs.R_OFFER)
         {
             From = from;
             Group = group;
             Members = members;
             Name = name;
-            Public = @public;
             Reach = reach;
             ForCall = forCall;
             LastCall = lastCall;
@@ -2160,10 +2149,9 @@ public static class Records
             v[1] = Slot.Of(Group);
             v[2] = Slot.Of(Members);
             v[3] = Slot.Of(Name);
-            v[4] = Slot.Of(Public);
-            v[5] = Slot.Of(Reach);
-            v[6] = Slot.Of(ForCall);
-            v[7] = Slot.Of(LastCall);
+            v[4] = Slot.Of(Reach);
+            v[5] = Slot.Of(ForCall);
+            v[6] = Slot.Of(LastCall);
         }
     }
 
@@ -5954,7 +5942,7 @@ public static class Records
         /// <summary>`reached` (2)</summary>
         public sealed class Reached : WireRecord
         {
-            /// <summary>1 `identity` bytes (32)</summary>
+            /// <summary>1 `identity` bytes (8)</summary>
             public readonly byte[] Identity;
             /// <summary>2 `name` text</summary>
             public readonly string Name;
@@ -5975,7 +5963,7 @@ public static class Records
         /// <summary>`new contact` (3)</summary>
         public sealed class NewContact : WireRecord
         {
-            /// <summary>1 `identity` bytes (32)</summary>
+            /// <summary>1 `identity` bytes (8)</summary>
             public readonly byte[] Identity;
             /// <summary>2 `name` text</summary>
             public readonly string Name;
@@ -6082,323 +6070,323 @@ internal static class Descs
     internal static readonly Desc<Records.AppOffer> R_APP_OFFER = new("app offer", 60, RecordMaker.One, 0);
     internal static readonly Desc<Records.AppQuestion> R_APP_QUESTION = new("app question", 3932237, RecordMaker.One, 1);
     internal static readonly Desc<Records.AppSpace> R_APP_SPACE = new("app space", 8978452, RecordMaker.One, 2);
-    internal static readonly Desc<Records.Approval> R_APPROVAL = new("approval", 10289270, RecordMaker.One, 3);
-    internal static readonly Desc<Records.Attachment> R_ATTACHMENT = new("attachment", 18022427, RecordMaker.One, 4);
-    internal static readonly Desc<Records.Bluetooth> R_BLUETOOTH = new("bluetooth", 19792014, RecordMaker.One, 5);
-    internal static readonly Desc<Records.Call> R_CALL = new("call", 29098274, RecordMaker.One, 6);
-    internal static readonly Desc<Records.CallEnded> R_CALL_ENDED = new("call ended", 48103479, RecordMaker.One, 7);
-    internal static readonly Desc<Records.Conditions> R_CONDITIONS = new("conditions", 51707941, RecordMaker.One, 8);
-    internal static readonly Desc<Records.Conflict> R_CONFLICT = new("conflict", 54132797, RecordMaker.One, 9);
-    internal static readonly Desc<Records.Contact> R_CONTACT = new("contact", 58130704, RecordMaker.One, 10);
-    internal static readonly Desc<Records.ContactReach> R_CONTACT_REACH = new("contact reach", 75956269, RecordMaker.One, 11);
-    internal static readonly Desc<Records.ContactsDevice> R_CONTACT_S_DEVICE = new("contact's device", 78905674, RecordMaker.One, 12);
-    internal static readonly Desc<Records.Conversation> R_CONVERSATION = new("conversation", 100532403, RecordMaker.One, 13);
-    internal static readonly Desc<Records.Copies> R_COPIES = new("copies", 112263261, RecordMaker.One, 14);
-    internal static readonly Desc<Records.DataHeld> R_DATA_HELD = new("data held", 118358127, RecordMaker.One, 15);
-    internal static readonly Desc<Records.DeletedFile> R_DELETED_FILE = new("deleted file", 125632578, RecordMaker.One, 16);
-    internal static readonly Desc<Records.Device> R_DEVICE = new("device", 129958060, RecordMaker.One, 17);
-    internal static readonly Desc<Records.Endpoint> R_ENDPOINT = new("endpoint", 141230125, RecordMaker.One, 18);
-    internal static readonly Desc<Records.Fetch> R_FETCH = new("fetch", 144179248, RecordMaker.One, 19);
-    internal static readonly Desc<Records.File> R_FILE = new("file", 147325043, RecordMaker.One, 20);
-    internal static readonly Desc<Records.Frames> R_FRAMES = new("frames", 154861582, RecordMaker.One, 21);
-    internal static readonly Desc<Records.Group> R_GROUP = new("group", 155779437, RecordMaker.One, 22);
-    internal static readonly Desc<Records.GroupChange> R_GROUP_CHANGE = new("group change", 179699809, RecordMaker.One, 23);
-    internal static readonly Desc<Records.GroupReach> R_GROUP_REACH = new("group reach", 186056795, RecordMaker.One, 24);
-    internal static readonly Desc<Records.GroupShown> R_GROUP_SHOWN = new("group shown", 192020510, RecordMaker.One, 25);
-    internal static readonly Desc<Records.Guarded> R_GUARDED = new("guarded", 193986783, RecordMaker.One, 26);
-    internal static readonly Desc<Records.GuardianChange> R_GUARDIAN_CHANGE = new("guardian change", 208601365, RecordMaker.One, 27);
-    internal static readonly Desc<Records.Holder> R_HOLDER = new("holder", 226754704, RecordMaker.One, 28);
-    internal static readonly Desc<Records.Host> R_HOST = new("host", 236191777, RecordMaker.One, 29);
-    internal static readonly Desc<Records.Hostable> R_HOSTABLE = new("hostable", 238354475, RecordMaker.One, 30);
-    internal static readonly Desc<Records.Hosting> R_HOSTING = new("hosting", 241172715, RecordMaker.One, 31);
-    internal static readonly Desc<Records.Inspection> R_INSPECTION = new("inspection", 256573457, RecordMaker.One, 32);
-    internal static readonly Desc<Records.Introduction> R_INTRODUCTION = new("introduction", 257687608, RecordMaker.One, 33);
-    internal static readonly Desc<Records.Invitation> R_INVITATION = new("invitation", 261357687, RecordMaker.One, 34);
-    internal static readonly Desc<Records.KeptChange> R_KEPT_CHANGE = new("kept change", 269156499, RecordMaker.One, 35);
-    internal static readonly Desc<Records.KnownPath> R_KNOWN_PATH = new("known path", 278790236, RecordMaker.One, 36);
-    internal static readonly Desc<Records.LastMessage> R_LAST_MESSAGE = new("last message", 284819493, RecordMaker.One, 37);
-    internal static readonly Desc<Records.LostDevice> R_LOST_DEVICE = new("lost device", 287244321, RecordMaker.One, 38);
-    internal static readonly Desc<Records.Member> R_MEMBER = new("member", 289407154, RecordMaker.One, 39);
-    internal static readonly Desc<Records.Message> R_MESSAGE = new("message", 301072547, RecordMaker.One, 40);
-    internal static readonly Desc<Records.Met> R_MET = new("met", 311754787, RecordMaker.One, 41);
-    internal static readonly Desc<Records.Nearby> R_NEARBY = new("nearby", 314048552, RecordMaker.One, 42);
-    internal static readonly Desc<Records.Network> R_NETWORK = new("network", 316670026, RecordMaker.One, 43);
-    internal static readonly Desc<Records.NoLongerNeeded> R_NO_LONGER_NEEDED = new("no longer needed", 321519652, RecordMaker.One, 44);
-    internal static readonly Desc<Records.Offer> R_OFFER = new("offer", 323879024, RecordMaker.One, 45);
-    internal static readonly Desc<Records.OldVersions> R_OLD_VERSIONS = new("old versions", 331219010, RecordMaker.One, 46);
-    internal static readonly Desc<Records.OnlyHere> R_ONLY_HERE = new("only here", 335544339, RecordMaker.One, 47);
-    internal static readonly Desc<Records.PairAgain> R_PAIR_AGAIN = new("pair again", 336789522, RecordMaker.One, 48);
-    internal static readonly Desc<Records.Pairing> R_PAIRING = new("pairing", 337969204, RecordMaker.One, 49);
-    internal static readonly Desc<Records.Peer> R_PEER = new("peer", 341377044, RecordMaker.One, 50);
-    internal static readonly Desc<Records.Place> R_PLACE = new("place", 342687785, RecordMaker.One, 51);
-    internal static readonly Desc<Records.Progress> R_PROGRESS = new("progress", 345374815, RecordMaker.One, 52);
-    internal static readonly Desc<Records.ReachSeen> R_REACH_SEEN = new("reach seen", 351600713, RecordMaker.One, 53);
-    internal static readonly Desc<Records.Reaction> R_REACTION = new("reaction", 356384795, RecordMaker.One, 54);
-    internal static readonly Desc<Records.Recovery> R_RECOVERY = new("recovery", 358154426, RecordMaker.One, 55);
-    internal static readonly Desc<Records.Redial> R_REDIAL = new("redial", 370343975, RecordMaker.One, 56);
-    internal static readonly Desc<Records.Rejoin> R_REJOIN = new("rejoin", 372899872, RecordMaker.One, 57);
-    internal static readonly Desc<Records.RelayedFor> R_RELAYED_FOR = new("relayed for", 374997023, RecordMaker.One, 58);
-    internal static readonly Desc<Records.RoleChange> R_ROLE_CHANGE = new("role change", 377028632, RecordMaker.One, 59);
-    internal static readonly Desc<Records.Router> R_ROUTER = new("router", 378601596, RecordMaker.One, 60);
-    internal static readonly Desc<Records.SetAside> R_SET_ASIDE = new("set aside", 386727970, RecordMaker.One, 61);
-    internal static readonly Desc<Records.Space> R_SPACE = new("space", 388956212, RecordMaker.One, 62);
-    internal static readonly Desc<Records.SpaceUsage> R_SPACE_USAGE = new("space usage", 392364140, RecordMaker.One, 63);
-    internal static readonly Desc<Records.Sparing> R_SPARING = new("sparing", 399441941, RecordMaker.One, 64);
-    internal static readonly Desc<Records.Step> R_STEP = new("step", 400818199, RecordMaker.One, 65);
-    internal static readonly Desc<Records.Succession> R_SUCCESSION = new("succession", 402325520, RecordMaker.One, 66);
-    internal static readonly Desc<Records.Unreadable> R_UNREADABLE = new("unreadable", 403374148, RecordMaker.One, 67);
-    internal static readonly Desc<Records.Version> R_VERSION = new("version", 407830602, RecordMaker.One, 68);
-    internal static readonly Desc<Records.Voice> R_VOICE = new("voice", 412680269, RecordMaker.One, 69);
-    internal static readonly Desc<Records.HelloReply> Q_HELLO_REPLY = new("hello reply", 417726483, ReplyMaker.One, 0);
+    internal static readonly Desc<Records.Approval> R_APPROVAL = new("approval", 10289257, RecordMaker.One, 3);
+    internal static readonly Desc<Records.Attachment> R_ATTACHMENT = new("attachment", 17170459, RecordMaker.One, 4);
+    internal static readonly Desc<Records.Bluetooth> R_BLUETOOTH = new("bluetooth", 18940046, RecordMaker.One, 5);
+    internal static readonly Desc<Records.Call> R_CALL = new("call", 28246306, RecordMaker.One, 6);
+    internal static readonly Desc<Records.CallEnded> R_CALL_ENDED = new("call ended", 47251511, RecordMaker.One, 7);
+    internal static readonly Desc<Records.Conditions> R_CONDITIONS = new("conditions", 50855973, RecordMaker.One, 8);
+    internal static readonly Desc<Records.Conflict> R_CONFLICT = new("conflict", 53280829, RecordMaker.One, 9);
+    internal static readonly Desc<Records.Contact> R_CONTACT = new("contact", 57278736, RecordMaker.One, 10);
+    internal static readonly Desc<Records.ContactReach> R_CONTACT_REACH = new("contact reach", 75104301, RecordMaker.One, 11);
+    internal static readonly Desc<Records.ContactsDevice> R_CONTACT_S_DEVICE = new("contact's device", 78053706, RecordMaker.One, 12);
+    internal static readonly Desc<Records.Conversation> R_CONVERSATION = new("conversation", 99680435, RecordMaker.One, 13);
+    internal static readonly Desc<Records.Copies> R_COPIES = new("copies", 111411293, RecordMaker.One, 14);
+    internal static readonly Desc<Records.DataHeld> R_DATA_HELD = new("data held", 117506159, RecordMaker.One, 15);
+    internal static readonly Desc<Records.DeletedFile> R_DELETED_FILE = new("deleted file", 124780610, RecordMaker.One, 16);
+    internal static readonly Desc<Records.Device> R_DEVICE = new("device", 129106092, RecordMaker.One, 17);
+    internal static readonly Desc<Records.Endpoint> R_ENDPOINT = new("endpoint", 140378157, RecordMaker.One, 18);
+    internal static readonly Desc<Records.Fetch> R_FETCH = new("fetch", 143327280, RecordMaker.One, 19);
+    internal static readonly Desc<Records.File> R_FILE = new("file", 146473075, RecordMaker.One, 20);
+    internal static readonly Desc<Records.Frames> R_FRAMES = new("frames", 154009614, RecordMaker.One, 21);
+    internal static readonly Desc<Records.Group> R_GROUP = new("group", 154927457, RecordMaker.One, 22);
+    internal static readonly Desc<Records.GroupChange> R_GROUP_CHANGE = new("group change", 178061409, RecordMaker.One, 23);
+    internal static readonly Desc<Records.GroupReach> R_GROUP_REACH = new("group reach", 184418384, RecordMaker.One, 24);
+    internal static readonly Desc<Records.GroupShown> R_GROUP_SHOWN = new("group shown", 189661214, RecordMaker.One, 25);
+    internal static readonly Desc<Records.Guarded> R_GUARDED = new("guarded", 191627487, RecordMaker.One, 26);
+    internal static readonly Desc<Records.GuardianChange> R_GUARDIAN_CHANGE = new("guardian change", 206242069, RecordMaker.One, 27);
+    internal static readonly Desc<Records.Holder> R_HOLDER = new("holder", 224395408, RecordMaker.One, 28);
+    internal static readonly Desc<Records.Host> R_HOST = new("host", 233832481, RecordMaker.One, 29);
+    internal static readonly Desc<Records.Hostable> R_HOSTABLE = new("hostable", 235995179, RecordMaker.One, 30);
+    internal static readonly Desc<Records.Hosting> R_HOSTING = new("hosting", 238813419, RecordMaker.One, 31);
+    internal static readonly Desc<Records.Inspection> R_INSPECTION = new("inspection", 254214161, RecordMaker.One, 32);
+    internal static readonly Desc<Records.Introduction> R_INTRODUCTION = new("introduction", 255328312, RecordMaker.One, 33);
+    internal static readonly Desc<Records.Invitation> R_INVITATION = new("invitation", 258998391, RecordMaker.One, 34);
+    internal static readonly Desc<Records.KeptChange> R_KEPT_CHANGE = new("kept change", 266797203, RecordMaker.One, 35);
+    internal static readonly Desc<Records.KnownPath> R_KNOWN_PATH = new("known path", 276430940, RecordMaker.One, 36);
+    internal static readonly Desc<Records.LastMessage> R_LAST_MESSAGE = new("last message", 282460197, RecordMaker.One, 37);
+    internal static readonly Desc<Records.LostDevice> R_LOST_DEVICE = new("lost device", 284885025, RecordMaker.One, 38);
+    internal static readonly Desc<Records.Member> R_MEMBER = new("member", 287047858, RecordMaker.One, 39);
+    internal static readonly Desc<Records.Message> R_MESSAGE = new("message", 298713251, RecordMaker.One, 40);
+    internal static readonly Desc<Records.Met> R_MET = new("met", 309395491, RecordMaker.One, 41);
+    internal static readonly Desc<Records.Nearby> R_NEARBY = new("nearby", 311689256, RecordMaker.One, 42);
+    internal static readonly Desc<Records.Network> R_NETWORK = new("network", 314310730, RecordMaker.One, 43);
+    internal static readonly Desc<Records.NoLongerNeeded> R_NO_LONGER_NEEDED = new("no longer needed", 319160356, RecordMaker.One, 44);
+    internal static readonly Desc<Records.Offer> R_OFFER = new("offer", 321519717, RecordMaker.One, 45);
+    internal static readonly Desc<Records.OldVersions> R_OLD_VERSIONS = new("old versions", 328138818, RecordMaker.One, 46);
+    internal static readonly Desc<Records.OnlyHere> R_ONLY_HERE = new("only here", 332464147, RecordMaker.One, 47);
+    internal static readonly Desc<Records.PairAgain> R_PAIR_AGAIN = new("pair again", 333709330, RecordMaker.One, 48);
+    internal static readonly Desc<Records.Pairing> R_PAIRING = new("pairing", 334889012, RecordMaker.One, 49);
+    internal static readonly Desc<Records.Peer> R_PEER = new("peer", 338296852, RecordMaker.One, 50);
+    internal static readonly Desc<Records.Place> R_PLACE = new("place", 339607593, RecordMaker.One, 51);
+    internal static readonly Desc<Records.Progress> R_PROGRESS = new("progress", 342294623, RecordMaker.One, 52);
+    internal static readonly Desc<Records.ReachSeen> R_REACH_SEEN = new("reach seen", 348520521, RecordMaker.One, 53);
+    internal static readonly Desc<Records.Reaction> R_REACTION = new("reaction", 353304603, RecordMaker.One, 54);
+    internal static readonly Desc<Records.Recovery> R_RECOVERY = new("recovery", 355074234, RecordMaker.One, 55);
+    internal static readonly Desc<Records.Redial> R_REDIAL = new("redial", 367263783, RecordMaker.One, 56);
+    internal static readonly Desc<Records.Rejoin> R_REJOIN = new("rejoin", 369819680, RecordMaker.One, 57);
+    internal static readonly Desc<Records.RelayedFor> R_RELAYED_FOR = new("relayed for", 371916831, RecordMaker.One, 58);
+    internal static readonly Desc<Records.RoleChange> R_ROLE_CHANGE = new("role change", 373948440, RecordMaker.One, 59);
+    internal static readonly Desc<Records.Router> R_ROUTER = new("router", 375521404, RecordMaker.One, 60);
+    internal static readonly Desc<Records.SetAside> R_SET_ASIDE = new("set aside", 383647778, RecordMaker.One, 61);
+    internal static readonly Desc<Records.Space> R_SPACE = new("space", 385876020, RecordMaker.One, 62);
+    internal static readonly Desc<Records.SpaceUsage> R_SPACE_USAGE = new("space usage", 389283948, RecordMaker.One, 63);
+    internal static readonly Desc<Records.Sparing> R_SPARING = new("sparing", 396361749, RecordMaker.One, 64);
+    internal static readonly Desc<Records.Step> R_STEP = new("step", 397738007, RecordMaker.One, 65);
+    internal static readonly Desc<Records.Succession> R_SUCCESSION = new("succession", 399245328, RecordMaker.One, 66);
+    internal static readonly Desc<Records.Unreadable> R_UNREADABLE = new("unreadable", 400293956, RecordMaker.One, 67);
+    internal static readonly Desc<Records.Version> R_VERSION = new("version", 404750410, RecordMaker.One, 68);
+    internal static readonly Desc<Records.Voice> R_VOICE = new("voice", 409600077, RecordMaker.One, 69);
+    internal static readonly Desc<Records.HelloReply> Q_HELLO_REPLY = new("hello reply", 414646291, ReplyMaker.One, 0);
     internal static readonly RequestDesc<Records.HelloReply> Q_HELLO = new(1, "hello", Page.Whole, "", "", Q_HELLO_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.StatusReply> Q_STATUS_REPLY = new("status reply", 418972276, ReplyMaker.One, 1);
-    internal static readonly RequestDesc<Records.StatusReply> Q_STATUS = new(2, "status", Page.After, "devices,left_behind,peers,spaces,always_on", "after,limit", Q_STATUS_REPLY, false, false, 460128277, ArgsMaker.One, 0);
-    internal static readonly RequestDesc<Done> Q_WATCH = new(3, "watch", Page.Whole, "", "", Desc.Done, true, false, 461504523, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.StatusReply> Q_STATUS_REPLY = new("status reply", 415892084, ReplyMaker.One, 1);
+    internal static readonly RequestDesc<Records.StatusReply> Q_STATUS = new(2, "status", Page.After, "devices,left_behind,peers,spaces,always_on", "after,limit", Q_STATUS_REPLY, false, false, 457048085, ArgsMaker.One, 0);
+    internal static readonly RequestDesc<Done> Q_WATCH = new(3, "watch", Page.Whole, "", "", Desc.Done, true, false, 458424331, ArgsMaker.One, -1);
     internal static readonly RequestDesc<Done> Q_STOP = new(4, "stop", Page.Whole, "", "", Desc.Done, false, true, 0, ArgsMaker.One, -1);
     internal static readonly RequestDesc<Done> Q_RELOAD = new(5, "reload", Page.Whole, "", "", Desc.Done, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ConditionsReply> Q_CONDITIONS_REPLY = new("conditions reply", 462225445, ReplyMaker.One, 2);
-    internal static readonly RequestDesc<Records.ConditionsReply> Q_CONDITIONS = new(6, "conditions", Page.Whole, "", "", Q_CONDITIONS_REPLY, false, false, 464650268, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.NetworkChangedReply> Q_NETWORK_CHANGED_REPLY = new("network-changed reply", 466485260, ReplyMaker.One, 3);
-    internal static readonly RequestDesc<Records.NetworkChangedReply> Q_NETWORK_CHANGED = new(7, "network-changed", Page.Whole, "", "", Q_NETWORK_CHANGED_REPLY, false, false, 467271688, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.SetupBeginReply> Q_SETUP_BEGIN_REPLY = new("setup-begin reply", 467795987, ReplyMaker.One, 4);
+    internal static readonly Desc<Records.ConditionsReply> Q_CONDITIONS_REPLY = new("conditions reply", 459145253, ReplyMaker.One, 2);
+    internal static readonly RequestDesc<Records.ConditionsReply> Q_CONDITIONS = new(6, "conditions", Page.Whole, "", "", Q_CONDITIONS_REPLY, false, false, 461570076, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.NetworkChangedReply> Q_NETWORK_CHANGED_REPLY = new("network-changed reply", 463405068, ReplyMaker.One, 3);
+    internal static readonly RequestDesc<Records.NetworkChangedReply> Q_NETWORK_CHANGED = new(7, "network-changed", Page.Whole, "", "", Q_NETWORK_CHANGED_REPLY, false, false, 464191496, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.SetupBeginReply> Q_SETUP_BEGIN_REPLY = new("setup-begin reply", 464715795, ReplyMaker.One, 4);
     internal static readonly RequestDesc<Records.SetupBeginReply> Q_SETUP_BEGIN = new(8, "setup-begin", Page.Whole, "", "", Q_SETUP_BEGIN_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.SetupFinishReply> Q_SETUP_FINISH_REPLY = new("setup-finish reply", 469041171, ReplyMaker.One, 5);
-    internal static readonly RequestDesc<Records.SetupFinishReply> Q_SETUP_FINISH = new(9, "setup-finish", Page.Whole, "", "", Q_SETUP_FINISH_REPLY, false, false, 470286371, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.MeReply> Q_ME_REPLY = new("me reply", 472580112, ReplyMaker.One, 6);
-    internal static readonly RequestDesc<Records.MeReply> Q_ME = new(10, "me", Page.Whole, "", "", Q_ME_REPLY, false, false, 473628681, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.DevicesReply> Q_DEVICES_REPLY = new("devices reply", 474218533, ReplyMaker.One, 7);
-    internal static readonly RequestDesc<Records.DevicesReply> Q_DEVICES = new(11, "devices", Page.After, "devices", "after,limit", Q_DEVICES_REPLY, false, false, 460128277, ArgsMaker.One, 1);
-    internal static readonly Desc<Records.DeviceRenameReply> Q_DEVICE_RENAME_REPLY = new("device-rename reply", 476643345, ReplyMaker.One, 8);
-    internal static readonly RequestDesc<Records.DeviceRenameReply> Q_DEVICE_RENAME = new(12, "device-rename", Page.Whole, "", "", Q_DEVICE_RENAME_REPLY, false, false, 477757461, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE_REPLY = new("remove-device reply", 479133716, ReplyMaker.One, 9);
-    internal static readonly RequestDesc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE = new(13, "remove-device", Page.Whole, "", "", Q_REMOVE_DEVICE_REPLY, false, true, 480444445, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PairShowReply> Q_PAIR_SHOW_REPLY = new("pair-show reply", 482344979, ReplyMaker.One, 10);
-    internal static readonly RequestDesc<Records.PairShowReply> Q_PAIR_SHOW = new(14, "pair-show", Page.Whole, "", "", Q_PAIR_SHOW_REPLY, false, false, 483590155, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PairStatusReply> Q_PAIR_STATUS_REPLY = new("pair-status reply", 484311103, ReplyMaker.One, 11);
+    internal static readonly Desc<Records.SetupFinishReply> Q_SETUP_FINISH_REPLY = new("setup-finish reply", 465960979, ReplyMaker.One, 5);
+    internal static readonly RequestDesc<Records.SetupFinishReply> Q_SETUP_FINISH = new(9, "setup-finish", Page.Whole, "", "", Q_SETUP_FINISH_REPLY, false, false, 467206179, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.MeReply> Q_ME_REPLY = new("me reply", 469499920, ReplyMaker.One, 6);
+    internal static readonly RequestDesc<Records.MeReply> Q_ME = new(10, "me", Page.Whole, "", "", Q_ME_REPLY, false, false, 470548489, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.DevicesReply> Q_DEVICES_REPLY = new("devices reply", 471138341, ReplyMaker.One, 7);
+    internal static readonly RequestDesc<Records.DevicesReply> Q_DEVICES = new(11, "devices", Page.After, "devices", "after,limit", Q_DEVICES_REPLY, false, false, 457048085, ArgsMaker.One, 1);
+    internal static readonly Desc<Records.DeviceRenameReply> Q_DEVICE_RENAME_REPLY = new("device-rename reply", 473563153, ReplyMaker.One, 8);
+    internal static readonly RequestDesc<Records.DeviceRenameReply> Q_DEVICE_RENAME = new(12, "device-rename", Page.Whole, "", "", Q_DEVICE_RENAME_REPLY, false, false, 474677269, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE_REPLY = new("remove-device reply", 476053524, ReplyMaker.One, 9);
+    internal static readonly RequestDesc<Records.RemoveDeviceReply> Q_REMOVE_DEVICE = new(13, "remove-device", Page.Whole, "", "", Q_REMOVE_DEVICE_REPLY, false, true, 477364253, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.PairShowReply> Q_PAIR_SHOW_REPLY = new("pair-show reply", 479264787, ReplyMaker.One, 10);
+    internal static readonly RequestDesc<Records.PairShowReply> Q_PAIR_SHOW = new(14, "pair-show", Page.Whole, "", "", Q_PAIR_SHOW_REPLY, false, false, 480509963, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.PairStatusReply> Q_PAIR_STATUS_REPLY = new("pair-status reply", 481230911, ReplyMaker.One, 11);
     internal static readonly RequestDesc<Records.PairStatusReply> Q_PAIR_STATUS = new(15, "pair-status", Page.Whole, "", "", Q_PAIR_STATUS_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PairTypeReply> Q_PAIR_TYPE_REPLY = new("pair-type reply", 488439816, ReplyMaker.One, 12);
-    internal static readonly RequestDesc<Records.PairTypeReply> Q_PAIR_TYPE = new(16, "pair-type", Page.Whole, "", "", Q_PAIR_TYPE_REPLY, false, false, 488964147, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ContactsReply> Q_CONTACTS_REPLY = new("contacts reply", 492306471, ReplyMaker.One, 13);
-    internal static readonly RequestDesc<Records.ContactsReply> Q_CONTACTS = new(30, "contacts", Page.After, "contacts", "after,limit", Q_CONTACTS_REPLY, false, true, 494862366, ArgsMaker.One, 2);
-    internal static readonly Desc<Records.ContactReply> Q_CONTACT_REPLY = new("contact reply", 496828510, ReplyMaker.One, 14);
-    internal static readonly RequestDesc<Records.ContactReply> Q_CONTACT = new(31, "contact", Page.Whole, "", "", Q_CONTACT_REPLY, false, false, 502988868, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ContactStatusReply> Q_CONTACT_STATUS_REPLY = new("contact-status reply", 507445691, ReplyMaker.One, 15);
-    internal static readonly RequestDesc<Records.ContactStatusReply> Q_CONTACT_STATUS = new(32, "contact-status", Page.After, "devices,last_look,nearby_tries,sessions,their_reach,your_reach", "after,limit", Q_CONTACT_STATUS_REPLY, false, false, 536477744, ArgsMaker.One, 3);
-    internal static readonly Desc<Records.ConversationsReply> Q_CONVERSATIONS_REPLY = new("conversations reply", 539623473, ReplyMaker.One, 16);
-    internal static readonly RequestDesc<Records.ConversationsReply> Q_CONVERSATIONS = new(33, "conversations", Page.After, "conversations", "after,limit", Q_CONVERSATIONS_REPLY, false, false, 460128277, ArgsMaker.One, 4);
-    internal static readonly Desc<Records.MessagesReply> Q_MESSAGES_REPLY = new("messages reply", 542834752, ReplyMaker.One, 17);
-    internal static readonly RequestDesc<Records.MessagesReply> Q_MESSAGES = new(34, "messages", Page.Before, "messages", "before,limit", Q_MESSAGES_REPLY, false, false, 547029034, ArgsMaker.One, 5);
-    internal static readonly Desc<Records.SayReply> Q_SAY_REPLY = new("say reply", 549781518, ReplyMaker.One, 18);
-    internal static readonly RequestDesc<Records.SayReply> Q_SAY = new(35, "say", Page.Whole, "", "", Q_SAY_REPLY, false, false, 550699064, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT_REPLY = new("save-attachment reply", 554369041, ReplyMaker.One, 19);
-    internal static readonly RequestDesc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT = new(36, "save-attachment", Page.Whole, "", "", Q_SAVE_ATTACHMENT_REPLY, false, false, 555483182, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_EDIT_MESSAGE = new(37, "edit-message", Page.Whole, "", "", Desc.Done, false, false, 558497829, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_DELETE_MESSAGE = new(38, "delete-message", Page.Whole, "", "", Desc.Done, false, false, 560922651, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_REACT = new(39, "react", Page.Whole, "", "", Desc.Done, false, false, 558497829, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.MarkReadReply> Q_MARK_READ_REPLY = new("mark-read reply", 562692124, ReplyMaker.One, 20);
-    internal static readonly RequestDesc<Records.MarkReadReply> Q_MARK_READ = new(40, "mark-read", Page.Whole, "", "", Q_MARK_READ_REPLY, false, false, 564527123, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ReadMarkersReply> Q_READ_MARKERS_REPLY = new("read-markers reply", 565772294, ReplyMaker.One, 21);
-    internal static readonly RequestDesc<Records.ReadMarkersReply> Q_READ_MARKERS = new(41, "read-markers", Page.Whole, "", "", Q_READ_MARKERS_REPLY, false, true, 566165511, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.InviteReply> Q_INVITE_REPLY = new("invite reply", 566624264, ReplyMaker.One, 22);
-    internal static readonly RequestDesc<Records.InviteReply> Q_INVITE = new(42, "invite", Page.Whole, "", "", Q_INVITE_REPLY, false, false, 567148619, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.AcceptReply> Q_ACCEPT_REPLY = new("accept reply", 572063782, ReplyMaker.One, 23);
-    internal static readonly RequestDesc<Records.AcceptReply> Q_ACCEPT = new(43, "accept", Page.Whole, "", "", Q_ACCEPT_REPLY, false, false, 574554187, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.InvitationsReply> Q_INVITATIONS_REPLY = new("invitations reply", 579469357, ReplyMaker.One, 24);
-    internal static readonly RequestDesc<Records.InvitationsReply> Q_INVITATIONS = new(44, "invitations", Page.After, "invitations", "after,limit", Q_INVITATIONS_REPLY, false, false, 460128277, ArgsMaker.One, 6);
-    internal static readonly RequestDesc<Done> Q_CANCEL_INVITATION = new(45, "cancel-invitation", Page.Whole, "", "", Desc.Done, false, false, 582418439, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.IntroductionsReply> Q_INTRODUCTIONS_REPLY = new("introductions reply", 582877233, ReplyMaker.One, 25);
-    internal static readonly RequestDesc<Records.IntroductionsReply> Q_INTRODUCTIONS = new(46, "introductions", Page.After, "introductions", "after,limit", Q_INTRODUCTIONS_REPLY, false, false, 460128277, ArgsMaker.One, 7);
-    internal static readonly RequestDesc<Done> Q_INTRODUCE = new(47, "introduce", Page.Whole, "", "", Desc.Done, false, false, 586088474, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT_REPLY = new("introduction-accept reply", 587792412, ReplyMaker.One, 26);
-    internal static readonly RequestDesc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT = new(48, "introduction-accept", Page.Whole, "", "", Q_INTRODUCTION_ACCEPT_REPLY, false, false, 582418439, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_INTRODUCTION_DECLINE = new(49, "introduction-decline", Page.Whole, "", "", Desc.Done, false, false, 582418439, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupsReply> Q_GROUPS_REPLY = new("groups reply", 589627463, ReplyMaker.One, 27);
-    internal static readonly RequestDesc<Records.GroupsReply> Q_GROUPS = new(70, "groups", Page.After, "groups,offers,rejoin", "after,limit", Q_GROUPS_REPLY, false, false, 460128277, ArgsMaker.One, 8);
-    internal static readonly Desc<Records.GroupCreateReply> Q_GROUP_CREATE_REPLY = new("group-create reply", 594280468, ReplyMaker.One, 28);
-    internal static readonly RequestDesc<Records.GroupCreateReply> Q_GROUP_CREATE = new(71, "group-create", Page.Whole, "", "", Q_GROUP_CREATE_REPLY, false, false, 595591204, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupJoinReply> Q_GROUP_JOIN_REPLY = new("group-join reply", 597950511, ReplyMaker.One, 29);
-    internal static readonly RequestDesc<Records.GroupJoinReply> Q_GROUP_JOIN = new(72, "group-join", Page.Whole, "", "", Q_GROUP_JOIN_REPLY, false, false, 601030677, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_GROUP_DECLINE = new(73, "group-decline", Page.Whole, "", "", Desc.Done, false, false, 602406922, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupLeaveReply> Q_GROUP_LEAVE_REPLY = new("group-leave reply", 603062283, ReplyMaker.One, 30);
-    internal static readonly RequestDesc<Records.GroupLeaveReply> Q_GROUP_LEAVE = new(74, "group-leave", Page.Whole, "", "", Q_GROUP_LEAVE_REPLY, false, false, 603783203, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupReachReply> Q_GROUP_REACH_REPLY = new("group-reach reply", 606076967, ReplyMaker.One, 31);
-    internal static readonly RequestDesc<Records.GroupReachReply> Q_GROUP_REACH = new(75, "group-reach", Page.Whole, "", "", Q_GROUP_REACH_REPLY, false, false, 608632863, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_GROUP_ADD = new(76, "group-add", Page.Whole, "", "", Desc.Done, false, false, 610664482, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupRemoveReply> Q_GROUP_REMOVE_REPLY = new("group-remove reply", 612892709, ReplyMaker.One, 32);
-    internal static readonly RequestDesc<Records.GroupRemoveReply> Q_GROUP_REMOVE = new(77, "group-remove", Page.Whole, "", "", Q_GROUP_REMOVE_REPLY, false, false, 615317523, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupMembersReply> Q_GROUP_MEMBERS_REPLY = new("group-members reply", 616562746, ReplyMaker.One, 33);
-    internal static readonly RequestDesc<Records.GroupMembersReply> Q_GROUP_MEMBERS = new(78, "group-members", Page.After, "members", "after,limit", Q_GROUP_MEMBERS_REPLY, false, false, 620363808, ArgsMaker.One, 9);
-    internal static readonly RequestDesc<Done> Q_GROUP_SET = new(79, "group-set", Page.Whole, "", "", Desc.Done, false, false, 622460981, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_GROUP_MEMBER = new(80, "group-member", Page.Whole, "", "", Desc.Done, false, false, 625934381, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupConnectReply> Q_GROUP_CONNECT_REPLY = new("group-connect reply", 628883466, ReplyMaker.One, 34);
-    internal static readonly RequestDesc<Records.GroupConnectReply> Q_GROUP_CONNECT = new(81, "group-connect", Page.Whole, "", "", Q_GROUP_CONNECT_REPLY, false, false, 629538845, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupRoleReply> Q_GROUP_ROLE_REPLY = new("group-role reply", 631439382, ReplyMaker.One, 35);
-    internal static readonly RequestDesc<Records.GroupRoleReply> Q_GROUP_ROLE = new(82, "group-role", Page.Whole, "", "", Q_GROUP_ROLE_REPLY, false, false, 632881181, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN_REPLY = new("group-post-again reply", 634781706, ReplyMaker.One, 36);
-    internal static readonly RequestDesc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN = new(83, "group-post-again", Page.Whole, "", "", Q_GROUP_POST_AGAIN_REPLY, false, true, 602406922, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_GROUP_MOVED_SEEN = new(84, "group-moved-seen", Page.Whole, "", "", Desc.Done, false, true, 602406922, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE_REPLY = new("group-confirm-move reply", 635437064, ReplyMaker.One, 37);
-    internal static readonly RequestDesc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE = new(85, "group-confirm-move", Page.Whole, "", "", Q_GROUP_CONFIRM_MOVE_REPLY, false, false, 635961375, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupLeavingReply> Q_GROUP_LEAVING_REPLY = new("group-leaving reply", 637993037, ReplyMaker.One, 38);
-    internal static readonly RequestDesc<Records.GroupLeavingReply> Q_GROUP_LEAVING = new(86, "group-leaving", Page.Whole, "", "", Q_GROUP_LEAVING_REPLY, false, false, 602406922, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GroupRejoinReply> Q_GROUP_REJOIN_REPLY = new("group-rejoin reply", 594280468, ReplyMaker.One, 39);
-    internal static readonly RequestDesc<Records.GroupRejoinReply> Q_GROUP_REJOIN = new(87, "group-rejoin", Page.Whole, "", "", Q_GROUP_REJOIN_REPLY, false, false, 602406922, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.CallReply> Q_CALL_REPLY = new("call reply", 643039266, ReplyMaker.One, 40);
+    internal static readonly Desc<Records.PairTypeReply> Q_PAIR_TYPE_REPLY = new("pair-type reply", 485359624, ReplyMaker.One, 12);
+    internal static readonly RequestDesc<Records.PairTypeReply> Q_PAIR_TYPE = new(16, "pair-type", Page.Whole, "", "", Q_PAIR_TYPE_REPLY, false, false, 485883955, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ContactsReply> Q_CONTACTS_REPLY = new("contacts reply", 489226279, ReplyMaker.One, 13);
+    internal static readonly RequestDesc<Records.ContactsReply> Q_CONTACTS = new(30, "contacts", Page.After, "contacts", "after,limit", Q_CONTACTS_REPLY, false, true, 491782174, ArgsMaker.One, 2);
+    internal static readonly Desc<Records.ContactReply> Q_CONTACT_REPLY = new("contact reply", 493748318, ReplyMaker.One, 14);
+    internal static readonly RequestDesc<Records.ContactReply> Q_CONTACT = new(31, "contact", Page.Whole, "", "", Q_CONTACT_REPLY, false, false, 499908676, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ContactStatusReply> Q_CONTACT_STATUS_REPLY = new("contact-status reply", 504365499, ReplyMaker.One, 15);
+    internal static readonly RequestDesc<Records.ContactStatusReply> Q_CONTACT_STATUS = new(32, "contact-status", Page.After, "devices,last_look,nearby_tries,sessions,their_reach,your_reach", "after,limit", Q_CONTACT_STATUS_REPLY, false, false, 533397552, ArgsMaker.One, 3);
+    internal static readonly Desc<Records.ConversationsReply> Q_CONVERSATIONS_REPLY = new("conversations reply", 536543281, ReplyMaker.One, 16);
+    internal static readonly RequestDesc<Records.ConversationsReply> Q_CONVERSATIONS = new(33, "conversations", Page.After, "conversations", "after,limit", Q_CONVERSATIONS_REPLY, false, false, 457048085, ArgsMaker.One, 4);
+    internal static readonly Desc<Records.MessagesReply> Q_MESSAGES_REPLY = new("messages reply", 539754560, ReplyMaker.One, 17);
+    internal static readonly RequestDesc<Records.MessagesReply> Q_MESSAGES = new(34, "messages", Page.Before, "messages", "before,limit", Q_MESSAGES_REPLY, false, false, 543948842, ArgsMaker.One, 5);
+    internal static readonly Desc<Records.SayReply> Q_SAY_REPLY = new("say reply", 546701326, ReplyMaker.One, 18);
+    internal static readonly RequestDesc<Records.SayReply> Q_SAY = new(35, "say", Page.Whole, "", "", Q_SAY_REPLY, false, false, 547618872, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT_REPLY = new("save-attachment reply", 551288849, ReplyMaker.One, 19);
+    internal static readonly RequestDesc<Records.SaveAttachmentReply> Q_SAVE_ATTACHMENT = new(36, "save-attachment", Page.Whole, "", "", Q_SAVE_ATTACHMENT_REPLY, false, false, 552402990, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_EDIT_MESSAGE = new(37, "edit-message", Page.Whole, "", "", Desc.Done, false, false, 555417637, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_DELETE_MESSAGE = new(38, "delete-message", Page.Whole, "", "", Desc.Done, false, false, 557842459, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_REACT = new(39, "react", Page.Whole, "", "", Desc.Done, false, false, 555417637, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.MarkReadReply> Q_MARK_READ_REPLY = new("mark-read reply", 559611932, ReplyMaker.One, 20);
+    internal static readonly RequestDesc<Records.MarkReadReply> Q_MARK_READ = new(40, "mark-read", Page.Whole, "", "", Q_MARK_READ_REPLY, false, false, 561446931, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ReadMarkersReply> Q_READ_MARKERS_REPLY = new("read-markers reply", 562692102, ReplyMaker.One, 21);
+    internal static readonly RequestDesc<Records.ReadMarkersReply> Q_READ_MARKERS = new(41, "read-markers", Page.Whole, "", "", Q_READ_MARKERS_REPLY, false, true, 563085319, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.InviteReply> Q_INVITE_REPLY = new("invite reply", 563544072, ReplyMaker.One, 22);
+    internal static readonly RequestDesc<Records.InviteReply> Q_INVITE = new(42, "invite", Page.Whole, "", "", Q_INVITE_REPLY, false, false, 564068427, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.AcceptReply> Q_ACCEPT_REPLY = new("accept reply", 568983590, ReplyMaker.One, 23);
+    internal static readonly RequestDesc<Records.AcceptReply> Q_ACCEPT = new(43, "accept", Page.Whole, "", "", Q_ACCEPT_REPLY, false, false, 571473995, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.InvitationsReply> Q_INVITATIONS_REPLY = new("invitations reply", 576389165, ReplyMaker.One, 24);
+    internal static readonly RequestDesc<Records.InvitationsReply> Q_INVITATIONS = new(44, "invitations", Page.After, "invitations", "after,limit", Q_INVITATIONS_REPLY, false, false, 457048085, ArgsMaker.One, 6);
+    internal static readonly RequestDesc<Done> Q_CANCEL_INVITATION = new(45, "cancel-invitation", Page.Whole, "", "", Desc.Done, false, false, 579338247, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.IntroductionsReply> Q_INTRODUCTIONS_REPLY = new("introductions reply", 579797041, ReplyMaker.One, 25);
+    internal static readonly RequestDesc<Records.IntroductionsReply> Q_INTRODUCTIONS = new(46, "introductions", Page.After, "introductions", "after,limit", Q_INTRODUCTIONS_REPLY, false, false, 457048085, ArgsMaker.One, 7);
+    internal static readonly RequestDesc<Done> Q_INTRODUCE = new(47, "introduce", Page.Whole, "", "", Desc.Done, false, false, 583008282, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT_REPLY = new("introduction-accept reply", 584712220, ReplyMaker.One, 26);
+    internal static readonly RequestDesc<Records.IntroductionAcceptReply> Q_INTRODUCTION_ACCEPT = new(48, "introduction-accept", Page.Whole, "", "", Q_INTRODUCTION_ACCEPT_REPLY, false, false, 579338247, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_INTRODUCTION_DECLINE = new(49, "introduction-decline", Page.Whole, "", "", Desc.Done, false, false, 579338247, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupsReply> Q_GROUPS_REPLY = new("groups reply", 586547271, ReplyMaker.One, 27);
+    internal static readonly RequestDesc<Records.GroupsReply> Q_GROUPS = new(70, "groups", Page.After, "groups,offers,rejoin", "after,limit", Q_GROUPS_REPLY, false, false, 457048085, ArgsMaker.One, 8);
+    internal static readonly Desc<Records.GroupCreateReply> Q_GROUP_CREATE_REPLY = new("group-create reply", 591200276, ReplyMaker.One, 28);
+    internal static readonly RequestDesc<Records.GroupCreateReply> Q_GROUP_CREATE = new(71, "group-create", Page.Whole, "", "", Q_GROUP_CREATE_REPLY, false, false, 592511012, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupJoinReply> Q_GROUP_JOIN_REPLY = new("group-join reply", 594870319, ReplyMaker.One, 29);
+    internal static readonly RequestDesc<Records.GroupJoinReply> Q_GROUP_JOIN = new(72, "group-join", Page.Whole, "", "", Q_GROUP_JOIN_REPLY, false, false, 597950485, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_GROUP_DECLINE = new(73, "group-decline", Page.Whole, "", "", Desc.Done, false, false, 599326730, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupLeaveReply> Q_GROUP_LEAVE_REPLY = new("group-leave reply", 599982091, ReplyMaker.One, 30);
+    internal static readonly RequestDesc<Records.GroupLeaveReply> Q_GROUP_LEAVE = new(74, "group-leave", Page.Whole, "", "", Q_GROUP_LEAVE_REPLY, false, false, 600703011, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupReachReply> Q_GROUP_REACH_REPLY = new("group-reach reply", 602996775, ReplyMaker.One, 31);
+    internal static readonly RequestDesc<Records.GroupReachReply> Q_GROUP_REACH = new(75, "group-reach", Page.Whole, "", "", Q_GROUP_REACH_REPLY, false, false, 605552671, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_GROUP_ADD = new(76, "group-add", Page.Whole, "", "", Desc.Done, false, false, 607584290, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupRemoveReply> Q_GROUP_REMOVE_REPLY = new("group-remove reply", 609812517, ReplyMaker.One, 32);
+    internal static readonly RequestDesc<Records.GroupRemoveReply> Q_GROUP_REMOVE = new(77, "group-remove", Page.Whole, "", "", Q_GROUP_REMOVE_REPLY, false, false, 612237331, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupMembersReply> Q_GROUP_MEMBERS_REPLY = new("group-members reply", 613482554, ReplyMaker.One, 33);
+    internal static readonly RequestDesc<Records.GroupMembersReply> Q_GROUP_MEMBERS = new(78, "group-members", Page.After, "members", "after,limit", Q_GROUP_MEMBERS_REPLY, false, false, 617283616, ArgsMaker.One, 9);
+    internal static readonly RequestDesc<Done> Q_GROUP_SET = new(79, "group-set", Page.Whole, "", "", Desc.Done, false, false, 619380789, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_GROUP_MEMBER = new(80, "group-member", Page.Whole, "", "", Desc.Done, false, false, 622854189, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupConnectReply> Q_GROUP_CONNECT_REPLY = new("group-connect reply", 625803274, ReplyMaker.One, 34);
+    internal static readonly RequestDesc<Records.GroupConnectReply> Q_GROUP_CONNECT = new(81, "group-connect", Page.Whole, "", "", Q_GROUP_CONNECT_REPLY, false, false, 626458653, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupRoleReply> Q_GROUP_ROLE_REPLY = new("group-role reply", 628359190, ReplyMaker.One, 35);
+    internal static readonly RequestDesc<Records.GroupRoleReply> Q_GROUP_ROLE = new(82, "group-role", Page.Whole, "", "", Q_GROUP_ROLE_REPLY, false, false, 629800989, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN_REPLY = new("group-post-again reply", 631701514, ReplyMaker.One, 36);
+    internal static readonly RequestDesc<Records.GroupPostAgainReply> Q_GROUP_POST_AGAIN = new(83, "group-post-again", Page.Whole, "", "", Q_GROUP_POST_AGAIN_REPLY, false, false, 599326730, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_GROUP_MOVED_SEEN = new(84, "group-moved-seen", Page.Whole, "", "", Desc.Done, false, true, 599326730, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE_REPLY = new("group-confirm-move reply", 632356872, ReplyMaker.One, 37);
+    internal static readonly RequestDesc<Records.GroupConfirmMoveReply> Q_GROUP_CONFIRM_MOVE = new(85, "group-confirm-move", Page.Whole, "", "", Q_GROUP_CONFIRM_MOVE_REPLY, false, false, 632881183, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupLeavingReply> Q_GROUP_LEAVING_REPLY = new("group-leaving reply", 634912845, ReplyMaker.One, 38);
+    internal static readonly RequestDesc<Records.GroupLeavingReply> Q_GROUP_LEAVING = new(86, "group-leaving", Page.Whole, "", "", Q_GROUP_LEAVING_REPLY, false, false, 599326730, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GroupRejoinReply> Q_GROUP_REJOIN_REPLY = new("group-rejoin reply", 591200276, ReplyMaker.One, 39);
+    internal static readonly RequestDesc<Records.GroupRejoinReply> Q_GROUP_REJOIN = new(87, "group-rejoin", Page.Whole, "", "", Q_GROUP_REJOIN_REPLY, false, false, 599326730, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.CallReply> Q_CALL_REPLY = new("call reply", 639959074, ReplyMaker.One, 40);
     internal static readonly RequestDesc<Records.CallReply> Q_CALL = new(100, "call", Page.Whole, "", "", Q_CALL_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_CALL_START = new(101, "call-start", Page.Whole, "", "", Desc.Done, false, false, 645267519, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_CALL_ANSWER = new(102, "call-answer", Page.Whole, "", "", Desc.Done, false, false, 649396277, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_CALL_START = new(101, "call-start", Page.Whole, "", "", Desc.Done, false, false, 642187327, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_CALL_ANSWER = new(102, "call-answer", Page.Whole, "", "", Desc.Done, false, false, 646316085, ArgsMaker.One, -1);
     internal static readonly RequestDesc<Done> Q_CALL_END = new(103, "call-end", Page.Whole, "", "", Desc.Done, false, false, 0, ArgsMaker.One, -1);
     internal static readonly RequestDesc<Done> Q_CALL_MEDIA = new(104, "call-media", Page.Whole, "", "", Desc.Done, true, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ClipCopyReply> Q_CLIP_COPY_REPLY = new("clip-copy reply", 652869643, ReplyMaker.One, 41);
-    internal static readonly RequestDesc<Records.ClipCopyReply> Q_CLIP_COPY = new(105, "clip-copy", Page.Whole, "", "", Q_CLIP_COPY_REPLY, false, false, 653590537, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ClipReply> Q_CLIP_REPLY = new("clip reply", 654180394, ReplyMaker.One, 42);
+    internal static readonly Desc<Records.ClipCopyReply> Q_CLIP_COPY_REPLY = new("clip-copy reply", 649789451, ReplyMaker.One, 41);
+    internal static readonly RequestDesc<Records.ClipCopyReply> Q_CLIP_COPY = new(105, "clip-copy", Page.Whole, "", "", Q_CLIP_COPY_REPLY, false, false, 650510345, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ClipReply> Q_CLIP_REPLY = new("clip reply", 651100202, ReplyMaker.One, 42);
     internal static readonly RequestDesc<Records.ClipReply> Q_CLIP = new(106, "clip", Page.Whole, "", "", Q_CLIP_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.FilesReply> Q_FILES_REPLY = new("files reply", 656932921, ReplyMaker.One, 43);
-    internal static readonly RequestDesc<Records.FilesReply> Q_FILES = new(120, "files", Page.After, "files", "after,limit", Q_FILES_REPLY, false, false, 660668447, ArgsMaker.One, 10);
-    internal static readonly Desc<Records.MkdirReply> Q_MKDIR_REPLY = new("mkdir reply", 662700040, ReplyMaker.One, 44);
-    internal static readonly RequestDesc<Records.MkdirReply> Q_MKDIR = new(121, "mkdir", Page.Whole, "", "", Q_MKDIR_REPLY, false, false, 663224329, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.MoveReply> Q_MOVE_REPLY = new("move reply", 662700040, ReplyMaker.One, 45);
-    internal static readonly RequestDesc<Records.MoveReply> Q_MOVE = new(122, "move", Page.Whole, "", "", Q_MOVE_REPLY, false, false, 663814161, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RemoveReply> Q_REMOVE_REPLY = new("remove reply", 662700040, ReplyMaker.One, 46);
-    internal static readonly RequestDesc<Records.RemoveReply> Q_REMOVE = new(123, "remove", Page.Whole, "", "", Q_REMOVE_REPLY, false, false, 663224329, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.CopyReply> Q_COPY_REPLY = new("copy reply", 662700040, ReplyMaker.One, 47);
-    internal static readonly RequestDesc<Records.CopyReply> Q_COPY = new(124, "copy", Page.Whole, "", "", Q_COPY_REPLY, false, false, 663814161, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PutReply> Q_PUT_REPLY = new("put reply", 662700040, ReplyMaker.One, 48);
-    internal static readonly RequestDesc<Records.PutReply> Q_PUT = new(125, "put", Page.Whole, "", "", Q_PUT_REPLY, false, false, 663814161, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.SaveReply> Q_SAVE_REPLY = new("save reply", 554369041, ReplyMaker.One, 49);
-    internal static readonly RequestDesc<Records.SaveReply> Q_SAVE = new(126, "save", Page.Whole, "", "", Q_SAVE_REPLY, false, false, 664928286, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.WriteReply> Q_WRITE_REPLY = new("write reply", 662700040, ReplyMaker.One, 50);
-    internal static readonly RequestDesc<Records.WriteReply> Q_WRITE = new(127, "write", Page.Whole, "", "", Q_WRITE_REPLY, false, false, 666894355, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ShareReply> Q_SHARE_REPLY = new("share reply", 668139540, ReplyMaker.One, 51);
-    internal static readonly RequestDesc<Records.ShareReply> Q_SHARE = new(128, "share", Page.Whole, "", "", Q_SHARE_REPLY, false, false, 669450281, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.MountReply> Q_MOUNT_REPLY = new("mount reply", 662700040, ReplyMaker.One, 52);
-    internal static readonly RequestDesc<Records.MountReply> Q_MOUNT = new(129, "mount", Page.Whole, "", "", Q_MOUNT_REPLY, false, true, 663224329, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.FilesReply> Q_FILES_REPLY = new("files reply", 653852729, ReplyMaker.One, 43);
+    internal static readonly RequestDesc<Records.FilesReply> Q_FILES = new(120, "files", Page.After, "files", "after,limit", Q_FILES_REPLY, false, false, 657588255, ArgsMaker.One, 10);
+    internal static readonly Desc<Records.MkdirReply> Q_MKDIR_REPLY = new("mkdir reply", 659619848, ReplyMaker.One, 44);
+    internal static readonly RequestDesc<Records.MkdirReply> Q_MKDIR = new(121, "mkdir", Page.Whole, "", "", Q_MKDIR_REPLY, false, false, 660144137, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.MoveReply> Q_MOVE_REPLY = new("move reply", 659619848, ReplyMaker.One, 45);
+    internal static readonly RequestDesc<Records.MoveReply> Q_MOVE = new(122, "move", Page.Whole, "", "", Q_MOVE_REPLY, false, false, 660733969, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RemoveReply> Q_REMOVE_REPLY = new("remove reply", 659619848, ReplyMaker.One, 46);
+    internal static readonly RequestDesc<Records.RemoveReply> Q_REMOVE = new(123, "remove", Page.Whole, "", "", Q_REMOVE_REPLY, false, false, 660144137, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.CopyReply> Q_COPY_REPLY = new("copy reply", 659619848, ReplyMaker.One, 47);
+    internal static readonly RequestDesc<Records.CopyReply> Q_COPY = new(124, "copy", Page.Whole, "", "", Q_COPY_REPLY, false, false, 660733969, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.PutReply> Q_PUT_REPLY = new("put reply", 659619848, ReplyMaker.One, 48);
+    internal static readonly RequestDesc<Records.PutReply> Q_PUT = new(125, "put", Page.Whole, "", "", Q_PUT_REPLY, false, false, 660733969, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.SaveReply> Q_SAVE_REPLY = new("save reply", 551288849, ReplyMaker.One, 49);
+    internal static readonly RequestDesc<Records.SaveReply> Q_SAVE = new(126, "save", Page.Whole, "", "", Q_SAVE_REPLY, false, false, 661848094, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.WriteReply> Q_WRITE_REPLY = new("write reply", 659619848, ReplyMaker.One, 50);
+    internal static readonly RequestDesc<Records.WriteReply> Q_WRITE = new(127, "write", Page.Whole, "", "", Q_WRITE_REPLY, false, false, 663814163, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ShareReply> Q_SHARE_REPLY = new("share reply", 665059348, ReplyMaker.One, 51);
+    internal static readonly RequestDesc<Records.ShareReply> Q_SHARE = new(128, "share", Page.Whole, "", "", Q_SHARE_REPLY, false, false, 666370089, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.MountReply> Q_MOUNT_REPLY = new("mount reply", 659619848, ReplyMaker.One, 52);
+    internal static readonly RequestDesc<Records.MountReply> Q_MOUNT = new(129, "mount", Page.Whole, "", "", Q_MOUNT_REPLY, false, true, 660144137, ArgsMaker.One, -1);
     internal static readonly RequestDesc<Done> Q_UNMOUNT = new(130, "unmount", Page.Whole, "", "", Desc.Done, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.FlushReply> Q_FLUSH_REPLY = new("flush reply", 672137227, ReplyMaker.One, 53);
+    internal static readonly Desc<Records.FlushReply> Q_FLUSH_REPLY = new("flush reply", 669057035, ReplyMaker.One, 53);
     internal static readonly RequestDesc<Records.FlushReply> Q_FLUSH = new(131, "flush", Page.Whole, "", "", Q_FLUSH_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ConflictsReply> Q_CONFLICTS_REPLY = new("conflicts reply", 672858153, ReplyMaker.One, 54);
-    internal static readonly RequestDesc<Records.ConflictsReply> Q_CONFLICTS = new(132, "conflicts", Page.After, "conflicts", "after,limit", Q_CONFLICTS_REPLY, false, true, 460128277, ArgsMaker.One, 11);
-    internal static readonly Desc<Records.HistoryReply> Q_HISTORY_REPLY = new("history reply", 675545136, ReplyMaker.One, 55);
-    internal static readonly RequestDesc<Records.HistoryReply> Q_HISTORY = new(133, "history", Page.After, "versions", "after,limit", Q_HISTORY_REPLY, false, false, 660668447, ArgsMaker.One, 12);
-    internal static readonly Desc<Records.RestoreReply> Q_RESTORE_REPLY = new("restore reply", 678690836, ReplyMaker.One, 56);
-    internal static readonly RequestDesc<Records.RestoreReply> Q_RESTORE = new(134, "restore", Page.Whole, "", "", Q_RESTORE_REPLY, false, false, 680001558, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PinReply> Q_PIN_REPLY = new("pin reply", 681443350, ReplyMaker.One, 57);
-    internal static readonly RequestDesc<Records.PinReply> Q_PIN = new(135, "pin", Page.Whole, "", "", Q_PIN_REPLY, false, true, 663224329, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.UnpinReply> Q_UNPIN_REPLY = new("unpin reply", 681443350, ReplyMaker.One, 58);
-    internal static readonly RequestDesc<Records.UnpinReply> Q_UNPIN = new(136, "unpin", Page.Whole, "", "", Q_UNPIN_REPLY, false, true, 663224329, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RetentionReply> Q_RETENTION_REPLY = new("retention reply", 682885133, ReplyMaker.One, 59);
-    internal static readonly RequestDesc<Records.RetentionReply> Q_RETENTION = new(137, "retention", Page.Whole, "", "", Q_RETENTION_REPLY, false, true, 683737097, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.KeepOldReply> Q_KEEP_OLD_REPLY = new("keep-old reply", 684326920, ReplyMaker.One, 60);
-    internal static readonly RequestDesc<Records.KeepOldReply> Q_KEEP_OLD = new(138, "keep-old", Page.Whole, "", "", Q_KEEP_OLD_REPLY, false, true, 684851220, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.FreeSpaceReply> Q_FREE_SPACE_REPLY = new("free-space reply", 686162016, ReplyMaker.One, 61);
-    internal static readonly RequestDesc<Records.FreeSpaceReply> Q_FREE_SPACE = new(139, "free-space", Page.Whole, "", "", Q_FREE_SPACE_REPLY, false, true, 692453413, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.SpaceUsageReply> Q_SPACE_USAGE_REPLY = new("space-usage reply", 694878249, ReplyMaker.One, 62);
-    internal static readonly RequestDesc<Records.SpaceUsageReply> Q_SPACE_USAGE = new(140, "space-usage", Page.After, "spaces", "after,limit", Q_SPACE_USAGE_REPLY, false, true, 460128277, ArgsMaker.One, 13);
-    internal static readonly Desc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY_REPLY = new("history-empty reply", 697565214, ReplyMaker.One, 63);
-    internal static readonly RequestDesc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY = new(141, "history-empty", Page.Whole, "", "", Q_HISTORY_EMPTY_REPLY, false, true, 699531274, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardiansReply> Q_GUARDIANS_REPLY = new("guardians reply", 700186800, ReplyMaker.One, 64);
+    internal static readonly Desc<Records.ConflictsReply> Q_CONFLICTS_REPLY = new("conflicts reply", 669777961, ReplyMaker.One, 54);
+    internal static readonly RequestDesc<Records.ConflictsReply> Q_CONFLICTS = new(132, "conflicts", Page.After, "conflicts", "after,limit", Q_CONFLICTS_REPLY, false, true, 457048085, ArgsMaker.One, 11);
+    internal static readonly Desc<Records.HistoryReply> Q_HISTORY_REPLY = new("history reply", 672464944, ReplyMaker.One, 55);
+    internal static readonly RequestDesc<Records.HistoryReply> Q_HISTORY = new(133, "history", Page.After, "versions", "after,limit", Q_HISTORY_REPLY, false, false, 657588255, ArgsMaker.One, 12);
+    internal static readonly Desc<Records.RestoreReply> Q_RESTORE_REPLY = new("restore reply", 675610644, ReplyMaker.One, 56);
+    internal static readonly RequestDesc<Records.RestoreReply> Q_RESTORE = new(134, "restore", Page.Whole, "", "", Q_RESTORE_REPLY, false, false, 676921366, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.PinReply> Q_PIN_REPLY = new("pin reply", 678363158, ReplyMaker.One, 57);
+    internal static readonly RequestDesc<Records.PinReply> Q_PIN = new(135, "pin", Page.Whole, "", "", Q_PIN_REPLY, false, true, 660144137, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.UnpinReply> Q_UNPIN_REPLY = new("unpin reply", 678363158, ReplyMaker.One, 58);
+    internal static readonly RequestDesc<Records.UnpinReply> Q_UNPIN = new(136, "unpin", Page.Whole, "", "", Q_UNPIN_REPLY, false, true, 660144137, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RetentionReply> Q_RETENTION_REPLY = new("retention reply", 679804941, ReplyMaker.One, 59);
+    internal static readonly RequestDesc<Records.RetentionReply> Q_RETENTION = new(137, "retention", Page.Whole, "", "", Q_RETENTION_REPLY, false, true, 680656905, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.KeepOldReply> Q_KEEP_OLD_REPLY = new("keep-old reply", 681246728, ReplyMaker.One, 60);
+    internal static readonly RequestDesc<Records.KeepOldReply> Q_KEEP_OLD = new(138, "keep-old", Page.Whole, "", "", Q_KEEP_OLD_REPLY, false, true, 681771028, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.FreeSpaceReply> Q_FREE_SPACE_REPLY = new("free-space reply", 683081824, ReplyMaker.One, 61);
+    internal static readonly RequestDesc<Records.FreeSpaceReply> Q_FREE_SPACE = new(139, "free-space", Page.Whole, "", "", Q_FREE_SPACE_REPLY, false, true, 689373221, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.SpaceUsageReply> Q_SPACE_USAGE_REPLY = new("space-usage reply", 691798057, ReplyMaker.One, 62);
+    internal static readonly RequestDesc<Records.SpaceUsageReply> Q_SPACE_USAGE = new(140, "space-usage", Page.After, "spaces", "after,limit", Q_SPACE_USAGE_REPLY, false, true, 457048085, ArgsMaker.One, 13);
+    internal static readonly Desc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY_REPLY = new("history-empty reply", 694485022, ReplyMaker.One, 63);
+    internal static readonly RequestDesc<Records.HistoryEmptyReply> Q_HISTORY_EMPTY = new(141, "history-empty", Page.Whole, "", "", Q_HISTORY_EMPTY_REPLY, false, true, 696451082, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardiansReply> Q_GUARDIANS_REPLY = new("guardians reply", 697106608, ReplyMaker.One, 64);
     internal static readonly RequestDesc<Records.GuardiansReply> Q_GUARDIANS = new(150, "guardians", Page.Whole, "", "", Q_GUARDIANS_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardiansSetReply> Q_GUARDIANS_SET_REPLY = new("guardians-set reply", 711721021, ReplyMaker.One, 65);
-    internal static readonly RequestDesc<Records.GuardiansSetReply> Q_GUARDIANS_SET = new(151, "guardians-set", Page.Whole, "", "", Q_GUARDIANS_SET_REPLY, false, true, 715718702, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_GUARDIANS_OBJECT = new(152, "guardians-object", Page.Whole, "", "", Desc.Done, false, true, 718733328, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardiansAskReply> Q_GUARDIANS_ASK_REPLY = new("guardians-ask reply", 488439816, ReplyMaker.One, 66);
-    internal static readonly RequestDesc<Records.GuardiansAskReply> Q_GUARDIANS_ASK = new(153, "guardians-ask", Page.Whole, "", "", Q_GUARDIANS_ASK_REPLY, false, true, 719781896, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingReply> Q_GUARDING_REPLY = new("guarding reply", 720306291, ReplyMaker.One, 67);
+    internal static readonly Desc<Records.GuardiansSetReply> Q_GUARDIANS_SET_REPLY = new("guardians-set reply", 708640829, ReplyMaker.One, 65);
+    internal static readonly RequestDesc<Records.GuardiansSetReply> Q_GUARDIANS_SET = new(151, "guardians-set", Page.Whole, "", "", Q_GUARDIANS_SET_REPLY, false, true, 712638510, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_GUARDIANS_OBJECT = new(152, "guardians-object", Page.Whole, "", "", Desc.Done, false, true, 715653136, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardiansAskReply> Q_GUARDIANS_ASK_REPLY = new("guardians-ask reply", 485359624, ReplyMaker.One, 66);
+    internal static readonly RequestDesc<Records.GuardiansAskReply> Q_GUARDIANS_ASK = new(153, "guardians-ask", Page.Whole, "", "", Q_GUARDIANS_ASK_REPLY, false, true, 716701704, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingReply> Q_GUARDING_REPLY = new("guarding reply", 717226099, ReplyMaker.One, 67);
     internal static readonly RequestDesc<Records.GuardingReply> Q_GUARDING = new(154, "guarding", Page.Whole, "", "", Q_GUARDING_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingInviteReply> Q_GUARDING_INVITE_REPLY = new("guarding-invite reply", 727842833, ReplyMaker.One, 68);
-    internal static readonly RequestDesc<Records.GuardingInviteReply> Q_GUARDING_INVITE = new(155, "guarding-invite", Page.Whole, "", "", Q_GUARDING_INVITE_REPLY, false, true, 728956944, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT_REPLY = new("guarding-accept reply", 730005538, ReplyMaker.One, 69);
-    internal static readonly RequestDesc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT = new(156, "guarding-accept", Page.Whole, "", "", Q_GUARDING_ACCEPT_REPLY, false, true, 719781896, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE_REPLY = new("guarding-confirm-change reply", 720306291, ReplyMaker.One, 70);
-    internal static readonly RequestDesc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE = new(157, "guarding-confirm-change", Page.Whole, "", "", Q_GUARDING_CONFIRM_CHANGE_REPLY, false, true, 732233769, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingNeverReply> Q_GUARDING_NEVER_REPLY = new("guarding-never reply", 720306291, ReplyMaker.One, 71);
-    internal static readonly RequestDesc<Records.GuardingNeverReply> Q_GUARDING_NEVER = new(158, "guarding-never", Page.Whole, "", "", Q_GUARDING_NEVER_REPLY, false, true, 734920729, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingCautionReply> Q_GUARDING_CAUTION_REPLY = new("guarding-caution reply", 736559124, ReplyMaker.One, 72);
-    internal static readonly RequestDesc<Records.GuardingCautionReply> Q_GUARDING_CAUTION = new(159, "guarding-caution", Page.Whole, "", "", Q_GUARDING_CAUTION_REPLY, false, true, 719781896, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE_REPLY = new("guarding-endorse reply", 720306291, ReplyMaker.One, 73);
-    internal static readonly RequestDesc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE = new(160, "guarding-endorse", Page.Whole, "", "", Q_GUARDING_ENDORSE_REPLY, false, true, 732233769, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM_REPLY = new("guarding-confirm reply", 720306291, ReplyMaker.One, 74);
-    internal static readonly RequestDesc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM = new(161, "guarding-confirm", Page.Whole, "", "", Q_GUARDING_CONFIRM_REPLY, false, true, 732233769, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverReply> Q_RECOVER_REPLY = new("recover reply", 737870143, ReplyMaker.One, 75);
+    internal static readonly Desc<Records.GuardingInviteReply> Q_GUARDING_INVITE_REPLY = new("guarding-invite reply", 724762641, ReplyMaker.One, 68);
+    internal static readonly RequestDesc<Records.GuardingInviteReply> Q_GUARDING_INVITE = new(155, "guarding-invite", Page.Whole, "", "", Q_GUARDING_INVITE_REPLY, false, true, 725876752, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT_REPLY = new("guarding-accept reply", 726925346, ReplyMaker.One, 69);
+    internal static readonly RequestDesc<Records.GuardingAcceptReply> Q_GUARDING_ACCEPT = new(156, "guarding-accept", Page.Whole, "", "", Q_GUARDING_ACCEPT_REPLY, false, true, 716701704, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE_REPLY = new("guarding-confirm-change reply", 717226099, ReplyMaker.One, 70);
+    internal static readonly RequestDesc<Records.GuardingConfirmChangeReply> Q_GUARDING_CONFIRM_CHANGE = new(157, "guarding-confirm-change", Page.Whole, "", "", Q_GUARDING_CONFIRM_CHANGE_REPLY, false, true, 729153577, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingNeverReply> Q_GUARDING_NEVER_REPLY = new("guarding-never reply", 717226099, ReplyMaker.One, 71);
+    internal static readonly RequestDesc<Records.GuardingNeverReply> Q_GUARDING_NEVER = new(158, "guarding-never", Page.Whole, "", "", Q_GUARDING_NEVER_REPLY, false, true, 731840537, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingCautionReply> Q_GUARDING_CAUTION_REPLY = new("guarding-caution reply", 733478932, ReplyMaker.One, 72);
+    internal static readonly RequestDesc<Records.GuardingCautionReply> Q_GUARDING_CAUTION = new(159, "guarding-caution", Page.Whole, "", "", Q_GUARDING_CAUTION_REPLY, false, true, 716701704, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE_REPLY = new("guarding-endorse reply", 717226099, ReplyMaker.One, 73);
+    internal static readonly RequestDesc<Records.GuardingEndorseReply> Q_GUARDING_ENDORSE = new(160, "guarding-endorse", Page.Whole, "", "", Q_GUARDING_ENDORSE_REPLY, false, true, 729153577, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM_REPLY = new("guarding-confirm reply", 717226099, ReplyMaker.One, 74);
+    internal static readonly RequestDesc<Records.GuardingConfirmReply> Q_GUARDING_CONFIRM = new(161, "guarding-confirm", Page.Whole, "", "", Q_GUARDING_CONFIRM_REPLY, false, true, 729153577, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverReply> Q_RECOVER_REPLY = new("recover reply", 734789951, ReplyMaker.One, 75);
     internal static readonly RequestDesc<Records.RecoverReply> Q_RECOVER = new(162, "recover", Page.Whole, "", "", Q_RECOVER_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverStartReply> Q_RECOVER_START_REPLY = new("recover-start reply", 758775839, ReplyMaker.One, 76);
-    internal static readonly RequestDesc<Records.RecoverStartReply> Q_RECOVER_START = new(163, "recover-start", Page.Whole, "", "", Q_RECOVER_START_REPLY, false, true, 760807447, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverInviteReply> Q_RECOVER_INVITE_REPLY = new("recover-invite reply", 762314776, ReplyMaker.One, 77);
-    internal static readonly RequestDesc<Records.RecoverInviteReply> Q_RECOVER_INVITE = new(164, "recover-invite", Page.Whole, "", "", Q_RECOVER_INVITE_REPLY, false, true, 763887623, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT_REPLY = new("recover-lost-at reply", 764346396, ReplyMaker.One, 78);
-    internal static readonly RequestDesc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT = new(166, "recover-lost-at", Page.Whole, "", "", Q_RECOVER_LOST_AT_REPLY, false, true, 766181388, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverCancelReply> Q_RECOVER_CANCEL_REPLY = new("recover-cancel reply", 766967824, ReplyMaker.One, 79);
+    internal static readonly Desc<Records.RecoverStartReply> Q_RECOVER_START_REPLY = new("recover-start reply", 755695647, ReplyMaker.One, 76);
+    internal static readonly RequestDesc<Records.RecoverStartReply> Q_RECOVER_START = new(163, "recover-start", Page.Whole, "", "", Q_RECOVER_START_REPLY, false, true, 757727255, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverInviteReply> Q_RECOVER_INVITE_REPLY = new("recover-invite reply", 759234584, ReplyMaker.One, 77);
+    internal static readonly RequestDesc<Records.RecoverInviteReply> Q_RECOVER_INVITE = new(164, "recover-invite", Page.Whole, "", "", Q_RECOVER_INVITE_REPLY, false, true, 760807431, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT_REPLY = new("recover-lost-at reply", 761266204, ReplyMaker.One, 78);
+    internal static readonly RequestDesc<Records.RecoverLostAtReply> Q_RECOVER_LOST_AT = new(166, "recover-lost-at", Page.Whole, "", "", Q_RECOVER_LOST_AT_REPLY, false, true, 763101196, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverCancelReply> Q_RECOVER_CANCEL_REPLY = new("recover-cancel reply", 763887632, ReplyMaker.One, 79);
     internal static readonly RequestDesc<Records.RecoverCancelReply> Q_RECOVER_CANCEL = new(167, "recover-cancel", Page.Whole, "", "", Q_RECOVER_CANCEL_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverFinishReply> Q_RECOVER_FINISH_REPLY = new("recover-finish reply", 768016476, ReplyMaker.One, 80);
-    internal static readonly RequestDesc<Records.RecoverFinishReply> Q_RECOVER_FINISH = new(168, "recover-finish", Page.Whole, "", "", Q_RECOVER_FINISH_REPLY, false, true, 774045729, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.KeepWorkReply> Q_KEEP_WORK_REPLY = new("keep-work reply", 776208416, ReplyMaker.One, 81);
-    internal static readonly RequestDesc<Records.KeepWorkReply> Q_KEEP_WORK = new(169, "keep-work", Page.Whole, "", "", Q_KEEP_WORK_REPLY, false, true, 778305556, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_RECOVERY_CHECK = new(170, "recovery-check", Page.Whole, "", "", Desc.Done, false, true, 779616266, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverySheetReply> Q_RECOVERY_SHEET_REPLY = new("recovery-sheet reply", 780271630, ReplyMaker.One, 82);
+    internal static readonly Desc<Records.RecoverFinishReply> Q_RECOVER_FINISH_REPLY = new("recover-finish reply", 764936284, ReplyMaker.One, 80);
+    internal static readonly RequestDesc<Records.RecoverFinishReply> Q_RECOVER_FINISH = new(168, "recover-finish", Page.Whole, "", "", Q_RECOVER_FINISH_REPLY, false, true, 770965537, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.KeepWorkReply> Q_KEEP_WORK_REPLY = new("keep-work reply", 773128224, ReplyMaker.One, 81);
+    internal static readonly RequestDesc<Records.KeepWorkReply> Q_KEEP_WORK = new(169, "keep-work", Page.Whole, "", "", Q_KEEP_WORK_REPLY, false, true, 775225364, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_RECOVERY_CHECK = new(170, "recovery-check", Page.Whole, "", "", Desc.Done, false, true, 776536074, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverySheetReply> Q_RECOVERY_SHEET_REPLY = new("recovery-sheet reply", 777191438, ReplyMaker.One, 82);
     internal static readonly RequestDesc<Records.RecoverySheetReply> Q_RECOVERY_SHEET = new(171, "recovery-sheet", Page.Whole, "", "", Q_RECOVERY_SHEET_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST_REPLY = new("restore-from-host reply", 781189126, ReplyMaker.One, 83);
-    internal static readonly RequestDesc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST = new(172, "restore-from-host", Page.Whole, "", "", Q_RESTORE_FROM_HOST_REPLY, false, true, 781582363, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverUndoReply> Q_RECOVER_UNDO_REPLY = new("recover-undo reply", 783351848, ReplyMaker.One, 84);
-    internal static readonly RequestDesc<Records.RecoverUndoReply> Q_RECOVER_UNDO = new(173, "recover-undo", Page.Whole, "", "", Q_RECOVER_UNDO_REPLY, false, true, 785973255, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN_REPLY = new("recover-kept-seen reply", 786432028, ReplyMaker.One, 85);
-    internal static readonly RequestDesc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN = new(174, "recover-kept-seen", Page.Whole, "", "", Q_RECOVER_KEPT_SEEN_REPLY, false, true, 788267016, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING_REPLY = new("recover-stop-waiting reply", 788791323, ReplyMaker.One, 86);
-    internal static readonly RequestDesc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING = new(175, "recover-stop-waiting", Page.Whole, "", "", Q_RECOVER_STOP_WAITING_REPLY, false, true, 790560785, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.RouterReply> Q_ROUTER_REPLY = new("router reply", 791675005, ReplyMaker.One, 87);
-    internal static readonly RequestDesc<Records.RouterReply> Q_ROUTER = new(180, "router", Page.Whole, "", "", Q_ROUTER_REPLY, false, true, 799866904, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.BluetoothReply> Q_BLUETOOTH_REPLY = new("bluetooth reply", 801439887, ReplyMaker.One, 88);
-    internal static readonly RequestDesc<Records.BluetoothReply> Q_BLUETOOTH = new(181, "bluetooth", Page.Whole, "", "", Q_BLUETOOTH_REPLY, false, true, 683737097, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.NetworkReply> Q_NETWORK_REPLY = new("network reply", 810811466, ReplyMaker.One, 89);
-    internal static readonly RequestDesc<Records.NetworkReply> Q_NETWORK = new(182, "network", Page.Whole, "", "", Q_NETWORK_REPLY, false, true, 815661075, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.HostReply> Q_HOST_REPLY = new("host reply", 816906268, ReplyMaker.One, 90);
-    internal static readonly RequestDesc<Records.HostReply> Q_HOST = new(183, "host", Page.Whole, "", "", Q_HOST_REPLY, false, true, 818741263, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.HostOffReply> Q_HOST_OFF_REPLY = new("host-off reply", 780271630, ReplyMaker.One, 91);
+    internal static readonly Desc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST_REPLY = new("restore-from-host reply", 778108934, ReplyMaker.One, 83);
+    internal static readonly RequestDesc<Records.RestoreFromHostReply> Q_RESTORE_FROM_HOST = new(172, "restore-from-host", Page.Whole, "", "", Q_RESTORE_FROM_HOST_REPLY, false, true, 778502171, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverUndoReply> Q_RECOVER_UNDO_REPLY = new("recover-undo reply", 780271656, ReplyMaker.One, 84);
+    internal static readonly RequestDesc<Records.RecoverUndoReply> Q_RECOVER_UNDO = new(173, "recover-undo", Page.Whole, "", "", Q_RECOVER_UNDO_REPLY, false, true, 782893063, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN_REPLY = new("recover-kept-seen reply", 783351836, ReplyMaker.One, 85);
+    internal static readonly RequestDesc<Records.RecoverKeptSeenReply> Q_RECOVER_KEPT_SEEN = new(174, "recover-kept-seen", Page.Whole, "", "", Q_RECOVER_KEPT_SEEN_REPLY, false, true, 785186824, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING_REPLY = new("recover-stop-waiting reply", 785711131, ReplyMaker.One, 86);
+    internal static readonly RequestDesc<Records.RecoverStopWaitingReply> Q_RECOVER_STOP_WAITING = new(175, "recover-stop-waiting", Page.Whole, "", "", Q_RECOVER_STOP_WAITING_REPLY, false, true, 787480593, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.RouterReply> Q_ROUTER_REPLY = new("router reply", 788594813, ReplyMaker.One, 87);
+    internal static readonly RequestDesc<Records.RouterReply> Q_ROUTER = new(180, "router", Page.Whole, "", "", Q_ROUTER_REPLY, false, true, 796786712, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.BluetoothReply> Q_BLUETOOTH_REPLY = new("bluetooth reply", 798359695, ReplyMaker.One, 88);
+    internal static readonly RequestDesc<Records.BluetoothReply> Q_BLUETOOTH = new(181, "bluetooth", Page.Whole, "", "", Q_BLUETOOTH_REPLY, false, true, 680656905, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.NetworkReply> Q_NETWORK_REPLY = new("network reply", 807731274, ReplyMaker.One, 89);
+    internal static readonly RequestDesc<Records.NetworkReply> Q_NETWORK = new(182, "network", Page.Whole, "", "", Q_NETWORK_REPLY, false, true, 812580883, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.HostReply> Q_HOST_REPLY = new("host reply", 813826076, ReplyMaker.One, 90);
+    internal static readonly RequestDesc<Records.HostReply> Q_HOST = new(183, "host", Page.Whole, "", "", Q_HOST_REPLY, false, true, 815661071, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.HostOffReply> Q_HOST_OFF_REPLY = new("host-off reply", 777191438, ReplyMaker.One, 91);
     internal static readonly RequestDesc<Records.HostOffReply> Q_HOST_OFF = new(184, "host-off", Page.Whole, "", "", Q_HOST_OFF_REPLY, false, true, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PeerAddReply> Q_PEER_ADD_REPLY = new("peer-add reply", 819724296, ReplyMaker.One, 92);
-    internal static readonly RequestDesc<Records.PeerAddReply> Q_PEER_ADD = new(185, "peer-add", Page.Whole, "", "", Q_PEER_ADD_REPLY, false, true, 820248585, ArgsMaker.One, -1);
-    internal static readonly RequestDesc<Done> Q_PEER_REMOVE = new(186, "peer-remove", Page.Whole, "", "", Desc.Done, false, true, 820248585, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.PeerListReply> Q_PEER_LIST_REPLY = new("peer-list reply", 820838433, ReplyMaker.One, 93);
-    internal static readonly RequestDesc<Records.PeerListReply> Q_PEER_LIST = new(187, "peer-list", Page.After, "peers", "after,limit", Q_PEER_LIST_REPLY, false, true, 460128277, ArgsMaker.One, 14);
-    internal static readonly Desc<Records.HostOfferReply> Q_HOST_OFFER_REPLY = new("host-offer reply", 823001125, ReplyMaker.One, 94);
-    internal static readonly RequestDesc<Records.HostOfferReply> Q_HOST_OFFER = new(188, "host-offer", Page.Whole, "", "", Q_HOST_OFFER_REPLY, false, false, 825425971, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.HostAcceptReply> Q_HOST_ACCEPT_REPLY = new("host-accept reply", 828768264, ReplyMaker.One, 95);
-    internal static readonly RequestDesc<Records.HostAcceptReply> Q_HOST_ACCEPT = new(189, "host-accept", Page.Whole, "", "", Q_HOST_ACCEPT_REPLY, false, false, 719781896, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.HostEndReply> Q_HOST_END_REPLY = new("host-end reply", 829292553, ReplyMaker.One, 96);
-    internal static readonly RequestDesc<Records.HostEndReply> Q_HOST_END = new(190, "host-end", Page.Whole, "", "", Q_HOST_END_REPLY, false, false, 719781896, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.HostingReply> Q_HOSTING_REPLY = new("hosting reply", 829882430, ReplyMaker.One, 97);
+    internal static readonly Desc<Records.PeerAddReply> Q_PEER_ADD_REPLY = new("peer-add reply", 816644104, ReplyMaker.One, 92);
+    internal static readonly RequestDesc<Records.PeerAddReply> Q_PEER_ADD = new(185, "peer-add", Page.Whole, "", "", Q_PEER_ADD_REPLY, false, true, 817168393, ArgsMaker.One, -1);
+    internal static readonly RequestDesc<Done> Q_PEER_REMOVE = new(186, "peer-remove", Page.Whole, "", "", Desc.Done, false, true, 817168393, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.PeerListReply> Q_PEER_LIST_REPLY = new("peer-list reply", 817758241, ReplyMaker.One, 93);
+    internal static readonly RequestDesc<Records.PeerListReply> Q_PEER_LIST = new(187, "peer-list", Page.After, "peers", "after,limit", Q_PEER_LIST_REPLY, false, true, 457048085, ArgsMaker.One, 14);
+    internal static readonly Desc<Records.HostOfferReply> Q_HOST_OFFER_REPLY = new("host-offer reply", 819920933, ReplyMaker.One, 94);
+    internal static readonly RequestDesc<Records.HostOfferReply> Q_HOST_OFFER = new(188, "host-offer", Page.Whole, "", "", Q_HOST_OFFER_REPLY, false, false, 822345779, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.HostAcceptReply> Q_HOST_ACCEPT_REPLY = new("host-accept reply", 825688072, ReplyMaker.One, 95);
+    internal static readonly RequestDesc<Records.HostAcceptReply> Q_HOST_ACCEPT = new(189, "host-accept", Page.Whole, "", "", Q_HOST_ACCEPT_REPLY, false, false, 716701704, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.HostEndReply> Q_HOST_END_REPLY = new("host-end reply", 826212361, ReplyMaker.One, 96);
+    internal static readonly RequestDesc<Records.HostEndReply> Q_HOST_END = new(190, "host-end", Page.Whole, "", "", Q_HOST_END_REPLY, false, false, 716701704, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.HostingReply> Q_HOSTING_REPLY = new("hosting reply", 826802238, ReplyMaker.One, 97);
     internal static readonly RequestDesc<Records.HostingReply> Q_HOSTING = new(191, "hosting", Page.Whole, "", "", Q_HOSTING_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.AppQuestionsReply> Q_APP_QUESTIONS_REPLY = new("app-questions reply", 833945645, ReplyMaker.One, 98);
-    internal static readonly RequestDesc<Records.AppQuestionsReply> Q_APP_QUESTIONS = new(220, "app-questions", Page.After, "questions", "after,limit", Q_APP_QUESTIONS_REPLY, false, false, 460128277, ArgsMaker.One, 15);
-    internal static readonly RequestDesc<Done> Q_APP_ANSWER = new(221, "app-answer", Page.Whole, "", "", Desc.Done, false, false, 836894770, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.ApprovalsReply> Q_APPROVALS_REPLY = new("approvals reply", 840171561, ReplyMaker.One, 99);
-    internal static readonly RequestDesc<Records.ApprovalsReply> Q_APPROVALS = new(222, "approvals", Page.After, "approvals", "after,limit", Q_APPROVALS_REPLY, false, false, 460128277, ArgsMaker.One, 16);
-    internal static readonly RequestDesc<Done> Q_APPROVAL_REVOKE = new(223, "approval-revoke", Page.Whole, "", "", Desc.Done, false, false, 582418439, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.AppOffersReply> Q_APP_OFFERS_REPLY = new("app-offers reply", 842858535, ReplyMaker.One, 100);
-    internal static readonly RequestDesc<Records.AppOffersReply> Q_APP_OFFERS = new(224, "app-offers", Page.After, "offers", "after,limit", Q_APP_OFFERS_REPLY, false, false, 460128277, ArgsMaker.One, 17);
-    internal static readonly Desc<Records.AppJoinReply> Q_APP_JOIN_REPLY = new("app-join reply", 845414420, ReplyMaker.One, 101);
-    internal static readonly RequestDesc<Records.AppJoinReply> Q_APP_JOIN = new(225, "app-join", Page.Whole, "", "", Q_APP_JOIN_REPLY, false, false, 699531274, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.WakeReply> Q_WAKE_REPLY = new("wake reply", 466485260, ReplyMaker.One, 102);
+    internal static readonly Desc<Records.AppQuestionsReply> Q_APP_QUESTIONS_REPLY = new("app-questions reply", 830865453, ReplyMaker.One, 98);
+    internal static readonly RequestDesc<Records.AppQuestionsReply> Q_APP_QUESTIONS = new(220, "app-questions", Page.After, "questions", "after,limit", Q_APP_QUESTIONS_REPLY, false, false, 457048085, ArgsMaker.One, 15);
+    internal static readonly RequestDesc<Done> Q_APP_ANSWER = new(221, "app-answer", Page.Whole, "", "", Desc.Done, false, false, 833814578, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.ApprovalsReply> Q_APPROVALS_REPLY = new("approvals reply", 837091369, ReplyMaker.One, 99);
+    internal static readonly RequestDesc<Records.ApprovalsReply> Q_APPROVALS = new(222, "approvals", Page.After, "approvals", "after,limit", Q_APPROVALS_REPLY, false, false, 457048085, ArgsMaker.One, 16);
+    internal static readonly RequestDesc<Done> Q_APPROVAL_REVOKE = new(223, "approval-revoke", Page.Whole, "", "", Desc.Done, false, false, 579338247, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.AppOffersReply> Q_APP_OFFERS_REPLY = new("app-offers reply", 839778343, ReplyMaker.One, 100);
+    internal static readonly RequestDesc<Records.AppOffersReply> Q_APP_OFFERS = new(224, "app-offers", Page.After, "offers", "after,limit", Q_APP_OFFERS_REPLY, false, false, 457048085, ArgsMaker.One, 17);
+    internal static readonly Desc<Records.AppJoinReply> Q_APP_JOIN_REPLY = new("app-join reply", 842334228, ReplyMaker.One, 101);
+    internal static readonly RequestDesc<Records.AppJoinReply> Q_APP_JOIN = new(225, "app-join", Page.Whole, "", "", Q_APP_JOIN_REPLY, false, false, 696451082, ArgsMaker.One, -1);
+    internal static readonly Desc<Records.WakeReply> Q_WAKE_REPLY = new("wake reply", 463405068, ReplyMaker.One, 102);
     internal static readonly RequestDesc<Records.WakeReply> Q_WAKE = new(226, "wake", Page.Whole, "", "", Q_WAKE_REPLY, false, false, 0, ArgsMaker.One, -1);
-    internal static readonly Desc<Records.DeletedReply> Q_DELETED_REPLY = new("deleted reply", 846725170, ReplyMaker.One, 103);
-    internal static readonly RequestDesc<Records.DeletedReply> Q_DELETED = new(227, "deleted", Page.After, "files", "after,limit", Q_DELETED_REPLY, false, false, 850001963, ArgsMaker.One, 18);
-    internal static readonly Desc<Records.UndeleteReply> Q_UNDELETE_REPLY = new("undelete reply", 852819985, ReplyMaker.One, 104);
-    internal static readonly RequestDesc<Records.UndeleteReply> Q_UNDELETE = new(228, "undelete", Page.Whole, "", "", Q_UNDELETE_REPLY, false, false, 853934097, ArgsMaker.One, -1);
-    internal static readonly MessageDesc<Records.CallMedia.Audio> F_AUDIO = new(1, "audio", 855048212, MessageMaker.One, 0);
-    internal static readonly MessageDesc<Records.CallMedia.Frame> F_FRAME = new(2, "frame", 856358955, MessageMaker.One, 1);
-    internal static readonly MessageDesc<Records.CallMedia.Viewport> F_VIEWPORT = new(3, "viewport", 859176991, MessageMaker.One, 2);
-    internal static readonly MessageDesc<Records.CallMedia.Level> F_LEVEL = new(4, "level", 861208596, MessageMaker.One, 3);
-    internal static readonly MessageDesc<Records.CallMedia.Asked> F_ASKED = new(5, "asked", 862519315, MessageMaker.One, 4);
-    internal static readonly MessageDesc<Records.CallMedia.Key> F_KEY = new(6, "key", 863764499, MessageMaker.One, 5);
-    internal static readonly MessageDesc<Records.CallMedia.Camera> F_CAMERA = new(7, "camera", 865009674, MessageMaker.One, 6);
-    internal static readonly MessageDesc<Records.Watch.Changed> E_CHANGED = new(1, "changed", 865665031, MessageMaker.One, 7);
-    internal static readonly MessageDesc<Records.Watch.Reached> E_REACHED = new(2, "reached", 866123799, MessageMaker.One, 8);
-    internal static readonly MessageDesc<Records.Watch.NewContact> E_NEW_CONTACT = new(3, "new contact", 867631157, MessageMaker.One, 9);
-    internal static readonly Desc<Records.Program.Store> P_STORE = new("--store", 871104569, ReplyMaker.One, 105);
+    internal static readonly Desc<Records.DeletedReply> Q_DELETED_REPLY = new("deleted reply", 843644978, ReplyMaker.One, 103);
+    internal static readonly RequestDesc<Records.DeletedReply> Q_DELETED = new(227, "deleted", Page.After, "files", "after,limit", Q_DELETED_REPLY, false, false, 846921771, ArgsMaker.One, 18);
+    internal static readonly Desc<Records.UndeleteReply> Q_UNDELETE_REPLY = new("undelete reply", 849739793, ReplyMaker.One, 104);
+    internal static readonly RequestDesc<Records.UndeleteReply> Q_UNDELETE = new(228, "undelete", Page.Whole, "", "", Q_UNDELETE_REPLY, false, false, 850853905, ArgsMaker.One, -1);
+    internal static readonly MessageDesc<Records.CallMedia.Audio> F_AUDIO = new(1, "audio", 851968020, MessageMaker.One, 0);
+    internal static readonly MessageDesc<Records.CallMedia.Frame> F_FRAME = new(2, "frame", 853278763, MessageMaker.One, 1);
+    internal static readonly MessageDesc<Records.CallMedia.Viewport> F_VIEWPORT = new(3, "viewport", 856096799, MessageMaker.One, 2);
+    internal static readonly MessageDesc<Records.CallMedia.Level> F_LEVEL = new(4, "level", 858128404, MessageMaker.One, 3);
+    internal static readonly MessageDesc<Records.CallMedia.Asked> F_ASKED = new(5, "asked", 859439123, MessageMaker.One, 4);
+    internal static readonly MessageDesc<Records.CallMedia.Key> F_KEY = new(6, "key", 860684307, MessageMaker.One, 5);
+    internal static readonly MessageDesc<Records.CallMedia.Camera> F_CAMERA = new(7, "camera", 861929482, MessageMaker.One, 6);
+    internal static readonly MessageDesc<Records.Watch.Changed> E_CHANGED = new(1, "changed", 862584839, MessageMaker.One, 7);
+    internal static readonly MessageDesc<Records.Watch.Reached> E_REACHED = new(2, "reached", 863043606, MessageMaker.One, 8);
+    internal static readonly MessageDesc<Records.Watch.NewContact> E_NEW_CONTACT = new(3, "new contact", 864485428, MessageMaker.One, 9);
+    internal static readonly Desc<Records.Program.Store> P_STORE = new("--store", 867893305, ReplyMaker.One, 105);
     internal static readonly Desc<Records.Program.Clear> P_CLEAR = new("--clear", 0, ReplyMaker.One, 106);
-    internal static readonly Desc<Done> ERROR = new("error", 874840087, DoneMaker.One, 0);
+    internal static readonly Desc<Done> ERROR = new("error", 871628823, DoneMaker.One, 0);
 
     /// <summary>Every record's layout, once each, as Desc reads them: where each starts and how long, packed.</summary>
-    internal static ReadOnlySpan<byte> Layouts => "1:application:?T|2:from:T|3:name:T|4:sentence:?T|5:space:B321:asks:T|2:id:U|3:name:T|4:program:T|5:role:?T|6:what:T|7:spaces:?L@app space1:name:T|2:space:B321:change:O|2:covers:T|3:device:?T|4:family:B32|5:id:B16|6:name:T|7:program:T|8:revoked:O|9:this_device:O|10:space:?B321:name:T|2:size:?U|3:type:T1:available:?O|2:channels_in:U|3:error:?T|4:mode:T|5:on:O|6:psm:?U|7:radio:?T|8:recognized:U|9:seen:U|10:why_not:?T|11:windows:U|12:too_old:?O1:frames:?@frames|2:group:?B32|3:id:B16|4:linked:?U|5:name:T|6:offered:?LB32|7:people:?U|8:picture:?T|9:seconds:?U|10:state:T|11:taken:?LB32|12:who:B8|13:voices:?L@voice|14:they_take:?LB32|15:camera:?O|16:caller:?@member|17:admins:?L@member|18:joins:?O|19:reach:?@group reach|20:for_call:?O1:group:?B32|2:how:T|3:id:B16|4:name:T|5:who:B8|6:at:?U1:helps:O|2:metered:O|3:plugged_in:?O1:copies:LT|2:delete_conflict:O|3:path:T|4:versions:L@version1:category:T|2:connected:O|3:identity:B8|4:introductions:O|5:met:?@met|6:name:T|7:nearby:O|8:own:O|9:picture:?T|10:recovered:?T|11:refused:O|12:relayed:O|13:suggested:?T|14:trusted:O|15:recovered_seen:?U|16:recovered_new_guardians:?O|17:recovered_delay:?U|18:unreadable:?T1:named:LT|2:said_no:O|3:shared:O|4:waiting:O1:addr:?T|2:bytes_received:?U|3:bytes_sent:?U|4:carrier:?T|5:heard_ms_ago:?U|6:kept_in_touch:O|7:key:B8|8:online:O|9:open_for_s:?U|10:opened_by:?T|11:packets_dropped:?U|12:packets_lost:?U|13:route:?T|14:rtt_ms:?U|15:they_see_you_at:?T|16:through:?T|17:unreadable:?@unreadable|18:kept_alive_s:?U|19:path:?@known path|20:neighbour:O1:connected:O|2:id:B8|3:introductions:O|4:last:?@last message|5:name:T|6:nearby:O|7:own:O|8:picture:?T|9:reach:@contact reach|10:relayed:O|11:suggested:?T|12:trusted:O|13:unread:U1:blobs:U|2:count:U|3:eligible:U|4:holders:L@holder|5:interval_ms:U|6:now:U|7:older_than_ms:U1:bytes:U|2:identity:O|3:local:U|4:local_bytes:U|5:objects:U|6:other:O|7:spaces:U|8:unsaved:U|9:unsaved_bytes:U1:by:?T|2:folder:O|3:id:B16|4:mine:?O|5:name:T|6:size:?U|7:time:?U1:addr:?T|2:carrier:?T|3:fetch:?@fetch|4:key:B8|5:name:T|6:online:O|7:power:T|8:this:O|9:through:?T|10:unreadable:?@unreadable|11:dials:?U|12:redial_s:?U|13:old_software:?O1:endpoint:T|2:local:O|3:tried:O|4:why_not:?T1:latency_ms:U|2:rate:U|3:received:U|4:replies:U1:added_by:?T|2:category:?O|3:folder:O|4:mine:?O|5:name:T|6:size:?U|7:time:?U|8:versions:?U|9:who:?B8|10:group:?B321:in:U|2:new:U1:admin:O|2:did_not_stand:LB32|3:did_not_stand_changes:L@group change|4:ended:?T|5:group:B32|6:held_back:U|7:introductions:O|8:last:?@last message|9:members:U|10:moved:?@group change|11:name:T|12:not_posted:U|13:public:O|14:reach:@group reach|15:role:?T|16:unread:U|17:was:?B32|18:confirm:?LB32|19:to_confirm:?L@group change|20:for_call:?O|21:last_call:?@call ended1:at:?U|2:by:?T|3:group:?B32|4:roles:L@role change|5:seen:?U|6:taken_out:LT|7:device:?T|8:to:?B321:added:LT|2:ask:O|3:public:O|4:said_no:O|5:set:O|6:shared:O|7:waiting:O|8:what:LT|9:who:LT1:group:B32|2:name:T|3:what:LT1:account_copy:O|2:changes:L@guardian change|3:delay:U|4:delay_text:T|5:guardians:U|6:helpers:U|7:id:B32|8:name:T|9:never:LT|10:persona:B32|11:persona_at:?T|12:recoveries:L@recovery|13:threshold:U|14:waiting:U|15:warning:?T1:caution:?T|2:confirm_delay:U|3:confirm_delay_text:T|4:confirm_from_ms:?U|5:confirmed:U|6:confirmed_by_me:?O|7:delay:U|8:delay_text:T|9:fingerprint:T|10:guardians:U|11:id:B|12:in_effect:?O|13:names:?LT|14:needed:?U|15:never:?O|16:objected:O|17:threshold:U|18:waits_until_ms:?U1:checking:O|2:counted:O|3:key:B8|4:last_check:?U|5:last_fail:?U|6:last_pass:?U|7:missed:U|8:name:T|9:online:O|10:reason:?T|11:state:T|12:this:O1:addresses:LT|3:name:T|4:key:B321:name:T|2:outside:O|3:sees:T|4:services:LT1:accepted:O|2:devices:LT|3:ended:O|4:envelopes:?U|5:mine:O|6:name:T|7:relay_bytes:?U|8:sees:T|9:waiting:?U|10:who:B32|11:serving:L@hostable|12:offered_at:?U|13:after:?B16|14:accepted_at:?U|15:ended_at:?U|16:ended_by:?B32|17:declined:O1:on:O|2:until:?U1:from:T|2:group:?T|3:id:B16|4:kind:T|5:name:T|6:note:?T1:cancelled:O|2:expired:O|3:hosts_only:O|4:id:B16|5:made:?U|6:name:?T|7:outstanding:O|8:used:U|9:uses:U|10:meant_for:?T1:at:?U|2:by:T|3:can_undo:O|4:device:?T|5:group:B32|6:handed_to:?T|7:name:T|8:roles:L@role change|9:taken_out:LT|10:to:B32|11:undo:T|12:undone:?B321:addr:T|2:checking:O|3:confirmed_s_ago:?U|4:misses:U|5:next_check_s:U|6:probes:U|7:wait_s:U1:from:?T|2:mine:O|3:text:T|4:time:?U1:key:B8|2:name:?T|3:set_aside:?U1:contact:O|2:id:B8|3:introduce:O|4:left:O|5:name:T|6:own:?O|7:picture:?T|8:role:T|9:shown:?T|10:suggested:?T|11:taken_out:?O|12:you:O|13:reach:?T|14:reaches_you:?O|15:through:?T1:attachments:L@attachment|2:edited:O|3:from:?T|4:id:B16|5:mine:O|6:picture:?T|7:reactions:L@reaction|8:read_by:?U|9:reply_to:?B16|10:state:?T|11:text:T|12:time:?U1:by:?T|2:group:?T|3:how:T|4:via:?T1:they_give_secret:O|2:you_give_secret:O1:answered:?O|2:ask:O|3:known:O|4:mine:O|5:name:?T|6:router:?T|7:routers:O1:at_ms:U|2:id:B32|3:name:T|4:text:T1:from:T|2:group:B32|3:members:U|4:name:T|5:public:O|6:reach:@group reach|7:for_call:?O|8:last_call:?@call ended1:at:?U|2:bytes:?U|3:keep:T|4:only_here:?@only here|5:unchecked:?O1:bytes:U|2:files:U1:key:B8|2:name:?T1:admin:?T|2:code:?T|3:error:?T|4:state:T|5:power:?T1:addr:T|2:device:?T1:kind:T|2:name:?T|3:who:?B8|4:group:?B321:bytes_fetched:U|2:bytes_pending:U|3:bytes_wanted:U|4:files_pending:U|5:last_error:?T|6:rate:U1:device:?B8|2:endpoints:L@endpoint|3:host:B8|4:session:O|5:this_device:O1:count:U|2:mine:O|3:text:T1:caution:?T|2:confirm_from_ms:?U|3:confirmed:U|4:confirmed_by_me:?O|5:endorsed:U|6:endorsed_by_me:?O|7:fingerprint:T|8:id:?B32|9:in_effect:O|10:keeps_keys:?O|11:objected:O|12:pending:?O1:alone:O|2:helps:O|3:sparing:?@sparing1:group:B32|2:members:U|3:name:T1:a:T|2:a_id:B8|3:b:T|4:b_id:B81:from:T|2:name:T|3:to:T1:error:?T|2:everywhere:O|3:external:?T|4:named:LT|5:network:@network|6:on:O|7:protocol:?T|8:seconds_left:?U|9:this_device:O1:entry:B8|2:space:B8|3:time_ms:?U1:entries:U|2:id:B8|3:kind:T|4:set_aside:U|5:valid:U1:full:O|2:history_bytes:U|3:history_days:?U|4:live_bytes:U|5:log_bytes:U|6:name:T|7:retention:T|8:space:B321:next_s:U|2:wait_s:U1:at:U|2:ok:?O|3:text:T1:id:T|2:space:T1:reason:T|2:retry_in_s:U|3:says:T|4:since:U|5:theirs:O|6:version:?T1:current:?O|2:device:T|3:here:?O|4:size:?U|5:time:?U|6:version:?U|7:by:?T1:contact:O|2:identity:B8|3:name:T|4:picture:?T|5:voice:B8|6:you:O|7:camera:O2:api:U|3:version:T2:bluetooth:@bluetooth|3:carrying_calls:U|4:conditions:@conditions|5:conflicts:U|6:copies:?@copies|7:devices:L@device|8:files_ready:O|9:home:T|10:hosts:?U|11:identity:?B8|12:identity_id:?B32|13:inspection:@inspection|14:left_behind:LT|15:listen:T|16:mount:?T|17:mount_unavailable:?T|18:mounted:?T|19:moved_from:?U|20:name:T|21:network:@network|22:not_saved:U|23:not_saved_undone:U|24:old:@old versions|25:pairing:?@pairing|26:peers:LT|27:pending_changes:O|28:progress:@progress|29:read_markers:O|30:removed:O|31:retention:T|32:router:@router|33:spaces:L@space|34:uptime_s:U|35:more:O|36:next:?U|37:redial:@redial|38:always_on:LT1:after:?U|2:limit:?U1:window:?O2:helps:O|3:metered:O|4:plugged_in:?O1:plugged_in:?O|2:metered:?O2:checking:U1:why:?T2:ask:LU|3:words:LT2:device:T|3:name:T1:name:?T|2:answers:?LT|3:device:?T2:name:T|3:set:O1:name:?T2:devices:L@device|3:more:O|4:next:?U2:key:B8|3:name:T1:device:?R|2:name:?T2:dropped:U|3:name:T1:who:?R|2:lost:?O|3:words:?T2:addrs:LT|3:code:T2:device:?T2:admin:?T|3:code:?T|4:error:?T|5:files:?O|6:state:T|7:power:?T2:name:T1:code:?T|2:at:?T|3:admin:?O|4:words:?T|5:device:?T2:contacts:L@contact|3:more:O|4:next:?U1:all:?O|2:after:?U|3:limit:?U2:category:?T|3:name:?T|4:own:?O|5:picture:?T|6:reach:?L@group shown|7:suggested:?T|8:named:?T1:who:?R|2:setting:?T|3:name:?T|4:picture:?T|5:category:?T|6:host:?T2:devices:L@contact's device|3:direct_sessions:O|4:identity:B8|5:in_use_for_s:?U|6:introductions:O|7:last_look:L@step|8:look_every_s:U|9:looked_for:T|10:looked_s_ago:?U|11:looking:O|12:looking_since:?U|13:looks_without_session:U|14:name:T|15:nearby:@nearby|16:nearby_tries:L@step|17:own:O|18:refused:O|19:router:@router|20:sessions:L@step|21:suggested:?T|22:their_reach:L@reach seen|23:trusted:O|24:your_reach:L@reach seen|25:more:O|26:next:?U1:who:?R|2:look:?O|3:at:?T|4:after:?U|5:limit:?U2:conversations:L@conversation|3:more:O|4:next:?U2:group:?B32|3:messages:L@message|4:name:?T|5:more:O|6:next:?B161:who:?R|2:group:?R|3:before:?R|4:limit:?U2:reachable:?O1:who:?R|2:text:?T|3:reply_to:?R|4:attach:?LT|5:group:?R2:path:T|3:size:U1:who:?R|2:id:?R|3:index:?U|4:to:?T|5:group:?R1:who:?R|2:id:?R|3:text:?T|4:group:?R1:who:?R|2:id:?R|3:group:?R2:kept:O|3:marked:O|4:why:?T1:who:?R|2:group:?R2:on:O1:on:?O2:code:T1:address:?T|2:name:?T|3:hosts_only:?O|4:no_introductions:?O|5:meant_for:?T2:name:T|3:recovery_of:?B32|4:again:?O1:code:?T|2:name:?T|3:via:?T|4:hosts_only:?O|5:no_introductions:?O|6:for:?R2:invitations:L@invitation|3:more:O|4:next:?U1:id:?R2:introductions:L@introduction|3:more:O|4:next:?U1:who:?R|2:to:?R|3:note:?T2:name:?T|3:recovery_of:?B322:groups:L@group|3:offers:L@offer|4:more:O|5:next:?U|6:rejoin:?L@rejoin2:group:B32|3:name:T1:name:?T|2:people:?LR|3:for_call:?O2:group:?B32|3:name:?T|4:shared:?O|5:waiting:?O1:group:?R|2:reach:?O1:group:?R2:admins:LT1:group:?R|2:admins:?LR|3:anyway:?O2:shared:?O|3:waiting:?O|4:taken_out:?O1:group:?R|2:share:?O|3:host:?T1:group:?R|2:people:?LR|3:shown:?T2:group:B32|3:left_out:LB32|4:was:B321:group:?R|2:who:?R2:group:B32|3:members:L@member|4:name:T|5:more:O|6:next:?U1:group:?R|2:after:?U|3:limit:?U1:group:?R|2:name:?T|3:introductions:?O|4:for_call:?O1:group:?R|2:who:?R|3:shown:?T|4:introduce:?O2:asked:?O1:group:?R|2:who:?R|3:note:?T2:group:B32|3:was:?B321:group:?R|2:who:?R|3:role:?T2:posted:U2:kept:U1:group:?R|2:moves:?LB|3:to:?LB2:admins:LT|3:choose_admin:O|4:group:B32|5:name:T|6:relayed_for:L@relayed for2:call:?@call|3:ended:?@call ended1:who:?R|2:group:?R|3:formats:?LB|4:format_names:?LT|5:ring:?LR1:formats:?LB|2:format_names:?LT|3:reach:?O|4:join:?O2:devices:U1:text:?T2:from:?T|3:here:?O|4:seconds:?U|5:text:?T2:files:L@file|3:path:T|4:place:@place|5:more:O|6:next:?U1:path:?T|2:after:?U|3:limit:?U2:path:T1:path:?T1:from:?T|2:to:?T1:path:?T|2:to:?T|3:version:?U1:from:?T|2:path:?T2:message:O|3:path:T1:who:?R|2:paths:?LT|3:text:?T|4:group:?R2:entries:U2:conflicts:L@conflict|3:more:O|4:next:?U2:path:T|3:versions:L@version|4:more:O|5:next:?U2:path:T|3:version:U1:path:?T|2:version:?U2:on_demand:O|3:path:T2:retention:T1:mode:?T2:keep:T1:keep:?T|2:space:?R2:bytes:U|3:deleted:?O|4:left:?U|5:objects:U|6:only_here:?@only here|7:unchecked:?O|8:unsure:?LT1:dry_run:?O|2:unnamed:?O|3:delete:?O2:spaces:L@space usage|3:more:O|4:next:?U2:bytes:U|3:left:U|4:objects:U1:space:?R2:asked:LT|3:changes:L@guardian change|4:copy_full:LT|5:data:O|6:delay:U|7:delay_text:T|8:frozen:O|9:guardians:U|10:names:LT|11:ready:LT|12:recoveries:L@recovery|13:threshold:U2:delay:U|3:delay_text:T|4:names:LT|5:pending:O|6:threshold:U1:who:?LR|2:threshold:?U|3:delay:?U|4:words:?T1:fingerprint:?T1:who:?R2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed2:code:T|3:name:T1:who:?R|2:at:?T2:already:O|3:name:T|4:persona:B321:who:?R|2:fingerprint:?T|3:understood:?O1:who:?R|2:fingerprint:?T2:caution:T|3:name:T2:asked:?O|3:confirmed:?U|4:endorsed:?U|5:fingerprint:?T|6:guardians:?U|7:held:?U|8:helper:?O|9:identity:?B32|10:in_effect:?O|11:lost_at:?U|12:lost_devices:?L@lost device|13:pair_again:?L@pair again|14:proposed:?U|16:threshold:?U|17:under_way:O|18:finished:?O|19:words:?T|20:kept_changes:?L@kept change|21:not_heard:?LT2:fingerprint:T|3:identity:?B321:code:?T|2:identity:?R2:code:T|3:fingerprint:T1:at:?T2:lost_devices:L@lost device1:lost_at:?U2:fingerprint:?T2:account:O|3:lost_devices:L@lost device|4:pair_again:L@pair again|5:words:T|6:not_heard:?LT1:without_account:?O|2:lost_at:?U2:kept:U|3:set_aside:L@set aside1:name:?T|2:up_to:?T1:words:?T2:hosts:L@host2:at:T1:words:?T|2:at:?T|4:key:?B2:group:B32|3:kept_changes:L@kept change1:to:?B2:kept_changes:L@kept change1:to:?LB2:not_heard:LT|3:stopped:LT1:all:?O|2:who:?R2:error:?T|3:everywhere:O|4:external:?T|5:named:LT|6:network:@network|7:on:O|8:protocol:?T|9:seconds_left:?U|10:this_device:O1:on:?O|2:this_device:?O2:available:?O|3:channels_in:U|4:error:?T|5:mode:T|6:on:O|7:psm:?U|8:radio:?T|9:recognized:U|10:seen:U|11:why_not:?T|12:windows:U|13:too_old:?O2:answered:?O|3:ask:O|4:known:O|5:mine:O|6:name:?T|7:router:?T|8:routers:O1:mine:?O|2:name:?T2:hosts:L@host|3:warnings:LT1:addresses:?LT2:addr:T1:addr:?T2:peers:L@peer|3:more:O|4:next:?U2:devices:LT|3:sees:T|4:on:L@hostable1:who:?R|2:devices:?LT|3:envelopes:?U|4:relay_mb:?U2:sees:T2:ended:O2:can:LT|3:hosting:L@hosting|4:why_not:?T|5:devices:L@hostable2:questions:L@app question|3:more:O|4:next:?U1:id:?U|2:yes:?O|3:people:?LR|4:role:?T|5:space:?R2:approvals:L@approval|3:more:O|4:next:?U2:offers:L@app offer|3:more:O|4:next:?U2:space:B32|3:name:T2:files:L@deleted file|3:path:T|4:more:O|5:next:?U1:path:?T|2:after:?U|3:limit:?U|4:hidden:?O2:id:B16|3:path:T1:path:?T|2:id:?R1:audio:B|3:from:?B81:frame:B|2:format:B32|3:from:?B8|4:size:?U1:width:U|2:height:U|3:from:?B81:level:U|3:from:?B81:small:O|2:large:O3:from:?B8|4:size:U1:camera:O1:seq:U1:identity:B32|2:name:T1:identity:B32|2:name:T|3:suggested:?T|4:meant_for:?T2:holds:@data held|3:refusal:?T|4:store:T|5:written_by:?T1:why:T|2:at:?U|3:id:?B"u8;
+    internal static ReadOnlySpan<byte> Layouts => "1:application:?T|2:from:T|3:name:T|4:sentence:?T|5:space:B321:asks:T|2:id:U|3:name:T|4:program:T|5:role:?T|6:what:T|7:spaces:?L@app space1:name:T|2:space:B321:change:O|2:covers:T|3:device:?T|5:id:B16|6:name:T|7:program:T|8:revoked:O|9:this_device:O|10:space:?B321:name:T|2:size:?U|3:type:T1:available:?O|2:channels_in:U|3:error:?T|4:mode:T|5:on:O|6:psm:?U|7:radio:?T|8:recognized:U|9:seen:U|10:why_not:?T|11:windows:U|12:too_old:?O1:frames:?@frames|2:group:?B32|3:id:B16|4:linked:?U|5:name:T|6:offered:?LB32|7:people:?U|8:picture:?T|9:seconds:?U|10:state:T|11:taken:?LB32|12:who:B8|13:voices:?L@voice|14:they_take:?LB32|15:camera:?O|16:caller:?@member|17:admins:?L@member|18:joins:?O|19:reach:?@group reach|20:for_call:?O1:group:?B32|2:how:T|3:id:B16|4:name:T|5:who:B8|6:at:?U1:helps:O|2:metered:O|3:plugged_in:?O1:copies:LT|2:delete_conflict:O|3:path:T|4:versions:L@version1:category:T|2:connected:O|3:identity:B8|4:introductions:O|5:met:?@met|6:name:T|7:nearby:O|8:own:O|9:picture:?T|10:recovered:?T|11:refused:O|12:relayed:O|13:suggested:?T|14:trusted:O|15:recovered_seen:?U|16:recovered_new_guardians:?O|17:recovered_delay:?U|18:unreadable:?T1:named:LT|2:said_no:O|3:shared:O|4:waiting:O1:addr:?T|2:bytes_received:?U|3:bytes_sent:?U|4:carrier:?T|5:heard_ms_ago:?U|6:kept_in_touch:O|7:key:B8|8:online:O|9:open_for_s:?U|10:opened_by:?T|11:packets_dropped:?U|12:packets_lost:?U|13:route:?T|14:rtt_ms:?U|15:they_see_you_at:?T|16:through:?T|17:unreadable:?@unreadable|18:kept_alive_s:?U|19:path:?@known path|20:neighbour:O1:connected:O|2:id:B8|3:introductions:O|4:last:?@last message|5:name:T|6:nearby:O|7:own:O|8:picture:?T|9:reach:@contact reach|10:relayed:O|11:suggested:?T|12:trusted:O|13:unread:U1:blobs:U|2:count:U|3:eligible:U|4:holders:L@holder|5:interval_ms:U|6:now:U|7:older_than_ms:U1:bytes:U|2:identity:O|3:local:U|4:local_bytes:U|5:objects:U|6:other:O|7:spaces:U|8:unsaved:U|9:unsaved_bytes:U1:by:?T|2:folder:O|3:id:B16|4:mine:?O|5:name:T|6:size:?U|7:time:?U1:addr:?T|2:carrier:?T|3:fetch:?@fetch|4:key:B8|5:name:T|6:online:O|7:power:T|8:this:O|9:through:?T|10:unreadable:?@unreadable|11:dials:?U|12:redial_s:?U|13:old_software:?O1:endpoint:T|2:local:O|3:tried:O|4:why_not:?T1:latency_ms:U|2:rate:U|3:received:U|4:replies:U1:added_by:?T|2:category:?O|3:folder:O|4:mine:?O|5:name:T|6:size:?U|7:time:?U|8:versions:?U|9:who:?B8|10:group:?B321:in:U|2:new:U1:admin:O|2:did_not_stand:LB32|3:did_not_stand_changes:L@group change|4:ended:?T|5:group:B32|6:held_back:U|7:introductions:O|8:last:?@last message|9:members:U|10:moved:?@group change|11:name:T|12:not_posted:U|14:reach:@group reach|15:role:?T|16:unread:U|17:was:?B32|18:confirm:?LB32|19:to_confirm:?L@group change|20:for_call:?O|21:last_call:?@call ended1:at:?U|2:by:?T|3:group:?B32|4:roles:L@role change|5:seen:?U|6:taken_out:LT|7:device:?T|8:to:?B321:added:LT|2:ask:O|4:said_no:O|5:set:O|6:shared:O|7:waiting:O|8:what:LT|9:who:LT1:group:B32|2:name:T|3:what:LT1:account_copy:O|2:changes:L@guardian change|3:delay:U|4:delay_text:T|5:guardians:U|6:helpers:U|7:id:B32|8:name:T|9:never:LT|10:persona:B32|11:persona_at:?T|12:recoveries:L@recovery|13:threshold:U|14:waiting:U|15:warning:?T1:caution:?T|2:confirm_delay:U|3:confirm_delay_text:T|4:confirm_from_ms:?U|5:confirmed:U|6:confirmed_by_me:?O|7:delay:U|8:delay_text:T|9:fingerprint:T|10:guardians:U|11:id:B|12:in_effect:?O|13:names:?LT|14:needed:?U|15:never:?O|16:objected:O|17:threshold:U|18:waits_until_ms:?U1:checking:O|2:counted:O|3:key:B8|4:last_check:?U|5:last_fail:?U|6:last_pass:?U|7:missed:U|8:name:T|9:online:O|10:reason:?T|11:state:T|12:this:O1:addresses:LT|3:name:T|4:key:B321:name:T|2:outside:O|3:sees:T|4:services:LT1:accepted:O|2:devices:LT|3:ended:O|4:envelopes:?U|5:mine:O|6:name:T|7:relay_bytes:?U|8:sees:T|9:waiting:?U|10:who:B32|11:serving:L@hostable|12:offered_at:?U|13:after:?B16|14:accepted_at:?U|15:ended_at:?U|16:ended_by:?B32|17:declined:O1:on:O|2:until:?U1:from:T|2:group:?T|3:id:B16|4:kind:T|5:name:T|6:note:?T1:cancelled:O|2:expired:O|3:hosts_only:O|4:id:B16|5:made:?U|6:name:?T|7:outstanding:O|8:used:U|9:uses:U|10:meant_for:?T1:at:?U|2:by:T|3:can_undo:O|4:device:?T|5:group:B32|6:handed_to:?T|7:name:T|8:roles:L@role change|9:taken_out:LT|10:to:B32|11:undo:T|12:undone:?B321:addr:T|2:checking:O|3:confirmed_s_ago:?U|4:misses:U|5:next_check_s:U|6:probes:U|7:wait_s:U1:from:?T|2:mine:O|3:text:T|4:time:?U1:key:B8|2:name:?T|3:set_aside:?U1:contact:O|2:id:B8|3:introduce:O|4:left:O|5:name:T|6:own:?O|7:picture:?T|8:role:T|9:shown:?T|10:suggested:?T|11:taken_out:?O|12:you:O|13:reach:?T|14:reaches_you:?O|15:through:?T1:attachments:L@attachment|2:edited:O|3:from:?T|4:id:B16|5:mine:O|6:picture:?T|7:reactions:L@reaction|8:read_by:?U|9:reply_to:?B16|10:state:?T|11:text:T|12:time:?U1:by:?T|2:group:?T|3:how:T|4:via:?T1:they_give_secret:O|2:you_give_secret:O1:answered:?O|2:ask:O|3:known:O|4:mine:O|5:name:?T|6:router:?T|7:routers:O1:at_ms:U|2:id:B32|3:name:T|4:text:T1:from:T|2:group:B32|3:members:U|4:name:T|6:reach:@group reach|7:for_call:?O|8:last_call:?@call ended1:at:?U|2:bytes:?U|3:keep:T|4:only_here:?@only here|5:unchecked:?O1:bytes:U|2:files:U1:key:B8|2:name:?T1:admin:?T|2:code:?T|3:error:?T|4:state:T|5:power:?T1:addr:T|2:device:?T1:kind:T|2:name:?T|3:who:?B8|4:group:?B321:bytes_fetched:U|2:bytes_pending:U|3:bytes_wanted:U|4:files_pending:U|5:last_error:?T|6:rate:U1:device:?B8|2:endpoints:L@endpoint|3:host:B8|4:session:O|5:this_device:O1:count:U|2:mine:O|3:text:T1:caution:?T|2:confirm_from_ms:?U|3:confirmed:U|4:confirmed_by_me:?O|5:endorsed:U|6:endorsed_by_me:?O|7:fingerprint:T|8:id:?B32|9:in_effect:O|10:keeps_keys:?O|11:objected:O|12:pending:?O1:alone:O|2:helps:O|3:sparing:?@sparing1:group:B32|2:members:U|3:name:T1:a:T|2:a_id:B8|3:b:T|4:b_id:B81:from:T|2:name:T|3:to:T1:error:?T|2:everywhere:O|3:external:?T|4:named:LT|5:network:@network|6:on:O|7:protocol:?T|8:seconds_left:?U|9:this_device:O1:entry:B8|2:space:B8|3:time_ms:?U1:entries:U|2:id:B8|3:kind:T|4:set_aside:U|5:valid:U1:full:O|2:history_bytes:U|3:history_days:?U|4:live_bytes:U|5:log_bytes:U|6:name:T|7:retention:T|8:space:B321:next_s:U|2:wait_s:U1:at:U|2:ok:?O|3:text:T1:id:T|2:space:T1:reason:T|2:retry_in_s:U|3:says:T|4:since:U|5:theirs:O|6:version:?T1:current:?O|2:device:T|3:here:?O|4:size:?U|5:time:?U|6:version:?U|7:by:?T1:contact:O|2:identity:B8|3:name:T|4:picture:?T|5:voice:B8|6:you:O|7:camera:O2:api:U|3:version:T2:bluetooth:@bluetooth|3:carrying_calls:U|4:conditions:@conditions|5:conflicts:U|6:copies:?@copies|7:devices:L@device|8:files_ready:O|9:home:T|10:hosts:?U|11:identity:?B8|12:identity_id:?B32|13:inspection:@inspection|14:left_behind:LT|15:listen:T|16:mount:?T|17:mount_unavailable:?T|18:mounted:?T|19:moved_from:?U|20:name:T|21:network:@network|22:not_saved:U|23:not_saved_undone:U|24:old:@old versions|25:pairing:?@pairing|26:peers:LT|27:pending_changes:O|28:progress:@progress|29:read_markers:O|30:removed:O|31:retention:T|32:router:@router|33:spaces:L@space|34:uptime_s:U|35:more:O|36:next:?U|37:redial:@redial|38:always_on:LT1:after:?U|2:limit:?U1:window:?O2:helps:O|3:metered:O|4:plugged_in:?O1:plugged_in:?O|2:metered:?O2:checking:U1:why:?T2:ask:LU|3:words:LT2:device:T|3:name:T1:name:?T|2:answers:?LT|3:device:?T2:name:T|3:set:O1:name:?T2:devices:L@device|3:more:O|4:next:?U2:key:B8|3:name:T1:device:?R|2:name:?T2:dropped:U|3:name:T1:who:?R|2:lost:?O|3:words:?T2:addrs:LT|3:code:T2:device:?T2:admin:?T|3:code:?T|4:error:?T|5:files:?O|6:state:T|7:power:?T2:name:T1:code:?T|2:at:?T|3:admin:?O|4:words:?T|5:device:?T2:contacts:L@contact|3:more:O|4:next:?U1:all:?O|2:after:?U|3:limit:?U2:category:?T|3:name:?T|4:own:?O|5:picture:?T|6:reach:?L@group shown|7:suggested:?T|8:named:?T1:who:?R|2:setting:?T|3:name:?T|4:picture:?T|5:category:?T|6:host:?T2:devices:L@contact's device|3:direct_sessions:O|4:identity:B8|5:in_use_for_s:?U|6:introductions:O|7:last_look:L@step|8:look_every_s:U|9:looked_for:T|10:looked_s_ago:?U|11:looking:O|12:looking_since:?U|13:looks_without_session:U|14:name:T|15:nearby:@nearby|16:nearby_tries:L@step|17:own:O|18:refused:O|19:router:@router|20:sessions:L@step|21:suggested:?T|22:their_reach:L@reach seen|23:trusted:O|24:your_reach:L@reach seen|25:more:O|26:next:?U1:who:?R|2:look:?O|3:at:?T|4:after:?U|5:limit:?U2:conversations:L@conversation|3:more:O|4:next:?U2:group:?B32|3:messages:L@message|4:name:?T|5:more:O|6:next:?B161:who:?R|2:group:?R|3:before:?R|4:limit:?U2:reachable:?O1:who:?R|2:text:?T|3:reply_to:?R|4:attach:?LT|5:group:?R2:path:T|3:size:U1:who:?R|2:id:?R|3:index:?U|4:to:?T|5:group:?R1:who:?R|2:id:?R|3:text:?T|4:group:?R1:who:?R|2:id:?R|3:group:?R2:kept:O|3:marked:O|4:why:?T1:who:?R|2:group:?R2:on:O1:on:?O2:code:T1:address:?T|2:name:?T|3:hosts_only:?O|4:no_introductions:?O|5:meant_for:?T2:name:T|3:recovery_of:?B32|4:again:?O1:code:?T|2:name:?T|3:via:?T|4:hosts_only:?O|5:no_introductions:?O|6:for:?R2:invitations:L@invitation|3:more:O|4:next:?U1:id:?R2:introductions:L@introduction|3:more:O|4:next:?U1:who:?R|2:to:?R|3:note:?T2:name:?T|3:recovery_of:?B322:groups:L@group|3:offers:L@offer|4:more:O|5:next:?U|6:rejoin:?L@rejoin2:group:B32|3:name:T1:name:?T|2:people:?LR|3:for_call:?O2:group:?B32|3:name:?T|4:shared:?O|5:waiting:?O1:group:?R|2:reach:?O1:group:?R2:admins:LT1:group:?R|2:admins:?LR|3:anyway:?O2:shared:?O|3:waiting:?O|4:taken_out:?O1:group:?R|2:share:?O|3:host:?T1:group:?R|2:people:?LR|3:shown:?T2:group:B32|3:left_out:LB32|4:was:B321:group:?R|2:who:?R2:group:B32|3:members:L@member|4:name:T|5:more:O|6:next:?U1:group:?R|2:after:?U|3:limit:?U1:group:?R|2:name:?T|3:introductions:?O|4:for_call:?O1:group:?R|2:who:?R|3:shown:?T|4:introduce:?O2:asked:?O1:group:?R|2:who:?R|3:note:?T2:group:B32|3:was:?B321:group:?R|2:who:?R|3:role:?T2:posted:U2:kept:U1:group:?R|2:moves:?LB|3:to:?LB2:admins:LT|3:choose_admin:O|4:group:B32|5:name:T|6:relayed_for:L@relayed for2:call:?@call|3:ended:?@call ended1:who:?R|2:group:?R|3:formats:?LB|4:format_names:?LT|5:ring:?LR1:formats:?LB|2:format_names:?LT|3:reach:?O|4:join:?O2:devices:U1:text:?T2:from:?T|3:here:?O|4:seconds:?U|5:text:?T2:files:L@file|3:path:T|4:place:@place|5:more:O|6:next:?U1:path:?T|2:after:?U|3:limit:?U2:path:T1:path:?T1:from:?T|2:to:?T1:path:?T|2:to:?T|3:version:?U1:from:?T|2:path:?T2:message:O|3:path:T1:who:?R|2:paths:?LT|3:text:?T|4:group:?R2:entries:U2:conflicts:L@conflict|3:more:O|4:next:?U2:path:T|3:versions:L@version|4:more:O|5:next:?U2:path:T|3:version:U1:path:?T|2:version:?U2:on_demand:O|3:path:T2:retention:T1:mode:?T2:keep:T1:keep:?T|2:space:?R2:bytes:U|3:deleted:?O|4:left:?U|5:objects:U|6:only_here:?@only here|7:unchecked:?O|8:unsure:?LT1:dry_run:?O|2:unnamed:?O|3:delete:?O2:spaces:L@space usage|3:more:O|4:next:?U2:bytes:U|3:left:U|4:objects:U1:space:?R2:asked:LT|3:changes:L@guardian change|4:copy_full:LT|5:data:O|6:delay:U|7:delay_text:T|8:frozen:O|9:guardians:U|10:names:LT|11:ready:LT|12:recoveries:L@recovery|13:threshold:U2:delay:U|3:delay_text:T|4:names:LT|5:pending:O|6:threshold:U1:who:?LR|2:threshold:?U|3:delay:?U|4:words:?T1:fingerprint:?T1:who:?R2:accepted:LT|3:asked:LT|4:guarding:L@guarded|5:named_in_change:LT|6:now_ms:U|7:no_longer_needed:L@no longer needed2:code:T|3:name:T1:who:?R|2:at:?T2:already:O|3:name:T|4:persona:B321:who:?R|2:fingerprint:?T|3:understood:?O1:who:?R|2:fingerprint:?T2:caution:T|3:name:T2:asked:?O|3:confirmed:?U|4:endorsed:?U|5:fingerprint:?T|6:guardians:?U|7:held:?U|8:helper:?O|9:identity:?B32|10:in_effect:?O|11:lost_at:?U|12:lost_devices:?L@lost device|13:pair_again:?L@pair again|14:proposed:?U|16:threshold:?U|17:under_way:O|18:finished:?O|19:words:?T|20:kept_changes:?L@kept change|21:not_heard:?LT2:fingerprint:T|3:identity:?B321:code:?T|2:identity:?R2:code:T|3:fingerprint:T1:at:?T2:lost_devices:L@lost device1:lost_at:?U2:fingerprint:?T2:account:O|3:lost_devices:L@lost device|4:pair_again:L@pair again|5:words:T|6:not_heard:?LT1:without_account:?O|2:lost_at:?U2:kept:U|3:set_aside:L@set aside1:name:?T|2:up_to:?T1:words:?T2:hosts:L@host2:at:T1:words:?T|2:at:?T|4:key:?B2:group:B32|3:kept_changes:L@kept change1:to:?B2:kept_changes:L@kept change1:to:?LB2:not_heard:LT|3:stopped:LT1:all:?O|2:who:?R2:error:?T|3:everywhere:O|4:external:?T|5:named:LT|6:network:@network|7:on:O|8:protocol:?T|9:seconds_left:?U|10:this_device:O1:on:?O|2:this_device:?O2:available:?O|3:channels_in:U|4:error:?T|5:mode:T|6:on:O|7:psm:?U|8:radio:?T|9:recognized:U|10:seen:U|11:why_not:?T|12:windows:U|13:too_old:?O2:answered:?O|3:ask:O|4:known:O|5:mine:O|6:name:?T|7:router:?T|8:routers:O1:mine:?O|2:name:?T2:hosts:L@host|3:warnings:LT1:addresses:?LT2:addr:T1:addr:?T2:peers:L@peer|3:more:O|4:next:?U2:devices:LT|3:sees:T|4:on:L@hostable1:who:?R|2:devices:?LT|3:envelopes:?U|4:relay_mb:?U2:sees:T2:ended:O2:can:LT|3:hosting:L@hosting|4:why_not:?T|5:devices:L@hostable2:questions:L@app question|3:more:O|4:next:?U1:id:?U|2:yes:?O|3:people:?LR|4:role:?T|5:space:?R2:approvals:L@approval|3:more:O|4:next:?U2:offers:L@app offer|3:more:O|4:next:?U2:space:B32|3:name:T2:files:L@deleted file|3:path:T|4:more:O|5:next:?U1:path:?T|2:after:?U|3:limit:?U|4:hidden:?O2:id:B16|3:path:T1:path:?T|2:id:?R1:audio:B|3:from:?B81:frame:B|2:format:B32|3:from:?B8|4:size:?U1:width:U|2:height:U|3:from:?B81:level:U|3:from:?B81:small:O|2:large:O3:from:?B8|4:size:U1:camera:O1:seq:U1:identity:B8|2:name:T1:identity:B8|2:name:T|3:suggested:?T|4:meant_for:?T2:holds:@data held|3:refusal:?T|4:store:T|5:written_by:?T1:why:T|2:at:?U|3:id:?B"u8;
 
     private static readonly Dictionary<string, Desc> ByName = new()
     {
@@ -6634,7 +6622,7 @@ internal sealed class RecordMaker : Maker
         0 => new Records.AppOffer((string?)v[0].O, (string)v[1].O!, (string)v[2].O!, (string?)v[3].O, (byte[])v[4].O!),
         1 => new Records.AppQuestion((string)v[0].O!, v[1].N, (string)v[2].O!, (string)v[3].O!, (string?)v[4].O, (string)v[5].O!, (IReadOnlyList<Records.AppSpace>?)v[6].O),
         2 => new Records.AppSpace((string)v[0].O!, (byte[])v[1].O!),
-        3 => new Records.Approval(v[0].Bool, (string)v[1].O!, (string?)v[2].O, (byte[])v[3].O!, (byte[])v[4].O!, (string)v[5].O!, (string)v[6].O!, v[7].Bool, v[8].Bool, (byte[]?)v[9].O),
+        3 => new Records.Approval(v[0].Bool, (string)v[1].O!, (string?)v[2].O, (byte[])v[3].O!, (string)v[4].O!, (string)v[5].O!, v[6].Bool, v[7].Bool, (byte[]?)v[8].O),
         4 => new Records.Attachment((string)v[0].O!, v[1].OptN, (string)v[2].O!),
         5 => new Records.Bluetooth(v[0].OptBool, v[1].N, (string?)v[2].O, (string)v[3].O!, v[4].Bool, v[5].OptN, (string?)v[6].O, v[7].N, v[8].N, (string?)v[9].O, v[10].N, v[11].OptBool),
         6 => new Records.Call((Records.Frames?)v[0].O, (byte[]?)v[1].O, (byte[])v[2].O!, v[3].OptN, (string)v[4].O!, (IReadOnlyList<byte[]>?)v[5].O, v[6].OptN, (string?)v[7].O, v[8].OptN, (string)v[9].O!, (IReadOnlyList<byte[]>?)v[10].O, (byte[])v[11].O!, (IReadOnlyList<Records.Voice>?)v[12].O, (IReadOnlyList<byte[]>?)v[13].O, v[14].OptBool, (Records.Member?)v[15].O, (IReadOnlyList<Records.Member>?)v[16].O, v[17].OptBool, (Records.GroupReach?)v[18].O, v[19].OptBool),
@@ -6653,9 +6641,9 @@ internal sealed class RecordMaker : Maker
         19 => new Records.Fetch(v[0].N, v[1].N, v[2].N, v[3].N),
         20 => new Records.File((string?)v[0].O, v[1].OptBool, v[2].Bool, v[3].OptBool, (string)v[4].O!, v[5].OptN, v[6].OptN, v[7].OptN, (byte[]?)v[8].O, (byte[]?)v[9].O),
         21 => new Records.Frames(v[0].N, v[1].N),
-        22 => new Records.Group(v[0].Bool, (IReadOnlyList<byte[]>)v[1].O!, (IReadOnlyList<Records.GroupChange>)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].N, v[6].Bool, (Records.LastMessage?)v[7].O, v[8].N, (Records.GroupChange?)v[9].O, (string)v[10].O!, v[11].N, v[12].Bool, (Records.GroupReach)v[13].O!, (string?)v[14].O, v[15].N, (byte[]?)v[16].O, (IReadOnlyList<byte[]>?)v[17].O, (IReadOnlyList<Records.GroupChange>?)v[18].O, v[19].OptBool, (Records.CallEnded?)v[20].O),
+        22 => new Records.Group(v[0].Bool, (IReadOnlyList<byte[]>)v[1].O!, (IReadOnlyList<Records.GroupChange>)v[2].O!, (string?)v[3].O, (byte[])v[4].O!, v[5].N, v[6].Bool, (Records.LastMessage?)v[7].O, v[8].N, (Records.GroupChange?)v[9].O, (string)v[10].O!, v[11].N, (Records.GroupReach)v[12].O!, (string?)v[13].O, v[14].N, (byte[]?)v[15].O, (IReadOnlyList<byte[]>?)v[16].O, (IReadOnlyList<Records.GroupChange>?)v[17].O, v[18].OptBool, (Records.CallEnded?)v[19].O),
         23 => new Records.GroupChange(v[0].OptN, (string?)v[1].O, (byte[]?)v[2].O, (IReadOnlyList<Records.RoleChange>)v[3].O!, v[4].OptN, (IReadOnlyList<string>)v[5].O!, (string?)v[6].O, (byte[]?)v[7].O),
-        24 => new Records.GroupReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool, v[4].Bool, v[5].Bool, v[6].Bool, (IReadOnlyList<string>)v[7].O!, (IReadOnlyList<string>)v[8].O!),
+        24 => new Records.GroupReach((IReadOnlyList<string>)v[0].O!, v[1].Bool, v[2].Bool, v[3].Bool, v[4].Bool, v[5].Bool, (IReadOnlyList<string>)v[6].O!, (IReadOnlyList<string>)v[7].O!),
         25 => new Records.GroupShown((byte[])v[0].O!, (string)v[1].O!, (IReadOnlyList<string>)v[2].O!),
         26 => new Records.Guarded(v[0].Bool, (IReadOnlyList<Records.GuardianChange>)v[1].O!, v[2].N, (string)v[3].O!, v[4].N, v[5].N, (byte[])v[6].O!, (string)v[7].O!, (IReadOnlyList<string>)v[8].O!, (byte[])v[9].O!, (string?)v[10].O, (IReadOnlyList<Records.Recovery>)v[11].O!, v[12].N, v[13].N, (string?)v[14].O),
         27 => new Records.GuardianChange((string?)v[0].O, v[1].N, (string)v[2].O!, v[3].OptN, v[4].N, v[5].OptBool, v[6].N, (string)v[7].O!, (string)v[8].O!, v[9].N, (byte[])v[10].O!, v[11].OptBool, (IReadOnlyList<string>?)v[12].O, v[13].OptN, v[14].OptBool, v[15].Bool, v[16].N, v[17].OptN),
@@ -6676,7 +6664,7 @@ internal sealed class RecordMaker : Maker
         42 => new Records.Nearby(v[0].Bool, v[1].Bool),
         43 => new Records.Network(v[0].OptBool, v[1].Bool, v[2].Bool, v[3].Bool, (string?)v[4].O, (string?)v[5].O, v[6].Bool),
         44 => new Records.NoLongerNeeded(v[0].N, (byte[])v[1].O!, (string)v[2].O!, (string)v[3].O!),
-        45 => new Records.Offer((string)v[0].O!, (byte[])v[1].O!, v[2].N, (string)v[3].O!, v[4].Bool, (Records.GroupReach)v[5].O!, v[6].OptBool, (Records.CallEnded?)v[7].O),
+        45 => new Records.Offer((string)v[0].O!, (byte[])v[1].O!, v[2].N, (string)v[3].O!, (Records.GroupReach)v[4].O!, v[5].OptBool, (Records.CallEnded?)v[6].O),
         46 => new Records.OldVersions(v[0].OptN, v[1].OptN, (string)v[2].O!, (Records.OnlyHere?)v[3].O, v[4].OptBool),
         47 => new Records.OnlyHere(v[0].N, v[1].N),
         48 => new Records.PairAgain((byte[])v[0].O!, (string?)v[1].O),

@@ -255,13 +255,25 @@ public abstract record News
     /// <summary>The service went away.</summary>
     public sealed record Gone : News;
 
-    /// <summary>An invitation put this person back in touch with a contact they had (D109), by the name they see them by.</summary>
+    /// <summary>
+    /// An invitation put this person back in touch with a contact they had
+    /// (D109): the start of their identity, the 8 bytes `contacts` and
+    /// `conversations` list them by, and the name they see them by.
+    /// </summary>
     public sealed record Reached(Id Who, string Name) : News;
 
-    /// <summary>An invitation made someone a contact (D110): the name recorded, the one they suggest, and whom it was meant for.</summary>
+    /// <summary>
+    /// An invitation made someone a contact (D110): the start of their
+    /// identity, as the lists give it, the name recorded, the one they
+    /// suggest, and whom it was meant for.
+    /// </summary>
     public sealed record NewContact(Id Who, string Name, string? Suggested, string? MeantFor) : News;
 
-    /// <summary>What one event says; null for one this window does not know, which says nothing.</summary>
+    /// <summary>
+    /// What one event says; null for one this window does not know, which
+    /// says nothing, and for one not as the tables declare it, such as a
+    /// whole 32-byte identity where the start of it is declared.
+    /// </summary>
     public static News? Of(byte[] message)
     {
         WireRecord? said;

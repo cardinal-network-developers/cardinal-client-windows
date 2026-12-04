@@ -77,6 +77,8 @@ public partial class MainWindow : Window
         // Their picture's room grows with the window, so the shape it says changes with it.
         ((FrameworkElement)CallPage.Parent).SizeChanged += (_, e) => SizeVideoRoom(e.NewSize);
         windowOpen = new WindowOpen(service);
+        // What an invitation did, said once, when the window is shown to say it.
+        windowOpen.Told += news => Dispatcher.InvokeAsync(() => model.Tell(news));
         // Hidden in the notification area it is not open: Bluetooth set to
         // "while Cardinal is open" goes off then.
         IsVisibleChanged += (_, _) =>
@@ -104,8 +106,9 @@ public partial class MainWindow : Window
             {
                 noteGoes.Stop();
                 NoteShown.Visibility = string.IsNullOrEmpty(model.Note) ? Visibility.Collapsed : Visibility.Visible;
-                // A longer sentence, such as whom an invitation was meant for, stays long enough to read.
-                noteGoes.Interval = TimeSpan.FromSeconds(model.Note.Length > 40 ? 9 : 4);
+                // A longer sentence, such as whom an invitation was meant for, stays long enough to read,
+                // and one with Open long enough to press it.
+                noteGoes.Interval = TimeSpan.FromSeconds(model.Note.Length > 40 || model.NoteCanOpen ? 9 : 4);
                 noteGoes.Start();
             }
         };
@@ -482,6 +485,33 @@ public partial class MainWindow : Window
                 await model.CallAsync();
             }
         }
+    }
+
+    /// <summary>Open beside a note of what an invitation did: the conversation with the person it names.</summary>
+    private async void OnNoteOpen(object sender, RoutedEventArgs e)
+    {
+        var who = model.NoteOpens;
+        noteGoes.Stop();
+        NoteShown.Visibility = Visibility.Collapsed;
+        // Someone new may not be listed yet: the list is asked again first.
+        var p = model.PersonOf(who);
+        if (p == null)
+        {
+            await model.RefreshAsync();
+            p = model.PersonOf(who);
+        }
+        if (p == null)
+        {
+            return;
+        }
+        if (PeopleList.SelectedItem is Talk t && t.Key == p.Key && t.Id == p.Id && model.Current?.Id == p.Id)
+        {
+            // Already chosen in the list, as on another page: shown again.
+            model.Show(CorePage.Chat, p);
+            ShowContent(true);
+            return;
+        }
+        PeopleList.SelectedItem = p;
     }
 
     private void OnPerson(object sender, SelectionChangedEventArgs e)

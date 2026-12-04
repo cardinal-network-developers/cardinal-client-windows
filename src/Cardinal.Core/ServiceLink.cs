@@ -489,10 +489,14 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
                     {
                         break;
                     }
-                    // `changed`, or what an invitation did, which is also a
-                    // change; an event a later service sends that this window
-                    // does not know says no more than that something did.
-                    yield return News.Of(news) is { } told and not News.Changed ? told : new News.Changed();
+                    // `changed`, or what an invitation did, which here is
+                    // only a change: it is said from the watch with
+                    // `window` (WindowOpen), which the service tells it
+                    // to while the window is shown and keeps it for while
+                    // none is, so that it is said once, and when seen. An
+                    // event a later service sends that this window does not
+                    // know says no more than that something did.
+                    yield return new News.Changed();
                 }
                 await channel.DisposeAsync();
             }
@@ -505,12 +509,18 @@ public sealed class ServiceLink(Func<CancellationToken, Task<Connection>> open)
 /// <summary>
 /// Tells the service a window is open, for as long as it is: a watch that
 /// says `window`, held while the window is on the desktop. Bluetooth set to
-/// "while Cardinal is open" is on while one is. The events on it are not read
-/// for anything: the connection is what counts.
+/// "while Cardinal is open" is on while one is. What an invitation did
+/// (`reached`, `new contact`) is read from it, and nothing else: told as it
+/// happens while the window is shown, and, where it happened while no window
+/// watched, after the reply, kept by the service until then (interface.md,
+/// Watching). Each is told once, to <see cref="Told"/>.
 /// </summary>
 public sealed class WindowOpen(ServiceLink service)
 {
     public static Asks.Watch Watch => new(window: true);
+
+    /// <summary>What an invitation did, as this watch hears it; on the thread that opened it.</summary>
+    public event Action<News>? Told;
 
     private CancellationTokenSource? open;
 
@@ -542,8 +552,12 @@ public sealed class WindowOpen(ServiceLink service)
             try
             {
                 await using var channel = await service.StreamAsync(Watch, ct);
-                while (await channel.ReceiveAsync(ct) != null)
+                while (await channel.ReceiveAsync(ct) is { } message)
                 {
+                    if (News.Of(message) is { } news and (News.Reached or News.NewContact))
+                    {
+                        Told?.Invoke(news);
+                    }
                 }
             }
             catch (OperationCanceledException)
