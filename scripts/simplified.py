@@ -250,7 +250,8 @@ def not_carried(c):
         sam.stop()
         kit.stop()
         said = win_ask({"cmd": "say", "group": first, "text": "written while away"})
-        check("the window's person writes in Garden club while nobody else's device runs", said.get("ok"))
+        check(f"the window's person writes in Garden club while nobody else's device runs ({said.get('error', 'ok')})",
+              said.get("ok"))
         time.sleep(2)
         ps("Get-Process Cardinal,cardinald -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1")
         sam.begin("ab")

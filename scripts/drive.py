@@ -780,7 +780,7 @@ def succession(sam, root):
         ute.stop()
 
 
-def guardians(sam, sam_words, root):
+def guardians(sam, sam_words, root, them=None):
     """Guardians in Settings, Recovery, from what the service says (D77-D80): the
     page with none; asking Sam in the window; Sam asks the window's person,
     who accepts there; Sam names them, and People you guard shows him, with
@@ -797,8 +797,9 @@ def guardians(sam, sam_words, root):
     shown("Ask a few of them, and once they accept")
     check("Settings, Recovery says what guardians are, with Ask and Choose",
           bool(says("Ask someone to be a guardian…")) and bool(says("Choose guardians…")))
-    # What Sam calls the window's person (Ute, from the groups part, is not them).
-    me = next(c["name"] for c in sam.ask({"cmd": "contacts"})["contacts"] if c["name"].lower() != "ute")
+    # What Sam calls the window's person, as the start found it: by now Sam
+    # has other contacts too (Ute from the groups part, Kit from not_carried).
+    me = them or next(c["name"] for c in sam.ask({"cmd": "contacts"})["contacts"] if c["name"].lower() != "ute")
     press("Ask someone to be a guardian…")
     until(lambda: says("Ask Sam"), "the asking dialog", 20)
     shot("windows-guardians-1-ask")
@@ -1983,7 +1984,11 @@ class Person:
         self.name = name
         # The service's program: this build's, or another's (CARDINAL_OLD_BIN).
         self.bin = bin or BIN
-        self.home = Path(root) / name.lower()
+        # A home of its own, where another part already made one by that name
+        # (clipboard's laptop and programs' both are "Laptop").
+        self.home, n = Path(root) / name.lower(), 2
+        while self.home.exists():
+            self.home, n = Path(root) / f"{name.lower()}-{n}", n + 1
         self.home.mkdir()
         self.port = free_port()
         env = {**os.environ, "CARDINAL_HOME": str(self.home),
@@ -2446,7 +2451,7 @@ PARTS = [
          needs=("calendar", "old")),
     Part("standin", ("apps", "contacts", "groups", "settings"), shown_first(lambda c: __import__("simplified").standin(c))),
     # After the rest: Sam is recovered on another device here.
-    Part("guardians", ("recovery",), shown_first(lambda c: guardians(c["sam"], c["sam_words"], c["root"]))),
+    Part("guardians", ("recovery",), shown_first(lambda c: guardians(c["sam"], c["sam_words"], c["root"], c["them"]))),
     # Last of the window's, as it starts the VM's Cardinal again from nothing.
     Part("recovering", ("recovery",), lambda c: recovering(c["root"])),
     Part("video", ("calls",), other_script("video"), script=True, needs=("gst",)),

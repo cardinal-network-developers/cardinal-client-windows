@@ -102,18 +102,24 @@ public partial class MainWindow : Window
         // The note at the bottom says something once, then gets out of the way.
         model.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(AppModel.Note))
+            // Open comes just after the words it goes with: the note's time is set again then.
+            if (e.PropertyName is nameof(AppModel.Note) or nameof(AppModel.NoteCanOpen))
             {
                 noteGoes.Stop();
                 NoteShown.Visibility = string.IsNullOrEmpty(model.Note) ? Visibility.Collapsed : Visibility.Visible;
                 // A longer sentence, such as whom an invitation was meant for, stays long enough to read,
-                // and one with Open long enough to press it.
-                noteGoes.Interval = TimeSpan.FromSeconds(model.Note.Length > 40 || model.NoteCanOpen ? 9 : 4);
+                // and one with Open long enough to get to it and press it.
+                noteGoes.Interval = TimeSpan.FromSeconds(model.NoteCanOpen ? 15 : model.Note.Length > 40 ? 9 : 4);
                 noteGoes.Start();
             }
         };
         noteGoes.Tick += (_, _) =>
         {
+            // Not while the pointer or the keyboard is on it: it waits for them to leave.
+            if (NoteShown.IsMouseOver || NoteShown.IsKeyboardFocusWithin)
+            {
+                return;
+            }
             noteGoes.Stop();
             NoteShown.Visibility = Visibility.Collapsed;
         };

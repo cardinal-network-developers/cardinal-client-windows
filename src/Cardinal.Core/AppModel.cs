@@ -353,6 +353,10 @@ public sealed partial class AppModel(ServiceLink service, ServiceProgram? progra
         get => noteOpens;
         private set
         {
+            if (noteOpens == value)
+            {
+                return;
+            }
             Set(ref noteOpens, value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NoteCanOpen)));
         }
