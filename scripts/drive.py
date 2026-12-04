@@ -31,6 +31,13 @@ goes on. With neither DRIVE_ONLY nor DRIVE_AREA the run is the release
 run, where a part that cannot run here fails, saying why (video and
 group_video need gst-launch-1.0); otherwise it is said as a skip.
 
+The simplified specification's parts (interface 4) are in simplified.py:
+meant_for, reached_again, not_carried, programs (needs cardinal-calendar
+beside CARDINAL_BIN, and CARDINAL_OLD_BIN, a 0.1.29 `cardinal`, for a
+device on older software) and standin, which puts the window in front of
+a service on this machine through scripts/standin.py and the VM's
+relay.ps1, for what the VM's own service cannot be brought to say.
+
 The VM's service listens on WIN_PORT, which the VM's network forwards from
 this machine's 127.0.0.1 (make-vm.sh), so a device here that was reached
 from the VM reaches it back where it came from, as on one network: a
@@ -2428,6 +2435,13 @@ PARTS = [
     # Calls with several people (D92 to D94), in call_groups.py.
     Part("call_groups", ("calls", "groups"), shown_first(lambda c: __import__("call_groups").call_groups(c))),
     Part("call_add", ("calls", "groups"), shown_first(lambda c: __import__("call_groups").call_add(c))),
+    # The simplified specification (interface 4), in simplified.py.
+    Part("meant_for", ("contacts",), shown_first(lambda c: __import__("simplified").meant_for(c))),
+    Part("reached_again", ("contacts",), shown_first(lambda c: __import__("simplified").reached_again(c))),
+    Part("not_carried", ("groups",), shown_first(lambda c: __import__("simplified").not_carried(c))),
+    Part("programs", ("apps", "settings"), shown_first(lambda c: __import__("simplified").programs(c)),
+         needs=("calendar", "old")),
+    Part("standin", ("apps", "contacts", "groups", "settings"), shown_first(lambda c: __import__("simplified").standin(c))),
     # After the rest: Sam is recovered on another device here.
     Part("guardians", ("recovery",), shown_first(lambda c: guardians(c["sam"], c["sam_words"], c["root"]))),
     # Last of the window's, as it starts the VM's Cardinal again from nothing.
@@ -2459,6 +2473,10 @@ def cannot_run(p):
     """Why a part cannot run here, or None."""
     if "gst" in p.needs and not shutil.which("gst-launch-1.0"):
         return "no gst-launch-1.0 on this computer"
+    if "calendar" in p.needs and not Path(BIN).with_name("cardinal-calendar").exists():
+        return "no cardinal-calendar beside CARDINAL_BIN"
+    if "old" in p.needs and not os.environ.get("CARDINAL_OLD_BIN"):
+        return "CARDINAL_OLD_BIN (a 0.1.29 cardinal) is not set"
     return None
 
 

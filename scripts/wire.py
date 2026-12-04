@@ -252,6 +252,48 @@ def encode_request(req):
     return encode(r)
 
 
+BY_NUMBER = {n: name for name, (n, _, _, _) in REQUESTS.items()}
+
+
+def request_name(msg):
+    """The name of the request a message makes, by its key 0; None for a number not in the tables."""
+    return BY_NUMBER.get(decode(msg).get(0))
+
+
+def decode_request(msg):
+    """A request by name, as encode_request takes one: {"cmd": name, ...}."""
+    r = decode(msg)
+    name = BY_NUMBER[r[0]]
+    out = _named(REQUESTS[name][1], r, 1)
+    out["cmd"] = name
+    return out
+
+
+def encode_reply(name, reply):
+    """A reply by name (as decode_reply gives one, "ok" true) as the service sends it."""
+    by = _in_use(REQUESTS[name][2])
+    r = {0: 0}
+    for k, v in reply.items():
+        if k in ("ok", "left_out") or v is None:
+            continue
+        r[by[k][0]] = _to_wire(by[k][2], v, f"{name}.{k}")
+    return encode(r)
+
+
+EVENTS = {e["name"]: (e["n"], _fields(e["fields"])) for e in EXPORT["events"]}
+
+
+def encode_event(name, event):
+    """A `watch` event by name: changed, reached, new contact."""
+    n, fields = EVENTS[name]
+    by = _in_use(fields)
+    r = {0: n}
+    for k, v in event.items():
+        if v is not None:
+            r[by[k][0]] = _to_wire(by[k][2], v, f"{name}.{k}")
+    return encode(r)
+
+
 def decode_reply(name, msg):
     """The reply by name, with "ok"; an error is {"ok": False, "error": why, ...}."""
     return _said(REQUESTS[name][2], decode(msg))
