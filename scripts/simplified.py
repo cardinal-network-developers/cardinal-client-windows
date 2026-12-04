@@ -242,7 +242,10 @@ def not_carried(c):
         until(lambda: any(o["group"] == first for o in kit.ask({"cmd": "groups"})["offers"]), "Kit offered it", 60)
         kit.ask({"cmd": "group-join", "group": first})
         until(lambda: any(o["group"] == first for o in win_ask({"cmd": "groups"})["offers"]), "the window offered it", 60)
-        win_ask({"cmd": "group-join", "group": first})
+        # After settings the VM is an always-on device, and a join without
+        # `reach` asks whether to tell the group where it is: not here (d89 too).
+        joined = win_ask({"cmd": "group-join", "group": first, "reach": False})
+        check(f"the window's person joins Garden club ({joined.get('error', 'ok')})", joined.get("ok"))
         sam.ask({"cmd": "say", "group": first, "text": "welcome to the garden"})
         until(lambda: "welcome to the garden" in texts(win_ask, first), "the window hears Sam", 60)
         # Away: nothing of Sam's or Kit's runs while the window's person writes,
@@ -333,15 +336,19 @@ def programs(c):
         until(lambda: says("Choir dates"), "Settings, Programs", 30)
         check("Settings > Programs lists each by what it covers",
               bool(says("Garden")) and bool(says("Choir dates")))
-        check("with what it may do there, and on which device",
-              len([1 for k, n, v in screen() if n == "May see and change it, on laptop"]) == 2)
+        # By the name the VM's service gives the laptop: "laptop 2" where
+        # clipboard's laptop is "laptop" already.
+        dev = mine()[0].get("device")
+        check(f"with what it may do there, and on which device ({dev})",
+              len([1 for k, n, v in screen() if n == f"May see and change it, on {dev}"]) == 2)
         shot("windows-simplify-7-programs")
         revoke = next(n for k, n, v in screen() if k == "Button" and n.startswith("Revoke "))
         act("invoke", revoke)
         until(lambda: any(a["revoked"] for a in laptop.ask({"cmd": "approvals"}).get("approvals") or []),
               "revoked on the laptop", 60)
         check("Revoke revokes it, on every device", True)
-        check("and the list says so", bool(until(lambda: says("Revoked: may see and change it, on laptop"), "said", 20)))
+        check("and the list says so",
+              bool(until(lambda: [1 for k, n, v in screen() if n == f"Revoked: may see and change it, on {dev}"], "said", 20)))
         shot("windows-simplify-8-revoked")
         if not OLD_BIN:
             check("old_software: CARDINAL_OLD_BIN (a 0.1.29 cardinal) is set", False)
